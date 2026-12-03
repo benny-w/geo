@@ -270,3 +270,94 @@ test('live continuation has a small fixed budget and never launches distant fall
   assert.ok(jointContinuationEvaluationLimit <= 96)
   assert.ok(coordinates.every(x => Math.hypot(...x) < 1e-4), 'a flat derivative launched a global search')
 })
+
+const orderedIncircleSource = `A = (-2.799,2.348)
+B = (-4.866,-2.383)
+C = (3.564,-2.528)
+c, a, b, t = Polygon(A, B, C)
+K=Point(Segment(B,C))
+L=Point(Segment(B,C))
+Restrict(K,IsOn(K,Segment(B,L)))
+Segment(A,K)
+Segment(A,L)
+u_1 = Incircle(A,B,K)
+v_1 = Incircle(A,B,L)
+u_2 = Incircle(A,K,C)
+v_2 = Incircle(A,L,C)
+Restrict(K,IsTangent(u_1,v_1))
+Restrict(L,IsTangent(u_2,v_2))
+P = Intersect(u_1, v_1, 1)
+Q = Intersect(u_2, v_2, 1)
+D = Incenter(A, B, C)
+DP==DQ`
+
+function checkOrderedIncircleDiagram(document) {
+  assert.deepEqual(document.result.errors, [])
+  for (const [first, second, name] of [['u_1', 'v_1', 'P'], ['u_2', 'v_2', 'Q']]) {
+    const a = document.result.variables.get(first), b = document.result.variables.get(second)
+    const hits = document.result.intersections(a, b)
+    assert.equal(hits.items.length, 1, `${name} should be a single tangent contact`)
+    const contact = point(document, name)
+    for (const circle of [a, b]) {
+      const { focus, l } = circle.parameterization
+      assert.ok(Math.abs(Math.hypot(contact.x - focus.x, contact.y - focus.y) - l) < 1e-10 * l)
+    }
+  }
+  const p = point(document, 'P'), q = point(document, 'Q'), d = point(document, 'D')
+  assert.ok(Math.abs(Math.hypot(p.x - d.x, p.y - d.y) - Math.hypot(q.x - d.x, q.y - d.y)) < 1e-9)
+  const k = document.result.pointInputs.get(5).parameters.find(p => p.kind === 'line').value
+  const l = document.result.pointInputs.get(6).parameters.find(p => p.kind === 'line').value
+  assert.ok(k >= 0 && k <= l + 1e-10 && l <= 1)
+}
+
+test('the reported ordered incircle diagram keeps P, Q and DP==DQ through moves, rollback and reload', () => {
+  const document = createDocument(orderedIncircleSource)
+  checkOrderedIncircleDiagram(document)
+  const before = document.snapshot(), drag = document.beginPointMove(1)
+  // This ninth move previously made Q disappear despite a ~3e-14 tangency residual.
+  for (let i = 0; i <= 8; i++) {
+    assert.ok(drag.move({ x: -2.799 + 12 * Math.sin(i / 30), y: 2.348 + 8 * Math.cos(i / 37) }))
+    checkOrderedIncircleDiagram(document)
+  }
+  for (let i = 0; i < 600; i++) {
+    assert.ok(drag.move({ x: -2.799 + 12 * Math.sin(i / 30), y: 10 + 5 * Math.cos(i / 37) }))
+    checkOrderedIncircleDiagram(document)
+  }
+  const after = document.snapshot()
+  const restored = createDocument()
+  restored.restore(after)
+  checkOrderedIncircleDiagram(restored)
+  assert.deepEqual(restored.snapshot(), after)
+  restored.updateSource(restored.source + '\nn=42')
+  checkOrderedIncircleDiagram(restored)
+  for (const step of restored.prepareRestrictions()) void step
+  checkOrderedIncircleDiagram(restored)
+  drag.cancel()
+  assert.deepEqual(document.snapshot(), before)
+  checkOrderedIncircleDiagram(document)
+  const history = createHistory(before)
+  history.record(after)
+  document.restore(history.step(-1))
+  checkOrderedIncircleDiagram(document)
+  document.restore(history.step(1))
+  checkOrderedIncircleDiagram(document)
+})
+
+
+test('saved K/L inputs whose solves stop within tolerance still produce both incircle contacts', () => {
+  const before = createDocument(orderedIncircleSource).snapshot()
+  for (const [k, l] of [[0.2,0.125], [0.3,0.25], [0.4,0.375], [0.9,0.875]]) {
+    const input = value => ({x:0,y:0,parameters:[{kind:'line',value}]})
+    const a = input(k), b = input(l), document = createDocument()
+    document.restore({...before, named:new Map([...before.named,['K',a],['L',b]]),
+      byLine:new Map([...before.byLine,[5,a],[6,b]])})
+    assert.deepEqual(document.result.errors,[])
+    for (const name of ['P','Q']) assert.equal(document.result.variables.get(name).kind,'point')
+    for (const [a,b] of [['u_1','v_1'],['u_2','v_2']]) {
+      assert.equal(document.result.intersections(document.result.variables.get(a),document.result.variables.get(b)).items.length,1)
+    }
+    const p = point(document,'P'), q = point(document,'Q'), d = point(document,'D')
+    assert.ok(Math.abs(Math.hypot(p.x-d.x,p.y-d.y)-Math.hypot(q.x-d.x,q.y-d.y)) < 1e-8)
+    assert.equal(document.source.split('\n').slice(0,3).join('\n'), orderedIncircleSource.split('\n').slice(0,3).join('\n'))
+  }
+})

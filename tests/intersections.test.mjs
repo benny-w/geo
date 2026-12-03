@@ -294,3 +294,39 @@ test('translating intersections away from the origin does not merge distinct poi
   // Both components contain this crossing; it must still appear only once.
   close(intersections('xy=0', 'x+y=0'), [[0, 0]])
 })
+
+test('almost tangent circles have one stable contact while genuine secants and gaps stay distinct', () => {
+  for (const scale of [1e-10, 1, 1e10]) {
+    const center = { x: -4.6 * scale, y: 0.1 * scale }, radius = 0.476 * scale, otherRadius = 0.21 * scale
+    const first = circleWithRadius(center, radius).equation
+    for (const internal of [false, true]) for (const angle of [0, 0.2, 0.7, 1.8, 3]) {
+      const u = { x: Math.cos(angle), y: Math.sin(angle) }
+      for (const offset of [-1e-6, -1e-8, -2e-13, 0, 2e-13, 1e-8, 1e-6]) {
+        const distance = (internal ? radius - otherRadius : radius + otherRadius) * (1 + offset)
+        const second = circleWithRadius({ x: center.x + u.x * distance, y: center.y + u.y * distance }, otherRadius).equation
+        for (const factor of [1, -1, 1e-100, 1e100]) {
+          const scaled = { kind: 'conic', conic: Object.fromEntries(Object.entries(first.conic).map(([key, value]) => [key, value * factor])) }
+          const points = intersectionPoints(scaled, second)
+          const count = Math.abs(offset) <= 1e-8 ? 1 : (internal ? offset > 0 : offset < 0) ? 2 : 0
+          assert.equal(points.length, count, JSON.stringify({ scale, internal, angle, offset, factor, points }))
+          assert.deepEqual(intersectionPoints(second, scaled), points)
+          if (count === 1) {
+            // Check the contact against the construction, not the implicit coefficients.
+            assert.ok(Math.hypot((points[0].x - center.x) / radius - u.x,
+              (points[0].y - center.y) / radius - u.y) < 2e-8)
+          }
+        }
+      }
+    }
+  }
+})
+
+test('nearly concentric equal circles keep both intersections instead of becoming internally tangent', () => {
+  for (const distance of [1e-5, 1e-8, 1e-10]) {
+    const first = circleWithRadius({ x: 0, y: 0 }, 1).equation
+    const second = circleWithRadius({ x: distance, y: 0 }, 1).equation
+    const points = intersectionPoints(first, second)
+    assert.equal(points.length, 2)
+    for (const point of points) assert.ok(Math.abs(Math.abs(point.y) - 1) < 1e-8)
+  }
+})

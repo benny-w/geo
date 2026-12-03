@@ -15,6 +15,7 @@ import { invertPoint, sameInversion, withinImage } from './inversion'
 import { realRoots } from './polynomial-roots'
 import { arcSharesCircle, sameCircle, coincidentArcPoints, withinArc } from './arcs'
 import { centeredRhs, hasParabolicTerm, parallelRoots, reduceConic, sameSign, toWorld } from './conic-analysis'
+import { conditionTolerance } from './conditions'
 
 const epsilon = 128 * Number.EPSILON
 const pointTolerance = 1e-8
@@ -197,12 +198,47 @@ function subtract(a: number[], b: number[]): number[] {
   return Array.from({ length: Math.max(a.length, b.length) }, (_, i) => (a[i] ?? 0) - (b[i] ?? 0))
 }
 
+// A solved tangency can retain a small accepted residual. Testing the center
+// distance avoids amplifying that error in a quartic double root, which
+// can otherwise disappear or split into two visibly less accurate contacts.
+function circleContact(first: Conic, second: Conic): Point | undefined {
+  const circles = [first, second].map(q => {
+    if (q.b !== 0 || q.a !== q.c || !q.a) return undefined
+    const { a, d, e, f } = reduceConic(q).local
+    const x = -d / (2 * a), y = -e / (2 * a)
+    const radius = Math.sqrt(centeredRhs(f, d * x / 2, e * y / 2) / a)
+    return radius > 0 && Number.isFinite(radius) ? { x, y, radius } : undefined
+  })
+  const [a, b] = circles
+  if (!a || !b) return undefined
+  const dx = b.x - a.x, dy = b.y - a.y, distance = Math.hypot(dx, dy)
+  if (!distance || !Number.isFinite(distance)) return undefined
+  const scale = Math.max(distance, a.radius, b.radius)
+  const externalGap = distance / scale - a.radius / scale - b.radius / scale
+  const difference = Math.abs(a.radius - b.radius)
+  // Using the center separation here keeps nearly concentric equal circles
+  // from becoming a spurious internal tangency merely because both are large.
+  const internalGap = (distance - difference) / Math.max(distance, difference)
+  // Match IsTangent's smooth combination of the external and internal gaps.
+  // A restriction accepted within its tolerance must yield a contact here too.
+  const magnitude = Math.hypot(externalGap, internalGap)
+  if (magnitude && Math.abs(externalGap * internalGap) / magnitude > conditionTolerance) return undefined
+  const external = Math.abs(externalGap) <= Math.abs(internalGap)
+  const sign = external || a.radius > b.radius ? 1 : -1
+  const firstRadius = sign * a.radius, secondRadius = external ? -b.radius : sign * b.radius
+  const x = (a.x + dx / distance * firstRadius) / 2 + (b.x + dx / distance * secondRadius) / 2
+  const y = (a.y + dy / distance * firstRadius) / 2 + (b.y + dy / distance * secondRadius) / 2
+  return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : undefined
+}
+
 function conicConic(first: Conic, second: Conic): Point[] | null {
   // Canonical input order keeps the numerical calculation identical on argument swaps.
   const [a, b] = [normalized(first), normalized(second)].sort(compareConics)
   const av = Object.values(a), bv = Object.values(b)
   if ([1, -1].some(sign => av.every((value, i) => Math.abs(value - sign * bv[i]) <=
     epsilon * Math.max(Math.abs(value), Math.abs(bv[i]))))) return null
+  const contact = circleContact(a, b)
+  if (contact) return [contact]
   // Keep both y² coefficients away from zero before forming the resultant.
   const angle = [0, Math.PI / 8, Math.PI / 4, 3 * Math.PI / 8].reduce((best, candidate) => {
     const score = (t: number) => Math.min(Math.abs(rotate(a, Math.cos(t), Math.sin(t)).c), Math.abs(rotate(b, Math.cos(t), Math.sin(t)).c))

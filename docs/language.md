@@ -965,8 +965,11 @@ is best effort: collisions, large moves between frames, and singular or changing
 curve families can make branch identity ambiguous. Lists contain only currently
 visible intersections, so indices can shift when points disappear or become
 trivial. Results use floating-point numerical calculations.
-Nearly coincident or nearly tangent curves and extreme coordinate scales are
-subject to numerical precision limits. Intersection points are fixed
+Near-tangent circles use the same scale-normalized contact tolerance as
+`IsTangent`, returning one contact instead of losing or splitting a double root.
+Larger gaps remain disjoint, and secants outside that tolerance retain both points.
+Nearly coincident curves, other near-tangent conics, and extreme coordinate scales
+remain subject to numerical precision limits. Intersection points are fixed
 and update when their input curves change. Extract points to display them, for
 example `points=IntersectList(a,b)` followed by `P=points[0]`.
 
