@@ -1,0 +1,13 @@
+<!-- Drafting compass tilted 25 degrees clockwise, with a transparent background. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="#111">
+  <style>
+    @media (prefers-color-scheme: dark) { svg { fill: #f4f4f4; } }
+  </style>
+  <g transform="rotate(25 32 32)">
+    <rect x="30" y="3" width="4" height="9" rx="2" />
+    <path d="M27 22 14 47v9l5-7 13-23 13 23 5 7v-9L37 22Z" />
+    <path fill-rule="evenodd" d="M32 9.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 1 0 0-15Zm0 4a3.5 3.5 0 1 0 0 7 3.5 3.5 0 1 0 0-7Z" />
+    <rect x="13.75" y="36.75" width="36.5" height="2.5" rx="1.25" />
+    <rect x="30" y="33" width="4" height="10" rx="2" />
+  </g>
+</svg>
