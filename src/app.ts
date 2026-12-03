@@ -78,7 +78,8 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
   const saved = storage.load()
   let appearance = { ...(saved ? saved.appearance ?? appearancePresets.Classic : getSettings().appearance) }
   let appearancePreset = saved?.appearancePreset
-  const recentColors = createRecentColors(saved?.recentColors, () => storage.schedule())
+  const recentColors = createRecentColors(saved?.recentColors, () => storage.schedule(),
+    [appearance.pointColor, appearance.curveColor, appearance.conicColor])
   const document = createDocument('', () => ({ ...getSettings().memory, renameReferences: getSettings().editor.renameReferences }))
   let idlePreparation: ReturnType<typeof createIdlePreparation> | undefined
   if (saved) document.restore(saved.document)
@@ -997,6 +998,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     history.replaceCurrent(snapshot())
     appearance = next
     appearancePreset = presetId
+    recentColors.include([next.pointColor, next.curveColor, next.conicColor])
     if (allObjects) attributes.applyStyle(target => appearanceAttributes(next, target))
     else attributes.rebaseDefaults()
     present()

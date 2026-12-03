@@ -88,8 +88,10 @@ Icons, fonts, and the bundled demo projects are included in the published files.
   markers that disappear on visible incident curves while retaining labels and picking.
 - **Settings → Canvas → Coinciding curves** controls shared portions of lines,
   segments, rays, arcs, and conics. **Color bands** (default) shows each distinct
-  color in a wider, nested stroke; **Blend colors** averages their colors in one
-  stroke. **Original layering** restores the previous drawing. The preference
+  color in a wider stroke, with adjacent strips on straight and circular paths;
+  **Blend colors** averages their colors in one stroke. **Original layering** shows
+  the uppermost stroke on shared portions, without lower-layer fringes. Split
+  segments keep round caps only at their original endpoints. The preference
   applies immediately across projects and is saved with browser settings.
 - Segment and angle attributes include **Ticks**: ticks, slashes, or crosses,
   with one to four marks and adjustable size. Angles also support concentric arcs.
@@ -169,8 +171,8 @@ Icons, fonts, and the bundled demo projects are included in the published files.
 - The last circle in each color palette opens HSB sliders, hex input, a live color
   swatch, and a toolkit of up to twelve saved colors. **Add to toolkit** explicitly
   saves the previewed color; moving sliders, typing hex values, and choosing swatches
-  do not add colors automatically. Project style changes also leave the toolkit
-  unchanged. The custom color
+  do not add colors automatically. The active project's default point, curve, and
+  conic colors are included on opening a project and changing its style. The custom color
   button uses the same selection ring as the standard swatches when a custom color
   is active. Curves support
   solid/dotted/dashed lines,

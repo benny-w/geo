@@ -116,7 +116,7 @@ test('right click preserves a group, edits mini attributes, and expands the full
   emit(custom, 'change')
   for (const row of [1, 2]) assert.equal(app.button(row).style['--object-color'], '#a1b2c3')
   assert.equal(app.canvasMenu.querySelector('.attributes-color-preview').style['--color'], '#a1b2c3')
-  assert.equal(app.field('recent-colors').children.length, 0)
+  assert.deepEqual(app.field('recent-colors').children.map(button => button.dataset.color), ['#333333'])
   emit(app.canvasMenu.querySelector('.attributes-color-add'), 'click')
   assert.equal(app.field('recent-colors').children[0].dataset.color, '#a1b2c3')
   emit(app.menuElements.expand, 'click')

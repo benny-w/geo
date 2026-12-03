@@ -19,7 +19,7 @@ export function drawEquations(ctx: CanvasRenderingContext2D, view: View, objects
   const markers = objects.map(object => markerPaths(object.equation, view, object.attributes))
   const paths = objects.map(object => objectBasePaths(object.equation, view, object.attributes))
   const overlap = getSettings().canvas.curveOverlap
-  const runs = overlap === 'layered' ? [] : curveStrokeRuns(objects, paths, view)
+  const runs = curveStrokeRuns(objects, paths, view)
   const widths = objects.map(object => (object.attributes ?? defaultAttributes).thickness)
   if (overlap === 'bands') for (const run of runs) {
     const width = curveRunThickness(run, objects)
@@ -44,15 +44,14 @@ export function drawEquations(ctx: CanvasRenderingContext2D, view: View, objects
       for (const path of markers[index]) strokeCurve(ctx, view, path)
     }
   })
-  if (overlap !== 'layered') drawCurveStrokeRuns(ctx, view, runs, objects, overlap)
+  drawCurveStrokeRuns(ctx, view, runs, objects, overlap)
   ctx.lineDashOffset = 0
-  paths.forEach((curves, index) => {
-    if (overlap !== 'layered' && !markers[index].length) return
+  paths.forEach((_, index) => {
+    if (!markers[index].length) return
     const attributes = objects[index].attributes ?? defaultAttributes
     ctx.strokeStyle = attributes.color
     ctx.lineWidth = attributes.thickness
     ctx.setLineDash(lineDash(attributes))
-    if (overlap === 'layered') for (const path of curves) strokeCurve(ctx, view, path)
     if (markers[index].length) {
       ctx.setLineDash([])
       for (const path of markers[index]) strokeCurve(ctx, view, path)

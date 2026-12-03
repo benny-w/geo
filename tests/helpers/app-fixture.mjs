@@ -31,6 +31,9 @@ export function canvasFixture() {
   const ctx = new Proxy({ canvas }, {
     get(target, key) {
       if (key === 'measureText') return text => ({ width: text.length * 7 })
+      if (key === 'createLinearGradient' || key === 'createRadialGradient') return (...args) => ({
+        kind: key, args, stops: [], addColorStop(offset, color) { this.stops.push([offset, color]) },
+      })
       return key in target ? target[key] : (...args) => calls.push([key, ...args])
     },
   })

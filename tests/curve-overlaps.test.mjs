@@ -30,8 +30,12 @@ function style(t, value) {
 }
 function strokes(objects, currentView = view, selected = new Set(), dpr = 1) {
   const { canvas } = canvasFixture(), ctx = canvas.getContext(), marks = []
+  let path = []
   canvas.width = currentView.width * dpr; canvas.height = currentView.height * dpr
-  ctx.stroke = () => marks.push({ color: ctx.strokeStyle, width: ctx.lineWidth, dash: ctx.dash, offset: ctx.lineDashOffset })
+  ctx.beginPath = () => { path = [] }
+  ctx.moveTo = (x, y) => path.push([x, y])
+  ctx.lineTo = (x, y) => path.push([x, y])
+  ctx.stroke = () => marks.push({ color: ctx.strokeStyle, width: ctx.lineWidth, dash: ctx.dash, offset: ctx.lineDashOffset, path: [...path] })
   ctx.setLineDash = dash => { ctx.dash = dash }
   draw(ctx, currentView, objects, selected, [], new Set(), undefined, undefined, false)
   return marks
@@ -56,6 +60,28 @@ test('crossings, tangencies, adjacent endpoints, and nearby parallel curves do n
     'Circle((0,0),1)\nCircle((2,0),1)',
     'Circle((0,0),1)\nCircle((0,0),1.0001)',
   ]) assert.ok(runs(objects(source)).every(run => run.indices.length === 1), source)
+})
+
+test('shared segments retain real endpoint caps without protruding caps at interior splits', () => {
+  for (const reverse of [false, true]) {
+    const items = objects(`Segment(${reverse ? '(3,0),(-3,0)' : '(-3,0),(3,0)'})\nSegment((-1,0),(1,0))`)
+    const result = runs(items).sort((a, b) => a.path.points[0].x - b.path.points[0].x)
+    assert.deepEqual(result.map(run => run.caps), [
+      { start: true, end: false }, { start: false, end: false }, { start: false, end: true },
+    ])
+    assert.deepEqual(result.map(run => run.indices), [[0], [0, 1], [0]])
+    assert.ok(result.every(run => run.support === result[0].support))
+  }
+  const disconnected = runs(objects('Segment((-3,0),(3,0))\nSegment((-1,0),(1,0))\nSegment((4,0),(5,0))'))
+    .find(run => run.indices.includes(2))
+  assert.deepEqual(disconnected.caps, { start: true, end: true })
+  assert.deepEqual(disconnected.support, disconnected.path)
+})
+
+test('circular overlap splits stay continuous through the angle wraparound', () => {
+  const result = runs(objects('Circle((0,0),1)\nArc((0,1),(1,0),(0,-1))'))
+  assert.ok(result.length > 1)
+  assert.ok(result.every(run => !run.caps.start && !run.caps.end))
 })
 
 test('circles and clockwise arcs share just their common angular ranges across wraparound', () => {
@@ -92,7 +118,10 @@ test('bands show each distinct color once, respect custom thickness, and retain 
     const items = objects('a=Segment((-2,0),(2,0))\nb=a\nc=a', [palette[0], palette[1], palette[0]])
     items[1].attributes.thickness = 4
     const marks = strokes(items, { ...view, scale }, new Set([0]), dpr)
-    assert.deepEqual(marks.map(mark => [mark.color, mark.width]), [[`${palette[0]}40`, 12], [palette[0], 6], [palette[1], 4]])
+    assert.deepEqual(marks.map(mark => mark.width), [12, 6])
+    assert.equal(marks[0].color, `${palette[0]}40`)
+    assert.equal(marks[1].color.kind, 'createLinearGradient')
+    assert.deepEqual(marks[1].color.stops, [[0, palette[0]], [1 / 3, palette[0]], [1 / 3, palette[1]], [1, palette[1]]])
   }
 })
 
@@ -104,10 +133,10 @@ test('blending is independent of object order and repeated aliases, with no tran
   }
 })
 
-test('original layering remains available and unchanged', t => {
+test('original layering paints the uppermost shared stroke once', t => {
   style(t, 'layered')
   const items = objects('a=Segment((-2,0),(2,0))\nb=a')
-  assert.deepEqual(strokes(items).map(mark => [mark.color, mark.width]), [[palette[0], 2], [palette[1], 2]])
+  assert.deepEqual(strokes(items).map(mark => [mark.color, mark.width]), [[palette[1], 2]])
 })
 
 test('dash phase follows original segment direction through partial overlaps', t => {
@@ -115,8 +144,9 @@ test('dash phase follows original segment direction through partial overlaps', t
   for (const reverse of [false, true]) {
     const items = objects(`Segment(${reverse ? '(3,0),(-3,0)' : '(-3,0),(3,0)'})\nSegment((-1,0),(1,0))`)
     items[0].attributes.lineStyle = 'dashed'
-    const red = strokes(items).filter(mark => mark.color === palette[0])
-    assert.deepEqual(red.map(mark => mark.offset).sort((a, b) => a - b), [0, 120, 240])
+    const red = strokes(items).filter(mark => mark.color === palette[0] || mark.color.stops?.some(([, value]) => value === palette[0]))
+    assert.equal(red.length, 3)
+    for (const mark of red) assert.ok(Math.abs(mark.offset - (reverse ? 580 - mark.path[0][0] : mark.path[0][0] - 220)) < 1e-10)
     assert.ok(red.every(mark => JSON.stringify(mark.dash) === '[8,6]'))
   }
 })

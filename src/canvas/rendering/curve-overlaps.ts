@@ -3,7 +3,7 @@
 import type { CurvePath, Point } from '../../geometry/types'
 import { defaultAttributes, lineDash, type ObjectAttributes } from '../../presentation/attributes'
 import type { CurveOverlapStyle } from '../../settings/model'
-import type { View } from '../view'
+import { toScreen, type View } from '../view'
 import { strokeCurve } from './paths'
 import type { DiagramObject } from './renderer'
 
@@ -20,6 +20,8 @@ export interface CurveStrokeRun {
   path: CurvePath
   indices: number[]
   sources?: readonly { path: CurvePath; index: number }[]
+  caps?: { start: boolean; end: boolean }
+  support?: CurvePath // One continuous path across connected, clipped stroke runs.
 }
 
 const tau = 2 * Math.PI
@@ -119,7 +121,22 @@ export function curveStrokeRuns(objects: readonly DiagramObject[], paths: readon
       const end = events[i].at
       const indices = [...active.keys()].sort((a, b) => a - b)
       overlaps ||= indices.length > 1
-      runs.push({ path: item.path(start, end), indices, sources: item.originals })
+      const before = start === 0 && item.kind === 'circle' ? tau : start
+      const after = end === tau && item.kind === 'circle' ? 0 : end
+      runs.push({ path: item.path(start, end), indices, sources: item.originals,
+        caps: { start: !item.spans.some(span => span.start < before && span.end >= before),
+          end: !item.spans.some(span => span.start <= after && span.end > after) } })
+    }
+    if (overlaps && item.kind === 'line') {
+      let first = 0
+      for (let i = 0; i < runs.length; i++) {
+        const start = runs[first].path, end = runs[i].path, next = runs[i + 1]?.path
+        if (start.kind !== 'polyline' || end.kind !== 'polyline') continue
+        if (next?.kind === 'polyline' && end.points[1].x === next.points[0].x && end.points[1].y === next.points[0].y) continue
+        const support: CurvePath = { kind: 'polyline', points: [start.points[0], end.points[1]] }
+        for (let j = first; j <= i; j++) runs[j].support = support
+        first = i + 1
+      }
     }
     // Preserve original path direction and dash phase when nothing coincides.
     separate.push(...(overlaps ? runs : item.originals.map(({ path, index }) => ({ path, indices: [index] }))))
@@ -144,40 +161,130 @@ export function curveRunThickness(run: CurveStrokeRun, objects: readonly Diagram
 }
 
 // Keep dashes anchored to each original curve even when an overlap splits it.
-function strokeRun(ctx: CanvasRenderingContext2D, view: View, run: CurveStrokeRun, index: number) {
+function strokeRun(ctx: CanvasRenderingContext2D, view: View, run: CurveStrokeRun, index: number, style?: ObjectAttributes['lineStyle']) {
   const original = run.sources?.find(source => source.index === index)?.path
-  let path = run.path
+  let path = run.support ?? run.path
+  const phased = style === 'dashed' || style === 'dotted'
   ctx.lineDashOffset = 0
-  if (original?.kind === 'polyline' && path.kind === 'polyline' && original.points.length === 2 && path.points.length === 2) {
+  if (phased && original?.kind === 'polyline' && path.kind === 'polyline' && original.points.length === 2 && path.points.length === 2) {
     const [a, b] = original.points, [p, q] = path.points
     const reverse = (b.x - a.x) * (q.x - p.x) + (b.y - a.y) * (q.y - p.y) < 0
     if (reverse) path = { ...path, points: [q, p] }
-    ctx.lineDashOffset = Math.hypot(path.points[0].x - a.x, path.points[0].y - a.y) * view.scale
-  } else if (path.kind === 'arc' && (original?.kind === 'arc' || original?.kind === 'ellipse')) {
+    const length = Math.hypot(b.x - a.x, b.y - a.y)
+    ctx.lineDashOffset = ((path.points[0].x - a.x) * (b.x - a.x) + (path.points[0].y - a.y) * (b.y - a.y)) / length * view.scale
+  } else if (phased && path.kind === 'arc' && (original?.kind === 'arc' || original?.kind === 'ellipse')) {
     const origin = original.kind === 'arc' ? original.start : original.angle
     const reverse = original.kind === 'ellipse' || original.sweep < 0
     if (reverse) path = { ...path, start: path.start + path.sweep, sweep: -path.sweep }
     ctx.lineDashOffset = mod(reverse ? origin - path.start : path.start - origin) * path.radius * view.scale
   }
+  ctx.save()
+  clipRunCaps(ctx, view, run)
   strokeCurve(ctx, view, path)
+  ctx.restore()
+}
+
+// Split boundaries are cross-sections of one continuous stroke, not new round
+// endpoints. Clip only those caps; the original endpoints and dash caps stay round.
+function clipRunCaps(ctx: CanvasRenderingContext2D, view: View, run: CurveStrokeRun) {
+  if (!run.caps || run.caps.start && run.caps.end) return
+  const path = run.path, margin = ctx.lineWidth / 2 + 2
+  // Adjacent antialiased clip edges otherwise leave a translucent hairline.
+  // One backing-store pixel of overlap joins them without extending round caps.
+  const seam = view.width / Math.max(1, ctx.canvas.width)
+  if (path.kind === 'polyline' && path.points.length === 2) {
+    const a = toScreen(path.points[0], view), b = toScreen(path.points[1], view)
+    const length = Math.hypot(b.x - a.x, b.y - a.y)
+    if (!length) return
+    const dx = (b.x - a.x) / length, dy = (b.y - a.y) / length
+    const start = run.caps.start ? -margin : -seam, end = length + (run.caps.end ? margin : seam)
+    ctx.beginPath()
+    for (const [i, [along, across]] of [[start, -margin], [end, -margin], [end, margin], [start, margin]].entries()) {
+      const x = a.x + along * dx - across * dy, y = a.y + along * dy + across * dx
+      if (i === 0) ctx.moveTo(x, y)
+      else ctx.lineTo(x, y)
+    }
+    ctx.closePath()
+    ctx.clip()
+  } else if (path.kind === 'arc') {
+    const radius = path.radius * view.scale, center = toScreen(path.center, view)
+    const extra = Math.asin(Math.min(1, margin / radius))
+    const start = path.start - (run.caps.start ? extra : seam / radius)
+    const end = path.start + path.sweep + (run.caps.end ? extra : seam / radius)
+    if (end - start >= tau - 1e-12) return
+    ctx.beginPath()
+    ctx.moveTo(center.x, center.y)
+    ctx.arc(center.x, center.y, radius + margin, -start, -end, true)
+    ctx.closePath()
+    ctx.clip()
+  }
+}
+
+function bandGradient(ctx: CanvasRenderingContext2D, view: View, path: CurvePath, width: number): CanvasGradient | undefined {
+  if (path.kind === 'polyline' && path.points.length === 2) {
+    const a = toScreen(path.points[0], view), b = toScreen(path.points[1], view)
+    const length = Math.hypot(b.x - a.x, b.y - a.y)
+    if (!length) return
+    const x = -(b.y - a.y) * width / (2 * length), y = (b.x - a.x) * width / (2 * length)
+    return ctx.createLinearGradient(a.x - x, a.y - y, a.x + x, a.y + y)
+  }
+  if (path.kind === 'arc' && path.radius * view.scale > width / 2) {
+    const center = toScreen(path.center, view), radius = path.radius * view.scale
+    return ctx.createRadialGradient(center.x, center.y, radius - width / 2, center.x, center.y, radius + width / 2)
+  }
+}
+
+function drawBands(ctx: CanvasRenderingContext2D, view: View, run: CurveStrokeRun,
+  colors: (ObjectAttributes & { index: number })[]): boolean {
+  const width = colors.reduce((sum, color) => sum + color.thickness, 0)
+  const gradient = bandGradient(ctx, view, run.path, width)
+  if (!gradient) return false
+  // A single painted silhouette prevents the lower colors' antialiasing from
+  // leaking around an upper stroke. Hard stops divide it into adjacent color strips.
+  const uniform = colors.every(color => !color.lineStyle || color.lineStyle === 'solid')
+  for (const chosen of uniform ? [undefined] : colors) {
+    const paint = chosen ? bandGradient(ctx, view, run.path, width)! : gradient
+    let offset = 0
+    for (const color of colors) {
+      const value = !chosen || color === chosen ? color.color : '#00000000'
+      paint.addColorStop(offset / width, value)
+      offset += color.thickness
+      paint.addColorStop(Math.min(1, offset / width), value)
+    }
+    const source = chosen ?? colors.at(-1)!
+    ctx.strokeStyle = paint
+    ctx.lineWidth = width
+    ctx.setLineDash(lineDash(source))
+    strokeRun(ctx, view, run, source.index, source.lineStyle)
+  }
+  return true
 }
 
 export function drawCurveStrokeRuns(ctx: CanvasRenderingContext2D, view: View, runs: readonly CurveStrokeRun[], objects: readonly DiagramObject[], style: CurveOverlapStyle) {
   for (const run of runs) {
+    if (style === 'layered') {
+      const index = run.indices.at(-1)!, attributes = objects[index].attributes ?? defaultAttributes
+      ctx.strokeStyle = attributes.color
+      ctx.lineWidth = attributes.thickness
+      ctx.setLineDash(lineDash(attributes))
+      strokeRun(ctx, view, run, index, attributes.lineStyle)
+      continue
+    }
     const colors = runColors(run, objects)
+    if (style === 'bands' && colors.length > 1 && drawBands(ctx, view, run, colors)) continue
     if (style === 'blend' && colors.length > 1) {
       const channels = [1, 3, 5].map(start => Math.round(colors.reduce((sum, color) => sum + parseInt(color.color.slice(start, start + 2), 16), 0) / colors.length))
       ctx.strokeStyle = `#${channels.map(value => value.toString(16).padStart(2, '0')).join('')}`
       ctx.lineWidth = Math.max(...colors.map(color => color.thickness))
       ctx.setLineDash(lineDash(colors.at(-1)!))
-      strokeRun(ctx, view, run, colors.at(-1)!.index)
+      strokeRun(ctx, view, run, colors.at(-1)!.index, colors.at(-1)!.lineStyle)
     } else {
       let width = colors.reduce((sum, color) => sum + color.thickness, 0)
       for (const color of colors) {
         ctx.strokeStyle = color.color
         ctx.lineWidth = width
         ctx.setLineDash(lineDash(color))
-        strokeRun(ctx, view, run, color.index)
+        strokeRun(ctx, view, run, color.index, color.lineStyle)
         width -= color.thickness
       }
     }
