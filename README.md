@@ -191,10 +191,12 @@ Icons, fonts, and the bundled demo projects are included in the published files.
   Join conditions with `&&` to enforce them together in one call.
   Negate a condition with `!`, as in `!IsCollinear(A,B,C)` or `!(a == b)`.
   Numeric comparisons support `==`, `!=`, `<`, `<=`, `>`, and `>=`.
-  Mutually dependent restrictions on several points solve simultaneously. Searches
-  prefer separated inputs when feasible, while still allowing required coincidences.
-  Restricted-point drags retry smaller moves when a full move would break working
-  restrictions, retaining the last valid configuration if no step succeeds.
+  Mutually dependent restrictions on several points solve simultaneously.
+  Restricted-point drags follow local solutions with a small search budget and
+  retry shorter moves before crossing a collapsing configuration. Connected
+  restrictions on several inputs retain a small numerical clearance for previously
+  distinct inputs and positive-radius circles; existing coincidences remain allowed.
+  Failed moves retain the last valid state.
 - A Configuration wizard searches for up to twenty configurations satisfying several
   lengths, angles, comparisons, or geometric predicates together. Choose a result
   to display it, with undo/redo and automatic saving. Searches show progress and

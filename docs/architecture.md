@@ -454,14 +454,22 @@ Only the final ordinary evaluation publishes geometry and branch history. Chosen
 parameters live in the existing point inputs, snapshots, and workspace format;
 numeric-search caches are ephemeral and cannot affect undo or restoration.
 
-Coupled projections use a bounded 768-trial search, with longer local corrections
-and eight deterministic starts at several scales. When a solution nearly merges
-previously distinct input points, a second bounded search adds small separation
-preferences against other moving inputs and nearby independent points. These
-preferences are discarded if infeasible; actual restrictions always take priority.
-`document/model.ts` makes restricted-point pointer moves transactional across all
-restriction groups, retrying shorter steps from the last feasible state. Failed
-trials restore source literals, inputs, and branch history without reparsing.
+Coupled projections use a bounded 256-trial search, including deterministic starts
+at several scales for initialization and recovery after other input changes.
+During restricted-point dragging, coupled components instead use at most 80 trials,
+with no global restarts; dependent free-point loci use at most 64. Single-point
+curve dragging retains its cached global roots so users can select discrete roots.
+`document/restriction-continuation.ts` finds the connected set of restrictions
+containing the dragged input, including one-way dependencies. For sets involving
+several restricted inputs, it captures relevant original inputs and dependent
+positive-radius circles and rejects their collapse across solver groups, using
+a small clearance relative to the input span; initial coincidences are exempt.
+Single-point restriction snaps to vertices remain available. The baseline does
+not shrink with each pointer event.
+`document/model.ts` tries at most four pointer positions, reducing the step according
+to the current input spacing after a rejected full move. Failed trials restore source
+literals, inputs, and branch history without reparsing. No secondary separation solve
+or distant restart runs inside these live corrections.
 
 Free `Point()` and literal points use `locus-projection.ts` instead of the curve
 search. Each projection has a shared 192-evaluation budget. Finite differences

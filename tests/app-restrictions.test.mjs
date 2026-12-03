@@ -185,3 +185,43 @@ test('restriction rows have no color button, attributes, result tag, or duplicat
   assert.match(app.errors.textContent, /Restrict/)
   assert.equal(visibility()[1].children.length, 0)
 })
+
+test('ISL canvas dragging towards V11 can move away again before release and retains undo', async t => {
+  const { readFileSync } = await import('node:fs')
+  const { moduleUrl } = await import('./helpers/load-source.mjs')
+  const { createDocument } = await import(moduleUrl('src/document/model.ts'))
+  const saved = JSON.parse(readFileSync(new URL('../public/demos/2010 ISL G7.geometry', import.meta.url), 'utf8'))
+  const initial = createDocument(saved.document.source)
+  const start = initial.result.variables.get('V_{22}').point
+  const vertex = initial.result.variables.get('V_{11}').point
+  const app = pointApp(t, saved.document.source)
+  let dots = app.dots()
+  // Original inputs A, C, B, V11, V22, V33, P1, P2, P3 precede fixed outputs.
+  const check = () => {
+    const drawn = app.dots()
+    // Rejected pointer moves keep the previous frame and need no redraw.
+    if (drawn.length) dots = drawn
+    assert.ok(dots.length >= 9)
+    assert.equal(app.errors.textContent, '')
+    for (let i = 0; i < 9; i++) for (let j = 0; j < i; j++) {
+      assert.ok(Math.hypot(dots[i][0] - dots[j][0], dots[i][1] - dots[j][1]) > 6e-4)
+    }
+  }
+  app.pointer('pointerdown', dots[4][0] + 100, dots[4][1] + 20)
+  for (let gesture = 0; gesture < 4; gesture++) {
+    for (let i = 0; i < 70; i++) {
+      const t = Math.min(i / 50, 1)
+      const target = gesture % 2 ? start : {
+        x: start.x + t * (vertex.x - start.x), y: start.y + t * (vertex.y - start.y),
+      }
+      app.pointer('pointermove', 500 + target.x * 60, 320 - target.y * 60)
+      check()
+    }
+  }
+  app.pointer('pointerup', dots[4][0] + 100, dots[4][1] + 20)
+  assert.ok(Math.hypot(dots[4][0] - (400 + start.x * 60), dots[4][1] - (300 - start.y * 60)) < 3, JSON.stringify({ actual: dots[4], target: start }))
+  const changed = app.input.value
+  app.undo(); check()
+  app.undo(true); check()
+  assert.equal(app.input.value, changed)
+})

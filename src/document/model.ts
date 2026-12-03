@@ -36,6 +36,7 @@ import { configurationConditions, configurationResiduals, findConfigurations } f
 import type { ConfigurationSearchOptions } from '../geometry/configuration-search'
 import { conditionsHold } from '../geometry/conditions'
 import { uncommented } from '../language/comments'
+import { restrictionContinuation } from './restriction-continuation'
 import { validCanvasImage, validImagePlacement, type CanvasImage, type ImagePlacement } from './images'
 
 export interface SliderInput { id: number; value: number }
@@ -191,13 +192,15 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
     const previousResult = result
     const preparedLines = lines
     const restricted = result.restrictedPoints.has(line.row)
+    const continuation = restricted ? restrictionContinuation(result, line.row,
+      lines.filter(line => line.statement && isRestriction(line.statement.expression)).map(line => line.row)) : undefined
     const restoreLiterals = retainLiterals()
     return {
       constrained: restricted || expression.kind === 'call' && expression.arguments.length === 1,
       move(point) {
         if (lines !== preparedLines || !Number.isFinite(point.x) || !Number.isFinite(point.y)) return false
         if (isStoredPoint(expression) || restricted) {
-          return restricted ? moveRestrictedPoint(line, point) : moveStoredPoint(line.row, point)
+          return restricted ? moveRestrictedPoint(line, point, continuation!) : moveStoredPoint(line.row, point)
         } else {
           const apply = preparePointPosition(line, point)
           if (!apply) return false
@@ -225,17 +228,19 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
   // A restricted drag changes several groups in sequence. Commit the whole trial
   // only when it preserves previously working restrictions; otherwise continue
   // from the last feasible state with a shorter pointer step.
-  function moveRestrictedPoint(line: ProgramLine, target: Point): boolean {
+  function moveRestrictedPoint(line: ProgramLine, target: Point, continuation: ReturnType<typeof restrictionContinuation>): boolean {
     const before = snapshot(), previous = result, restoreLiterals = retainLiterals()
     const start = previous.pointInputs.get(line.row) ?? literalPoint(line.statement!.expression)
     const working = new Set(lines.filter(line => line.statement && isRestriction(line.statement.expression) &&
       !previous.errors.some(error => error.row === line.row)).map(line => line.row))
     const rollback = () => { restoreInputs(before); restoreLiterals(); result = previous }
-    for (const fraction of [1, 0.5, 0.25, 0.125, 0.0625]) {
-      if (fraction !== 1) rollback()
-      const point = start ? { x: start.x + fraction * (target.x - start.x), y: start.y + fraction * (target.y - start.y) } : target
+    const length = start ? Math.hypot(target.x - start.x, target.y - start.y) : 0
+    const fraction = Math.min(0.5, continuation.step(previous, line.row) / (length || 1))
+    for (const stride of [1, fraction, fraction / 2, fraction / 4]) {
+      if (stride !== 1) rollback()
+      const point = start ? { x: start.x + stride * (target.x - start.x), y: start.y + stride * (target.y - start.y) } : target
       const next = evaluate({ row: line.row, point })
-      if (next.pointInputs.has(line.row) && !next.errors.some(error => working.has(error.row))) {
+      if (next.pointInputs.has(line.row) && !next.errors.some(error => working.has(error.row)) && continuation.accepts(next)) {
         result = next
         return true
       }

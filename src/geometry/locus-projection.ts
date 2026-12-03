@@ -8,6 +8,7 @@ import type { RestrictionSearch } from './restriction-search'
 import { nearestRegionBoundaryPoint, regionContainsPoint } from './regions'
 
 export const locusEvaluationLimit = 192
+export const locusContinuationEvaluationLimit = 64
 const tolerance = 1e-10
 type Test = (point: Point) => readonly ConditionResidual[] | undefined
 interface Sample { point: Point; residuals: readonly ConditionResidual[]; loss: number; holds: boolean; rows?: Row[] }
@@ -85,8 +86,8 @@ function correction(rows: readonly Row[], active: (row: Row) => boolean): Point 
 export function locusProjection(test: Test, hints: LocusHints = {}): RestrictionSearch {
   const scale = Number.isFinite(hints.scale) && hints.scale! > 0 ? hints.scale! : 1
   return {
-    nearest(target, input, retained = input, continueBranch = false): PointInput | undefined {
-      let remaining = locusEvaluationLimit
+    nearest(target, input, retained = input, continueBranch = false, localOnly = false): PointInput | undefined {
+      let remaining = localOnly ? locusContinuationEvaluationLimit : locusEvaluationLimit
       const references: number[] = []
       const samples = new Map<number, Map<number, Sample | undefined>>()
       const evaluate = (point: Point): Sample | undefined => {
@@ -191,6 +192,7 @@ export function locusProjection(test: Test, hints: LocusHints = {}): Restriction
       if (continueBranch) {
         const local = project(retained)
         if (local) return resolve(improve(local))
+        if (localOnly) return undefined
       }
       const projected = project(target)
       if (projected) {
@@ -199,6 +201,7 @@ export function locusProjection(test: Test, hints: LocusHints = {}): Restriction
         if (previous && best === previous) consider(improve(previous))
         return best && resolve(best)
       }
+      if (localOnly) return best && resolve(best)
       // At most eight fallback seeds handle zero gradients and undefined constructions.
       const wide = hints.wideScale && hints.wideScale > scale ? hints.wideScale : scale
       const seeds: Point[] = [retained,

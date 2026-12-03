@@ -255,3 +255,16 @@ test('a feasible retained root does not prevent searching for a closer root acro
   }, [1])
   assert.ok(Math.abs(found - 0.6) < 1e-7, `retained the distant root at ${found}`)
 })
+
+test('live continuation has a small fixed budget and never launches distant fallback seeds', async () => {
+  const { jointContinuationEvaluationLimit } = await import(moduleUrl('src/geometry/joint-projection.ts'))
+  const coordinates = []
+  const found = jointProjection(4, x => {
+    coordinates.push([...x])
+    return { residuals: [{ value: 1, relation: 'equal' }], value: x }
+  }, [0, 0, 0, 0], [], [], undefined, true)
+  assert.equal(found, undefined)
+  assert.ok(coordinates.length <= jointContinuationEvaluationLimit)
+  assert.ok(jointContinuationEvaluationLimit <= 96)
+  assert.ok(coordinates.every(x => Math.hypot(...x) < 1e-4), 'a flat derivative launched a global search')
+})

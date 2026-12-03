@@ -7,7 +7,8 @@ import { configurationTangent } from './configuration-continuation'
 import type { ConditionResidual } from './types'
 import type { JointDerivatives } from './joint-derivatives'
 
-export const jointEvaluationLimit = 768
+export const jointEvaluationLimit = 256
+export const jointContinuationEvaluationLimit = 80
 export const jointDimensionLimit = 16
 export const jointResidualLimit = 64
 const tolerance = 1e-10
@@ -20,9 +21,9 @@ export interface ProjectionBounds { min: number; max: number }
 
 export function jointProjection<T>(dimensions: number, test: (x: readonly number[]) => Trial<T> | undefined,
   retained: readonly number[], dragged: readonly number[] = [], bounds: readonly ProjectionBounds[] = [],
-  derivatives?: JointDerivatives): T | undefined {
+  derivatives?: JointDerivatives, continuation = false): T | undefined {
   if (!dimensions || dimensions > jointDimensionLimit) return undefined
-  let remaining = jointEvaluationLimit
+  let remaining = continuation ? jointContinuationEvaluationLimit : jointEvaluationLimit
   let references: number[] | undefined
   const sample = (coordinates: readonly number[]): Sample<T> | undefined => {
     const x = coordinates.map((v, j) => bounds[j] ? Math.max(bounds[j].min, Math.min(bounds[j].max, v)) : v)
@@ -75,7 +76,7 @@ export function jointProjection<T>(dimensions: number, test: (x: readonly number
       derivatives.references.length === references?.length ? axes.map(j =>
         derivatives.columns[j].map((v, i) => v * derivatives.references[i] / references![i])) : undefined
     let borrowed = !!columns
-    for (let iteration = 0; iteration < 64 && remaining > stop; iteration++) {
+    for (let iteration = 0; iteration < 32 && remaining > stop; iteration++) {
       if (valid(current)) return current
       if (remaining - stop < axes.length + 2 || !axes.length) break
       columns ??= differences(current, axes)
@@ -111,12 +112,13 @@ export function jointProjection<T>(dimensions: number, test: (x: readonly number
   // Give the mouse priority when the other points can accommodate its position.
   // An impossible pinned target cannot consume the general correction's budget.
   if (dragged.length) {
-    const pinned = project(target, all.filter(j => !dragged.includes(j)), 128)
+    const pinned = project(target, all.filter(j => !dragged.includes(j)), continuation ? 32 : 64)
     if (pinned) return pinned.value
   }
   // Reserve trials for genuinely different starts if local continuation stalls.
-  const localAllowance = Math.max(192, 16 * dimensions)
+  const localAllowance = continuation ? remaining : Math.max(96, 8 * dimensions)
   consider(project(target, all, localAllowance))
+  if (continuation) return best?.value
   // A saved feasible state is a fallback, not a reason to stop searching. For a
   // large pointer jump, correct intermediate targets before trying distant seeds.
   const advanced = () => !!best && (!kept || !valid(kept) || distance(best) < distance(kept) - 1e-9)
@@ -124,7 +126,7 @@ export function jointProjection<T>(dimensions: number, test: (x: readonly number
     if (advanced() || !retained.some(v => v !== 0) || remaining < 2 * dimensions + 4) break
     consider(project(retained.map(v => v * (1 - fraction)), all, 64))
   }
-  if (!best && retained.some(v => v !== 0) && remaining > dimensions + 2) consider(project(retained, all, 160))
+  if (!best && retained.some(v => v !== 0) && remaining > dimensions + 2) consider(project(retained, all, 48))
   // A few deterministic perturbations escape collapsed constructions/zero gradients.
   for (let seed = 0; !advanced() && seed < 8 && remaining > dimensions + 2; seed++) {
     const start = target.map((_, j) => {

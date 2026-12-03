@@ -207,3 +207,17 @@ test('group-drag cancellation restores automatically rewritten restricted litera
   document.updateSource(document.source + '\nn=1')
   near(position(document), { x: 3, y: 0 })
 })
+
+test('dependent live loci stop after a bounded local correction without distant restarts', async () => {
+  const { locusContinuationEvaluationLimit } = await import(moduleUrl('src/geometry/locus-projection.ts'))
+  const positions = []
+  const search = locusProjection(point => {
+    positions.push(point)
+    return [{ value: 1, relation: 'equal' }]
+  })
+  const origin = { x: 0, y: 0 }
+  assert.equal(search.nearest(origin, origin, origin, true, true), undefined)
+  assert.ok(positions.length <= locusContinuationEvaluationLimit)
+  assert.ok(locusContinuationEvaluationLimit <= 64)
+  assert.ok(positions.every(point => Math.hypot(point.x, point.y) < 1e-4))
+})

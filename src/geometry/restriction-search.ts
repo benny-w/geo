@@ -150,7 +150,7 @@ function refine(current: Sample, domain: Domain, sample: (s: number) => Sample |
 }
 
 export interface RestrictionSearch {
-  nearest(target: Point, input: PointInput, retained?: PointInput, continueBranch?: boolean): PointInput | undefined
+  nearest(target: Point, input: PointInput, retained?: PointInput, continueBranch?: boolean, localOnly?: boolean): PointInput | undefined
 }
 
 export function restrictionSearch(curve: Curve, test: Test, initial: PointInput): RestrictionSearch {
@@ -261,7 +261,7 @@ export function restrictionSearch(curve: Curve, test: Test, initial: PointInput)
   }
 
   return {
-    nearest(target, input, retained = input, continueBranch = false) {
+    nearest(target, input, retained = input, continueBranch = false, localOnly = false) {
       if (frame.kind === 'empty') return undefined
       const previous = input.parameters?.find(parameter => parameter.kind === frame.kind)
       const projectedParameter = previous ?? parameterAt(frame, input)
@@ -296,6 +296,7 @@ export function restrictionSearch(curve: Curve, test: Test, initial: PointInput)
         if (continueBranch) return resolve(chosen)
         consider(chosen.point, chosen.parameter)
       }
+      if (localOnly) return best && resolve(best)
       search()
       for (const item of localCandidates) consider(item.point, item.domain.parameter(item.s))
       for (const item of candidates) consider(item.point, item.domain.parameter(item.s))

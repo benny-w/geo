@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import { readFileSync } from 'node:fs'
 import { moduleUrl } from './helpers/load-source.mjs'
 const { createDocument } = await import(moduleUrl('src/document/model.ts'))
+const { closestPoint } = await import(moduleUrl('src/geometry/projection.ts'))
 const { decodeWorkspace } = await import(moduleUrl('src/workspace-storage.ts'))
 
 const reportedSource = `A = (-2.423,-0.4548)
@@ -108,7 +109,7 @@ test('the live bundled ISL demo remains solvable near V11 and after moving back 
   }
 })
 
-test('separation preferences allow coincidences required by the actual restrictions', () => {
+test('required coincidences remain valid with the continuation guard', () => {
   const document = createDocument('P=(1,0)\nQ=(-1,0)\nRestrict(P,P.x==Q.x && P.y==Q.y)\nRestrict(Q,Q.x+P.x==0 && Q.y==0)')
   assert.deepEqual(document.result.errors, [])
   assert.ok(Math.hypot(point(document, 'P').x, point(document, 'P').y) < 1e-8)
@@ -116,9 +117,9 @@ test('separation preferences allow coincidences required by the actual restricti
 })
 
 test('a failed restricted drag restores all groups atomically and can continue immediately', () => {
-  const document = createDocument('P=(1,0)\nQ=(1,0)\nRestrict(P,P.y==0)\nRestrict(Q,Q.x^2==P.x && Q.y==0)\nM=Midpoint(P,Q)')
+  const document = createDocument('P=(2,0)\nQ=(1,0)\nRestrict(P,P.y==0)\nRestrict(Q,Q.x^2==P.x && (P.x-2)*(P.x-4)==0 && Q.y==0)\nM=Midpoint(P,Q)')
   const original = document.snapshot(), drag = document.beginPointMove(1)
-  assert.ok(drag.move({ x: 2, y: 0 }))
+  assert.ok(drag.move({ x: 4, y: 0 }))
   const beforeFailure = document.snapshot()
   assert.equal(drag.move({ x: -100, y: 0 }), false)
   assert.deepEqual(document.result.errors, [])
@@ -127,4 +128,66 @@ test('a failed restricted drag restores all groups atomically and can continue i
   assert.ok(Math.abs(point(document, 'Q').x - 2) < 1e-8)
   drag.cancel()
   assert.deepEqual(document.snapshot(), original)
+})
+
+function demoDocument(savedInputs) {
+  const saved = decodeWorkspace(readFileSync(new URL('../public/demos/2010 ISL G7.geometry', import.meta.url), 'utf8'))
+  // This is also the user's second report, including V23 V33 > 0.1 and its tracked intersection.
+  assert.match(saved.document.source, /V_\{23\}V_\{33\} > 0.1/)
+  const document = createDocument(savedInputs ? '' : saved.document.source)
+  if (savedInputs) document.restore(saved.document)
+  return document
+}
+
+function checkContacts(document) {
+  checkConfiguration(document)
+  const centers = ['P_1', 'P_2', 'P_3', 'B'].map(name => point(document, name))
+  for (const [i, a] of centers.entries()) for (const b of centers.slice(i + 1)) {
+    assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > 1e-5, 'a center collapsed into another input')
+  }
+  for (const [i, curves] of [['gam_1', 'gam_2', 'h_1', 'h_2'], ['gam_2', 'gam_3', 'h_1', 'h_2'], ['gam_2', 'gam_3', 'h_2', 'h_3']].entries()) {
+    const center = point(document, `P_${i + 1}`), radius = document.result.variables.get(`w_${i + 1}`).parameterization.l
+    for (const name of curves) {
+      const nearest = closestPoint(document.result.variables.get(name).equation, center)
+      assert.ok(nearest)
+      const distance = Math.hypot(center.x - nearest.x, center.y - nearest.y)
+      assert.ok(Math.abs(distance - radius) < 1e-6 * Math.max(1, radius), `w_${i + 1} lost equal distance to ${name}`)
+    }
+  }
+  const v23 = point(document, 'V_{23}'), v33 = point(document, 'V_{33}')
+  assert.ok(Math.hypot(v23.x - v33.x, v23.y - v33.y) >= 0.1 - 1e-8)
+}
+
+for (const savedInputs of [false, true]) test(`ISL stays usable through changed directions, fresh gestures, and idle preparation (saved inputs: ${savedInputs})`, () => {
+  const document = demoDocument(savedInputs)
+  const start = point(document, 'V_{22}'), vertex = point(document, 'V_{11}')
+  const row = document.source.split('\n').findIndex(line => line.startsWith('V_{22} =')) + 1
+  const before = document.snapshot()
+  let seed = 1234, drag = document.beginPointMove(row)
+  const random = () => { seed = (Math.imul(1664525, seed) + 1013904223) >>> 0; return seed / 2 ** 32 }
+  for (let i = 0; i < 600; i++) {
+    if (i % 13 === 0) {
+      drag = document.beginPointMove(row)
+      const task = document.prepareRestrictions()
+      while (!task.next().done) { /* Match warming between GUI gestures. */ }
+    }
+    const t = i % 100, phase = Math.floor(i / 100), angle = phase * 2.4
+    const scale = t < 50 ? 1 - t / 50 : (t - 50) / 50
+    const target = phase % 3 === 2 ? { x: vertex.x + 4 * (random() - 0.5), y: vertex.y + 4 * (random() - 0.5) } : {
+      x: vertex.x + (start.x - vertex.x) * scale + Math.sin(angle) * 0.2 * (1 - scale),
+      y: vertex.y + (start.y - vertex.y) * scale + Math.cos(angle) * 0.2 * (1 - scale),
+    }
+    drag.move(target)
+    checkContacts(document)
+  }
+  // A point that merely sticks forever would also keep its geometry valid.
+  for (let i = 0; i < 20; i++) drag.move(start)
+  assert.ok(Math.hypot(point(document, 'V_{22}').x - start.x, point(document, 'V_{22}').y - start.y) < 0.05)
+  checkContacts(document)
+  const final = document.snapshot(), restored = createDocument()
+  restored.restore(final)
+  checkContacts(restored)
+  assert.deepEqual(restored.snapshot(), final)
+  document.restore(before)
+  checkContacts(document)
 })

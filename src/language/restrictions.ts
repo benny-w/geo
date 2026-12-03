@@ -341,7 +341,7 @@ function candidateEvaluator(group: Group, result: ProgramResult, inputs: Readonl
 
 function solveSingleRestriction(group: Group, result: ProgramResult, inputs: ReadonlyMap<number, PointInput>,
   stored: ReadonlyMap<number, PointInput>, pointMove: { row: number; point: Point } | undefined,
-  sliders: ReadonlyMap<number, number>, fork: (result: ProgramResult, excluded: ReadonlySet<Value>) => Constructions) {
+  sliders: ReadonlyMap<number, number>, fork: (result: ProgramResult, excluded: ReadonlySet<Value>) => Constructions, continuation = false) {
   const expression = group.origin.statement!.expression
   const lookup = (name: string) => {
     if ((group.definitions.get(name)?.row ?? Infinity) >= group.origin.row) throw errors.undefinedVariable(name)
@@ -382,7 +382,7 @@ function solveSingleRestriction(group: Group, result: ProgramResult, inputs: Rea
   }
   const retained = curve ? pointOnCurve(curve, stored.get(group.origin.row) ?? input) : stored.get(group.origin.row) ?? literal ?? input
   const continuing = pointMove?.row !== group.origin.row && (curve ? !!stored.get(group.origin.row)?.parameters?.length : true)
-  const chosen = cache.search.nearest(target, projected, retained, continuing)
+  const chosen = cache.search.nearest(target, projected, retained, continuing, continuation && pointMove?.row !== group.origin.row)
   return { chosen: chosen ? new Map([[group.origin.row, chosen]]) : undefined,
     failures: cache.failures, evaluated: cache.evaluated,
     error: curve ? errors.restrictionUndefined() : errors.restrictionLocusUndefined() }
@@ -420,6 +420,7 @@ export function applyRestrictions(lines: ProgramLine[], initial: ProgramResult, 
   fork: (result: ProgramResult, excluded: ReadonlySet<Value>) => Constructions): ProgramResult {
   const plan = prepare(lines)
   const groups = plan.groups ?? prepareGroups(lines, initial, plan)
+  const continuation = !!pointMove && groups.some(group => group.origins.some(origin => origin.row === pointMove.row))
   const failures = new Map(plan.errors)
   const blocked = new Set<number>()
   const literalPoints = new Map<number, PointInput>()
@@ -431,9 +432,9 @@ export function applyRestrictions(lines: ProgramLine[], initial: ProgramResult, 
       const evaluator = group.origins.length > 1 ?
         candidateEvaluator(group, result, inputs, sliders, excluded => fork(result, excluded)) : undefined
       const solution = evaluator ? {
-        chosen: solveRestrictionSystem(group.origins, result, inputs, stored, pointMove, evaluator.testInputs, group.derivatives),
+        chosen: solveRestrictionSystem(group.origins, result, inputs, stored, pointMove, evaluator.testInputs, group.derivatives, continuation),
         failures: evaluator.failures, evaluated: evaluator.evaluated, error: errors.restrictionSystemUndefined(),
-      } : solveSingleRestriction(group, result, inputs, stored, pointMove, sliders, fork)
+      } : solveSingleRestriction(group, result, inputs, stored, pointMove, sliders, fork, continuation)
       if (!solution.chosen) {
         for (const restriction of group.restrictions) failures.set(restriction.line.row,
           !solution.evaluated.has(restriction.line.row) && solution.failures.has(restriction.line.row)
