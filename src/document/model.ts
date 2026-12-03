@@ -507,7 +507,7 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
     if (!Number.isFinite(Number(x)) || !Number.isFinite(Number(y))) return undefined
     const name = constructionName('point')
     const expression = constraint?.kind === 'curve' ? `Point(${constraint.curve.reference})` :
-      constraint?.kind === 'intersection' ? `IntersectList(${constraint.first.reference}, ${constraint.second.reference})[${constraint.index}]` :
+      constraint?.kind === 'intersection' ? `Intersect(${constraint.first.reference}, ${constraint.second.reference}, ${constraint.index + 1})` :
       `(${x}, ${y})`
     // A new placement overrides any older cached position/angle for a reused name.
     if (constraint?.kind === 'curve') namedPoints.set(name, { x: point.x, y: point.y })
@@ -540,6 +540,19 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
   }
 
   function appendConstruction(command: string, inputs: readonly string[]): number {
+    if (command === 'Intersect' && inputs.length === 2) {
+      const curves = inputs.map(input => evaluateInProgram(parseStatement(input).expression, result, 'construction-intersections'))
+      if (curves[0].kind === 'curve' && curves[1].kind === 'curve') {
+        const points = result.intersections(curves[0], curves[1])
+        if (points?.items.length) {
+          let row = 0
+          for (let index = 0; index < points.items.length; index++) {
+            row = appendDefinition(constructionName('point'), `Intersect(${inputs.join(', ')}, ${index + 1})`)
+          }
+          return row
+        }
+      }
+    }
     const expression = `${command}(${inputs.join(', ')})`
     let kind: 'point' | 'line' = 'line'
     try {

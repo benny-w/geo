@@ -248,6 +248,9 @@ test('folder creation, new projects, imports, rename, and delete use the current
   const rename = card.querySelector('.project-rename')
   assert.equal(rename.attributes['aria-label'], 'Rename folder Circles')
   emit(rename, 'click')
+  const input = card.querySelector('.project-card-name-input')
+  input.value = 'New folder'
+  emit(input, 'keydown', { key: 'Enter' })
   await settle()
   emit(actionButton(card, 'Delete'), 'click')
   await settle()
@@ -293,15 +296,72 @@ test('the title field grows with typing and restores its size when a rename fail
 
 test('the pencil beside a project title renames only that project', async t => {
   const f = fixture(t)
-  window.prompt = () => 'Renamed'
+  window.prompt = () => assert.fail('Rename must stay inline')
   f.ui.show(projects)
   const card = f.grid.children[1]
   const rename = card.querySelector('.project-rename')
   assert.equal(rename.attributes['aria-label'], 'Rename Second')
   assert.equal(openButton(card).contains(rename), false)
   emit(rename, 'click')
+  const input = card.querySelector('.project-card-name-input')
+  assert.equal(f.document.activeElement, input)
+  assert.equal(input.value, 'Second')
+  assert.equal(input.selectionEnd, input.value.length)
+  assert.equal(openButton(card).disabled, true)
+  assert.equal(openButton(card).contains(input), false)
+  input.value = ' Renamed '
+  emit(input, 'keydown', { key: 'Enter' })
+  emit(input, 'blur')
   await settle()
   assert.deepEqual(f.calls, [['rename', 'two', 'Renamed']])
+  assert.equal(card.querySelector('.project-card-name-input'), null)
+  assert.equal(openButton(card).disabled, false)
+  assert.equal(f.document.activeElement, rename)
+})
+
+test('inline renames cancel on Escape, save on blur, and release stale handlers', async t => {
+ const f = fixture(t)
+ f.ui.show(projects)
+ const card = f.grid.children[0], rename = card.querySelector('.project-rename')
+ emit(rename, 'click')
+ let input = card.querySelector('.project-card-name-input')
+ input.value = 'Cancelled'
+ emit(input, 'keydown', { key: 'Escape' })
+ emit(input, 'blur')
+ await settle()
+ assert.deepEqual(f.calls, [])
+ assert.equal(card.querySelector('.project-card-name-input'), null)
+ assert.equal(f.document.activeElement, rename)
+ emit(rename, 'click')
+ input = card.querySelector('.project-card-name-input')
+ input.value = 'New title'
+ emit(input, 'blur')
+ await settle()
+ assert.deepEqual(f.calls, [['rename', 'one', 'New title']])
+ emit(rename, 'click')
+ input = card.querySelector('.project-card-name-input')
+ input.value = 'Stale edit'
+ f.ui.show(projects)
+ emit(input, 'blur')
+ f.ui.dispose()
+ emit(input, 'keydown', { key: 'Enter' })
+ await settle()
+ assert.deepEqual(f.calls, [['rename', 'one', 'New title']])
+})
+
+test('a failed inline rename restores the title and reports the error', async t => {
+ const f = fixture(t, { async rename() { throw Error('Rename failed') } })
+ f.ui.show(projects)
+ const card = f.grid.children[0]
+ emit(card.querySelector('.project-rename'), 'click')
+ const input = card.querySelector('.project-card-name-input')
+ input.value = 'New title'
+ emit(input, 'keydown', { key: 'Enter' })
+ await settle()
+ assert.equal(card.querySelector('.project-card-name-input'), null)
+ assert.equal(card.querySelector('.project-card-name').textContent, '<First>')
+ assert.equal(openButton(card).disabled, false)
+ assert.equal(f.elements['.projects-error'].textContent, 'Rename failed')
 })
 
 test('move popup cancels without moving and restores focus to its trigger', async t => {

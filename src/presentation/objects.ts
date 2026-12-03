@@ -74,7 +74,11 @@ export function attributeTargets(result: ProgramResult): AttributeTarget[] {
   // Multiple outputs on a polygon row share one target, keyed by the region name.
   const targets = new Map<number, AttributeTarget>()
   for (const graph of result.graphs) {
+    const value = result.lineValues.get(graph.row)
+    const source = value?.kind === 'trace' && value.sourceName
+    const traceSource = source ? result.dependencyGraph.definitions.get(source)?.values().next().value : undefined
     targets.set(graph.row, { row: graph.row, name: graph.name, trace: !!graph.trace,
+      ...(traceSource !== undefined ? { traceSource } : {}),
       line: graph.equation.kind === 'line' && !graph.equation.inequality ||
         (graph.equation.kind === 'line' || graph.equation.kind === 'conic') && graph.equation.image?.source.kind === 'line',
       conic: graph.equation.kind === 'conic' && !graph.equation.arc ||

@@ -3,7 +3,7 @@ import { reconcileLineInputs, type SourceEdit } from '../document/input-history'
 import { assignmentNames } from '../language/parser'
 import { attributeKeys, defaultAttributes, defaultTraceAttributes, presetAttributeKeys, restyleAttributes, type ObjectAttributes } from './attributes'
 
-export interface AttributeTarget { row: number; name?: string; kind: 'point' | 'curve' | 'slider' | 'region' | 'polygon' | 'angle' | 'measurement'; line?: boolean; conic?: boolean; segment?: boolean; trace?: boolean }
+export interface AttributeTarget { row: number; name?: string; kind: 'point' | 'curve' | 'slider' | 'region' | 'polygon' | 'angle' | 'measurement'; line?: boolean; conic?: boolean; segment?: boolean; trace?: boolean; traceSource?: number }
 // Only overrides are user choices; the other cached values follow current defaults.
 // automaticColor is read only to migrate workspaces from the earlier color-only fix.
 export type SavedAttributes = Omit<ObjectAttributes, 'size' | 'thickness' | 'opacity' | 'labelVisible'> &
@@ -82,7 +82,15 @@ export function createAttributeStore(defaults: (target: AttributeTarget) => Obje
   function baseAttributes(target: AttributeTarget): ObjectAttributes {
     const base = target.trace ? defaultTraceAttributes : defaults(target)
     return { ...base, size: target.kind === 'slider' ? 14 : base.size,
+      color: target.traceSource !== undefined ? rows.get(target.traceSource)?.color ?? base.color : base.color,
       fillColor: target.kind === 'angle' ? 'boundary' : base.fillColor ?? 'none' }
+  }
+
+  function refreshTraceColors() {
+    for (const target of targets.values()) {
+      const saved = byLine.get(target.row)
+      if (target.traceSource !== undefined && saved) remember(target, saved)
+    }
   }
 
   function applicable(target: AttributeTarget, value: ObjectAttributes): SavedAttributes {
@@ -127,8 +135,9 @@ export function createAttributeStore(defaults: (target: AttributeTarget) => Obje
     applyStyle(style: (target: AttributeTarget) => ObjectAttributes): boolean {
       let changed = false
       for (const target of targets.values()) {
+        if (target.trace) continue
         const saved = byLine.get(target.row)!
-        const supplied = target.trace ? defaultTraceAttributes : style(target), base = baseAttributes(target)
+        const supplied = style(target), base = baseAttributes(target)
         const styled = restyleAttributes(rows.get(target.row)!, supplied)
         const overrides = new Set(saved.overrides)
         for (const key of presetAttributeKeys) {
@@ -139,6 +148,7 @@ export function createAttributeStore(defaults: (target: AttributeTarget) => Obje
         changed = JSON.stringify(saved) !== JSON.stringify(next) || changed
         remember(target, next)
       }
+      refreshTraceColors()
       return changed
     },
     rebaseDefaults() {
@@ -206,6 +216,7 @@ export function createAttributeStore(defaults: (target: AttributeTarget) => Obje
       remember(target, {
         ...saved, ...next, overrides: attributeKeys.filter(key => overrides.has(key)),
       })
+      refreshTraceColors()
       return true
     },
     reconcile(previous: string, next: string, edit?: SourceEdit) {

@@ -63,6 +63,8 @@ class Element extends EventTarget {
   contains(node) { return node === this || this.children.some(child => child.contains(node)) }
   getBoundingClientRect() { return this.rect ?? { left: 0, top: 0, right: 24, bottom: 24, width: 24, height: 24 } }
   setAttribute(name, value) { this.attributes[name] = value }
+  getAttribute(name) { return this.attributes[name] ?? null }
+  select() { this.selectionStart = 0; this.selectionEnd = this.value.length }
   get firstElementChild() { return this.children[0] ?? null }
   get textContent() { return this._textContent + this.children.map(child => child.textContent).join('') }
   set textContent(value) { this._textContent = value; this.children = [] }

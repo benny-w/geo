@@ -1,7 +1,7 @@
 /* Export evaluated geometry as editable, idiomatic Asymptote source. */
 import type { Point } from '../../geometry/types'
 import { conicFillPaths } from '../../geometry/conic-fill'
-import { defaultAngleAttributes, defaultAttributes, hasFill, lineDash, regionColor, restyleAttributes, type LabelPlacement, type ObjectAttributes } from '../../presentation/attributes'
+import { defaultAngleAttributes, defaultAttributes, defaultTraceAttributes, hasFill, lineDash, regionColor, restyleAttributes, type LabelPlacement, type ObjectAttributes } from '../../presentation/attributes'
 import { exportLabelOptions, exportPixelScale, type AsymptoteSettings } from '../../presentation/asymptote'
 import { appearanceAttributes } from '../../settings/appearance'
 import { toWorld, visibleBounds, type View } from '../view'
@@ -41,8 +41,8 @@ export function asymptoteObjects<T extends DiagramObject>(objects: readonly T[],
   const pixels = scale === undefined ? 1 : exportPixelScale(settings, scale)
   return exportObjects(objects.map(object => {
     const equation = object.equation
-    let attributes = object.attributes ?? (equation.kind === 'angle' ? defaultAngleAttributes : defaultAttributes)
-    if (settings.appearance) attributes = { ...restyleAttributes(attributes, appearanceAttributes(settings.appearance, {
+    let attributes = object.attributes ?? (object.trace ? defaultTraceAttributes : equation.kind === 'angle' ? defaultAngleAttributes : defaultAttributes)
+    if (settings.appearance && !object.trace) attributes = { ...restyleAttributes(attributes, appearanceAttributes(settings.appearance, {
       row: object.row ?? 0, trace: !!object.trace, kind: equation.kind === 'point' ? 'point' : equation.kind === 'region' ? 'region' : equation.kind === 'angle' ? 'angle' : 'curve',
       conic: equation.kind === 'conic' && !equation.arc,
     })), lineStyle: attributes.lineStyle }

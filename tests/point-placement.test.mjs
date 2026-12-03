@@ -66,7 +66,7 @@ test('intersections win over closer individual projections and keep the selected
   assert.equal(snap.constraint.index, 0)
   near(snap.point, { x: 2, y: 0 })
   document.appendPoint(snap.point, snap.constraint)
-  assert.ok(document.source.endsWith('A = IntersectList(c, l)[0]'))
+  assert.ok(document.source.endsWith('A = Intersect(c, l, 1)'))
   near(document.result.variables.get('A').point, snap.point)
   assert.equal(document.beginPointMove(4), undefined)
   document.updateSource(document.source.replace('r=2', 'r=3'))

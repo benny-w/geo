@@ -53,7 +53,7 @@ for (const mode of ['line', 'polygon']) {
     const completed = app.input.value
     const positions = app.dots()
     assert.ok(completed.includes('A = Point(g)'))
-    assert.ok(completed.includes('B = IntersectList(g, h)[0]'))
+    assert.ok(completed.includes('B = Intersect(g, h, 1)'))
     app.undo()
     assertEditorSource(app.input, source)
     assert.deepEqual(app.dots(), [])

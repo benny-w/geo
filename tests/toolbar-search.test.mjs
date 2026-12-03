@@ -82,6 +82,14 @@ test('search accesses tools and command forms even with every construction panel
  assert.equal(f.popup.hidden, true)
 })
 
+test('intersection search lists one Intersect tool and a distinct list command', t => {
+ const f = setup(t)
+ emit(f.toggle, 'click'); f.query('Intersect')
+ assert.deepEqual(f.items.map(item => item.textContent), ['Intersect', 'Intersect List'])
+ emit(f.items[0], 'click')
+ assert.deepEqual(f.modes, [{ mode: 'intersect', keyboard: false, persistent: false }])
+})
+
 for (const inBar of [false, true]) test(`shortcuts repeat only construction bar tools with bar membership ${inBar}`, t => {
  const f = setup(t, [{ name: 'Tools', buttons: inBar ? ['point', 'command:Graph'] : ['pointer'] }])
  f.settings.shortcuts = [{ keys: 'Mod+Alt+p', tool: 'point' }, { keys: 'Mod+Alt+g', tool: 'command:Graph' }]

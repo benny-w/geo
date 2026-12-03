@@ -17,7 +17,7 @@ export type Value =
   | Angle
   | { kind: 'polygon'; edges: readonly Extract<Value, { kind: 'curve' }>[]; region: Region }
   | { kind: 'list'; items: readonly Value[] }
-  | { kind: 'trace'; object: TraceableValue }
+  | { kind: 'trace'; object: TraceableValue; sourceName?: string }
 export type TraceableValue = Extract<Value, { kind: 'point' | 'curve' | 'region' | 'polygon' | 'angle' }>
 export interface LineError extends Diagnostic { row: number }
 export interface DisplayedMeasurement extends DistanceMeasurement { row: number; name?: string }

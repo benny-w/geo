@@ -65,7 +65,8 @@ export const defaultAttributes: Readonly<ObjectAttributes> = {
 }
 
 export const defaultTraceAttributes: Readonly<ObjectAttributes> = {
-  ...defaultAttributes, color: '#999999', lineStyle: 'solid', pointStyle: 'dot', labelVisible: false,
+  hidden: false, color: '#666666', fillColor: 'none', thickness: 1, size: 3, opacity: 0.2,
+  fillStyle: 'solid', lineStyle: 'solid', pointStyle: 'dot', labelVisible: false,
 }
 
 export const defaultAngleAttributes: Readonly<ObjectAttributes> = { ...defaultAttributes, fillColor: 'boundary' }

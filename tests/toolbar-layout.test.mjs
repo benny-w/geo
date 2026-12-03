@@ -114,6 +114,14 @@ test('saved duplicate alias buttons migrate to the canonical button without losi
  assert.deepEqual(getSettings().toolbar[0].buttons, ['distance', 'command:DirectedAngle'])
 })
 
+test('saved Intersect command buttons merge into the canvas intersection tool', t => {
+ const next = preferences(t)
+ next.toolbar = [{ name: 'Points', buttons: ['command:Intersect', 'intersect', 'point'] }]
+ assert.equal(updateSettings(next), true)
+ assert.deepEqual(getSettings().toolbar, [{ name: 'Points', buttons: ['intersect', 'point'] }])
+ assert.equal(toolbarButton('command:Intersect'), toolbarButton('intersect'))
+})
+
 test('custom layouts round-trip, older settings migrate, and damaged layouts are rejected', t => {
  const next = preferences(t)
  next.toolbar = [{ name: 'Centers', buttons: ['command:Orthocenter', 'center'] }, { name: 'Empty', buttons: [] }]
@@ -311,7 +319,7 @@ test('layout editor adds, renames, orders, moves, hides, searches, removes secti
  assert.deepEqual(getSettings().shortcuts, shortcuts)
  fixture.list.value = '1'; emit(fixture.list, 'change')
  emit(control(fixture.root, 'Remove Intersect'), 'click')
- fixture.search.value = 'IntersectList'; emit(fixture.search, 'input')
+ fixture.search.value = 'Intersect'; emit(fixture.search, 'input')
  assert.ok(control(fixture.root, 'Add Intersect'))
  while (getSettings().toolbar.length) emit(fixture['section-remove'], 'click')
  assert.equal(fixture.name.disabled, true)

@@ -55,7 +55,9 @@ Icons, fonts, and the bundled demo projects are included in the published files.
   general quadratic curves, and labeled angles.
 - `Trace(object)` leaves a trail as an object moves, with trails following pan and zoom.
   Right-click a point or curve and choose **Trace** to add its definition. Traces
-  start solid gray under every style preset and have no labels.
+  follow the object's color, with thin solid strokes, small solid point marks, and
+  no labels. Other trace attributes stay independent of project style presets;
+  traces of inline expressions start dark gray.
 - Midpoints, perpendicular/parallel lines, bisectors, projections, reflections,
   intersections, tangents, polar lines/poles, triangle centers, isogonal conjugates,
   regions, polygons, and shortest-distance measurements.
@@ -123,6 +125,8 @@ Icons, fonts, and the bundled demo projects are included in the published files.
   only choices that cannot be inferred, such as a restriction condition, need a chooser.
   Vertex lists finish with **Finish**. Restriction conditions use choices, clicked
   objects, and numeric values; Intersect chooses the branch near a clicked crossing.
+  GUI intersection points use one-based `Intersect(a,b,index)` calls; selecting
+  two curves creates a separate definition for each intersection.
   All tools have related icons; tools in the same family can share an icon.
   Changes apply immediately, are saved across projects, and travel with settings
   export/import. Empty sections stay editable and do not occupy toolbar space.
@@ -260,9 +264,11 @@ Icons, fonts, and the bundled demo projects are included in the published files.
   interiors when they accept polygons, including **Midpoint or center**.
 - Automatic local saving restores the editor, geometry, object appearance, sliders,
   axes visibility, pan/zoom view, and up to 20 recent undo/redo steps after refresh.
-- A compact Projects browser with simplified drawing thumbnails, nested folders,
+- A fixed-size, scrollable Projects browser with simplified drawing thumbnails, nested folders,
   new projects, renaming, independent copies, deletion, and automatic per-project saving. Import/export
   `.geometry` files for local backups or transferring documents between browsers.
+  The pencil edits project and folder names inline; Enter or leaving the field
+  saves, and Escape cancels.
 - Coordinate axes start hidden; an Axes toggle in the bottom-right corner shows or hides them.
 - A resizable editor with code fading at its right edge. Angles and distances
   show numeric captions by default, with optional custom prefixes.

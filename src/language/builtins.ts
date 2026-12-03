@@ -52,10 +52,12 @@ const builtins = new Map<string, BuiltinFunction>(Object.entries({
   ...trigonometryFunctions,
   Trace: {
     arities: [1], argumentError: errors.traceArguments,
-    evaluate([object]) {
+    evaluateCall(call, context) {
+      const argument = call.arguments[0]
+      const object = context.evaluate(argument)
       if (object.kind !== 'point' && object.kind !== 'curve' && object.kind !== 'region' &&
         object.kind !== 'polygon' && object.kind !== 'angle') throw errors.traceArguments()
-      return { kind: 'trace', object }
+      return { kind: 'trace', object, ...(argument.kind === 'variable' ? { sourceName: argument.name } : {}) }
     },
   },
   Restrict: {

@@ -144,7 +144,7 @@ test('polygon vertex snapping follows curves and intersections, and text edits p
   click(app, 560, 316)
   assert.ok(app.input.value.endsWith('A = Point(g)\n'))
   click(app, 623, 317)
-  assert.ok(app.input.value.endsWith('B = IntersectList(g, h)[0]\n'))
+  assert.ok(app.input.value.endsWith('B = Intersect(g, h, 1)\n'))
   app.edit(`${app.input.value}n=7`)
   assertEditorSource(app.input, `${source}\nn=7`)
   assert.equal(app.errors.textContent, '')

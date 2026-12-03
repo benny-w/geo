@@ -28,7 +28,7 @@ const icons = new Map(families.flatMap(([icon, commands]) => commands.map(comman
 
 export function commandIcon(command: string): string {
   if (['Arc', 'ComplementArc', 'MinorArc', 'MajorArc'].includes(command)) return './icons/circle-three.gif'
-  if (command === 'Intersect') return './icons/intersect.gif'
+  if (command === 'Intersect' || command === 'IntersectList') return './icons/intersect.gif'
   if (command === 'Midpoint') return './icons/midpoint.gif'
   if (command === 'DirectedAngle' || command === 'InteriorAngles') return './icons/angle.gif'
   if (command.includes('Tangent')) return './icons/tangent.gif'

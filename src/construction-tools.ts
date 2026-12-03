@@ -15,7 +15,7 @@ interface ToolDefinition {
 const definitions = {
   pointer: { label: 'Move', icon: 'pointer' },
   point: { label: 'Point', icon: 'point' },
-  intersect: { label: 'Intersect', icon: 'intersect', command: 'IntersectList' },
+  intersect: { label: 'Intersect', icon: 'intersect', command: 'Intersect' },
   center: { label: 'Midpoint or center', icon: 'midpoint', command: 'Center' },
   line: { label: 'Line', icon: 'line', command: 'Line', reusePoints: true, closesAtFirst: true },
   segment: { label: 'Segment', icon: 'segment', command: 'Segment', closesAtFirst: true },

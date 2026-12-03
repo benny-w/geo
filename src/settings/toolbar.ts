@@ -32,7 +32,7 @@ const catalog = new Map(toolbarButtons.map(button => [button.id, button]))
 function canonicalButtonId(id: string): string {
   if (!id.startsWith('command:')) return id
   const name = id.slice('command:'.length), canonical = canonicalBuiltinFunction(name)
-  if (name === canonical) return id
+  if (catalog.has(id) && name === canonical) return id
   return toolbarButtons.find(button => button.command === canonical)?.id ?? id
 }
 export function toolbarButton(id: string): ToolbarButton | undefined { return catalog.get(canonicalButtonId(id)) }

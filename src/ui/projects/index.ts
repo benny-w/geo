@@ -133,12 +133,49 @@ export function createProjectsUI(root: HTMLElement, actions: ProjectActions) {
     return element
   }
 
-  function renameButton(label: string, action: () => Promise<void>) {
-    const element = button('', action)
+  function renameButton(label: string, action: (trigger: HTMLButtonElement) => void) {
+    const element = document.createElement('button')
+    element.type = 'button'
     element.className = 'project-rename'
     element.setAttribute('aria-label', label)
     element.title = label
+    element.addEventListener('click', () => { if (!busy && !disposed) action(element) }, { signal: cardEvents.signal })
     return element
+  }
+
+  function editName(heading: HTMLElement, title: HTMLElement, open: HTMLButtonElement,
+    trigger: HTMLButtonElement, value: string, rename: (value: string) => Promise<void>) {
+    const input = document.createElement('input')
+    input.className = 'project-card-name-input'
+    input.value = value
+    input.setAttribute('aria-label', trigger.getAttribute('aria-label')!)
+    open.disabled = true
+    title.style.visibility = 'hidden'
+    trigger.hidden = true
+    heading.append(input)
+    const bounds = title.getBoundingClientRect()
+    input.style.top = `${bounds.top - heading.getBoundingClientRect().top + bounds.height / 2}px`
+    let finished = false
+    function finish(save: boolean, focus: boolean) {
+      if (finished) return
+      finished = true
+      const next = input.value.trim()
+      input.remove()
+      open.disabled = false
+      title.style.visibility = ''
+      trigger.hidden = false
+      if (focus) trigger.focus()
+      if (save && next && next !== value) void run(() => rename(next))
+    }
+    input.addEventListener('blur', () => finish(true, false), { signal: cardEvents.signal })
+    input.addEventListener('keydown', event => {
+      if (event.isComposing || !['Enter', 'Escape'].includes(event.key)) return
+      event.preventDefault()
+      event.stopPropagation()
+      finish(event.key === 'Enter', true)
+    }, { signal: cardEvents.signal })
+    input.focus()
+    input.select()
   }
 
   function folderCard(folder: ProjectFolder) {
@@ -156,10 +193,8 @@ export function createProjectsUI(root: HTMLElement, actions: ProjectActions) {
     open.replaceChildren(icon, title)
     const heading = document.createElement('div')
     heading.className = 'project-card-heading'
-    heading.append(open, renameButton(`Rename folder ${folder.name}`, async () => {
-      const value = window.prompt('Folder name', folder.name)
-      if (value !== null) await actions.renameFolder(folder.id, value)
-    }))
+    heading.append(open, renameButton(`Rename folder ${folder.name}`, trigger =>
+      editName(heading, title, open, trigger, folder.name, value => actions.renameFolder(folder.id, value))))
     const controls = document.createElement('div')
     controls.className = 'project-card-actions'
     controls.append(
@@ -237,10 +272,8 @@ export function createProjectsUI(root: HTMLElement, actions: ProjectActions) {
     }
     const heading = document.createElement('div')
     heading.className = 'project-card-heading'
-    heading.append(open, renameButton(`Rename ${project.name}`, async () => {
-      const value = window.prompt('Project name', project.name)
-      if (value !== null) await actions.rename(project.id, value)
-    }))
+    heading.append(open, renameButton(`Rename ${project.name}`, trigger =>
+      editName(heading, title, open, trigger, project.name, value => actions.rename(project.id, value))))
     const date = document.createElement('time')
     date.dateTime = new Date(project.updatedAt).toISOString()
     date.textContent = new Date(project.updatedAt).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' })

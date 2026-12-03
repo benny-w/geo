@@ -84,6 +84,7 @@ export const commandDescriptions: Readonly<Record<string, string>> = {
   SchouteCenter: 'Invert a triangle’s symmedian point in its circumcircle, giving ETC X(187).',
   FermatPoint: 'Construct the point minimizing the sum of distances to the triangle’s vertices; a vertex is returned if its angle is at least 120°.',
   Intersect: 'Construct the first nontrivial intersection of two curves, or choose an intersection by its one-based index and optional condition.',
+  IntersectList: 'Return all intersection points of two curves in an immutable list.',
   Tangent: 'Construct a tangent from a point to a conic, or a common tangent of two conics. An optional one-based index selects the tangent.',
   ExternalTangent: 'Construct a common tangent of two circles whose centers lie on the same side of the line. An optional one-based index selects it.',
   InternalTangent: 'Construct a common tangent of two circles whose centers lie on opposite sides of the line. An optional one-based index selects it.',
