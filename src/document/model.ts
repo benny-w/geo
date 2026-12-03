@@ -236,17 +236,32 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
     const rollback = () => { restoreInputs(before); restoreLiterals(); result = previous }
     const length = start ? Math.hypot(target.x - start.x, target.y - start.y) : 0
     const fraction = Math.min(0.5, continuation.step(previous, line.row) / (length || 1))
+    let fallback: { snapshot: DocumentSnapshot; result: typeof previous; restoreLiterals: () => void } | undefined
     for (const stride of [1, fraction, fraction / 2, fraction / 4]) {
       if (stride !== 1) rollback()
       const point = start ? { x: start.x + stride * (target.x - start.x), y: start.y + stride * (target.y - start.y) } : target
       const next = evaluate({ row: line.row, point })
-      if (next.pointInputs.has(line.row) && !next.errors.some(error => working.has(error.row)) && continuation.accepts(next)) {
-        result = next
-        return true
+      const input = next.pointInputs.get(line.row)
+      // A retained feasible solution can leave the dragged point unchanged.
+      // Retry a smaller pointer step instead of treating that fallback as progress.
+      const advances = input && (!continuation.coupled || !start || length < 1e-10 ||
+        Math.hypot(input.x - target.x, input.y - target.y) < length - 1e-10 * Math.max(1, length))
+      if (input && !next.errors.some(error => working.has(error.row)) && continuation.accepts(next)) {
+        if (advances) {
+          result = next
+          return true
+        }
+        fallback ??= { snapshot: snapshot(), result: next, restoreLiterals: retainLiterals() }
       }
       if (!start) break
     }
     rollback()
+    if (fallback) {
+      restoreInputs(fallback.snapshot)
+      fallback.restoreLiterals()
+      result = fallback.result
+      return true
+    }
     return false
   }
 

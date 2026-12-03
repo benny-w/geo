@@ -50,6 +50,7 @@ export function restrictionContinuation(initial: ProgramResult, row: number, res
       ? [{ row, min: Math.min(clearance, frame.l) }] : []
   })
   return {
+    coupled: controlled.size > 1,
     step(result: ProgramResult, row: number): number {
       const value = result.lineValues.get(row)
       if (value?.kind !== 'point') return scale / 8
