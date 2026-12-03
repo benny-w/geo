@@ -12,9 +12,11 @@ export function sliderRange(min: number, max: number, increment?: number): Slide
   if (increment === undefined) {
     // Aim for 1,000 steps, without adding digits beyond the dragged-number policy.
     const magnitude = Math.max(Math.abs(min), Math.abs(max))
-    const precision = 10 ** (Math.floor(Math.log10(magnitude)) - textboxRounding.draggedCoordinates.significantDigits + 1)
+    const precisionExponent = Math.floor(Math.log10(magnitude)) - textboxRounding.draggedCoordinates.significantDigits + 1
+    // Parse decimal powers consistently across platforms' exponentiation implementations.
+    const precision = Number(`1e${precisionExponent}`)
     const target = Math.max(span / 1000, precision, Number.MIN_VALUE)
-    increment = 10 ** Math.ceil(Math.log10(target)) || Number.MIN_VALUE
+    increment = Number(`1e${Math.ceil(Math.log10(target))}`) || Number.MIN_VALUE
   }
   if (!Number.isFinite(increment) || increment <= 0 || min + increment === min || max - increment === max) {
     throw errors.sliderIncrement()

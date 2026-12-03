@@ -56,6 +56,7 @@ test('default increments are powers of ten with finer steps while explicit incre
   for (const [min, max, increment] of [
     [0, 1, 0.001], [0, 2, 0.01], [-5, 5, 0.01],
     [-0.02, 0.02, 0.0001], [0, 100, 0.1], [0, 2000, 10],
+    [0, 1e-7, 1e-10], [0, 1e-300, 1e-303], [0, 1e300, 1e297],
   ]) {
     assert.equal(sliderRange(min, max).increment, increment)
   }
