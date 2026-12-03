@@ -1,0 +1,450 @@
+/* Coordinates tool construction sessions, provisional edits, previews, and undo grouping. */
+import type { createDocument, DocumentSnapshot } from './document/model'
+import type { createHistory } from './document/history'
+import { removeEditedRows, type SourceEdit } from './document/input-history'
+import type { PointPlacement } from './document/point-placement'
+import type { Geometry, Point } from './geometry/types'
+import { polygonDirection } from './geometry/regular-polygons'
+import type { createAttributeStore, AttributeSnapshot } from './presentation/attribute-store'
+import { acceptsToolInput, automaticCommandPlans, commandPickValues, commandPlans, constructionTools, pointOnlyToolInput, toolArguments, toolInputCount, validCommandNumber, type CommandInputState, type ToolInputState, type ToolMode } from './construction-tools'
+
+export interface ConstructionSnapshot { document: DocumentSnapshot; attributes: AttributeSnapshot }
+interface ConstructionHost<T extends ConstructionSnapshot> {
+  snapshot(): T
+  history(): ReturnType<typeof createHistory<T>>
+  select(rows: number[]): void
+  present(): void
+  focusCanvas(): void
+  cancelSliderDrag(): void
+  isBlocked(): boolean
+  isNumberInputOpen(): boolean
+  returnToSelect?(): boolean
+  openNumberInput(label: string, positive: boolean): void
+  closeNumberInput(): void
+  commandInput?(state: CommandInputState | undefined): void
+  commandError?(message: string): void
+  toolInput?(state: ToolInputState): void
+}
+
+export function createConstructionController<T extends ConstructionSnapshot>(document: ReturnType<typeof createDocument>, attributes: ReturnType<typeof createAttributeStore>, host: ConstructionHost<T>) {
+  let mode: ToolMode = 'pointer'
+  let constructionReferences: string[] = []
+  let constructionGeometry: Geometry[] = []
+  let numericValue: number | undefined
+  let createdPointRows: number[] = []
+  let constructionStart: T | undefined
+  let constructionSteps = 0
+  let commandState: CommandInputState | undefined
+  let commandChoice: { command: string; plan?: number; restrictionGroup: boolean } | undefined
+  let commandPicks: { reference: string; geometry: Geometry }[] = []
+  let confirmed = new Set<number>()
+
+  function choosingDirection(): boolean {
+    return commandState?.plans[commandState.plan].fields[commandState.active]?.kind === 'side'
+  }
+
+  function directionValues(point: Point): string[][] | undefined {
+    const [a, b] = commandPicks
+    if (!a || !b) return
+    const first = document.getPoint(a.reference), second = document.getPoint(b.reference)
+    if (!first || !second) return
+    const direction = polygonDirection(first, second, point)
+    if (!direction) return
+    return commandState!.values.map((values, index) => index === commandState!.active ? [String(direction)] : values)
+  }
+
+  function previewDirection(point: Point): Geometry[] {
+    const values = directionValues(point)
+    if (!values) return []
+    const state = commandState!, plan = state.plans[state.plan]
+    const preview = document.previewCommand(state.command, plan.arguments(values))
+    const region = preview.find(geometry => geometry.kind === 'region')
+    if (!region || region.kind !== 'region') return []
+    // The centered polygon has the same footprint in both directions; mark
+    // its next vertex to make the chosen vertex order visible on hover.
+    const vertices = state.command === 'RegularPolygonByCenter' ? [region.points[1]] : region.points.slice(2)
+    return [...preview, ...vertices.map(point => ({ kind: 'point' as const, point }))]
+  }
+
+  function notifyTool() { host.toolInput?.({ mode, inputs: constructionGeometry, number: host.isNumberInputOpen() }) }
+
+  function resetConstruction() {
+    commandState = undefined
+    commandChoice = undefined
+    commandPicks = []
+    confirmed.clear()
+    host.closeNumberInput()
+    numericValue = undefined
+    constructionGeometry = []
+    constructionReferences = []
+    createdPointRows = []
+    constructionStart = undefined
+    constructionSteps = 0
+    host.commandInput?.(undefined)
+    notifyTool()
+  }
+
+  function cancelConstruction() {
+    if (!constructionReferences.length && !commandState) return false
+    const removePoints = createdPointRows.length > 0 || !!commandState && !!constructionStart && document.source !== constructionStart.document.source
+    if (removePoints && constructionStart) {
+      for (let i = 0; i < constructionSteps; i++) host.history().discardCurrent()
+      document.restore(constructionStart.document)
+      attributes.restore(constructionStart.attributes)
+    }
+    resetConstruction()
+    host.select([])
+    host.present()
+    return removePoints
+  }
+
+  // View history uses the committed document while a construction is provisional.
+  function historySnapshot(): T {
+    const current = host.snapshot()
+    return constructionStart ? { ...current, document: constructionStart.document, attributes: constructionStart.attributes } : current
+  }
+
+  function suspendHistory() {
+    for (let i = 0; i < constructionSteps; i++) host.history().discardCurrent()
+    constructionSteps = 0
+  }
+
+  function resumeHistory() {
+    if (!constructionStart) return
+    constructionStart = historySnapshot()
+    if (document.source !== constructionStart.document.source) {
+      host.history().record(host.snapshot())
+      constructionSteps = 1
+    }
+  }
+
+  function completeConstruction(row: number) {
+    const repeat = !host.returnToSelect?.()
+    const command = commandChoice
+    host.select([...createdPointRows, row])
+    // Replace provisional vertex edits with one step from before construction.
+    for (let i = 0; i < constructionSteps; i++) host.history().discardCurrent()
+    if (constructionStart) host.history().replaceCurrent(constructionStart)
+    if (!repeat) mode = 'pointer'
+    resetConstruction()
+    host.present()
+    host.history().record(host.snapshot())
+    if (repeat && command) initializeCommand(command.command, command.plan, command.restrictionGroup)
+  }
+
+  // Reconcile each source operation separately so naming a point and appending a
+  // line cannot discard the appearance history of rows between the two edits.
+  function editDocument<T>(change: () => T): T {
+    const source = document.source
+    const result = change()
+    if (source !== document.source) attributes.reconcile(source, document.source)
+    return result
+  }
+
+  function placePoint(placement: PointPlacement) {
+    if (host.isBlocked() || host.isNumberInputOpen()) return
+    if (commandState) {
+      if (choosingDirection()) {
+        const values = directionValues(placement.point)
+        if (!values) { host.commandError?.('Click on either side of the line.'); return }
+        commandState.values = values
+        completeCommand()
+        return
+      }
+      if (commandState.command === 'Intersect' && commandPicks.length <= 1 && placement.constraint?.kind === 'intersection' &&
+        (!commandPicks.length || [placement.constraint.first.reference, placement.constraint.second.reference].includes(commandPicks[0].reference))) {
+        const { first, second, index } = placement.constraint
+        constructionStart = host.snapshot()
+        const row = editDocument(() => document.appendCommand('Intersect', `${first.reference}, ${second.reference}, ${index + 1}`))
+        completeConstruction(row)
+        return
+      }
+      placeCommandPoint(placement); return
+    }
+    const { point, constraint, existing, object } = placement
+    host.focusCanvas()
+    host.cancelSliderDrag()
+    if (mode === 'point') {
+      const before = host.snapshot()
+      const row = editDocument(() => document.appendPoint(point, constraint))
+      if (row === undefined) return
+      host.history().replaceCurrent(before)
+      completeConstruction(row)
+      return
+    }
+    const first = document.getPoint(constructionReferences[0])
+    const atFirst = first && first.x === point.x && first.y === point.y
+    if (constructionReferences.length && atFirst && constructionTools[mode].closesAtFirst) {
+      if (mode === 'polygon' && constructionReferences.length >= 3) finishPolygon()
+      else if (mode !== 'polygon' || constructionReferences.length === 1) cancelConstruction()
+      return
+    }
+    const last = document.getPoint(constructionReferences.at(-1)!)
+    if (mode === 'polygon' && last && last.x === point.x && last.y === point.y) return
+    const geometry: Geometry = object?.equation ?? { kind: 'point', point }
+    if (!acceptsToolInput(mode, constructionGeometry, geometry) && !(mode === 'intersect' && constraint?.kind === 'intersection')) return
+    const before = host.snapshot()
+    const source = document.source
+    if (!constructionReferences.length) constructionStart = before
+    // Clicking a crossing selects that branch; successive curve selections produce all branches.
+    if (mode === 'intersect' && !constructionReferences.length && constraint?.kind === 'intersection') {
+      const row = editDocument(() => document.appendPoint(point, constraint))
+      if (row !== undefined) completeConstruction(row)
+      return
+    }
+    const row = object?.row ?? existing?.row ?? editDocument(() => document.appendPoint(point, constraint))
+    if (row === undefined) return
+    const unnamedSource = document.source
+    const reference = editDocument(() => document.objectReference(row, geometry, object?.name))
+    if (!reference) return
+    if (unnamedSource !== document.source) attributes.nameRow(row, reference)
+    if (geometry.kind === 'point' && !object && !existing) createdPointRows.push(row)
+    if (geometry.kind !== 'point' && constructionReferences.includes(reference)) return
+    constructionReferences.push(reference)
+    constructionGeometry.push(geometry)
+    const count = toolInputCount(mode, constructionGeometry[0])
+    if (constructionReferences.length === count && !constructionTools[mode].numberInput) {
+      const command = constructionTools[mode].command
+      if (!command) return
+      const inputs = toolArguments(mode, constructionReferences, constructionGeometry)
+      const output = editDocument(() => document.appendConstruction(command, inputs))
+      completeConstruction(output)
+      return
+    }
+    host.select([row])
+    if (source !== document.source) host.history().replaceCurrent(before)
+    host.present()
+    if (source !== document.source) {
+      host.history().record(host.snapshot())
+      constructionSteps++
+    }
+    const input = constructionTools[mode].numberInput
+    if (input) host.openNumberInput(input.label, input.positive)
+    notifyTool()
+  }
+
+  function finishPolygon() {
+    const row = editDocument(() => document.appendPolygon(constructionReferences))
+    if (row === undefined) return
+    completeConstruction(row)
+  }
+
+  function updateCommand() {
+    if (!commandState) return
+    const fields = commandState.plans[commandState.plan].fields
+    const next = fields.findIndex((field, index) => field.kind === 'object' &&
+      (field.multiple || !commandState!.values[index].length))
+    commandState.active = next >= 0 ? next : fields.findIndex((field, i) => field.kind !== 'object' && !confirmed.has(i))
+    host.commandInput?.(commandState)
+    if (choosingDirection()) host.focusCanvas()
+  }
+
+  function completeCommand() {
+    if (!commandState) return
+    try {
+      const { command, plans, plan, values } = commandState
+      const spec = plans[plan]
+      const inputs = spec.fields.map((field, index) => {
+        const value = values[index]
+        if (field.multiple ? value.length < (field.minimum ?? 0) : !value[0]?.trim()) throw new Error(`Choose ${field.label.toLowerCase()}.`)
+        if (field.kind !== 'number' && field.kind !== 'side') return value
+        const number = Number(value[0])
+        if (!validCommandNumber(field, value[0])) {
+          throw new Error(`Enter a finite ${field.type === 'Integer' ? 'integer' : 'number'} for ${field.label.toLowerCase()}.`)
+        }
+        return [String(number)]
+      })
+      constructionStart ??= host.snapshot()
+      const row = editDocument(() => document.appendCommand(command, spec.arguments(inputs).join(', ')))
+      host.focusCanvas()
+      completeConstruction(row)
+    } catch (error) {
+      if (commandState && commandState.active < 0) {
+        const index = commandState.plans[commandState.plan].fields.findLastIndex(field => field.kind !== 'object')
+        if (index >= 0) {
+          confirmed.delete(index)
+          commandState.active = index
+          host.commandInput?.(commandState)
+        }
+      }
+      host.commandError?.(error instanceof Error ? error.message : 'Could not create construction.')
+    }
+  }
+
+  function placeCommandPoint(placement: PointPlacement) {
+    const state = commandState!
+    const geometry: Geometry = placement.object?.equation ?? { kind: 'point', point: placement.point }
+    const candidates = (state.candidates ?? [state.plan]).filter(index => commandPickValues(state.plans[index], [...commandPicks, { reference: '', geometry }]))
+    if (!candidates.length) return
+    host.focusCanvas(); host.cancelSliderDrag()
+    const before = host.snapshot(), source = document.source
+    constructionStart ??= before
+    const row = placement.object?.row ?? placement.existing?.row ?? editDocument(() => document.appendPoint(placement.point, placement.constraint))
+    if (row === undefined) return
+    const unnamedSource = document.source
+    const reference = editDocument(() => document.objectReference(row, geometry, placement.object?.name))
+    if (!reference) return
+    if (unnamedSource !== document.source) attributes.nameRow(row, reference)
+    if (geometry.kind === 'point' && !placement.object && !placement.existing) createdPointRows.push(row)
+    commandPicks.push({ reference, geometry })
+    state.candidates = candidates
+    const previous = state.plan
+    state.plan = candidates[0]
+    const values = commandPickValues(state.plans[state.plan], commandPicks)!
+    if (previous === state.plan) state.plans[state.plan].fields.forEach((field, i) => { if (field.kind !== 'object') values[i] = state.values[i] })
+    state.values = values
+    constructionReferences.push(reference)
+    host.select([row])
+    if (source !== document.source) host.history().replaceCurrent(before)
+    host.present()
+    if (source !== document.source) { host.history().record(host.snapshot()); constructionSteps++ }
+    updateCommand()
+    const fields = state.plans[state.plan].fields
+    if (fields.every((field, i) => field.kind === 'object' && !field.multiple && state.values[i].length)) completeCommand()
+  }
+
+  function previewReference(placement: PointPlacement): string | undefined {
+    return placement.object ? document.previewReference(placement.object.row, placement.object.equation, placement.object.name) :
+      `(${placement.point.x},${placement.point.y})`
+  }
+
+  function previewCommand(placement?: PointPlacement): Geometry[] {
+    const state = commandState!
+    const candidates = placement ? state.candidates ?? [state.plan] : [state.plan]
+    // Check all remaining overloads before considering the hovered point. A
+    // cursor must not silently choose a point over an available curve/region.
+    if (placement && !candidates.every(index => {
+      const spec = state.plans[index], values = commandPickValues(spec, commandPicks)!
+      const next = spec.fields.find((field, i) => field.kind === 'object' && (field.multiple || !values[i].length))
+      return next?.type === 'Point'
+    })) return []
+    const geometry: Geometry | undefined = placement && (placement.object?.equation ?? { kind: 'point', point: placement.point })
+    if (geometry && geometry.kind !== 'point') return []
+    const reference = placement && previewReference(placement)
+    if (placement && !reference) return []
+    for (const index of candidates) {
+      const spec = state.plans[index]
+      const values = placement ? commandPickValues(spec, [...commandPicks, { reference: reference!, geometry: geometry! }]) : state.values
+      if (!values) continue
+      if (placement) spec.fields.forEach((field, i) => {
+        if (field.kind !== 'object') values[i] = index === state.plan ? state.values[i] : []
+      })
+      const ready = spec.fields.every((field, i) => {
+        if (field.multiple) return values[i].length >= (field.minimum ?? 0)
+        const value = values[i][0]
+        return !!value?.trim() && (field.kind !== 'number' || validCommandNumber(field, value))
+      })
+      if (ready) return document.previewCommand(state.command, spec.arguments(values))
+    }
+    return []
+  }
+
+  function initializeCommand(command: string, plan?: number, restrictionGroup = false) {
+    const plans = commandPlans(command)
+    const candidates = plan === undefined ? automaticCommandPlans(command, plans) : restrictionGroup ? plans.flatMap((entry, index) =>
+      entry.label.split(':')[0] === plans[plan]?.label.split(':')[0] ? [index] : []) : [plan]
+    const selected = candidates[0]
+    if (!plans[selected]) return
+    commandChoice = { command, plan, restrictionGroup }
+    commandState = { command, plans, plan: selected, values: plans[selected].fields.map(() => []), active: -1, candidates }
+    updateCommand()
+  }
+
+  return {
+    historySnapshot, suspendHistory, resumeHistory,
+    get provisionalSteps() { return constructionSteps },
+    get mode() { return mode },
+    get pending() { return constructionReferences.length > 0 || !!commandState },
+    get active() { return mode !== 'pointer' || !!commandState },
+    get firstPoint() { return document.getPoint(constructionReferences[0]) },
+    get reusePoints() { return !choosingDirection() && (!!commandState || !!constructionTools[mode].reusePoints) },
+    get rawPointer() { return choosingDirection() },
+    setMode(next: ToolMode) { mode = next; notifyTool() },
+    accepts(geometry: Geometry) {
+      if (choosingDirection()) return false
+      return commandState ? (commandState.candidates ?? [commandState.plan]).some(index =>
+        !!commandPickValues(commandState!.plans[index], [...commandPicks, { reference: '', geometry }])) : acceptsToolInput(mode, constructionGeometry, geometry)
+    },
+    startCommand(command: string, plan?: number) {
+      cancelConstruction()
+      mode = 'pointer'
+      initializeCommand(command, plan)
+    },
+    changeCommandPlan(plan: number) {
+      const command = commandState?.command
+      if (!command) return
+      cancelConstruction()
+      initializeCommand(command, plan, command === 'Restrict')
+    },
+    pickCommandField(index: number) {
+      if (!commandState) return
+      commandState.active = index
+      host.commandInput?.(commandState)
+      host.focusCanvas()
+    },
+    setCommandValue(index: number, value: string) {
+      if (commandState) commandState.values[index] = value ? [value] : []
+    },
+    clearCommandField(index: number) {
+      if (!commandState) return
+      commandState.values[index] = []
+      updateCommand()
+    },
+    advanceCommand() {
+      if (!commandState) return
+      const { active, plans, plan, values } = commandState
+      const field = plans[plan].fields[active]
+      if (field?.kind === 'side') { host.focusCanvas(); return }
+      if (field && field.kind !== 'object') {
+        const text = values[active][0]?.trim()
+        if (!text || field.kind === 'number' && !validCommandNumber(field, text)) {
+          const range = field.range ? ` from ${field.range.min} to ${field.range.max}` : ''
+          host.commandError?.(`Enter ${field.type === 'Integer' ? 'an integer' : 'a value'}${range} for ${field.label.toLowerCase()}.`)
+          return
+        }
+        confirmed.add(active)
+        updateCommand()
+        if (commandState.active >= 0) return
+      }
+      completeCommand()
+    },
+    completeCommand,
+    preview(placement: PointPlacement) {
+      if (choosingDirection()) return placement ? previewDirection(placement.point) : []
+      if (commandState) return previewCommand(placement)
+      if (host.isNumberInputOpen() || !pointOnlyToolInput(mode, constructionGeometry)) return []
+      const geometry: Geometry = placement.object?.equation ?? { kind: 'point', point: placement.point }
+      if (geometry.kind !== 'point') return []
+      if (mode === 'point') return [geometry]
+      if (mode === 'polygon') return document.previewPolygon(constructionReferences, placement.point)
+      const inputs = [...constructionGeometry, geometry]
+      if (inputs.length !== toolInputCount(mode, inputs[0])) return []
+      const reference = previewReference(placement)
+      const command = constructionTools[mode].command
+      return command && reference ? document.previewCommand(command,
+        toolArguments(mode, [...constructionReferences, reference], inputs)) : []
+    },
+    overlay() {
+      if (choosingDirection()) return []
+      if (commandState) {
+        const field = commandState.plans[commandState.plan].fields[commandState.active]
+        return field?.kind === 'object' ? [] : previewCommand()
+      }
+      return mode === 'circleRadius' && host.isNumberInputOpen() && numericValue !== undefined ?
+        document.previewConstruction('Circle', constructionReferences, { x: 0, y: 0 }, numericValue) : []
+    },
+    setNumber(value: number | undefined) { numericValue = value },
+    completeNumber(value: number) {
+      const row = editDocument(() => mode === 'segmentLength' ? document.appendLengthSegment(constructionReferences[0], value) :
+        document.appendConstruction('Circle', [constructionReferences[0], String(value)]))
+      completeConstruction(row)
+    },
+    prepareSourceEdit(source: string, edit?: SourceEdit) {
+      return createdPointRows.length ?
+        { source: removeEditedRows(document.source, source, createdPointRows, edit), edit: undefined } : { source, edit }
+    },
+    place: placePoint,
+    reset: resetConstruction,
+    cancel: cancelConstruction,
+  }
+}

@@ -1,0 +1,10 @@
+/* Explicit function suggestions stay outside the editable source. */
+.function-suggestions { position: fixed; z-index: 40; width: max-content; min-width: min(120px, calc(100vw - 16px)); max-width: min(260px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px); overflow: auto;
+  padding: 3px; border: 1px solid #ccd0d5; border-radius: 4px; background: white; box-shadow: 0 3px 12px #0002; }
+.function-suggestions button { display: block; width: 100%; padding: 3px 7px; border: 0; background: transparent;
+  text-align: left; font: 12px ui-monospace, monospace; color: #333; cursor: pointer; }
+.function-suggestions button[aria-selected="true"], .function-suggestions button:hover { background: #edf2fa; }
+
+.function-suggestions.shows-signatures { max-width: min(520px, calc(100vw - 16px)); max-height: min(180px, calc(100dvh - 16px)); }
+.function-signature { padding: 3px 7px; color: #444; font: 11px/1.5 ui-monospace, monospace; white-space: nowrap; }

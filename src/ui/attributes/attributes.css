@@ -1,0 +1,75 @@
+/* Compact, viewport-clamped object appearance controls. */
+.object-attributes {
+  position: fixed;
+  z-index: 20;
+  width: 280px;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid #bbb;
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 2px 8px #0002;
+  font-size: 13px;
+}
+.attributes-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.attributes-title { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.attributes-controls { min-width: 0; margin: 0; padding: 0; border: 0; }
+.attributes-controls:disabled { opacity: 0.45; }
+.attributes-colors { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.attributes-color { width: 26px; height: 26px; padding: 0; border: 2px solid transparent; border-radius: 50%; background: var(--color); cursor: pointer; }
+.attributes-color[aria-pressed="true"] { outline: 2px solid #333; outline-offset: 2px; border-color: #fff; }
+.attributes-color:disabled { cursor: default; }
+.attributes-custom-color-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 12px; }
+.attributes-color-picker-menu .attributes-custom-color { box-sizing: border-box; width: 88px; height: 28px; padding: 3px 6px; }
+.attributes-color-picker { margin-bottom: 12px; }
+.attributes-color-picker-toggle { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; background: conic-gradient(#e55, #ed5, #5b8, #59d, #b6c, #e55); }
+.attributes-color-picker-toggle span { display: flex; align-items: center; justify-content: center; width: 14px; height: 14px; border-radius: 50%; background: #fff; color: #333; font: bold 14px/1 sans-serif; }
+.attributes-color-picker-toggle:disabled { opacity: 0.45; }
+.attributes-color-picker-menu { margin-top: 6px; padding: 8px; border: 1px solid #ddd; border-radius: 3px; }
+.attributes-color-preview { height: 40px; margin-bottom: 12px; border: 1px solid #bbb; border-radius: 3px; background: var(--color); }
+.attributes-color-add { width: 100%; margin-top: 10px; padding: 5px 8px; font: inherit; cursor: pointer; }
+.attributes-color-add:disabled { cursor: default; }
+.attributes-custom-color[aria-invalid="true"] { border-color: #b22; }
+.attributes-color-picker-menu .attributes-custom-color-row { margin: 0; }
+.attributes-color-picker-menu .attributes-color-slider-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 12px; }
+.attributes-color-picker-menu .attributes-color-slider { appearance: none; width: 140px; min-width: 0; height: 12px; margin: 0; border: 1px solid #bbb; border-radius: 6px; cursor: pointer; background: linear-gradient(to right, var(--color-start, #000), var(--color-end, #fff)); }
+.attributes-color-picker-menu .attributes-color-hue { background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); }
+.attributes-color-slider::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; border: 2px solid #fff; border-radius: 50%; background: #555; box-shadow: 0 0 0 1px #555; }
+.attributes-color-slider::-moz-range-thumb { width: 12px; height: 12px; border: 2px solid #fff; border-radius: 50%; background: #555; box-shadow: 0 0 0 1px #555; }
+.attributes-color-slider:disabled { opacity: 0.45; cursor: default; }
+.attributes-color-picker-menu .attributes-recent-colors { margin: 12px 0 0; }
+.attributes-recent-colors { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.attributes-recent-colors .attributes-color { width: 20px; height: 20px; }
+.attributes-select-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+.attributes-dimensions { display: flex; flex-direction: column; gap: 12px; margin: 14px 0; }
+.attributes-dimensions label { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.attributes-dimensions input { width: 54px; }
+.attributes-marker-controls { display: flex; flex-direction: column; gap: 12px; }
+.attributes-fill-controls { display: flex; flex-direction: column; gap: 12px; padding-top: 12px; border-top: 1px solid #ddd; }
+.attributes-fill-settings { display: flex; flex-direction: column; gap: 12px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.attributes-fill-settings:disabled { opacity: 0.45; }
+.attributes-fill-color-controls .attributes-colors { gap: 3px; margin: 8px 0; }
+.attributes-fill-color-controls .attributes-colors .attributes-color { width: 22px; height: 22px; }
+.attributes-color-none, .attributes-color-boundary { display: inline-flex; align-items: center; justify-content: center; background: #fff; color: #333; }
+.attributes-color-boundary { color: var(--color); }
+.attributes-color svg { width: 16px; height: 16px; }
+.attributes-fill-color-controls .attributes-color-picker { margin: 0; }
+.attributes-dimensions .attributes-select-row, .attributes-dimensions .attributes-angle-row, .attributes-dimensions .attributes-custom-color-row { margin: 0; }
+.attributes-label-row { display: flex; align-items: center; gap: 8px; }
+.attributes-label-toggle { display: flex; align-items: center; gap: 6px; }
+.attributes-label { width: 100%; min-width: 0; }
+.attributes-line-label-position-row { margin: 12px 0 0; }
+.attributes-group { min-width: 0; margin: 14px 0 0; padding: 8px 0 0; border: 0; border-top: 1px solid #ddd; }
+.attributes-group legend { padding: 0 6px 0 0; font-weight: 600; }
+.attributes-group .attributes-dimensions { margin: 0 0 8px; }
+.attributes-extent { margin-bottom: 12px; }
+.attributes-angle-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+.attributes-extent-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.attributes-extent-mode { min-width: 0; max-width: 190px; flex: 1; }
+.attributes-endpoints { display: flex; gap: 10px; margin-top: 8px; }
+.attributes-endpoints label { display: flex; align-items: center; gap: 5px; flex: 1; min-width: 0; }
+.attributes-endpoints select { min-width: 0; width: 100%; }
+.attributes-extent-status { margin-top: 6px; color: #666; font-size: 12px; }
+.object-attributes input, .object-attributes select { font: inherit; }

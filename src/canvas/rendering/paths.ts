@@ -1,0 +1,102 @@
+/*
+ * Converts world-space geometry into shared Canvas paths.
+ * traceSegment() builds a line path; strokeSegment() builds and strokes it.
+ * traceCurve() builds an ellipse, circular arc, quadratic, point, or polyline path;
+ * strokeCurve() builds and strokes a curve path.
+ */
+import { angleForDisplay, anglePaths } from '../../geometry/angles'
+import type { ObjectAttributes } from '../../presentation/attributes'
+import { curvePaths } from '../../geometry/curves'
+import type { Angle, CurvePath, Geometry, Point } from '../../geometry/types'
+import { toScreen, visibleBounds, type View } from '../view'
+import { angleMarkerRadius, markerPaths } from './markers'
+export { angleMarkerRadius } from './markers'
+
+export function objectPaths(geometry: Geometry, view: View, attributes?: ObjectAttributes): CurvePath[] {
+  return [...objectBasePaths(geometry, view, attributes), ...markerPaths(geometry, view, attributes)]
+}
+
+// Angle markers retain a compact CSS-pixel radius through pan and zoom.
+export function objectBasePaths(geometry: Geometry, view: View, attributes?: ObjectAttributes): CurvePath[] {
+  if (geometry.kind === 'angle') {
+    const directional = attributes?.angleDisplay === 'directional'
+    const angle = angleForDisplay(geometry, directional)
+    const radius = angleMarkerRadius(angle, attributes) / view.scale
+    const paths = anglePaths(angle, radius, !!geometry.directed || directional)
+    if (attributes?.markerStyle && attributes.markerStyle !== 'none' && angle.sweep) {
+      paths[0] = { kind: 'arc', center: angle.vertex, radius, start: angle.start, sweep: angle.sweep }
+    }
+    return paths
+  }
+  if (geometry.kind === 'line' || geometry.kind === 'conic') {
+    const source = geometry.image?.source
+    const fullCircle = attributes?.inversionFullCircles && source?.kind === 'line' && source.inequality
+    return curvePaths(fullCircle ? { ...geometry, image: undefined } : geometry, visibleBounds(view), 0.35 / view.scale)
+  }
+  return []
+}
+
+export function strokeSegment(ctx: CanvasRenderingContext2D, view: View, from: Point, to: Point) {
+  traceSegment(ctx, view, from, to)
+  ctx.stroke()
+}
+
+export function traceSegment(ctx: CanvasRenderingContext2D, view: View, from: Point, to: Point) {
+  const p = toScreen(from, view)
+  const q = toScreen(to, view)
+  ctx.beginPath()
+  ctx.moveTo(p.x, p.y)
+  ctx.lineTo(q.x, q.y)
+}
+
+export function strokeCurve(ctx: CanvasRenderingContext2D, view: View, path: CurvePath) {
+  traceCurve(ctx, view, path)
+  ctx.stroke()
+}
+
+// Close the displayed marker through its vertex for both shading and picking.
+export function traceAngleInterior(ctx: CanvasRenderingContext2D, view: View, angle: Angle, path: CurvePath | undefined): boolean {
+  if (path?.kind !== 'arc' && path?.kind !== 'polyline') return false
+  traceCurve(ctx, view, path)
+  const vertex = toScreen(angle.vertex, view)
+  ctx.lineTo(vertex.x, vertex.y)
+  ctx.closePath()
+  return true
+}
+
+export function traceCurve(ctx: CanvasRenderingContext2D, view: View, path: CurvePath) {
+  ctx.beginPath()
+  switch (path.kind) {
+    case 'arc': {
+      const center = toScreen(path.center, view)
+      ctx.arc(center.x, center.y, path.radius * view.scale, -path.start, -(path.start + path.sweep), path.sweep > 0)
+      break
+    }
+    case 'ellipse': {
+      const center = toScreen(path.center, view)
+      ctx.ellipse(center.x, center.y, path.rx * view.scale, path.ry * view.scale, -path.angle, 0, 2 * Math.PI)
+      break
+    }
+    case 'quadratic': {
+      const start = toScreen(path.start, view)
+      const control = toScreen(path.control, view)
+      const end = toScreen(path.end, view)
+      ctx.moveTo(start.x, start.y)
+      ctx.quadraticCurveTo(control.x, control.y, end.x, end.y)
+      break
+    }
+    case 'point': {
+      const p = toScreen(path.point, view)
+      ctx.arc(p.x, p.y, 1, 0, 2 * Math.PI)
+      break
+    }
+    case 'polyline': {
+      path.points.forEach((point, index) => {
+        const p = toScreen(point, view)
+        if (index === 0) ctx.moveTo(p.x, p.y)
+        else ctx.lineTo(p.x, p.y)
+      })
+      break
+    }
+  }
+}

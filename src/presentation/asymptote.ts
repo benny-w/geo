@@ -1,0 +1,32 @@
+/* Export-only appearance; never stored with document attributes or history. */
+import type { Bounds } from '../geometry/types'
+import type { LabelPlacement } from './attributes'
+import type { AppearanceSettings } from './appearance-defaults'
+
+export interface AsymptoteSettings {
+  unitSizeCm: number
+  fontSizePt: number
+  labelSizes: Record<string, number>
+  automatic: boolean
+  labelOutline?: boolean
+  hideShading?: boolean
+  clipBounds?: Bounds
+  appearance?: AppearanceSettings
+  pointScale?: number
+  strokeScale?: number
+}
+
+// Object dimensions are CSS pixels (0.75pt), independent of camera zoom or unitsize.
+export function exportPixelScale(settings: AsymptoteSettings, scale: number): number {
+  return 0.75 * scale / (settings.unitSizeCm * 72 / 2.54)
+}
+
+export function initialUnitSize(scale: number): number {
+  return Number((scale * (10.5 / 14) * 2.54 / 72).toPrecision(5))
+}
+
+export function exportLabelOptions(settings: AsymptoteSettings, scale: number, placements?: Readonly<Record<string, LabelPlacement>>) {
+  const pixelsPerPoint = scale / (settings.unitSizeCm * 72 / 2.54)
+  return { fontSize: settings.fontSizePt * pixelsPerPoint, automatic: settings.automatic, outline: settings.labelOutline !== false, placements,
+    sizes: Object.fromEntries(Object.entries(settings.labelSizes).map(([id, size]) => [id, size * pixelsPerPoint])) }
+}

@@ -1,0 +1,1018 @@
+/*
+ * Coordinates the document, history, editor, selection, appearance, and canvas.
+ * startApp() wires components and returns cleanup; snapshot() captures document and
+ * appearance state; present() refreshes the editor and schedules drawing.
+ * Object callbacks start() open a move, move() updates it, and finish() commits or
+ * rolls it back; source, visibility, and history callbacks update application state.
+ */
+import { createViewport, type SelectionMode } from './canvas/viewport'
+import { createHistory } from './document/history'
+import { createDocument, type DocumentSnapshot, type PointMove, type SliderMove, type TranslationMove } from './document/model'
+import { createEditor, type RowSelectionMode } from './ui/editor/index'
+import { createSliders } from './ui/sliders/index'
+import { createAttributes, type AttributeAnchor, type AttributeChange } from './ui/attributes/index'
+import { createToolbar } from './ui/toolbar/index'
+import { createCommandDialog } from './ui/toolbar/command'
+import type { ObjectAttributes } from './presentation/attributes'
+import { createAttributeStore } from './presentation/attribute-store'
+import { attributeObject, attributeTargets, rowValue, type AttributeObject } from './presentation/objects'
+import { formatDistance } from './utils/format-value'
+import type { WorldLabel } from './canvas/rendering/labels'
+import { createWorkspaceStorage, savedHistoryLimit, type WorkspaceSnapshot, type WorkspaceState } from './workspace-storage'
+import { createNumberInput } from './ui/number-input/index'
+import { createConstructionController } from './construction'
+import { createAxesToggle } from './ui/view-controls/index'
+import { lineDisplayGeometry, pointsOnLine } from './presentation/line-extent'
+import { createConfigurationWizard } from './ui/configuration/index'
+import type { ProgramResult } from './language/types'
+import { viewContainingPoints } from './canvas/view'
+import { createRecentColors, type RecentColors } from './presentation/recent-colors'
+import { captureClipboard, readClipboard } from './clipboard'
+import { preparePaste } from './document/clipboard'
+import { remapAttributes } from './presentation/clipboard'
+import { createCanvasClipboard } from './ui/canvas-clipboard'
+import { createCanvasMenu } from './ui/canvas-menu/index'
+import { createAsymptoteWizard } from './ui/asymptote/index'
+import { getSettings, subscribeSettings } from './settings/model'
+import { sameAppearance } from './settings/presets'
+import { appearancePresets, validateAppearance, type AppearanceSettings } from './presentation/appearance-defaults'
+import { appearanceAttributes } from './settings/appearance'
+import { createIdlePreparation } from './idle-preparation'
+import { bindImageImport } from './ui/images/index'
+
+import { createInversionWizard } from './ui/inversion/index'
+import { chooseInversionRadius, prepareInvertedDocument, invertedPointLabel, inversionPositions, invertedLineDisplay, invertedAttributes } from './presentation/inversion'
+import { createLinkedInversion } from './document/inversion'
+
+type AppSnapshot = WorkspaceSnapshot & { inversionDocument?: DocumentSnapshot }
+
+// Coordinates the document, history, editor, and canvas; presentation state stays here.
+export interface AppPersistence {
+  initial: WorkspaceState
+  save(state: WorkspaceState, thumbnail: string): void
+  pending?(): void
+  createProject?(state: WorkspaceState): Promise<void>
+}
+export interface AppSession {
+  (): void
+  flush(): void
+  getAppearance(): { appearance: AppearanceSettings; presetId?: string }
+  colorToolkit(): RecentColors
+  setAppearance(value: AppearanceSettings, presetId?: string, allObjects?: boolean): boolean
+}
+
+export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSession {
+  const storage = createWorkspaceStorage(() => {
+    viewport.flushView()
+    return { ...construction.historySnapshot(), recentColors: recentColors.values, sliderPositions: sliders.getPositions(),
+      history: savedProjectHistory() }
+  }, persistence && {
+    load: () => persistence.initial,
+    pending: persistence.pending,
+    save(state) {
+      let thumbnail = ''
+      try { thumbnail = viewport.thumbnail() } catch { /* A preview must not prevent saving. */ }
+      persistence.save(state, thumbnail)
+    },
+  })
+  const saved = storage.load()
+  let appearance = { ...(saved ? saved.appearance ?? appearancePresets.Classic : getSettings().appearance) }
+  let appearancePreset = saved?.appearancePreset
+  const recentColors = createRecentColors(saved?.recentColors, () => storage.schedule())
+  const document = createDocument('', () => ({ ...getSettings().memory, renameReferences: getSettings().editor.renameReferences }))
+  let idlePreparation: ReturnType<typeof createIdlePreparation> | undefined
+  if (saved) document.restore(saved.document)
+  let axesVisible = saved?.axesVisible ?? false
+  let selectedRows = new Set<number>()
+  let selectedImage: string | undefined
+  let imageBefore: DocumentSnapshot | undefined
+  // Automatically selected construction outputs must allow the next construction.
+  let constructionSelection: ReadonlySet<number> | undefined
+  const constructionBlocked = () => !!inversionState || selectedRows.size > 1 && selectedRows !== constructionSelection
+  let editorSelectionAnchor: number | undefined
+  let editorSelectionSource = ''
+  const attributes = createAttributeStore(target => appearanceAttributes(appearance, target))
+  const asymptoteAttributes = createAttributeStore()
+  let asymptoteAttributesSource = document.source
+  if (saved) attributes.restore(saved.attributes)
+  let drag: PointMove | TranslationMove | undefined
+  let sliderDrag: SliderMove | undefined
+  let sliderRow = 0
+  let sliderBefore = 0
+  let labelBefore: ReturnType<typeof attributes.snapshot> | undefined
+  let history: ReturnType<typeof createHistory<AppSnapshot>>
+  let asymptoteSession: { history: typeof history; initial: AppSnapshot } | undefined
+  let wizard: ReturnType<typeof createConfigurationWizard> | undefined
+  let asymptote: ReturnType<typeof createAsymptoteWizard> | undefined
+  let configurationResult: ProgramResult | undefined
+  let configurations: DocumentSnapshot[] = []
+  let inversionUI: ReturnType<typeof createInversionWizard>
+  let inverseViewport: ReturnType<typeof createViewport> | undefined
+  let inversionState: { name: string; radius: number; session: ReturnType<typeof createLinkedInversion>; result: ProgramResult; history: typeof history; initial: AppSnapshot } | undefined
+  let inverseDrag: PointMove | TranslationMove | undefined
+  let inverseBeforeSourceMove: DocumentSnapshot | undefined
+  let inverseSourceBefore: DocumentSnapshot | undefined
+  let inverseLabelBefore: ReturnType<typeof attributes.snapshot> | undefined
+  let canvasMenu: ReturnType<typeof createCanvasMenu> | undefined
+  let renameObjectRow: number | undefined
+  let commandDialog: ReturnType<typeof createCommandDialog>
+  const construction = createConstructionController(document, attributes, {
+    snapshot,
+    history: () => history,
+    select(rows) { selectedRows = new Set(rows); constructionSelection = selectedRows },
+    present,
+    focusCanvas() { canvas.focus({ preventScroll: true }) },
+    cancelSliderDrag() { sliders.cancelDrag() },
+    isBlocked: constructionBlocked,
+    isNumberInputOpen: () => numberInput.isOpen,
+    returnToSelect: () => getSettings().canvas.returnToSelect,
+    openNumberInput(label, positive) {
+      numberInput.open(label, positive)
+    },
+    closeNumberInput() { numberInput.close() },
+    commandInput(state) {
+      commandDialog?.render(state)
+      toolbar.select(state ? `command:${state.command}` : construction.mode)
+      viewport.invalidate()
+      canvas.classList.toggle('construction-mode', construction.active)
+    },
+    commandError(message) { commandDialog?.error(message) },
+    toolInput(state) {
+      commandDialog?.renderTool(state)
+      toolbar.select(state.mode)
+      canvas.classList.toggle('construction-mode', construction.active)
+    },
+  })
+  const canvas = root.querySelector<HTMLCanvasElement>('canvas')!
+  const panel = root.querySelector<HTMLElement>('.equation-panel')!
+  const viewport = createViewport(canvas, () => {
+    const frames = new Map(document.placementCurves.map(curve => [curve.equation, curve.parameterization]))
+    return document.result.graphs.filter(graph => !attributes.rows.get(graph.row)?.hidden)
+      .map(graph => {
+        const value = attributes.rows.get(graph.row)
+        // A custom polygon label belongs to the region; edges keep their own names.
+        const polygon = rowValue(document.result, graph.row)?.kind === 'polygon'
+        const edge = polygon && graph.equation.kind !== 'region'
+        const equation = value?.lineExtent && graph.equation.kind === 'line' ?
+          lineDisplayGeometry(graph.equation, value.lineExtent, pointsOnLine(document.result, graph.equation)) : graph.equation
+        const displayed = equation.kind === 'line' || equation.kind === 'conic' ? invertedLineDisplay(equation, value?.lineExtent, document.result) : equation
+        return { ...graph, equation: displayed, sourceEquation: graph.equation, regionOutline: !polygon,
+          parameterization: graph.equation.kind === 'line' || graph.equation.kind === 'conic' ? frames.get(graph.equation) : undefined,
+          labelKey: edge ? `edge:${graph.name ?? ''}` : undefined, attributes: edge && value ? { ...value, label: undefined } : value }
+      })
+  }, selectObjects, () => selectedRows, {
+    targets: () => document.translationTargets,
+    start(rows, pointRow) {
+      idlePreparation?.cancel()
+      drag = document.beginTranslation(rows)
+      if (drag) {
+        inverseBeforeSourceMove = inversionState?.session.document.snapshot()
+        history.replaceCurrent(snapshot())
+        return 'translation'
+      }
+      const pointDrag = pointRow !== undefined && rows.length === 1 ? document.beginPointMove(pointRow) : undefined
+      drag = pointDrag
+      if (drag) { inverseBeforeSourceMove = inversionState?.session.document.snapshot(); history.replaceCurrent(snapshot()) }
+      return pointDrag ? pointDrag.constrained ? 'constrained' : 'point' : undefined
+    },
+    move(point) {
+      if (drag?.move(point)) present()
+    },
+    finish(cancelled) {
+      if (!drag) return
+      if (cancelled) {
+        drag.cancel()
+        if (inverseBeforeSourceMove) inversionState?.session.restore(inverseBeforeSourceMove)
+      } else history.record(snapshot())
+      inverseBeforeSourceMove = undefined
+      drag = undefined
+      present()
+    },
+  }, () => sliders.isDragging, (includeUnlabeled = false) => [
+    ...sliders.getLabels().map(label => ({ ...label, placement: label.row === undefined ? undefined : rowAttributes(label.row).labelPlacements?.[''] })),
+    ...distanceLabels(includeUnlabeled),
+  ], {
+    isActive: () => construction.active && !constructionBlocked(),
+    curves: () => document.placementCurves.filter(curve => !attributes.rows.get(curve.row)?.hidden).map(curve => {
+      const extent = attributes.rows.get(curve.row)?.lineExtent
+      if (!extent || extent.mode === 'screen' || curve.equation.kind !== 'line') return curve
+      return { ...curve, displayEquation: lineDisplayGeometry(curve.equation, extent,
+        pointsOnLine(document.result, curve.equation)) as typeof curve.equation }
+    }),
+    acceptObject: construction.accepts,
+    reusePoints: () => construction.reusePoints,
+    rawPointer: () => construction.rawPointer,
+    preview: construction.preview,
+    overlay: construction.overlay,
+    cancel: construction.cancel,
+    create: construction.place,
+  }, { get labels() { return { fontSize: appearance.labelSize, outline: appearance.labelOutline } }, initialView: saved?.view, onViewChange: () => storage.schedule(),
+    images: () => document.images,
+    selectedImage: () => selectedImage,
+    selectImage(id) {
+      selectedImage = id
+      if (id) { selectedRows = new Set(); editor.selectRows([]); popup.close(); canvas.focus({ preventScroll: true }) }
+      viewport.invalidate()
+    },
+    imageDragging: {
+      start() { imageBefore = document.snapshot(); history.replaceCurrent(snapshot()) },
+      move(id, placement) { document.placeImage(id, placement); viewport.invalidate() },
+      finish(cancelled) {
+        if (!imageBefore) return
+        if (cancelled) document.restore(imageBefore)
+        else history.record(snapshot())
+        imageBefore = undefined
+        present()
+      },
+    },
+    namedPoints: () => [...document.result.variables].flatMap(([name, value]) => value.kind === 'point' ? [{ name, point: value.point }] : []),
+    traceKeys: () => new Set([...document.result.traces].filter(([row]) => !attributes.rows.get(row)?.hidden).map(([, key]) => key)),
+    onViewStart: beginViewChange, onViewFinish: finishViewChange, axesVisible: () => axesVisible,
+    onContextMenu(point, rows) {
+      cancelDrags()
+      construction.cancel()
+      popup.close()
+      if (rows.length && !rows.some(row => selectedRows.has(row))) selectObjects([...rows])
+      const objects = [...selectedRows].filter(row => attributes.rows.has(row))
+      const value = objects.length ? { ...rowAttributes(objects[0]), hidden: objects.every(row => rowAttributes(row).hidden) } : undefined
+      const target = rows[0] ?? (objects.length === 1 ? objects[0] : undefined)
+      const object = target === undefined ? undefined : attributeObject(document.result, target)
+      renameObjectRow = !inversionState && object ? target : undefined
+      canvasMenu?.open(point, value, renameObjectRow === undefined || !object ? undefined : {
+        name: object.name ?? '', label: rowAttributes(object.row).label ?? object.defaultLabel,
+      })
+    },
+    labelDragging: {
+      start() {
+        popup.close()
+        canvas.focus({ preventScroll: true })
+        labelBefore = attributes.snapshot()
+        history.replaceCurrent(snapshot())
+      },
+      move(row, key, placement) {
+        const current = rowAttributes(row)
+        const line = rowValue(document.result, row)
+        const lineLabelPosition = line?.kind === 'curve' && line.equation.kind === 'line' && !line.equation.inequality ?
+          'parameter' as const : current.lineLabelPosition
+        if (attributes.update(row, { ...current, lineLabelPosition, labelPlacements: { ...current.labelPlacements, [key]: placement } })) {
+          viewport.invalidate()
+          inverseViewport?.invalidate()
+          storage.schedule()
+        }
+      },
+      finish(cancelled) {
+        if (!labelBefore) return
+        if (cancelled) { attributes.restore(labelBefore); resolveAttributes() }
+        else history.record(snapshot())
+        labelBefore = undefined
+        inverseViewport?.invalidate()
+        viewport.invalidate()
+        storage.schedule()
+      },
+    },
+    onAsymptoteCropChange: bounds => asymptote?.setClipBounds(bounds),
+    asymptoteLabels: {
+      placements: () => Object.fromEntries([...asymptoteAttributes.rows].flatMap(([row, attributes]) =>
+        Object.entries(attributes.labelPlacements ?? {}).map(([key, placement]) => [`${row}:${key}`, placement]))),
+      move(row, key, placement) {
+        const current = asymptoteAttributes.rows.get(row)
+        if (!current) return
+        const labelPlacements = { ...current.labelPlacements }
+        if (placement) labelPlacements[key] = placement
+        else delete labelPlacements[key]
+        asymptoteAttributes.update(row, { ...current, labelPlacements })
+        asymptote?.invalidate()
+      },
+    },
+  })
+  const sliders = createSliders(root.querySelector<HTMLElement>('.canvas-sliders')!, canvas, {
+    isBlocked: () => selectedRows.size > 1 || !!asymptote?.isOpen,
+    change() { viewport.invalidate(); storage.schedule() },
+    start(row) {
+      idlePreparation?.cancel()
+      construction.cancel()
+      viewport.cancelDrag()
+      sliderRow = row
+      sliderBefore = document.result.sliderInputs.get(row)!
+      sliderDrag = document.beginSliderMove(row)
+      if (sliderDrag) { inverseBeforeSourceMove = inversionState?.session.document.snapshot(); history.replaceCurrent(snapshot()) }
+      selectedRows = new Set([row])
+    },
+    move(value) {
+      if (sliderDrag?.move(value)) present()
+    },
+    finish(cancelled) {
+      if (!sliderDrag) return
+      if (cancelled) {
+        sliderDrag.cancel()
+        if (inverseBeforeSourceMove) inversionState?.session.restore(inverseBeforeSourceMove)
+      } else if (document.result.sliderInputs.get(sliderRow) !== sliderBefore) history.record(snapshot())
+      inverseBeforeSourceMove = undefined
+      sliderDrag = undefined
+      present()
+    },
+  }, saved?.sliderPositions)
+
+  function beginViewChange() {
+    idlePreparation?.cancel()
+    construction.suspendHistory()
+    history.replaceCurrent(construction.historySnapshot())
+  }
+
+  function finishViewChange(cancelled: boolean) {
+    if (!cancelled) history.record(construction.historySnapshot())
+    construction.resumeHistory()
+    storage.schedule()
+    idlePreparation?.schedule()
+  }
+
+  const axesToggle = createAxesToggle(root.querySelector<HTMLButtonElement>('.axes-toggle')!, axesVisible, () => {
+    cancelDrags()
+    beginViewChange()
+    axesVisible = !axesVisible
+    axesToggle.setVisible(axesVisible)
+    inverseViewport?.invalidate()
+    asymptote?.invalidate()
+    viewport.invalidate()
+    finishViewChange(false)
+  })
+
+  function selectObjects(rows: number[], selectionMode: SelectionMode = 'replace', includeSourceRows = false) {
+    selectedImage = undefined
+    construction.cancel()
+    canvas.focus({ preventScroll: true })
+    popup.close()
+    canvasMenu?.close()
+    if (!includeSourceRows) editorSelectionAnchor = undefined
+    const valid = new Set(includeSourceRows ? document.source.split('\n').map((_, index) => index + 1) :
+      [...document.result.graphs, ...document.result.sliders, ...document.result.measurements].map(object => object.row))
+    const next = selectionMode === 'replace' ? new Set<number>() : new Set(selectedRows)
+    for (const row of new Set(rows)) {
+      if (!valid.has(row)) continue
+      if (selectionMode === 'toggle' && next.has(row)) next.delete(row)
+      else next.add(row)
+    }
+    selectedRows = next
+    editor.selectRows([...selectedRows])
+    viewport.invalidate()
+    inverseViewport?.invalidate()
+  }
+
+  function selectEditorRow(row: number, selectionMode: RowSelectionMode) {
+    cancelDrags()
+    construction.cancel()
+    const anchor = editorSelectionSource === document.source && selectedRows.size ? editorSelectionAnchor ?? row : row
+    const rows = selectionMode === 'range' ?
+      Array.from({ length: Math.abs(row - anchor) + 1 }, (_, index) => Math.min(row, anchor) + index) : [row]
+    selectObjects(rows, selectionMode === 'toggle' ? 'toggle' : 'replace', true)
+    editorSelectionAnchor = selectionMode === 'range' ? anchor : row
+    editorSelectionSource = document.source
+  }
+
+  function cancelDrags() {
+    sliders.cancelDrag()
+    viewport.cancelDrag()
+    inverseViewport?.cancelDrag()
+  }
+
+  const numberInput = createNumberInput(root.querySelector<HTMLElement>('.number-input')!, value => {
+    construction.setNumber(value)
+    viewport.invalidate()
+  }, value => {
+    construction.completeNumber(value)
+    canvas.focus({ preventScroll: true })
+  }, () => { construction.cancel(); canvas.focus({ preventScroll: true }) })
+
+  commandDialog = createCommandDialog(root, {
+    method: index => construction.changeCommandPlan(index),
+    value(index, value) { construction.setCommandValue(index, value); viewport.invalidate() },
+    submit: construction.advanceCommand,
+    cancel() {
+      construction.cancel()
+      construction.setMode('pointer')
+      toolbar.select('pointer')
+      canvas.classList.remove('construction-mode')
+      canvas.focus({ preventScroll: true })
+    },
+  })
+  const toolbar = createToolbar(root.querySelector<HTMLElement>('.toolbar')!, (next, keyboard) => {
+    cancelDrags()
+    construction.cancel()
+    construction.setMode(next)
+    if (selectedRows.size > 1) {
+      selectedRows = new Set()
+      editor.selectRows([])
+    }
+    canvas.classList.toggle('construction-mode', construction.mode !== 'pointer')
+    popup.close()
+    viewport.invalidate()
+    if (keyboard) canvas.focus({ preventScroll: true })
+  }, (command, anchor) => {
+    if (inversionState) return
+    cancelDrags(); construction.cancel(); popup.close()
+    if (selectedRows.size > 1) { selectedRows = new Set(); editor.selectRows([]) }
+    commandDialog?.open(anchor)
+    canvas.focus({ preventScroll: true })
+    construction.startCommand(command)
+  })
+
+  const editor = createEditor(panel, (source, edit, historyGroup) => {
+    if (inversionState) return
+    cancelDrags()
+    const prepared = construction.prepareSourceEdit(source, edit)
+    construction.cancel()
+    history.replaceCurrent(snapshot())
+    attributes.reconcile(document.source, prepared.source, prepared.edit)
+    asymptoteAttributes.reconcile(document.source, prepared.source, prepared.edit)
+    asymptoteAttributesSource = prepared.source
+    const rename = document.updateSource(prepared.source, prepared.edit, true)
+    if (rename) attributes.renameReferences(rename.previous, rename.next)
+    selectedRows = new Set()
+    present()
+    history.record(snapshot(), historyGroup)
+  }, row => {
+    popup.close()
+    const current = rowAttributes(row)
+    updateAttributes(row, { hidden: !current.hidden })
+  }, stepHistory, openAttributes, selectEditorRow)
+
+  function stepHistory(direction: -1 | 1) {
+    cancelDrags()
+    if (construction.cancel()) return
+    const state = history.step(direction)
+    if (!state) return
+    document.restore(state.document)
+    if (inversionState && state.inversionDocument) inversionState.session.restore(state.inversionDocument)
+    attributes.restore(state.attributes)
+    appearance = { ...state.appearance ?? saved?.appearance ?? appearancePresets.Classic }
+    appearancePreset = state.appearancePreset
+    viewport.setView(state.view)
+    axesVisible = state.axesVisible
+    axesToggle.setVisible(axesVisible)
+    selectedRows = new Set()
+    selectedImage = undefined
+    present()
+  }
+
+  const popup = createAttributes(root.querySelector<HTMLElement>('.object-attributes')!, updateAttributeChanges, recentColors)
+  const imageImport = bindImageImport(root, canvas, (source, name, width, height, position) => {
+    if (inversionState) return
+    cancelDrags()
+    construction.reset()
+    history.replaceCurrent(snapshot())
+    const scale = viewport.view.scale
+    const ratio = Math.min(1, 400 / width, 300 / height)
+    selectedImage = document.insertImage(source, name, { center: position ?? viewport.view.center, width: width * ratio / scale, height: height * ratio / scale })
+    selectedRows = new Set()
+    popup.close()
+    canvas.focus({ preventScroll: true })
+    present()
+    history.record(snapshot())
+  }, client => viewport.worldPoint(client))
+  const clipboard = createCanvasClipboard(canvas, {
+    capture() {
+      cancelDrags()
+      construction.cancel()
+      const result = document.result
+      const rows = [...selectedRows]
+      const before = snapshot()
+      const content = captureClipboard(before, result, selectedRows)
+      return content && { ...content, cut() {
+        const current = attributes.snapshot()
+        if (result === document.result && rows.length === selectedRows.size && rows.every(row =>
+          selectedRows.has(row) && current.byLine.get(row) === before.attributes.byLine.get(row))) deleteSelection()
+      } }
+    },
+    paste(data, text) {
+      if (inversionState) return
+      const fragment = readClipboard(data, text)
+      if (!fragment) { canvasMenu?.error('Clipboard does not contain a valid construction.'); return }
+      cancelDrags()
+      construction.reset()
+      history.replaceCurrent(snapshot())
+      const previousSource = document.source
+      const pasted = preparePaste(document.snapshot(), fragment)
+      attributes.reconcile(previousSource, pasted.document.source, { start: previousSource.length, end: previousSource.length })
+      const appearance = attributes.snapshot()
+      const byLine = new Map(appearance.byLine)
+      for (const [row, value] of fragment.workspace.attributes.byLine) {
+        const target = pasted.mapping.get(row)
+        if (target) byLine.set(target, remapAttributes(value, pasted.names, pasted.mapping))
+      }
+      document.restore(pasted.document)
+      attributes.restore({ named: appearance.named, byLine })
+      selectedRows = new Set(pasted.rows)
+      present()
+      history.record(snapshot())
+    },
+    error: message => canvasMenu?.error(message),
+    isActive: () => canvasMenu?.ownsClipboardFocus() ?? false,
+  })
+  const menu = root.querySelector<HTMLElement>('.canvas-menu')
+  if (menu?.querySelector('.canvas-menu-paste')) {
+    canvasMenu = createCanvasMenu(menu, canvas, recentColors, {
+      copy: cut => clipboard.copy(cut), paste: clipboard.paste,
+      rename(name, updateLabel) {
+        const row = renameObjectRow
+        const object = row === undefined ? undefined : attributeObject(document.result, row)
+        if (row === undefined || !object || inversionState) return 'This object is no longer available.'
+        idlePreparation?.cancel()
+        const before = snapshot()
+        const current = rowAttributes(row)
+        const rename = document.renameObject(row, name)
+        if (typeof rename === 'string') return rename
+        for (const store of [attributes, asymptoteAttributes]) {
+          store.reconcile(before.document.source, rename.definitionSource, rename.edit)
+          if (rename.previous) store.renameReferences(rename.previous, rename.next)
+        }
+        asymptoteAttributesSource = document.source
+        resolveAttributes()
+        const label = current.label ?? object.defaultLabel
+        const labelChanged = attributes.update(row, { ...rowAttributes(row), label: updateLabel ? undefined : label,
+          ...(!updateLabel && !label ? { labelVisible: false } : {}) })
+        if (document.source === before.document.source && !labelChanged) return
+        history.replaceCurrent(before)
+        present()
+        history.record(snapshot())
+      },
+      change: patch => updateAttributeRows([...selectedRows], patch),
+      expand(anchor) {
+        const row = [...selectedRows].find(row => attributes.rows.has(row))
+        if (row !== undefined) openAttributes(row, anchor)
+      },
+    })
+  }
+
+  const wizardElement = root.querySelector<HTMLElement>('.configuration-wizard')
+  const wizardToggle = root.querySelector<HTMLButtonElement>('.configuration-open')
+  if (wizardElement?.querySelector('.configuration-conditions') && wizardToggle) {
+    wizard = createConfigurationWizard(wizardElement, wizardToggle, {
+      open() { asymptote?.close(); cancelDrags(); construction.cancel(); popup.close() },
+      async search(source, symmetries, cancelled, onProgress) {
+        cancelDrags()
+        construction.cancel()
+        configurationResult = document.result
+        const owner = configurationResult
+        configurations = []
+        let lastYield = 0
+        const candidates = await document.configurations(source, {
+          ...symmetries,
+          cancelled: () => cancelled() || owner !== document.result,
+          onProgress(fraction) { if (!cancelled() && owner === document.result) onProgress(fraction) },
+          async yieldControl() {
+            if (Date.now() - lastYield < 12) return
+            await new Promise<void>(resolve => setTimeout(resolve, 0))
+            lastYield = Date.now()
+          },
+        })
+        if (!cancelled() && owner === document.result) configurations = candidates
+        return configurations.length
+      },
+      choose(index) {
+        const candidate = configurations[index]
+        if (!candidate || configurationResult !== document.result) return false
+        cancelDrags()
+        construction.cancel()
+        history.replaceCurrent(snapshot())
+        document.restore(candidate)
+        configurationResult = document.result
+        selectedRows = new Set()
+        const points = [...document.result.lineValues.values()].flatMap(value => value.kind === 'point' ? [value.point] : [])
+        const rect = canvas.getBoundingClientRect()
+        viewport.setView(viewContainingPoints(points, viewport.view, rect.width, rect.height))
+        present()
+        history.record(snapshot())
+        return true
+      },
+    })
+  }
+
+  const asymptoteElement = root.querySelector<HTMLElement>('.asymptote-wizard')
+  const asymptoteToggle = root.querySelector<HTMLButtonElement>('.asymptote-open')
+  const asymptoteBadge = root.querySelector<HTMLElement>('.asymptote-preview-badge')
+  if (asymptoteElement?.querySelector('.asymptote-unitsize') && asymptoteToggle && asymptoteBadge) {
+    asymptote = createAsymptoteWizard(asymptoteElement, asymptoteToggle, asymptoteBadge, {
+      open(settings) {
+        cancelDrags(); construction.cancel(); popup.close(); canvasMenu?.close(); wizard?.close()
+        const initial = snapshot()
+        history.replaceCurrent(initial)
+        asymptoteSession = { history, initial }
+        history = createHistory(initial)
+        const frame = viewport.beginAsymptote(settings)
+        sliders.setSuspended(true)
+        return frame
+      },
+      preview: settings => viewport.previewAsymptote(settings),
+      close() {
+        cancelDrags(); construction.cancel()
+        viewport.endAsymptote(); sliders.setSuspended(false)
+        if (asymptoteSession) {
+          const changed = history.snapshot().index > 0
+          history = asymptoteSession.history
+          asymptoteSession = undefined
+          if (changed) history.record(snapshot())
+        }
+        storage.schedule()
+      },
+      history: stepHistory,
+      labels: () => viewport.asymptoteLabels(),
+      async source() {
+        await canvas.ownerDocument.fonts?.ready
+        return viewport.asymptote()
+      },
+    })
+  }
+
+  function refreshInversion() {
+    if (!inversionState) return
+    inversionState.session.refresh()
+    inversionState.result = inversionState.session.result()
+    inversionUI?.definitions(inversionState.session.document.source)
+    inverseViewport?.invalidate()
+  }
+
+  inversionUI = createInversionWizard(root, {
+    open(name) {
+      const center = document.result.variables.get(name)
+      if (center?.kind !== 'point') throw new Error('Enter the name of an existing point.')
+      const radius = chooseInversionRadius(document.result, center.point)
+      const transform = { center: center.point, power: radius * radius }
+      const prepared = prepareInvertedDocument(document.snapshot(), document.result, name, radius, attributes.rows, true)
+      asymptote?.close(); wizard?.close(); cancelDrags(); construction.reset(); popup.close()
+      const initial = snapshot()
+      history.replaceCurrent(initial)
+      const session = createLinkedInversion(document, prepared, name, radius)
+      inversionState = { name, radius, session, result: session.result(), history, initial }
+      history = createHistory(snapshot())
+      selectedRows = new Set()
+      const inverseCanvas = inversionUI!.canvas
+      inverseViewport = createViewport(inverseCanvas, () => {
+        if (!inversionState) return []
+        const frames = new Map(inversionState.session.document.placementCurves.map(curve => [curve.equation, curve.parameterization]))
+        return inversionState.result.graphs.filter(graph => graph.name === inversionState!.name || !attributes.rows.get(graph.row)?.hidden).map(graph => {
+          const value = rowAttributes(graph.row)
+          const point = graph.equation.kind === 'point'
+          const marker = point && graph.name === inversionState!.name
+          const edge = rowValue(document.result, graph.row)?.kind === 'polygon' && graph.equation.kind !== 'region'
+          const label = edge ? undefined : marker ? inversionState!.name : point ? invertedPointLabel(value.label ?? graph.name, !!inversionUI?.starred && graph.name !== inversionState!.name) : value.label
+          const equation = graph.equation.kind === 'line' || graph.equation.kind === 'conic' ?
+            invertedLineDisplay(graph.equation, value.lineExtent, inversionState!.session.document.result) : graph.equation
+          return { ...graph, equation, regionOutline: rowValue(document.result, graph.row)?.kind !== 'polygon',
+            labelKey: edge ? `edge:${graph.name ?? ''}` : undefined,
+            attributes: { ...value, inversionFullCircles: inversionUI?.fullCircles ?? false, label, ...(marker ? { hidden: false, labelVisible: true } : {}) },
+            parameterization: graph.equation.kind === 'line' || graph.equation.kind === 'conic' ? frames.get(graph.equation) : undefined }
+        })
+      }, selectObjects, () => selectedRows, {
+        targets: () => inversionState?.session.translationTargets() ?? new Map(),
+        start(rows, pointRow) {
+          if (!inversionState) return undefined
+          idlePreparation?.cancel()
+          const session = inversionState.session
+          if (rows.length !== 1 || pointRow === undefined) {
+            const targets = session.translationTargets()
+            const origins = [...new Set(rows.flatMap(row => targets.get(row) ?? []))]
+            inverseDrag = session.document.beginTranslation(origins)
+            if (inverseDrag) {
+              inverseSourceBefore = document.snapshot(); history.replaceCurrent(snapshot()); return 'translation'
+            }
+          }
+          const row = pointRow === undefined ? undefined : session.pointRow(pointRow)
+          const pointDrag = row === undefined ? undefined : session.document.beginPointMove(row)
+          inverseDrag = pointDrag
+          if (inverseDrag) { inverseSourceBefore = document.snapshot(); history.replaceCurrent(snapshot()) }
+          return pointDrag ? pointDrag.constrained ? 'constrained' : 'point' : undefined
+        },
+        move(point) {
+          if (inverseDrag?.move(point)) { inversionState?.session.synchronize(); present() }
+        },
+        finish(cancelled) {
+          if (!inverseDrag) return
+          if (cancelled) {
+            inverseDrag.cancel()
+            if (inverseSourceBefore) document.restore(inverseSourceBefore)
+            if (inversionState) inversionState.session.restore(inversionState.session.document.snapshot())
+          } else history.record(snapshot())
+          inverseDrag = undefined; inverseSourceBefore = undefined
+          present()
+        },
+      }, () => numberInput.isOpen, () => inversionState?.result.measurements.flatMap(measurement => {
+        const style = rowAttributes(measurement.row)
+        return style && !style.hidden && style.labelVisible ? [{ row: measurement.row, worldAnchor: measurement.anchor,
+          text: `${style.label ? `${style.label} = ` : ''}${formatDistance(measurement.value, style.decimalPlaces)}`, color: style.color, placement: style.labelPlacements?.[''] }] : []
+      }) ?? [], undefined, {
+        get labels() { return { fontSize: appearance.labelSize, outline: appearance.labelOutline } },
+        initialView: viewport.view,
+        axesVisible: () => axesVisible,
+        onContextMenu(point, rows) {
+          cancelDrags(); popup.close()
+          if (rows.length && !rows.some(row => selectedRows.has(row))) selectObjects([...rows])
+          const row = [...selectedRows].find(row => attributes.rows.has(row))
+          if (row !== undefined) canvasMenu?.open(point, rowAttributes(row))
+        },
+        labelDragging: {
+          start() { popup.close(); inverseLabelBefore = attributes.snapshot(); history.replaceCurrent(snapshot()) },
+          move(row, key, placement) {
+            const current = rowAttributes(row)
+            if (attributes.update(row, { ...current, labelPlacements: { ...current.labelPlacements, [key]: placement } })) {
+              viewport.invalidate(); inverseViewport?.invalidate()
+            }
+          },
+          finish(cancelled) {
+            if (!inverseLabelBefore) return
+            if (cancelled) { attributes.restore(inverseLabelBefore); resolveAttributes() }
+            else history.record(snapshot())
+            inverseLabelBefore = undefined; present()
+          },
+        },
+      })
+      const rect = canvas.getBoundingClientRect()
+      inverseViewport.setView(viewContainingPoints([center.point, ...inversionPositions(document.result, transform)],
+        viewport.view, Math.max(160, rect.width / 2), Math.max(160, rect.height * 0.65)))
+      refreshInversion()
+    },
+    close() {
+      cancelDrags()
+      inverseViewport?.dispose(); inverseViewport = undefined
+      if (inversionState) {
+        const changed = history.snapshot().index > 0
+        history = inversionState.history
+        inversionState = undefined
+        if (changed) history.record(snapshot())
+      }
+      selectedRows = new Set()
+      present()
+    },
+    labels() { refreshInversion() },
+    curves() { inverseViewport?.cancelDrag(); refreshInversion() },
+    async create() {
+      if (!inversionState) return
+      if (!persistence?.createProject) throw new Error('Project storage is unavailable.')
+      cancelDrags()
+      const session = inversionState.session, state = session.document.snapshot()
+      const style = invertedAttributes(document.result, attributes.rows, session.outputs, state.source, inversionState.name,
+        inversionUI?.starred ?? true, inversionUI?.fullCircles ?? false)
+      await persistence.createProject({ ...snapshot(), document: state, attributes: style, view: inverseViewport!.view,
+        sliderPositions: new Map(), recentColors: recentColors.values })
+    },
+  })
+
+  function rowAttributes(row: number): ObjectAttributes {
+    return attributes.rows.get(row)!
+  }
+
+  function updateAttributes(row: number, patch: Partial<ObjectAttributes>) {
+    updateAttributeRows(selectedRows.has(row) ? [...selectedRows] : [row], patch)
+  }
+
+  function updateAttributeRows(targets: readonly number[], patch: Partial<ObjectAttributes>) {
+    updateAttributeChanges(targets.map(row => ({ row, patch })))
+  }
+
+  function updateAttributeChanges(changes: readonly AttributeChange[]) {
+    cancelDrags()
+    construction.cancel()
+    const before = snapshot()
+    let changed = false
+    for (const { row: target, patch } of changes) {
+      const current = attributes.rows.get(target)
+      if (!current) continue
+      const labelPlacements = patch.lineLabelPosition === 'parameter' ? {
+        ...current.labelPlacements,
+        '': viewport.labelPlacement(target) ?? { offset: { x: 4, y: -4 }, parameter: { kind: 'line' as const, value: 0 } },
+      } : current.labelPlacements
+      if (attributes.update(target, { ...current, labelPlacements, ...patch }, Object.keys(patch) as (keyof ObjectAttributes)[])) changed = true
+    }
+    if (!changed) return
+    asymptote?.invalidate()
+    history.replaceCurrent(before)
+    editor.setAttributes(attributes.rows)
+    editor.selectRows([...selectedRows])
+    sliders.render(document.sliders.map(slider => ({ ...slider, attributes: rowAttributes(slider.row) })))
+    viewport.invalidate()
+    refreshInversion()
+    history.record(snapshot())
+    storage.schedule()
+  }
+
+  function distanceLabels(includeUnlabeled = false): WorldLabel[] {
+    return document.result.measurements.flatMap(measurement => {
+      const value = rowAttributes(measurement.row)
+      if (value.hidden || !includeUnlabeled && !value.labelVisible) return []
+      const name = value.label
+      return [{ text: `${name ? `${name} = ` : ''}${formatDistance(measurement.value, value.decimalPlaces)}`,
+        worldAnchor: measurement.anchor, centered: true, offset: 8, color: value.color,
+        row: measurement.row, placement: value.labelPlacements?.[''] }]
+    })
+  }
+
+  function openAttributes(row: number, anchor: AttributeAnchor) {
+    cancelDrags()
+    construction.cancel()
+    const object = attributeObject(document.result, row)
+    if (!object) return
+    if (!selectedRows.has(row)) selectObjects([row])
+    canvasMenu?.close()
+    const objects = [...selectedRows].map(row => attributeObject(document.result, row)).filter((object): object is AttributeObject => !!object)
+    popup.open(objects.map(object => ({ object, attributes: rowAttributes(object.row) })), row, anchor)
+  }
+
+  function snapshot(): AppSnapshot {
+    return { document: document.snapshot(), ...(inversionState ? { inversionDocument: inversionState.session.document.snapshot() } : {}), attributes: attributes.snapshot(), view: viewport.view, axesVisible, appearance: { ...appearance },
+      ...(appearancePreset ? { appearancePreset } : {}) }
+  }
+
+  function savedProjectHistory() {
+    if (inversionState) {
+      const persisted = createHistory(inversionState.initial, inversionState.history.snapshot())
+      if (history.snapshot().index > 0) persisted.record(snapshot())
+      return persisted.snapshot(savedHistoryLimit)
+    }
+    if (!asymptoteSession) return history.snapshot(savedHistoryLimit, construction.provisionalSteps)
+    const persisted = createHistory(asymptoteSession.initial, asymptoteSession.history.snapshot())
+    if (history.snapshot().index > 0) persisted.record(construction.historySnapshot())
+    return persisted.snapshot(savedHistoryLimit)
+  }
+
+  const events = new AbortController()
+  panel.addEventListener('pointerdown', event => {
+    const target = event.target as Node
+    const input = panel.querySelector('textarea')!
+    const scroller = panel.querySelector('.editor-input-scroll')!
+    const results = panel.querySelector('.editor-result-lines')!
+    if (target !== panel && target !== input && !scroller.contains(target) && !results.contains(target)) return
+    cancelDrags()
+    construction.cancel()
+    popup.close()
+    if (selectedRows.size) {
+      selectedRows = new Set()
+      editor.selectRows([])
+      viewport.invalidate()
+    }
+  }, { signal: events.signal, capture: true })
+  panel.ownerDocument.addEventListener('keydown', event => {
+    if (!event.defaultPrevented && !event.isComposing && !event.ctrlKey && !event.metaKey && !event.altKey &&
+      selectedImage && panel.ownerDocument.activeElement === canvas && ['Delete', 'Backspace', 'Escape'].includes(event.key)) {
+      event.preventDefault()
+      cancelDrags()
+      if (event.key !== 'Escape') {
+        history.replaceCurrent(snapshot())
+        document.deleteImage(selectedImage)
+        history.record(snapshot())
+      }
+      selectedImage = undefined
+      present()
+      return
+    }
+    const focused = panel.ownerDocument.activeElement
+    const canvasFocused = focused === canvas || !!inversionUI && focused === inversionUI.canvas
+    if (!event.defaultPrevented && !event.isComposing && (event.ctrlKey || event.metaKey) && !event.altKey &&
+      canvasFocused &&
+      ['z', 'y'].includes(event.key.toLowerCase())) {
+      event.preventDefault()
+      stepHistory(event.key.toLowerCase() === 'y' || event.shiftKey ? 1 : -1)
+      return
+    }
+    if (!event.defaultPrevented && !event.isComposing && (event.ctrlKey || event.metaKey) && !event.altKey &&
+      !event.shiftKey && event.key.toLowerCase() === 'a' && canvasFocused) {
+      event.preventDefault()
+      cancelDrags()
+      construction.cancel()
+      const result = focused === canvas ? document.result : inversionState?.result ?? document.result
+      selectObjects([...result.graphs, ...result.sliders, ...result.measurements]
+        .filter(object => !attributes.rows.get(object.row)?.hidden).map(object => object.row))
+      if (focused !== canvas) inversionUI?.canvas.focus({ preventScroll: true })
+      return
+    }
+    if (panel.ownerDocument.activeElement === canvas && construction.pending && !event.defaultPrevented && !event.isComposing && !event.ctrlKey && !event.metaKey && !event.altKey &&
+      (event.key === 'Escape' || event.key === 'Backspace' || event.key === 'Delete')) {
+      event.preventDefault()
+      cancelDrags()
+      construction.cancel()
+      return
+    }
+    if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey ||
+      (event.key !== 'Delete' && event.key !== 'Backspace') || !selectedRows.size ||
+      panel.ownerDocument.activeElement !== canvas) return
+    event.preventDefault()
+    deleteSelection()
+  }, { signal: events.signal })
+
+  function deleteSelection() {
+    if (inversionState) return
+    if (!selectedRows.size) return
+    cancelDrags()
+    construction.reset()
+    history.replaceCurrent(snapshot())
+    const previousSource = document.source
+    attributes.deleteRows(document.deleteRows(selectedRows), previousSource)
+    selectedRows = new Set()
+    present()
+    history.record(snapshot())
+  }
+
+  function reconcileAsymptoteAttributes() {
+    if (asymptoteAttributesSource === document.source) return
+    const before = asymptoteAttributesSource.split('\n'), after = document.source.split('\n')
+    if (before.length === after.length) {
+      // A prepared group move or its undo changes several coordinates at once.
+      // Reconcile each changed row so intervening definitions keep their labels.
+      for (const [index, text] of after.entries()) {
+        if (before[index] === text) continue
+        const previous = before.join('\n')
+        before[index] = text
+        asymptoteAttributes.reconcile(previous, before.join('\n'))
+      }
+    } else asymptoteAttributes.reconcile(asymptoteAttributesSource, document.source)
+    asymptoteAttributesSource = document.source
+  }
+
+  function resolveAttributes() {
+    reconcileAsymptoteAttributes()
+    const objects = attributeTargets(document.result)
+    attributes.resolve(objects)
+    asymptoteAttributes.resolve(objects)
+  }
+
+  function present() {
+    if (configurationResult && configurationResult !== document.result) {
+      wizard?.invalidate()
+      configurations = []
+      configurationResult = undefined
+    }
+    popup.close()
+    canvasMenu?.close()
+    refreshInversion()
+    resolveAttributes()
+    asymptote?.invalidate()
+    editor.setSource(document.source)
+    editor.render(document.result, attributes.rows)
+    editor.selectRows([...selectedRows])
+    sliders.render(document.sliders.map(slider => ({ ...slider, attributes: rowAttributes(slider.row) })))
+    viewport.invalidate()
+    storage.schedule()
+    idlePreparation?.schedule()
+  }
+
+  if (!saved) document.updateSource(editor.source)
+  resolveAttributes()
+  history = createHistory(snapshot(), saved?.history)
+  idlePreparation = createIdlePreparation(panel.ownerDocument, () => document.result, () => document.prepareRestrictions(),
+    () => !!drag || !!sliderDrag || !!labelBefore || construction.active ||
+      !!wizardElement && !wizardElement.hidden)
+  present()
+  const unsubscribeSettings = subscribeSettings((next, previous) => {
+    cancelDrags()
+    construction.cancel()
+    if (next.editor.bracketPreview !== previous.editor.bracketPreview ||
+      next.editor.requireClosedRestrict !== previous.editor.requireClosedRestrict ||
+      JSON.stringify(next.aliases) !== JSON.stringify(previous.aliases) ||
+      JSON.stringify(next.disabledBuiltinAliases) !== JSON.stringify(previous.disabledBuiltinAliases)) {
+      document.updateSource(document.source)
+      present()
+      history.replaceCurrent(snapshot())
+    } else { viewport.invalidate(); inverseViewport?.invalidate() }
+    editor.refreshSuggestions()
+  })
+  function setAppearance(value: AppearanceSettings, presetId?: string, allObjects = false): boolean {
+    const next = validateAppearance(value)
+    if (!next || !allObjects && sameAppearance(appearance, next) && presetId === appearancePreset) return false
+    cancelDrags(); construction.cancel()
+    history.replaceCurrent(snapshot())
+    appearance = next
+    appearancePreset = presetId
+    if (allObjects) attributes.applyStyle(target => appearanceAttributes(next, target))
+    else attributes.rebaseDefaults()
+    present()
+    history.record(snapshot())
+    return true
+  }
+  function dispose() {
+    unsubscribeSettings()
+    idlePreparation?.dispose()
+    events.abort()
+    clipboard.dispose()
+    imageImport.dispose()
+    canvasMenu?.dispose()
+    wizard?.dispose()
+    asymptote?.dispose()
+    inversionUI?.dispose()
+    cancelDrags()
+    construction.cancel()
+    storage.dispose()
+    toolbar.dispose()
+    commandDialog?.dispose()
+    axesToggle.dispose()
+    numberInput.dispose()
+    canvas.classList.remove('construction-mode')
+    popup.dispose()
+    sliders.dispose()
+    viewport.dispose()
+    editor.dispose()
+  }
+  return Object.assign(dispose, {
+    getAppearance() { return { appearance: { ...appearance }, presetId: appearancePreset } },
+    colorToolkit() { return recentColors },
+    setAppearance,
+    flush() { cancelDrags(); construction.cancel(); storage.flush() },
+  })
+}

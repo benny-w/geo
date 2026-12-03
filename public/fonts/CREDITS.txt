@@ -1,0 +1,10 @@
+Canvas label fonts
+
+KaTeX_Main-Regular.woff2 and KaTeX_Math-Italic.woff2 are unmodified fonts
+from KaTeX 0.16.11, providing Computer Modern roman and math-italic glyphs.
+Source: https://www.npmjs.com/package/katex/v/0.16.11
+Project: https://github.com/KaTeX/KaTeX
+Font sources: https://github.com/KaTeX/katex-fonts
+
+Copyright (c) 2013-2020 Khan Academy and other contributors.
+Distributed under the MIT license; see LICENSE.txt in this directory.

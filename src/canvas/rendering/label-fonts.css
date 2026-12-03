@@ -1,0 +1,19 @@
+/* Computer Modern glyphs from KaTeX; see public/fonts/CREDITS.txt. */
+@font-face {
+  font-family: 'Geometry Labels';
+  src: url('/fonts/KaTeX_Main-Regular.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+/* The glyphs themselves are math italic. A shared normal face keeps numbers,
+   punctuation, and uppercase Greek upright without synthetic italics. */
+@font-face {
+  font-family: 'Geometry Labels';
+  src: url('/fonts/KaTeX_Math-Italic.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+0041-005A, U+0061-007A, U+03B1-03C9;
+}

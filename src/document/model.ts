@@ -1,0 +1,761 @@
+/*
+ * Owns source, prepared programs, constructor input caches, and reversible moves.
+ * createDocument() builds the document; evaluate() resolves stored positions and
+ * runs evaluation; snapshot() copies persistent state; restoreInputs() reinstates it.
+ * beginPointMove(), beginTranslation(), and beginSliderMove() return move()/cancel() to update
+ * coordinates without reparsing or roll back. updateSource() reconciles line history
+ * and rebuilds parsing/dependencies, optionally renaming references for editor edits.
+ * appendPoint()/appendLine()/appendPolygon()
+ * add named objects; appendConstruction() and appendLengthSegment() add tool outputs.
+ * objectReference() reuses existing objects; previewConstruction(), previewLine(), and
+ * previewPolygon() construct temporary equations. restore() rebuilds a snapshot.
+ * The source/result getters expose current document text and evaluation.
+ */
+import type { Curve, Equation, Geometry, Inversion, Point, PointInput } from '../geometry/types'
+import { invertCurve, invertPoint } from '../geometry/inversion'
+import { closestPoint } from '../geometry/projection'
+import { lineThroughPoints } from '../geometry/lines'
+import { languagePreferences } from '../language/preferences'
+import { functionNames, reservedNames } from '../language/builtins'
+import { parseStatement } from '../language/parser'
+import { expressionSource } from '../language/source'
+import { assignmentPrefix } from '../language/names'
+import { buildDependencyGraph } from '../language/dependencies'
+import { definedNames, evaluateInProgram, evaluateProgram, isSlider, isStoredPoint, parseProgram, prepareProgramRestrictions, type ProgramLine } from '../language/program'
+import { formatDraggedCoordinate } from '../utils/rounding'
+import { reconcileLineInputs, type SourceEdit } from './input-history'
+import { placementCurves, type PointConstraint } from './point-placement'
+import { emptyIntersectionHistory, type IntersectionHistory } from '../geometry/intersection-tracking'
+import { translationTargets } from './translation-targets'
+import { constructionPreview } from './construction-preview'
+import { isRestriction, restrictedPointOrigins } from '../language/restrictions'
+import { literalPoint } from '../language/editable-points'
+import { createDefinitionRenamer, prepareObjectRename } from './renaming'
+import { remapConstructionHistory } from '../language/clipboard-history'
+import { configurationConditions, configurationResiduals, findConfigurations } from '../language/configuration'
+import type { ConfigurationSearchOptions } from '../geometry/configuration-search'
+import { conditionsHold } from '../geometry/conditions'
+import { uncommented } from '../language/comments'
+import { validCanvasImage, validImagePlacement, type CanvasImage, type ImagePlacement } from './images'
+
+export interface SliderInput { id: number; value: number }
+
+export interface DocumentSnapshot {
+  images?: readonly CanvasImage[]
+  intersections: IntersectionHistory
+  source: string
+  named: ReadonlyMap<string, PointInput>
+  byLine: ReadonlyMap<number, PointInput>
+  namedSliders: ReadonlyMap<string, SliderInput>
+  lineSliders: ReadonlyMap<number, SliderInput>
+}
+
+export interface PointMove {
+  constrained: boolean
+  move(point: Point): boolean
+  cancel(): void
+}
+
+export interface SliderMove { move(value: number): boolean; cancel(): void }
+export interface TranslationMove { move(delta: Point): boolean; cancel(): void }
+
+// Owns editable document data; evaluation remains in language/program.ts.
+export interface DocumentPreferences { deletedNames: boolean; lineHistory: boolean; renameReferences: boolean }
+
+export function createDocument(source = '', preferences: () => DocumentPreferences = () => ({ deletedNames: true, lineHistory: true, renameReferences: true })) {
+  let images: readonly CanvasImage[] = []
+  const renamer = createDefinitionRenamer()
+  let sourceLines = source.split('\n')
+  let lines = parseProgram(source, true)
+  let dependencies = buildDependencyGraph(lines)
+  let namedPoints = new Map<string, PointInput>()
+  let linePoints = new Map<number, PointInput>()
+  let namedSliders = new Map<string, SliderInput>()
+  let lineSliders = new Map<number, SliderInput>()
+  let nextSliderId = 0
+  let intersections = emptyIntersectionHistory()
+  let result = evaluate()
+
+  function evaluate(pointMove?: { row: number; point: Point }) {
+    const inputs = new Map<number, PointInput>()
+    const sliderInputs = new Map<number, number>()
+    for (const line of lines) {
+      if (line.statement && isSlider(line.statement.expression)) {
+        const input = (line.name ? namedSliders.get(line.name) : undefined) ?? lineSliders.get(line.row)
+        if (input) sliderInputs.set(line.row, input.value)
+      }
+      if (!line.statement) continue
+      const expression = line.statement.expression
+      const point = (line.name ? namedPoints.get(line.name) : undefined) ?? linePoints.get(line.row)
+      if (isStoredPoint(expression)) inputs.set(line.row, point ?? { x: 0, y: 0 })
+      else {
+        const literal = literalPoint(expression)
+        // A compact generated literal represents its exact cached solution. An
+        // explicit coordinate edit takes precedence over that retained input.
+        if (literal && point && (literal.x === point.x && literal.y === point.y ||
+          literal.x === Number(formatDraggedCoordinate(point.x)) && literal.y === Number(formatDraggedCoordinate(point.y)))) {
+          inputs.set(line.row, point)
+        }
+      }
+    }
+    const evaluated = evaluateProgram(lines, inputs, dependencies, pointMove, sliderInputs, intersections)
+    intersections = evaluated.intersectionHistory
+    const sliderOwners = new Map(evaluated.sliders.flatMap(slider => {
+      const input = lineSliders.get(slider.row)
+      return input ? [[input.id, slider.row] as const] : []
+    }))
+    const usedSliderIds = new Set<number>()
+    for (const line of lines) {
+      const value = evaluated.sliderInputs.get(line.row)
+      if (value !== undefined) {
+        const previous = (line.name ? namedSliders.get(line.name) : undefined) ?? lineSliders.get(line.row)
+        // A renamed definition and its reused old name are independent controls.
+        const owner = previous && sliderOwners.get(previous.id)
+        const id = previous && !usedSliderIds.has(previous.id) && (owner === undefined || owner === line.row)
+          ? previous.id : ++nextSliderId
+        usedSliderIds.add(id)
+        const input = { id, value }
+        if (line.name) namedSliders.set(line.name, input)
+        lineSliders.set(line.row, input)
+      }
+      const input = evaluated.pointInputs.get(line.row)
+      if (!input) continue
+      const literal = line.statement && literalPoint(line.statement.expression)
+      if (literal && evaluated.restrictedPoints.has(line.row)) {
+        preparePointPosition(line, input)?.()
+      }
+      if (line.name) namedPoints.set(line.name, input)
+      linePoints.set(line.row, input)
+    }
+    return evaluated
+  }
+
+  function snapshot(): DocumentSnapshot {
+    return {
+      intersections,
+      ...(images.length ? { images } : {}),
+      source: sourceLines.join('\n'), named: new Map(namedPoints), byLine: new Map(linePoints),
+      namedSliders: new Map(namedSliders), lineSliders: new Map(lineSliders),
+    }
+  }
+
+  function restoreInputs(state: DocumentSnapshot) {
+    images = state.images ?? []
+    renamer.reset()
+    intersections = state.intersections
+    sourceLines = state.source.split('\n')
+    namedPoints = new Map(state.named)
+    linePoints = new Map(state.byLine)
+    namedSliders = new Map(state.namedSliders)
+    lineSliders = new Map(state.lineSliders)
+    for (const input of [...namedSliders.values(), ...lineSliders.values()]) {
+      nextSliderId = Math.max(nextSliderId, input.id)
+    }
+  }
+
+  function beginSliderMove(row: number): SliderMove | undefined {
+    if (!result.sliderInputs.has(row)) return undefined
+    const line = lines.find(line => line.row === row)!
+    const before = snapshot()
+    const previousResult = result
+    const preparedLines = lines
+    const restoreLiterals = retainLiterals()
+    return {
+      move(value) {
+        if (lines !== preparedLines || !Number.isFinite(value)) return false
+        const input = { ...lineSliders.get(row)!, value }
+        lineSliders.set(row, input)
+        if (line.name) namedSliders.set(line.name, input)
+        result = evaluate()
+        return result.sliderInputs.has(row)
+      },
+      cancel() {
+        if (lines !== preparedLines) return
+        restoreInputs(before)
+        restoreLiterals()
+        result = previousResult
+      },
+    }
+  }
+
+  function beginPointMove(row: number): PointMove | undefined {
+    const handle = result.inversionHandles?.get(row)
+    if (handle) return beginInvertedPointMove(handle.row, handle.inversion)
+    const origin = result.editablePoints.get(row)
+    const line = lines.find(line => line.row === origin)
+    if (!line?.statement) return undefined
+    const statement = line.statement
+    const expression = statement.expression
+    const completion = line.completion
+    const before = snapshot()
+    const previousResult = result
+    const preparedLines = lines
+    const restricted = result.restrictedPoints.has(line.row)
+    const restoreLiterals = retainLiterals()
+    return {
+      constrained: restricted || expression.kind === 'call' && expression.arguments.length === 1,
+      move(point) {
+        if (lines !== preparedLines || !Number.isFinite(point.x) || !Number.isFinite(point.y)) return false
+        if (isStoredPoint(expression) || restricted) {
+          result = evaluate({ row: line.row, point })
+          return result.pointInputs.has(line.row)
+        } else {
+          const apply = preparePointPosition(line, point)
+          if (!apply) return false
+          apply()
+        }
+        result = evaluate()
+        return true
+      },
+      cancel() {
+        if (lines !== preparedLines) return
+        restoreInputs(before)
+        restoreLiterals()
+        statement.expression = expression
+        line.completion = completion
+        result = previousResult
+      },
+    }
+  }
+
+  // Prepare every edit before applying a batch, so invalid coordinates never move part of a group.
+  function preparePointPosition(line: ProgramLine, point: Point): (() => void) | undefined {
+    if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) return undefined
+    if (isStoredPoint(line.statement!.expression)) return () => {
+      linePoints.set(line.row, point)
+      if (line.name) namedPoints.set(line.name, point)
+    }
+    // Ordinary literals use these coordinates exactly; restrictions retain their
+    // full-precision solution separately in the point input caches.
+    const x = formatDraggedCoordinate(point.x), y = formatDraggedCoordinate(point.y)
+    if (!Number.isFinite(Number(x)) || !Number.isFinite(Number(y))) return undefined
+    const text = sourceLines[line.row - 1]
+    const code = uncommented(text)
+    const prefix = line.name ? text.match(assignmentPrefix)![0] : text.match(/^\s*/)![0]
+    const replacement = `${prefix}(${x},${y})${code.match(/\s*$/)![0]}${text.slice(code.length)}`
+    const preciseLine = linePoints.get(line.row)?.retainPrecision
+    const preciseName = line.name && namedPoints.get(line.name)?.retainPrecision
+    if (replacement === text && !line.completion && !preciseLine && !preciseName) return () => {}
+    return () => {
+      line.statement!.expression = { kind: 'point', x: { kind: 'number', value: Number(x) }, y: { kind: 'number', value: Number(y) } }
+      line.completion = undefined
+      sourceLines[line.row - 1] = replacement
+      const input = { x: Number(x), y: Number(y) }
+      if (preciseLine) linePoints.set(line.row, input)
+      if (preciseName && line.name) namedPoints.set(line.name, input)
+    }
+  }
+
+  // Automatic restriction updates can rewrite literals other than the gesture's handle.
+  function retainLiterals(): () => void {
+    const saved = lines.flatMap(line => line.statement && literalPoint(line.statement.expression) ?
+      [{ line, statement: line.statement, expression: line.statement.expression, completion: line.completion }] : [])
+    return () => { for (const item of saved) { item.statement.expression = item.expression; item.line.completion = item.completion } }
+  }
+
+  function pointCurve(row: number): Curve | undefined {
+    const handle = result.inversionHandles?.get(row)
+    if (handle) {
+      const source = pointCurve(handle.row)
+      return source && invertCurve(source, handle.inversion)
+    }
+    return result.pointCurves?.get(result.editablePoints.get(row) ?? row)
+  }
+
+  function beginInvertedPointMove(row: number, inversion: Inversion): PointMove | undefined {
+    const move = beginPointMove(row)
+    if (!move) return undefined
+    return { constrained: move.constrained, move(point) {
+      const source = pointCurve(row)
+      const image = source && invertCurve(source, inversion)
+      // Project in the canvas being dragged: inversion does not preserve nearest
+      // points, so projecting the inverse pointer on the source curve is different.
+      const target = image ? closestPoint(image.equation, point) : point
+      const original = target && invertPoint(target, inversion)
+      return !!original && move.move(original)
+    }, cancel: () => move.cancel() }
+  }
+
+  function beginInvertedTranslation(rows: readonly number[], inversion: Inversion): TranslationMove | undefined {
+    const targets = translationTargets(lines, result)
+    const origins = new Set(rows.flatMap(row => targets.get(row) ?? []))
+    const vertices = lines.flatMap(line => {
+      const value = result.lineValues.get(line.row)
+      const point = value?.kind === 'point' && origins.has(line.row) ? invertPoint(value.point, inversion) : undefined
+      return point ? [{ line, point }] : []
+    })
+    if (!vertices.length || vertices.length !== origins.size) return undefined
+    const before = snapshot(), previousResult = result, preparedLines = lines, restoreLiterals = retainLiterals()
+    return { move(delta) {
+      if (lines !== preparedLines) return false
+      const edits = vertices.map(({ line, point }) => {
+        const target = invertPoint({ x: point.x + delta.x, y: point.y + delta.y }, inversion)
+        return target && preparePointPosition(line, target)
+      })
+      if (edits.some(edit => !edit)) return false
+      edits.forEach(edit => edit!())
+      result = evaluate()
+      return true
+    }, cancel() {
+      if (lines !== preparedLines) return
+      restoreInputs(before); restoreLiterals(); result = previousResult
+    } }
+  }
+
+  function beginTranslation(rows: readonly number[]): TranslationMove | undefined {
+    const targets = translationTargets(lines, result)
+    const origins = new Set(rows.flatMap(row => targets.get(row) ?? []))
+    if (!origins.size) return undefined
+    const vertices = lines.flatMap(line => {
+      const value = result.lineValues.get(line.row)
+      return origins.has(line.row) && value?.kind === 'point'
+        ? [{ line, expression: line.statement!.expression, completion: line.completion, point: value.point }] : []
+    })
+    const before = snapshot()
+    const previousResult = result
+    const preparedLines = lines
+    const restoreLiterals = retainLiterals()
+    return {
+      move(delta) {
+        if (lines !== preparedLines) return false
+        const edits = vertices.map(({ line, point }) => preparePointPosition(line, { x: point.x + delta.x, y: point.y + delta.y }))
+        if (edits.some(edit => !edit)) return false
+        for (const apply of edits) apply!()
+        result = evaluate()
+        return true
+      },
+      cancel() {
+        if (lines !== preparedLines) return
+        restoreInputs(before)
+        restoreLiterals()
+        for (const { line, expression, completion } of vertices) {
+          line.statement!.expression = expression
+          line.completion = completion
+        }
+        result = previousResult
+      },
+    }
+  }
+
+  function updateSource(source: string, edit?: SourceEdit, renameDefinitions = false) {
+    renameDefinitions &&= preferences().renameReferences
+    const nextLines = source.split('\n')
+    const pointNames = renameDefinitions ? new Set([...result.variables].filter(([, value]) => value.kind === 'point').map(([name]) => name)) : undefined
+    const rename = renameDefinitions ? renamer.rename(sourceLines.join('\n'), source, edit, pointNames) : undefined
+    if (!renameDefinitions) renamer.reset()
+    applySource(nextLines, edit, rename?.source ?? source)
+    return rename
+  }
+
+  function applySource(nextLines: string[], edit: SourceEdit | undefined, source: string) {
+    linePoints = reconcileLineInputs(sourceLines, nextLines, linePoints, edit)
+    lineSliders = reconcileLineInputs(sourceLines, nextLines, lineSliders, edit)
+    // Reference updates keep the same rows and definitions, including standalone aliases.
+    sourceLines = source.split('\n')
+    lines = parseProgram(sourceLines.join('\n'), true)
+    prunePointMemory()
+    dependencies = buildDependencyGraph(lines)
+    result = evaluate()
+  }
+
+  function renameObject(row: number, name: string) {
+    if (![...result.graphs, ...result.measurements, ...result.sliders].some(object => object.row === row)) {
+      return 'This object is no longer available.'
+    }
+    const points = new Set([...result.variables].filter(([, value]) => value.kind === 'point').map(([name]) => name))
+    const rename = prepareObjectRename(sourceLines.join('\n'), row, name, points)
+    if (typeof rename === 'string') return rename
+    renamer.reset()
+    // An explicit rename carries stored inputs even if the new name has a deleted-name cache.
+    const input = linePoints.get(row)
+    if (input) namedPoints.set(rename.next, input)
+    const slider = lineSliders.get(row)
+    if (slider) namedSliders.set(rename.next, slider)
+    const names = new Map(lines.flatMap(definedNames).map(name => [name, name]))
+    if (rename.previous) names.set(rename.previous, rename.next)
+    const rows = new Map(lines.map(line => [line.row, line.row]))
+    const promoted = rename.previous ? undefined : new Map([[row, rename.next]])
+    intersections = { pairs: new Map([...intersections.pairs,
+      ...remapConstructionHistory(intersections, names, rows, promoted).pairs]) }
+    applySource(rename.definitionSource.split('\n'), rename.edit, rename.source)
+    return rename
+  }
+
+  function prunePointMemory() {
+    const active = lines.filter(line => line.statement && (isStoredPoint(line.statement.expression) || literalPoint(line.statement.expression)))
+    if (!preferences().deletedNames) {
+      const names = new Set(active.flatMap(line => line.name ? [line.name] : []))
+      namedPoints = new Map([...namedPoints].filter(([name]) => names.has(name)))
+    }
+    if (!preferences().lineHistory) {
+      const rows = new Set(active.map(line => line.row))
+      linePoints = new Map([...linePoints].filter(([row]) => rows.has(row)))
+    }
+  }
+
+  function applyConfiguration(inputs: ReadonlyMap<number, PointInput>, history: IntersectionHistory) {
+    const edits = lines.flatMap(line => {
+      const input = inputs.get(line.row)
+      return input && line.statement && (isStoredPoint(line.statement.expression) || literalPoint(line.statement.expression))
+        ? [{ line, input, apply: preparePointPosition(line, input) }] : []
+    })
+    if (edits.some(edit => !edit.apply)) return false
+    for (const { line, input, apply } of edits) {
+      apply!()
+      // Solver positions retain their precision, just like solved Restrict inputs.
+      linePoints.set(line.row, input)
+      if (line.name) namedPoints.set(line.name, input)
+    }
+    intersections = history
+    result = evaluate()
+    return true
+  }
+
+  async function configurations(conditions: string, options: ConfigurationSearchOptions = {}): Promise<DocumentSnapshot[]> {
+    const before = snapshot()
+    const allowedErrors = new Set(result.errors.map(error => error.row))
+    const restrictionRows = new Set(lines.flatMap(line => line.statement && isRestriction(line.statement.expression) ? [line.row] : []))
+    const candidates = await findConfigurations(before.source, result.pointInputs, result.sliderInputs,
+      before.intersections, conditions, options)
+    const prepared = configurationConditions(conditions)
+    const isolated = createDocument()
+    const snapshots: DocumentSnapshot[] = []
+    for (const candidate of candidates) {
+      isolated.restore(before)
+      if (!isolated.applyConfiguration(candidate.inputs, candidate.intersections)) continue
+      if (isolated.result.errors.some(error => restrictionRows.has(error.row) || !allowedErrors.has(error.row))) continue
+      try {
+        if (conditionsHold(configurationResiduals(prepared, isolated.result))) snapshots.push(isolated.snapshot())
+      } catch { /* A restored candidate must still satisfy every condition. */ }
+    }
+    return snapshots
+  }
+
+  function nextName(kind: 'point' | 'line', used = new Set([
+    ...reservedNames, ...Object.keys(languagePreferences.aliases), ...lines.flatMap(line => [...definedNames(line)]),
+  ])): string {
+    let index = 0
+    let name: string
+    do {
+      const suffix = index < 26 ? '' : `${kind === 'point' ? '_' : ''}${Math.floor(index / 26)}`
+      name = String.fromCharCode((kind === 'point' ? 65 : 97) + index % 26) + suffix
+      index++
+    } while (used.has(name))
+    used.add(name)
+    return name
+  }
+
+  function appendDefinition(name: string, expression: string): number {
+    const source = sourceLines.join('\n')
+    const pending = pendingDefinition()
+    if (pending?.name === name) {
+      const offset = sourceLines.slice(0, pending.row - 1).reduce((sum, text) => sum + text.length + 1, 0) +
+        sourceLines[pending.row - 1].match(assignmentPrefix)![0].length
+      const separator = source[offset] === '/' ? ' ' : ''
+      updateSource(`${source.slice(0, offset)}${expression}${separator}${source.slice(offset)}`, { start: offset, end: offset })
+      return pending.row
+    }
+    const separator = source && !source.endsWith('\n') ? '\n' : ''
+    updateSource(`${source}${separator}${name} = ${expression}`, { start: source.length, end: source.length })
+    return sourceLines.length
+  }
+
+  function pendingDefinition(): ProgramLine | undefined {
+    return lines.find(line => line.name && !reservedNames.has(line.name) &&
+      !Object.hasOwn(languagePreferences.aliases, line.name) &&
+      uncommented(sourceLines[line.row - 1]).match(assignmentPrefix)?.[0] === uncommented(sourceLines[line.row - 1]))
+  }
+
+  function constructionName(kind: 'point' | 'line'): string { return pendingDefinition()?.name ?? nextName(kind) }
+
+  function appendPoint(point: Point, constraint?: PointConstraint): number | undefined {
+    if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) return undefined
+    const x = formatDraggedCoordinate(point.x)
+    const y = formatDraggedCoordinate(point.y)
+    if (!Number.isFinite(Number(x)) || !Number.isFinite(Number(y))) return undefined
+    const name = constructionName('point')
+    const expression = constraint?.kind === 'curve' ? `Point(${constraint.curve.reference})` :
+      constraint?.kind === 'intersection' ? `IntersectList(${constraint.first.reference}, ${constraint.second.reference})[${constraint.index}]` :
+      `(${x}, ${y})`
+    // A new placement overrides any older cached position/angle for a reused name.
+    if (constraint?.kind === 'curve') namedPoints.set(name, { x: point.x, y: point.y })
+    return appendDefinition(name, expression)
+  }
+
+  function getPoint(name: string): Point | undefined {
+    const value = result.variables.get(name)
+    return value?.kind === 'point' ? value.point : undefined
+  }
+
+  function ensurePointName(row: number): string | undefined {
+    if (result.lineValues.get(row)?.kind !== 'point') return undefined
+    const line = lines.find(line => line.row === row)!
+    if (line.name) return line.name
+    const name = nextName('point')
+    const input = result.pointInputs.get(row)
+    if (input) namedPoints.set(name, input)
+    const source = sourceLines.join('\n')
+    const offset = sourceLines.slice(0, row - 1).reduce((sum, text) => sum + text.length + 1, 0)
+    updateSource(`${source.slice(0, offset)}${name} = ${source.slice(offset)}`, { start: offset, end: offset })
+    return name
+  }
+
+  function objectReference(row: number, equation: Geometry, name?: string): string | undefined {
+    if (equation.kind === 'point') return ensurePointName(row)
+    const curve = placementCurves(sourceLines, result).find(curve => curve.row === row && curve.equation === equation)
+    if (curve) return curve.reference
+    return name ?? uncommented(sourceLines[row - 1] ?? '').trim()
+  }
+
+  function appendConstruction(command: string, inputs: readonly string[]): number {
+    const expression = `${command}(${inputs.join(', ')})`
+    let kind: 'point' | 'line' = 'line'
+    try {
+      const value = evaluateInProgram(parseStatement(expression).expression, result, 'construction-name')
+      if (value.kind === 'point' || value.kind === 'trace' && value.object.kind === 'point') kind = 'point'
+    } catch { /* Invalid constructions retain their row-local diagnostic below. */ }
+    const row = appendDefinition(constructionName(kind), expression)
+    const value = result.lineValues.get(row)
+    if (value?.kind === 'polygon' && (command === 'RegularPolygon' || command === 'RegularPolygonByCenter')) {
+      appendRegularPolygonVertices(row, expression, command === 'RegularPolygonByCenter')
+      return row
+    }
+    if (value?.kind !== 'list') return row
+    const name = lines.find(line => line.row === row)!.name!
+    let last = row
+    value.items.forEach((item, index) => {
+      last = appendDefinition(constructionName(item.kind === 'point' ? 'point' : 'line'), `${name}[${index}]`)
+    })
+    return last
+  }
+
+  function appendRegularPolygonVertices(row: number, expression: string, byCenter: boolean) {
+    const call = parseStatement(expression).expression, value = result.lineValues.get(row)
+    if (call.kind !== 'call' || value?.kind !== 'polygon') return
+    const name = lines.find(line => line.row === row)!.name!
+    const used = new Set([...reservedNames, ...Object.keys(languagePreferences.aliases), ...lines.flatMap(line => [...definedNames(line)])])
+    const vertices: string[] = []
+    value.region.points.forEach((_, index) => {
+      const input = byCenter ? index === 0 ? call.arguments[1] : undefined : index < 2 ? call.arguments[index] : undefined
+      // Picked input points already have their own rows; nested point
+      // expressions need named outputs just like the remaining vertices.
+      if (input?.kind === 'variable' && result.variables.get(input.name)?.kind === 'point') return
+      const expression = `Vertex(${name}, ${index + 1})`
+      const pending = pendingDefinition()
+      if (pending?.name) appendDefinition(pending.name, expression)
+      else vertices.push(`${nextName('point', used)} = ${expression}`)
+    })
+    if (!vertices.length) return
+    const source = sourceLines.join('\n'), separator = source.endsWith('\n') ? '' : '\n'
+    updateSource(`${source}${separator}${vertices.join('\n')}`, { start: source.length, end: source.length })
+  }
+
+  function restore(state: DocumentSnapshot) {
+    restoreInputs(state)
+    lines = parseProgram(state.source, true)
+    prunePointMemory()
+    dependencies = buildDependencyGraph(lines)
+    result = evaluate()
+  }
+
+  // Command forms submit language expressions, with failed trials fully rolled back.
+  function appendCommand(command: string, argumentsSource: string): number {
+    if (!functionNames.includes(command) || /[\r\n]/.test(argumentsSource)) throw new Error('Invalid command arguments.')
+    const expression = `${command}(${argumentsSource})`
+    const statement = parseStatement(expression)
+    if (statement.name || statement.expression.kind !== 'call' || statement.expression.name !== command ||
+      uncommented(expression) !== expression) throw new Error('Enter only the command arguments.')
+    const before = snapshot()
+    const previousLines = sourceLines
+    try {
+      let row: number
+      if (command === 'Restrict') {
+        const separator = before.source && !before.source.endsWith('\n') ? '\n' : ''
+        updateSource(`${before.source}${separator}${expression}`, { start: before.source.length, end: before.source.length })
+        row = sourceLines.length
+      } else row = appendConstruction(command, [argumentsSource])
+      const error = result.errors.find(error => error.row === row ||
+        sourceLines[error.row - 1] !== previousLines[error.row - 1])
+      if (error) throw new Error(error.message)
+      return row
+    } catch (error) {
+      restore(before)
+      throw error
+    }
+  }
+
+  function appendLengthSegment(first: string, length: number): number {
+    const second = constructionName('point')
+    const row = appendDefinition(second, `Point(Circle(${first}, ${length}))`)
+    // Start at the rightmost point, retaining a draggable angle on the radius circle.
+    const point = getPoint(first)!
+    beginPointMove(row)?.move({ x: point.x + length, y: point.y })
+    return appendConstruction('Segment', [first, second])
+  }
+
+  function previewLine(first: string, second: Point) {
+    const point = getPoint(first)
+    const line = point && lineThroughPoints(point, second)
+    return line ? { kind: 'line' as const, line } : undefined
+  }
+
+  function appendLine(first: string, second: string): number | undefined {
+    const point = getPoint(second)
+    if (!point || !previewLine(first, point)) return undefined
+    return appendDefinition(constructionName('line'), `Line(${first}, ${second})`)
+  }
+
+  function previewPolygon(vertices: readonly string[], target: Point): Equation[] {
+    if (!vertices.length) return []
+    const points: Point[] = []
+    for (const name of vertices) {
+      const point = getPoint(name)
+      if (!point) return []
+      points.push(point)
+    }
+    const path = [...points, target, points[0]]
+    const edges = new Set<string>()
+    return path.slice(1).flatMap<Equation>((second, index) => {
+      const first = path[index]
+      const line = lineThroughPoints(first, second)
+      if (!line) return []
+      // Retracing an edge with a new dash phase can fill its gaps. Preview it once.
+      const key = [`${first.x},${first.y}`, `${second.x},${second.y}`].sort().join(';')
+      if (edges.has(key)) return []
+      edges.add(key)
+      const axis = Math.abs(line.b) >= Math.abs(line.a) ? 'x' : 'y'
+      return [{ kind: 'line', line, inequality: { axis,
+        min: Math.min(first[axis], second[axis]), max: Math.max(first[axis], second[axis]) } }]
+    })
+  }
+
+  function appendPolygon(vertices: readonly string[]): number | undefined {
+    if (vertices.length < 3) return undefined
+    const points = vertices.map(getPoint)
+    if (points.some((point, index) => !point || !points[(index + 1) % points.length] ||
+      !lineThroughPoints(point, points[(index + 1) % points.length]!))) return undefined
+    const pending = pendingDefinition()
+    if (pending?.name) return appendDefinition(pending.name, `Polygon(${vertices.join(', ')})`)
+    const used = new Set([...reservedNames, ...Object.keys(languagePreferences.aliases), ...lines.flatMap(line => [...definedNames(line)])])
+    function allocate(base: string) {
+      let name = base, suffix = 1
+      while (used.has(name)) name = `${base}${suffix++}`
+      used.add(name)
+      return name
+    }
+    let edges: string[], region: string
+    if (vertices.length === 3) {
+      edges = [vertices[2], vertices[0], vertices[1]].map(name => allocate(name.toLowerCase()))
+      region = allocate('t')
+    } else {
+      region = nextName('line')
+      used.add(region)
+      let suffix = 1
+      edges = vertices.map(() => {
+        while (used.has(`${region}${suffix}`)) suffix++
+        const name = `${region}${suffix++}`
+        used.add(name)
+        return name
+      })
+    }
+    return appendDefinition([...edges, region].join(', '), `Polygon(${vertices.join(', ')})`)
+  }
+
+  return {
+    get images() { return images },
+    insertImage(source: string, name: string, placement: ImagePlacement): string | undefined {
+      let index = 1
+      while (images.some(image => image.id === `image-${index}`)) index++
+      const image: CanvasImage = { id: `image-${index}`, source, name: name.slice(0, 256), ...placement, center: { ...placement.center } }
+      if (!validCanvasImage(image)) return
+      images = [...images, image]
+      return image.id
+    },
+    placeImage(id: string, placement: ImagePlacement): boolean {
+      if (!validImagePlacement(placement) || !images.some(image => image.id === id)) return false
+      images = images.map(image => image.id === id ? { ...image, ...placement, center: { ...placement.center } } : image)
+      return true
+    },
+    deleteImage(id: string): boolean {
+      const remaining = images.filter(image => image.id !== id)
+      if (remaining.length === images.length) return false
+      images = remaining
+      return true
+    },
+    get source() { return sourceLines.join('\n') },
+    get result() { return result },
+    get translationTargets() { return translationTargets(lines, result) },
+    get placementCurves() { return placementCurves(sourceLines, result) },
+    get sliders() { return result.sliders.map(slider => ({ ...slider, id: lineSliders.get(slider.row)!.id })) },
+    snapshot,
+    prepareRestrictions() {
+      const owner = result
+      return prepareProgramRestrictions(lines, owner, () => owner === result)
+    },
+    beginPointMove,
+    beginTranslation,
+    beginInvertedTranslation,
+    beginInvertedPointMove,
+    beginSliderMove,
+    appendPoint,
+    objectReference,
+    appendConstruction,
+    appendCommand,
+    appendLengthSegment,
+    previewCommand(command: string, inputs: readonly string[]) {
+      return constructionPreview(command, inputs, result)
+    },
+    previewReference(row: number, equation: Geometry, name?: string): string | undefined {
+      if (name) return name
+      if (equation.kind === 'point') return `(${equation.point.x},${equation.point.y})`
+      const curve = placementCurves(sourceLines, result).find(curve => curve.row === row && curve.equation === equation)
+      const line = lines.find(line => line.row === row)
+      return curve?.reference ?? line?.name ?? (line?.statement && expressionSource(line.statement.expression))
+    },
+    previewConstruction(command: string, references: readonly string[], target: Point, number?: number) {
+      const point = `(${target.x},${target.y})`
+      const inputs = number !== undefined ? [...references, String(number)] :
+        (command === 'ParallelLine' || command === 'PerpendicularLine') && references.length === 1 ?
+          [point, ...references] : [...references, point]
+      return constructionPreview(command, inputs, result)
+    },
+    ensurePointName,
+    getPoint,
+    previewLine,
+    appendLine,
+    appendPolygon,
+    previewPolygon,
+    deleteRows(rows: ReadonlySet<number>) {
+      renamer.reset()
+      const origins = restrictedPointOrigins(lines, result)
+      const commands = new Set(lines.flatMap(line => line.statement && isRestriction(line.statement.expression) ? [line.row] : []))
+      const selectedOrigins = new Set([...rows].filter(row => !commands.has(row)).flatMap(row => origins.get(row) ?? []))
+      const removed = new Set(rows)
+      for (const [row, origin] of origins) if (selectedOrigins.has(origin)) removed.add(row)
+      const retainedPoints = new Map<number, PointInput>()
+      const retainedSliders = new Map<number, SliderInput>()
+      const retainedLines: string[] = []
+      sourceLines.forEach((text, index) => {
+        if (removed.has(index + 1)) return
+        retainedLines.push(text)
+        const point = linePoints.get(index + 1)
+        if (point) retainedPoints.set(retainedLines.length, point)
+        const slider = lineSliders.get(index + 1)
+        if (slider) retainedSliders.set(retainedLines.length, slider)
+      })
+      sourceLines = retainedLines.length ? retainedLines : ['']
+      linePoints = retainedPoints
+      lineSliders = retainedSliders
+      lines = parseProgram(sourceLines.join('\n'), true)
+      prunePointMemory()
+      dependencies = buildDependencyGraph(lines)
+      result = evaluate()
+      return removed
+    },
+    updateSource,
+    renameObject,
+    configurations,
+    applyConfiguration,
+    restore,
+  }
+}

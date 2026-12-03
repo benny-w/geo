@@ -1,0 +1,136 @@
+/* Signed geometric tests shared by predicate values and restriction searches. */
+import type { ConditionResidual, Curve, Line, Point } from './types'
+import { centeredRhs, hasParabolicTerm, reduceConic, toLocal } from './conic-analysis'
+import { closestPoint } from './projection'
+import { closestArcPoint } from './arcs'
+import { conicFocusContains } from './conic-fill'
+
+export const conditionTolerance = 1e-8
+
+export function conditionsHold(residuals: readonly ConditionResidual[], tolerance = conditionTolerance): boolean {
+  return residuals.length > 0 && residuals.every(({ value, relation }) =>
+    Number.isFinite(value) && (relation === 'equal' ? Math.abs(value) : value) <= tolerance)
+}
+
+export function distinctPoints(points: readonly Point[], sensitivity = 0): boolean {
+  // Each sensitivity unit widens the coincidence distance tenfold. Shift the
+  // exponent before taking the power so large finite settings do not overflow early.
+  const tolerance = 2 * 10 ** (sensitivity - 8)
+  for (let i = 1; i < points.length; i++) {
+    for (let j = 0; j < i; j++) {
+      const a = points[i], b = points[j]
+      // Independent solves of the same root need not have identical last bits.
+      // Keep the distance tolerance local to each pair. Only the roundoff
+      // allowance grows with coordinate magnitude.
+      const roundoff = 32 * Number.EPSILON * Math.max(Math.abs(a.x), Math.abs(a.y), Math.abs(b.x), Math.abs(b.y))
+      if (Math.hypot(a.x - b.x, a.y - b.y) <= tolerance + roundoff) return false
+    }
+  }
+  return true
+}
+
+export function collinear(a: Point, b: Point, c: Point): number {
+  const x = b.x - a.x, y = b.y - a.y, u = c.x - a.x, v = c.y - a.y
+  const scale = Math.max(Math.hypot(x, y), Math.hypot(u, v)) || 1
+  return (x / scale) * (v / scale) - (y / scale) * (u / scale)
+}
+
+// At least one noncollinear triple must determine a finite circle.
+export function cyclic(points: readonly Point[]): number | undefined {
+  const d = points[3]
+  const scale = Math.max(...points.map(p => Math.hypot(p.x - d.x, p.y - d.y)))
+  if (!scale) return undefined
+  const local = points.map(p => ({ x: (p.x - d.x) / scale, y: (p.y - d.y) / scale }))
+  const area = (a: Point, b: Point) => a.x * b.y - a.y * b.x
+  const [a, b, c] = local
+  if (Math.max(Math.abs(area(a, b)), Math.abs(area(b, c)), Math.abs(area(c, a))) < 1e-12) return undefined
+  return (a.x * a.x + a.y * a.y) * area(b, c) -
+    (b.x * b.x + b.y * b.y) * area(a, c) + (c.x * c.x + c.y * c.y) * area(a, b)
+}
+
+export function concurrent(lines: readonly Line[]): number {
+  const normalized = lines.map(({ a, b, c }) => {
+    const length = Math.hypot(a, b)
+    return { a: a / length, b: b / length, c: c / length }
+  })
+  const first = normalized[0]
+  const origin = { x: first.a * first.c, y: first.b * first.c }
+  const local = normalized.map(line => ({ ...line, c: line.c - line.a * origin.x - line.b * origin.y }))
+  const [a, b, c] = local
+  const cross = (a: Line, b: Line) => a.a * b.b - a.b * b.a
+  const scale = Math.max(1, ...local.map(line => Math.abs(line.c)))
+  const spread = Math.max(Math.abs(cross(a, b)), Math.abs(cross(b, c)), Math.abs(cross(c, a)))
+  if (spread < 1e-12) {
+    return Math.max(...local.map(line => Math.abs(line.c))) <= 1e-12 * scale ? 0 : 1
+  }
+  return (a.a * (b.b * c.c - b.c * c.b) - a.b * (b.a * c.c - b.c * c.a) +
+    a.c * cross(b, c)) / scale / spread
+}
+
+export function parallel(first: Line, second: Line): number | undefined {
+  const normals = [first, second].map(({ a, b }) => {
+    const scale = Math.max(Math.abs(a), Math.abs(b))
+    const norm = Math.hypot(a / scale, b / scale)
+    return { x: a / scale / norm, y: b / scale / norm }
+  })
+  const [a, b] = normals
+  const value = a.x * b.y - a.y * b.x
+  return Number.isFinite(value) ? value : undefined
+}
+
+export function liesOn(point: Point, curve: Curve): ConditionResidual[] {
+  const equal = (value: number): ConditionResidual => ({ value, relation: 'equal' })
+  if (curve.parameterization.kind === 'empty') return [equal(1)]
+  if (curve.equation.image) {
+    const nearest = closestPoint(curve.equation, point)
+    return nearest ? [equal(point.x - nearest.x), equal(point.y - nearest.y)] : [equal(1)]
+  }
+  if (curve.equation.kind === 'conic' && curve.equation.arc) {
+    const arc = curve.equation.arc, nearest = closestArcPoint(arc, point)
+    return [equal((point.x - nearest.x) / arc.radius), equal((point.y - nearest.y) / arc.radius)]
+  }
+  if (curve.equation.kind === 'line') {
+    const { a, b, c } = curve.equation.line
+    const frame = curve.parameterization
+    const scale = frame.kind === 'line' ? Math.hypot(frame.direction.x, frame.direction.y) || 1 : 1
+    const residuals = [equal((a * point.x + b * point.y - c) / Math.hypot(a, b) / scale)]
+    const range = curve.equation.inequality
+    if (range) {
+      if (Number.isFinite(range.min)) residuals.push({ value: (range.min - point[range.axis]) / scale, relation: 'lessEqual' })
+      if (Number.isFinite(range.max)) residuals.push({ value: (point[range.axis] - range.max) / scale, relation: 'lessEqual' })
+    }
+    return residuals
+  }
+  // Complete squares using the same axis reduction and degeneracy tests as projection.
+  const axes = reduceConic(curve.equation.conic)
+  const p = toLocal(axes, point)
+  const { a, c, d, e, f } = axes.local
+  const x = a ? -d / (2 * a) : 0
+  const dx = p.x - x
+  let terms: number[]
+  if (Math.abs(c) > axes.epsilon) {
+    const y = -e / (2 * c), dy = p.y - y
+    terms = [a * dx * dx, c * dy * dy, -centeredRhs(f, d * x / 2, e * y / 2)]
+  } else if (hasParabolicTerm(d, e) && e) {
+    terms = [a * dx * dx, e * (p.y + (f + d * x / 2) / e)]
+  } else {
+    terms = [a * dx * dx, d && !a ? d * p.x : 0, e * p.y, -centeredRhs(f, d * x / 2)]
+  }
+  // A fixed coefficient scale avoids treating an arbitrary near-zero point as on a singleton.
+  const scale = Math.max(Math.abs(a), Math.abs(c), Math.abs(d), Math.abs(e), ...terms.map(Math.abs)) || 1
+  const residual = equal(terms.reduce((sum, value) => sum + value, 0) / scale)
+  residual.normalization = scale / (Math.max(Math.abs(a), Math.abs(c)) || Math.hypot(d, e) || 1)
+  residual.power = 2
+  return [residual]
+}
+
+export function containedByCurve(point: Point, curve: Curve): ConditionResidual[] {
+  const residuals = liesOn(point, curve)
+  // Bounded arcs and degenerate curves keep their existing membership test.
+  if (curve.equation.kind !== 'conic' || curve.equation.arc ||
+    curve.parameterization.kind !== 'conic' || !curve.parameterization.l) return residuals
+  const inside = conicFocusContains(curve.equation.conic, point)
+  return residuals.map(residual => ({ ...residual,
+    value: (inside ? -1 : 1) * Math.abs(residual.value), relation: 'lessEqual',
+  }))
+}

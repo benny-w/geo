@@ -1,0 +1,99 @@
+/* Searchable function bindings, key recording, conflict feedback, and removal. */
+import { defaultShortcuts, normalizeShortcut, shortcutForEvent, shortcutProblem, shortcutTargets } from '../../settings/shortcuts'
+import { formatShortcut } from '../shortcut-labels'
+import { getSettings, type Settings } from '../../settings/model'
+import { createHelpButton } from '../tooltip'
+
+export function createShortcutSettings(root: HTMLElement, commit: (next: Settings) => boolean,
+  message: (text: string, error?: boolean) => void) {
+  const doc = root.ownerDocument
+  const events = new AbortController(), options = { signal: events.signal }
+  let rowEvents = new AbortController()
+  const list = root.querySelector<HTMLElement>('.settings-shortcuts')!
+  const search = root.querySelector<HTMLInputElement>('.settings-shortcut-search')!
+  const pending = new Set<string>()
+  let rows: { element: HTMLElement; text: string }[] = []
+
+  function filter() {
+    const query = search.value.trim().toLowerCase()
+    rows.forEach(row => { row.element.hidden = !row.text.toLowerCase().includes(query) })
+  }
+  function render(focus?: string) {
+    rowEvents.abort(); rowEvents = new AbortController()
+    const settings = getSettings()
+    rows = shortcutTargets.map(target => {
+      const row = doc.createElement('div'); row.className = 'settings-shortcut-row'
+      const name = doc.createElement('span'); name.textContent = target.label
+      name.append(createHelpButton(doc, target.label, target.description))
+      const fields = doc.createElement('div'); fields.className = 'settings-shortcut-fields'
+      const assigned = settings.shortcuts.flatMap((binding, index) => binding.tool === target.id ? [{ binding, index }] : [])
+      const entries: { binding?: Settings['shortcuts'][number]; index?: number }[] = [...assigned]
+      if (!entries.length || pending.has(target.id)) entries.push({})
+      entries.forEach(({ binding, index }, position) => {
+        const field = doc.createElement('div'); field.className = 'settings-shortcut-binding'
+        const input = doc.createElement('input'); input.type = 'text'; input.spellcheck = false
+        input.value = binding ? formatShortcut(binding.keys) : ''; input.placeholder = 'Press a key combination'
+        input.setAttribute('aria-label', `Shortcut for ${target.label}`)
+        const focusKey = `${target.id}:${position}`
+        input.setAttribute('data-shortcut-focus', focusKey)
+        function remove() {
+          const next: Settings = structuredClone(getSettings())
+          if (index !== undefined) next.shortcuts.splice(index, 1)
+          pending.delete(target.id)
+          if (index === undefined || commit(next)) render(`${target.id}:0`)
+        }
+        function save(value: string) {
+          if (!value.trim()) { remove(); return }
+          const keys = normalizeShortcut(value)
+          const next: Settings = structuredClone(getSettings())
+          const conflict = keys && next.shortcuts.find((item, i) => i !== index && item.keys === keys)
+          if (!keys || conflict) {
+            const owner = conflict && shortcutTargets.find(item => item.id === conflict.tool)?.label
+            message(conflict ? `${formatShortcut(keys!)} is already assigned to ${owner}.` :
+              `${formatShortcut(value)}: ${shortcutProblem(value)}`, true)
+            input.value = binding ? formatShortcut(binding.keys) : ''; input.setAttribute('aria-invalid', 'true')
+            return
+          }
+          if (index === undefined) next.shortcuts.push({ keys, tool: target.id })
+          else next.shortcuts[index] = { keys, tool: target.id }
+          if (commit(next)) { pending.delete(target.id); render(focusKey) }
+        }
+        input.addEventListener('keydown', event => {
+          if (event.key === 'Tab' || event.isComposing || event.ctrlKey && event.metaKey || event.getModifierState?.('AltGraph') ||
+            ['Control', 'Meta', 'Shift', 'Alt'].includes(event.key)) return
+          if (event.key === 'Escape') { event.preventDefault(); pending.delete(target.id); render(`${target.id}:0`); return }
+          if ((event.key === 'Backspace' || event.key === 'Delete') && !event.ctrlKey && !event.metaKey && !event.altKey) {
+            event.preventDefault(); remove(); return
+          }
+          event.preventDefault()
+          if (event.repeat) return
+          save(shortcutForEvent(event) ?? event.key)
+        }, { signal: rowEvents.signal })
+        input.addEventListener('change', () => save(input.value), { signal: rowEvents.signal })
+        field.append(input)
+        if (binding || pending.has(target.id)) {
+          const button = doc.createElement('button'); button.type = 'button'; button.textContent = '×'
+          button.setAttribute('aria-label', `Remove ${binding ? formatShortcut(binding.keys) : 'new shortcut'} for ${target.label}`)
+          button.addEventListener('click', remove, { signal: rowEvents.signal }); field.append(button)
+        }
+        fields.append(field)
+      })
+      if (assigned.length && !pending.has(target.id)) {
+        const add = doc.createElement('button'); add.type = 'button'; add.textContent = 'Add shortcut'
+        add.setAttribute('aria-label', `Add shortcut for ${target.label}`)
+        add.addEventListener('click', () => { pending.add(target.id); render(`${target.id}:${assigned.length}`) }, { signal: rowEvents.signal })
+        fields.append(add)
+      }
+      row.append(name, fields)
+      return { element: row, text: `${target.label} ${target.command ?? ''} ${assigned.map(item => formatShortcut(item.binding.keys)).join(' ')}` }
+    })
+    list.replaceChildren(...rows.map(row => row.element)); filter()
+    if (focus) root.querySelector<HTMLElement>(`[data-shortcut-focus="${focus}"]`)?.focus()
+  }
+  search.addEventListener('input', filter, options)
+  root.querySelector('.settings-shortcut-reset')!.addEventListener('click', () => {
+    const next: Settings = structuredClone(getSettings()); next.shortcuts = defaultShortcuts.map(item => ({ ...item }))
+    if (commit(next)) { pending.clear(); render() }
+  }, options)
+  return { render: () => { pending.clear(); render() }, dispose() { events.abort(); rowEvents.abort() } }
+}

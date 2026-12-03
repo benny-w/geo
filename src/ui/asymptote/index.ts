@@ -1,0 +1,201 @@
+/* Sidebar controls and downloadable source; rendering stays in the viewport. */
+import { initialUnitSize, type AsymptoteSettings } from '../../presentation/asymptote'
+import type { Bounds } from '../../geometry/types'
+import { isTextInput } from '../../settings/shortcuts'
+import { wizardAnchor } from '../toolbar/wizards'
+import { getSettings } from '../../settings/model'
+import { listPresets, type AppearancePreset } from '../../settings/presets'
+
+export interface AsymptoteActions {
+  open(settings: AsymptoteSettings): { scale: number; bounds: Bounds; clipBounds: Bounds }
+  preview(settings: AsymptoteSettings): void
+  close(): void
+  history?(direction: -1 | 1): void
+  labels(): { id: string; text: string }[]
+  source(): Promise<string>
+}
+
+export function createAsymptoteWizard(element: HTMLElement, toggle: HTMLButtonElement, badge: HTMLElement, actions: AsymptoteActions) {
+  const events = new AbortController(), options = { signal: events.signal }
+  const find = <T extends HTMLElement>(selector: string) => element.querySelector<T>(selector)!
+  const unitSize = find<HTMLInputElement>('.asymptote-unitsize')
+  const sides = ['left', 'right', 'bottom', 'top'] as const
+  const crop = Object.fromEntries(sides.map(side => [side, find<HTMLInputElement>(`.asymptote-crop-${side}`)])) as Record<keyof Bounds, HTMLInputElement>
+  let limits: Bounds
+  const font = find<HTMLInputElement>('.asymptote-font'), automatic = find<HTMLInputElement>('.asymptote-automatic')
+  const outline = find<HTMLInputElement>('.asymptote-outline'), hideShading = find<HTMLInputElement>('.asymptote-hide-shading')
+  const labels = find<HTMLElement>('.asymptote-labels'), status = find<HTMLOutputElement>('.asymptote-status')
+  const source = find<HTMLTextAreaElement>('.asymptote-source')
+  const preset = find<HTMLSelectElement>('.asymptote-preset')
+  const pointScale = find<HTMLInputElement>('.asymptote-point-scale')
+  const strokeScale = find<HTMLInputElement>('.asymptote-stroke-scale')
+  let presets: AppearancePreset[] = []
+  const generate = find<HTMLButtonElement>('.asymptote-generate'), download = find<HTMLButtonElement>('.asymptote-download')
+  let labelEvents = new AbortController(), generation = 0, initialized = false
+  let settings: AsymptoteSettings = { unitSizeCm: 1, fontSizePt: 10.5, labelSizes: {}, automatic: false, labelOutline: true, hideShading: false, pointScale: 1, strokeScale: 1 }
+  let beforePreset: Pick<AsymptoteSettings, 'fontSizePt' | 'labelSizes' | 'labelOutline'> | undefined
+  const labelInputs = new Map<string, HTMLInputElement>()
+  const invalidInputs = new Set<HTMLInputElement>()
+
+  function invalidate() {
+    generation++
+    source.value = ''; download.disabled = true; generate.disabled = invalidInputs.size > 0
+    status.textContent = invalidInputs.size ? 'Correct the highlighted values.' : ''
+  }
+  function close(focus = true) {
+    if (element.hidden) return
+    invalidate()
+    element.hidden = true; badge.hidden = true
+    toggle.setAttribute('aria-expanded', 'false')
+    actions.close()
+    delete settings.appearance
+    if (beforePreset) { Object.assign(settings, beforePreset); beforePreset = undefined }
+    settings.pointScale = settings.strokeScale = 1
+    if (focus) wizardAnchor(toggle).focus()
+  }
+  function preview() { invalidate(); actions.preview(structuredClone(settings)) }
+  function renderCrop() {
+    for (const side of sides) {
+      crop[side].value = String(settings.clipBounds![side])
+      crop[side].min = String(side === 'left' || side === 'right' ? limits.left : limits.bottom)
+      crop[side].max = String(side === 'left' || side === 'right' ? limits.right : limits.top)
+      invalidInputs.delete(crop[side]); crop[side].setAttribute('aria-invalid', 'false')
+    }
+  }
+  function valid(input: HTMLInputElement, min: number, max: number): number | undefined {
+    const value = Number(input.value)
+    const valid = input.value.trim() !== '' && Number.isFinite(value) && value >= min && value <= max
+    if (valid) invalidInputs.delete(input)
+    else invalidInputs.add(input)
+    input.setAttribute('aria-invalid', String(!valid))
+    if (!valid) { invalidate(); generate.disabled = true; status.textContent = `Enter a value from ${min} to ${max}.`; return }
+    return value
+  }
+  function renderLabels() {
+    labelEvents.abort(); labelEvents = new AbortController()
+    for (const input of labelInputs.values()) invalidInputs.delete(input)
+    labelInputs.clear(); labels.replaceChildren()
+    for (const { id, text } of actions.labels()) {
+      if (labelInputs.has(id)) continue
+      const row = element.ownerDocument.createElement('label'), name = element.ownerDocument.createElement('span')
+      const input = element.ownerDocument.createElement('input')
+      name.textContent = text
+      input.type = 'number'; input.min = '1'; input.max = '144'; input.step = '0.5'
+      input.value = String(settings.labelSizes[id] ?? settings.fontSizePt)
+      input.setAttribute('aria-label', `Font size for ${text} (pt)`)
+      input.addEventListener('input', () => {
+        const value = valid(input, 1, 144)
+        if (value === undefined) return
+        settings.labelSizes[id] = value; preview()
+      }, { signal: labelEvents.signal })
+      labelInputs.set(id, input); row.append(name, input); labels.append(row)
+    }
+  }
+  toggle.addEventListener('click', () => {
+    if (!element.hidden) { close(); return }
+    const view = actions.open(settings)
+    limits = view.bounds; settings.clipBounds = { ...view.clipBounds }
+    invalidInputs.clear()
+    if (!initialized) { settings.unitSizeCm = initialUnitSize(view.scale); initialized = true }
+    unitSize.value = String(settings.unitSizeCm)
+    font.value = String(settings.fontSizePt); automatic.checked = settings.automatic
+    outline.checked = settings.labelOutline !== false; hideShading.checked = !!settings.hideShading
+    pointScale.value = String((settings.pointScale ?? 1) * 100)
+    strokeScale.value = String((settings.strokeScale ?? 1) * 100)
+    presets = listPresets(getSettings().customPresets)
+    preset.replaceChildren(...[{ id: '', name: 'Project appearance' }, ...presets].map(entry => {
+      const option = element.ownerDocument.createElement('option')
+      option.value = entry.id; option.textContent = entry.name; return option
+    }))
+    preset.value = ''
+    for (const input of [unitSize, font, pointScale, strokeScale]) input.setAttribute('aria-invalid', 'false')
+    renderCrop()
+    element.hidden = false; badge.hidden = false; toggle.setAttribute('aria-expanded', 'true')
+    invalidate(); actions.preview(structuredClone(settings)); renderLabels(); unitSize.focus()
+  }, options)
+  find<HTMLButtonElement>('.asymptote-close').addEventListener('click', () => close(), options)
+  for (const side of sides) crop[side].addEventListener('input', () => {
+    const bounds = {} as Bounds
+    let invalid = false
+    for (const key of sides) {
+      const value = valid(crop[key], Number(crop[key].min), Number(crop[key].max))
+      if (value === undefined) invalid = true
+      else bounds[key] = value
+    }
+    if (invalid) return
+    if (bounds.left >= bounds.right || bounds.bottom >= bounds.top) {
+      for (const input of Object.values(crop)) { invalidInputs.add(input); input.setAttribute('aria-invalid', 'true') }
+      invalidate(); status.textContent = 'Crop sides must enclose a nonempty rectangle.'
+      return
+    }
+    settings.clipBounds = bounds; preview()
+  }, options)
+  unitSize.addEventListener('input', () => {
+    const value = valid(unitSize, 0.000001, 10000)
+    if (value === undefined) return
+    settings.unitSizeCm = value
+    preview()
+  }, options)
+  font.addEventListener('input', () => {
+    const value = valid(font, 1, 144)
+    if (value === undefined) return
+    settings.fontSizePt = value; settings.labelSizes = {}
+    renderLabels(); preview()
+  }, options)
+  automatic.addEventListener('change', () => { settings.automatic = automatic.checked; preview() }, options)
+  outline.addEventListener('change', () => { settings.labelOutline = outline.checked; preview() }, options)
+  hideShading.addEventListener('change', () => { settings.hideShading = hideShading.checked; preview() }, options)
+  preset.addEventListener('change', () => {
+    const selected = presets.find(entry => entry.id === preset.value)
+    settings.appearance = selected ? { ...selected.appearance } : undefined
+    if (selected) {
+      beforePreset ??= { fontSizePt: settings.fontSizePt, labelSizes: { ...settings.labelSizes }, labelOutline: settings.labelOutline }
+      settings.fontSizePt = selected.appearance.labelSize * 0.75
+      settings.labelSizes = {}; settings.labelOutline = selected.appearance.labelOutline
+    } else if (beforePreset) { Object.assign(settings, beforePreset); beforePreset = undefined }
+    font.value = String(settings.fontSizePt); outline.checked = settings.labelOutline !== false
+    invalidInputs.delete(font); font.setAttribute('aria-invalid', 'false')
+    renderLabels(); preview()
+  }, options)
+  for (const [input, key] of [[pointScale, 'pointScale'], [strokeScale, 'strokeScale']] as const) {
+    input.addEventListener('input', () => {
+      const value = valid(input, 10, 500)
+      if (value === undefined) return
+      settings[key] = value / 100; preview()
+    }, options)
+  }
+  element.addEventListener('keydown', event => {
+    event.stopPropagation()
+    const key = event.key.toLowerCase()
+    if (!isTextInput(event.target) && (event.ctrlKey || event.metaKey) && !event.altKey && !event.isComposing && (key === 'z' || key === 'y')) {
+      event.preventDefault(); actions.history?.(key === 'y' || event.shiftKey ? 1 : -1)
+    }
+    if (event.key === 'Escape') { event.preventDefault(); close() }
+  }, options)
+  generate.addEventListener('click', async () => {
+    if (invalidInputs.size) return
+    const current = ++generation
+    generate.disabled = true; download.disabled = true; status.textContent = 'Generating…'
+    try {
+      const result = await actions.source()
+      if (current !== generation || events.signal.aborted) return
+      source.value = result; download.disabled = false; status.textContent = ''
+    } catch (error) {
+      if (current === generation && !events.signal.aborted) status.textContent = error instanceof Error ? error.message : String(error)
+    } finally {
+      if (current === generation && !events.signal.aborted) generate.disabled = false
+    }
+  }, options)
+  download.addEventListener('click', () => {
+    if (!source.value) return
+    const url = URL.createObjectURL(new Blob([source.value], { type: 'text/plain;charset=utf-8' }))
+    const link = element.ownerDocument.createElement('a')
+    link.href = url; link.download = 'diagram.asy'; link.click()
+    setTimeout(() => URL.revokeObjectURL(url), 0)
+  }, options)
+  return { close: () => close(false), setClipBounds(bounds: Bounds) { settings.clipBounds = { ...bounds }; renderCrop(); preview() },
+    invalidate() { if (!element.hidden) { invalidate(); renderLabels() } },
+    get isOpen() { return !element.hidden },
+    dispose() { close(false); events.abort(); labelEvents.abort() },
+  }
+}

@@ -1,0 +1,6 @@
+/* Fixed-size, canvas-relative numeric controls. */
+.canvas-sliders { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.canvas-slider { position: absolute; width: 204px; height: 60px; pointer-events: auto; touch-action: none; user-select: none; cursor: move; }
+.canvas-slider-track { position: absolute; left: 12px; top: calc(41px - var(--slider-thickness, 2px) / 2); width: 180px; height: var(--slider-thickness, 2px); background: var(--slider-color, #333333); }
+.canvas-slider-thumb { position: absolute; width: 14px; height: 14px; border-radius: 50%; background: var(--slider-color, #333333); transform: translate(-50%, -50%); cursor: ew-resize; }
+.canvas-slider-thumb:focus-visible { outline: 2px solid #777; outline-offset: 3px; }

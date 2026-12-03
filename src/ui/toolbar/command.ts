@@ -1,0 +1,118 @@
+/* One compact next-step bar shared by the default and catalog tools. */
+import { constructionTools, toolStep, type CommandInputState, type ToolInputState } from '../../construction-tools'
+import { commandName } from '../../settings/command-names'
+import { triangleCenterLabel } from '../../geometry/triangle-center-names'
+
+interface CommandActions {
+  method(index: number): void
+  value(index: number, value: string): void
+  submit(): void
+  cancel(): void
+}
+
+export function createCommandDialog(root: HTMLElement, actions: CommandActions) {
+  const bar = root.querySelector<HTMLElement>('.command-dialog')
+  const form = bar?.querySelector<HTMLFormElement>('.command-form')
+  if (!bar || !form) return
+  const heading = bar.querySelector<HTMLElement>('.command-heading')!
+  const status = bar.querySelector<HTMLElement>('.command-status')!
+  const fields = bar.querySelector<HTMLElement>('.command-fields')!
+  const method = bar.querySelector<HTMLSelectElement>('.command-method')!
+  const submit = bar.querySelector<HTMLButtonElement>('.command-submit')!
+  const error = bar.querySelector<HTMLElement>('.command-error')!
+  const events = new AbortController(), options = { signal: events.signal }
+  let fieldEvents = new AbortController()
+  let anchor: HTMLElement | undefined
+  let restoreSelection: (() => void) | undefined
+  function cancel() { actions.cancel(); anchor?.focus(); restoreSelection?.() }
+  form.addEventListener('submit', event => { event.preventDefault(); actions.submit() }, options)
+  method.addEventListener('change', () => actions.method(Number(method.value)), options)
+  bar.querySelector('.command-cancel')!.addEventListener('click', cancel, options)
+  bar.addEventListener('keydown', event => {
+    if (event.key === 'Escape') { event.preventDefault(); cancel() }
+    event.stopPropagation()
+  }, options)
+  return {
+    open(button: HTMLElement) {
+      anchor = button
+      const text = button as HTMLInputElement
+      const start = text.selectionStart, end = text.selectionEnd, direction = text.selectionDirection
+      restoreSelection = typeof start === 'number' && typeof end === 'number' && typeof text.setSelectionRange === 'function' ?
+        () => text.setSelectionRange(start, end, direction ?? undefined) : undefined
+    },
+    renderTool(state: ToolInputState) {
+      bar.hidden = state.mode === 'pointer'
+      form.hidden = true
+      heading.textContent = constructionTools[state.mode].label
+      status.textContent = toolStep(state)
+      error.textContent = ''
+    },
+    render(state: CommandInputState | undefined) {
+      fieldEvents.abort(); fieldEvents = new AbortController()
+      fields.replaceChildren()
+      bar.hidden = !state
+      if (!state) return
+      heading.textContent = commandName(state.command)
+      form.hidden = false
+      error.textContent = ''
+      method.hidden = state.command !== 'Restrict'
+      if (!method.hidden) {
+        method.replaceChildren(...state.plans.flatMap((plan, index) => {
+          if (state.plans.findIndex(other => other.label.split(':')[0] === plan.label.split(':')[0]) !== index) return []
+          const option = bar.ownerDocument.createElement('option'); option.value = String(index)
+          option.textContent = plan.label.split(':')[0]; return option
+        }))
+        method.value = String(state.plans.findIndex(plan => plan.label.split(':')[0] === specLabel(state)))
+      }
+      const spec = state.plans[state.plan], current = spec.fields[state.active]
+      submit.hidden = true
+      if (current?.kind === 'side') {
+        status.textContent = state.command === 'RegularPolygonByCenter' ? 'Click the side for the next vertex' : 'Click the side for the polygon'
+      } else if (current?.kind === 'object') {
+        const candidates = state.candidates ?? [state.plan]
+        const types = [...new Set(candidates.flatMap(index => {
+          const plan = state.plans[index]
+          // Candidates share the selected prefix; only describe their next input.
+          let remaining = state.values.reduce((count, values, i) => count + (spec.fields[i].kind === 'object' ? values.length : 0), 0)
+          for (const field of plan.fields) {
+            if (field.kind !== 'object') continue
+            if (!remaining || field.multiple) return field.type.split(' | ')
+            remaining--
+          }
+          return []
+        }))]
+        const named = /^(Start|Through|End|Center|Object|Translation vector|Point to constrain|Reference point|Other arm|First vertex|Next vertex|(?:First|Second|Third|Fourth) point)$/.test(current.label)
+        const options = [...new Set(types.map(type => type === 'Region' || type === 'Polygon' ? 'polygon' : type.toLowerCase()))]
+        const triangle = options.includes('polygon') && spec.fields.filter(field => field.type === 'Point').length >= 3
+        const next = named ? current.label.toLowerCase() : triangle ? 'a vertex or triangle' : options.join(' or ')
+        const ready = spec.fields.every((field, i) => field.kind === 'object' && state.values[i].length >= (field.multiple ? field.minimum ?? 0 : 1))
+        status.textContent = ready ? 'Select another vertex or finish' : `Select ${next}`
+        submit.hidden = !ready; submit.textContent = 'Finish'
+      } else if (current) {
+        status.textContent = ''
+        const label = bar.ownerDocument.createElement('label'); label.textContent = current.label
+        const input = bar.ownerDocument.createElement('input')
+        input.type = current.kind === 'number' ? 'number' : 'text'
+        input.step = current.type === 'Integer' ? '1' : 'any'
+        if (current.range) { input.min = String(current.range.min); input.max = String(current.range.max) }
+        input.autocomplete = 'off'; input.spellcheck = false
+        input.setAttribute('data-field', String(state.active)); input.setAttribute('aria-label', current.label)
+        input.value = state.values[state.active][0] ?? ''
+        function updateTip() {
+          status.textContent = state!.command === 'TriangleCenter' && input.value.trim() ? triangleCenterLabel(Number(input.value)) ?? '' : ''
+        }
+        input.addEventListener('input', () => { error.textContent = ''; actions.value(state.active, input.value); updateTip() }, { signal: fieldEvents.signal })
+        updateTip()
+        label.append(input); fields.append(label)
+        submit.hidden = false; submit.textContent = spec.fields.slice(state.active + 1).some(field => field.kind !== 'object') ? 'Next' : 'Create'
+        input.focus()
+      } else {
+        status.textContent = ''; submit.hidden = false; submit.textContent = 'Create'
+      }
+    },
+    error(message: string) { error.textContent = message },
+    dispose() { events.abort(); fieldEvents.abort(); bar.hidden = true; anchor = undefined; restoreSelection = undefined },
+  }
+}
+
+function specLabel(state: CommandInputState): string { return state.plans[state.plan].label.split(':')[0] }

@@ -1,0 +1,178 @@
+/* Regression coverage for line constructions, fixed feet, and prepared reevaluation. */
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { moduleUrl } from './helpers/load-source.mjs'
+
+const { runProgram, parseProgram, evaluateProgram } = await import(moduleUrl('src/language/program.ts'))
+const { createDocument } = await import(moduleUrl('src/document/model.ts'))
+
+function value(source) {
+  const result = runProgram(source)
+  assert.deepEqual(result.errors, [], source)
+  return result.lineValues.get(1)
+}
+
+function near(actual, expected, tolerance = 1e-12) {
+  assert.ok(Math.abs(actual - expected) <= tolerance, `${actual} != ${expected}`)
+}
+
+function onLine(line, point) {
+  near(line.a * point.x + line.b * point.y, line.c,
+    1e-12 * Math.max(1, Math.abs(line.c), Math.abs(point.x), Math.abs(point.y)))
+}
+
+test('parallel and perpendicular constructions accept lines and segments and return infinite lines', () => {
+  for (const [first, second] of [
+    [[1, 2], [4, 6]], [[2, -3], [2, 5]], [[-2, 3], [5, 3]],
+    [[0, 0], [1e-100, 2e-100]],
+  ]) for (const constructor of ['Line', 'Segment', 'Ray']) {
+    const curve = `${constructor}((${first}),(${second}))`
+    const original = value(curve).equation.line
+    for (const name of ['ParallelLine', 'Line', 'PerpendicularLine']) {
+      const equation = value(`${name}((8,-5),${curve})`).equation
+      assert.equal(equation.kind, 'line')
+      assert.equal(equation.inequality, undefined)
+      onLine(equation.line, { x: 8, y: -5 })
+      const { a, b } = equation.line
+      if (name === 'PerpendicularLine') near(a * original.a + b * original.b, 0)
+      else near(a * original.b - b * original.a, 0)
+    }
+  }
+  const result = runProgram('s=[Segment((0,0),(1,0))]\na=s[0]\np=ParallelLine((0,2),a)\nq=p\nIntersectList(q,Graph("x=8"))')
+  assert.deepEqual(result.errors, [])
+  assert.strictEqual(result.variables.get('p'), result.variables.get('q'))
+  assert.deepEqual(result.lineValues.get(5).items[0].point, { x: 8, y: 2 })
+  assert.deepEqual(value('Line((3,4),Graph("2x+3y=1"))').equation,
+    value('ParallelLine((3,4),Graph("2x+3y=1"))').equation)
+})
+
+test('Foot projects onto the containing infinite line, including outside segment bounds', () => {
+  for (const [curve, point, expected] of [
+    ['Segment((0,0),(1,0))', [4, 3], [4, 0]],
+    ['Segment((2,-1),(2,1))', [-7, 4], [2, 4]],
+    ['Line((1,2),(4,6))', [6, 2], [2.8, 4.4]],
+    ['Graph("2x+3y=6")', [0, 0], [12 / 13, 18 / 13]],
+    ['Graph("x+y=2")', [1, 1], [1, 1]],
+  ]) {
+    const foot = value(`Foot((${point}),${curve})`)
+    assert.equal(foot.kind, 'point')
+    near(foot.point.x, expected[0])
+    near(foot.point.y, expected[1])
+    const line = value(curve).equation.line
+    onLine(line, foot.point)
+    near((point[0] - foot.point.x) * line.b - (point[1] - foot.point.y) * line.a, 0)
+  }
+  const result = runProgram('F=Foot((4,3),Segment((0,0),(1,0)))\nG=F\nF.x+G.y\nGraph("x=F.x")')
+  assert.deepEqual(result.errors, [])
+  assert.deepEqual([...result.editablePoints], [])
+  assert.deepEqual(result.graphs.map(graph => graph.row), [1, 2, 4])
+  assert.equal(result.variables.get('G'), result.variables.get('F'))
+  assert.equal(result.lineValues.get(3).value, 4)
+})
+
+test('perpendicular bisectors pass through the midpoint and give equal distances', () => {
+  for (const [a, b] of [
+    [[1, 2], [5, 6]], [[-4, 2], [6, 2]], [[2, -4], [2, 6]],
+    [[0, 0], [2e-100, 0]], [[1e100, 2e100], [3e100, 4e100]],
+  ]) for (const [first, second] of [[a, b], [b, a]]) {
+    const line = value(`PerpendicularBisector((${first}),(${second}))`).equation.line
+    const midpoint = { x: first[0] / 2 + second[0] / 2, y: first[1] / 2 + second[1] / 2 }
+    onLine(line, midpoint)
+    const direction = { x: -line.b, y: line.a }
+    const dx = second[0] - first[0], dy = second[1] - first[1]
+    near((direction.x * dx + direction.y * dy) / Math.hypot(dx, dy), 0)
+    const point = { x: midpoint.x + direction.x, y: midpoint.y + direction.y }
+    const d1 = Math.hypot(point.x - first[0], point.y - first[1])
+    const d2 = Math.hypot(point.x - second[0], point.y - second[1])
+    near(d1 / d2, 1)
+  }
+})
+
+test('perpendicular bisectors retain tiny midpoint coordinates in their construction frame', () => {
+  const bisector = value('PerpendicularBisector((0,5e-324),(2,5e-324))')
+  assert.deepEqual(bisector.parameterization.origin, { x: 1, y: 5e-324 })
+  assert.deepEqual(bisector.parameterization.direction, { x: -0, y: 2 })
+})
+
+test('AngleBisector uses normalized rays and the internal bisector through the middle point', () => {
+  for (const [a, b, c, direction] of [
+    [[8, 0], [0, 0], [0, 1], [1, 1]],
+    [[-8, 0], [0, 0], [0, 1], [-1, 1]],
+    [[2, 8], [2, 3], [7, 3], [1, 1]],
+    [[1, 1], [0, 0], [-1, 1], [0, 1]],
+    [[1, 0], [0, 0], [-1, 0], [0, 1]],
+    [[1, 0], [0, 0], [2, 0], [1, 0]],
+    [[1, 0], [0, 0], [1, 0], [1, 0]],
+    [[1e-100, 0], [0, 0], [0, 1e-100], [1, 1]],
+    [[1e308, 1e308], [0, 0], [-1e308, 1e308], [0, 1]],
+    [[1, 0], [0, 0], [-1, 1e-20], [5e-21, 1]],
+  ]) for (const [first, third] of [[a, c], [c, a]]) {
+    const line = value(`AngleBisector((${first}),(${b}),(${third}))`).equation.line
+    onLine(line, { x: b[0], y: b[1] })
+    near(line.a * direction[0] + line.b * direction[1], 0)
+  }
+  // Unequal arm lengths must not bias the bisector toward either endpoint.
+  const line = value('AngleBisector((100,0),(0,0),(-3,4))').equation.line
+  near(line.a + 2 * line.b, 0)
+})
+
+test('construction argument and degeneracy errors are row-local with dependent failures', () => {
+  const cases = [
+    ['PerpendicularBisector((1,2),(1,2))', 'Line() requires two distinct points.'],
+    ['AngleBisector((0,0),(0,0),(1,1))', 'AngleBisector() requires A and C to differ from B.'],
+    ['AngleBisector((1,1),(0,0),(0,0))', 'AngleBisector() requires A and C to differ from B.'],
+    ['Line((0,0),Circle((0,0),1))', 'Line() expects two points or a point and a line, ray, or segment.'],
+  ]
+  for (const name of ['ParallelLine', 'PerpendicularLine', 'Foot']) {
+    const message = `${name}() expects a point and a line, ray, or segment.`
+    for (const args of ['', '(0,0)', '(0,0),Graph("x=0"),1', '1,Graph("x=0")',
+      '(0,0),(1,1)', '(0,0),Circle((0,0),1)', 'Graph("x=0"),(0,0)']) cases.push([`${name}(${args})`, message])
+  }
+  for (const [name, count] of [['PerpendicularBisector', 'two'], ['AngleBisector', 'three']]) {
+    for (const args of ['', '(0,0)', '(0,0),1', '(0,0),(1,1),1', '(0,0),(1,1),(2,2),(3,3)']) {
+      cases.push([`${name}(${args})`, `${name}() expects ${count} point arguments.`])
+    }
+  }
+  for (const [call, message] of cases) {
+    const result = runProgram(`g=${call}\nh=g\nGraph("y=0")`)
+    assert.deepEqual(result.errors.map(error => error.row), [1, 2], call)
+    assert.equal(result.errors[0].kind, 'value')
+    assert.equal(result.errors[0].message, message, call)
+    assert.deepEqual(result.graphs.map(graph => graph.row), [3])
+  }
+  for (const name of ['PerpendicularLine', 'ParallelLine', 'Foot', 'PerpendicularBisector', 'AngleBisector']) {
+    assert.equal(runProgram(`${name}=1`).errors[0].kind, 'syntax')
+  }
+  for (const name of ['constructor', '__proto__', 'toString', 'parallelLine']) {
+    assert.equal(runProgram(`${name}()`).errors[0].message, `Unknown function '${name}'.`)
+  }
+})
+
+test('prepared constructions follow point moves, recover from degeneracy, and keep Foot aliases fixed', () => {
+  const source = 'A=Point()\nB=(2,0)\ns=Segment(A,B)\nPerpendicularLine(B,s)\nParallelLine(B,s)\nLine(B,s)\nF=Foot((4,3),s)\nG=F\nPerpendicularBisector(A,B)\nAngleBisector(A,B,(2,2))\nF.x'
+  const prepared = parseProgram(source)
+  const expressions = prepared.map(line => line.statement.expression)
+  for (const point of [{ x: 0, y: 0 }, { x: 2, y: 0 }, { x: 0, y: 2 }]) {
+    const result = evaluateProgram(prepared, new Map([[1, point]]))
+    if (point.x === 2) assert.deepEqual(result.errors.map(error => error.row), [3, 4, 5, 6, 7, 8, 9, 10, 11])
+    else {
+      assert.deepEqual(result.errors, [])
+      near(result.variables.get('F').point.y, point.y === 0 ? 0 : 0.5)
+      near(result.variables.get('F').point.x, point.y === 0 ? 4 : 1.5)
+      onLine(result.lineValues.get(9).equation.line, { x: (point.x + 2) / 2, y: point.y / 2 })
+    }
+    assert.deepEqual([...result.editablePoints.keys()], [1, 2])
+    assert.deepEqual(prepared.map(line => line.statement.expression), expressions)
+  }
+  const document = createDocument(source)
+  assert.equal(document.beginPointMove(7), undefined)
+  assert.equal(document.beginPointMove(8), undefined)
+  const dependencies = document.result.dependencyGraph
+  assert.deepEqual(dependencies.references.get(10), new Set(['A', 'B']))
+  const movement = document.beginPointMove(1)
+  assert.equal(movement.move({ x: 0, y: 2 }), true)
+  assert.equal(document.result.dependencyGraph, dependencies)
+  near(document.result.variables.get('F').point.x, 1.5)
+  movement.cancel()
+  near(document.result.variables.get('F').point.x, 4)
+})

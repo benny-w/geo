@@ -1,0 +1,285 @@
+/* Evaluation-local construction identities and proven point/curve incidence.
+ * Aliases and list extraction keep identity by sharing values/equations. Only
+ * earlier top-level point definitions qualify as trivial intersections. Tangent
+ * contacts share branch history; all tangent results remain nontrivial. */
+import { intersectionPoints } from '../geometry/intersections'
+import { commonTangentLines } from '../geometry/common-tangents'
+import { tangentLines } from '../geometry/tangents'
+import { invertPoint } from '../geometry/inversion'
+import { expressionSource } from './source'
+import type { Expression } from './parser'
+import { inversionArguments } from './inversion'
+import { withinArc } from '../geometry/arcs'
+import { curveMagnitude, emptyIntersectionHistory, trackIntersections, type IntersectionHistory, type IntersectionTrack } from '../geometry/intersection-tracking'
+import type { Curve, Equation, Inversion, Point, Tangency } from '../geometry/types'
+import type { Value } from './types'
+
+type PointValue = Extract<Value, { kind: 'point' }>
+type CurveValue = Extract<Value, { kind: 'curve' }>
+export interface OrderedIntersections { items: readonly PointValue[]; trivialCount: number }
+interface PointIdentity { curves: Set<string>; key?: string; intersectionSelection?: true }
+
+export class Constructions {
+  private curves = new Map<Equation, string>()
+  private incidence = new Map<Equation, string>()
+  private unboundedLines = new Set<string>()
+  private points = new Map<PointValue, PointIdentity>()
+  private invertedPoints = new Map<PointValue, Map<string, PointValue>>()
+  private invertedCurves: { source: Curve; image: Curve; key: string; inversion: Inversion }[] = []
+  private defined: PointValue[] = []
+  private definedSet = new Set<PointValue>()
+  private solved = new Map<string, readonly PointValue[] | null>()
+  private solvedTangents = new Map<string, readonly CurveValue[] | null>()
+  private previous: IntersectionHistory
+  private pairs: Map<string, IntersectionTrack>
+  readonly history: IntersectionHistory
+
+  constructor(previous = emptyIntersectionHistory()) {
+    this.previous = previous
+    this.pairs = new Map(previous.pairs)
+    this.history = { pairs: this.pairs }
+  }
+
+  // Trial evaluations rebuild point definitions without publishing branch history.
+  fork(excluded: ReadonlySet<Value>): Constructions {
+    const trial = new Constructions(this.previous)
+    trial.curves = new Map(this.curves)
+    trial.incidence = new Map(this.incidence)
+    trial.unboundedLines = new Set(this.unboundedLines)
+    trial.points = new Map([...this.points]
+      .map(([value, identity]) => [value, { ...identity, curves: new Set(identity.curves) }]))
+    trial.invertedPoints = new Map([...this.invertedPoints].map(([point, values]) => [point, new Map(values)]))
+    trial.invertedCurves = [...this.invertedCurves]
+    trial.defined = this.defined.filter(value => !excluded.has(value))
+    trial.definedSet = new Set(trial.defined)
+    return trial
+  }
+
+  finish() {
+    for (const [key, track] of this.pairs) {
+      if (this.solved.get(key) != null || this.solvedTangents.get(key) != null) continue
+      this.pairs.set(key, { ...track, branches: track.branches.map(branch => ({ ...branch, visible: false })) })
+    }
+  }
+
+  private point(value: PointValue, curves: readonly Curve[] = []): PointValue {
+    let identity = this.points.get(value)
+    if (!identity) { identity = { curves: new Set() }; this.points.set(value, identity) }
+    for (const curve of curves) {
+      const id = this.incidence.get(curve.equation)
+      if (id) identity.curves.add(id)
+    }
+    return value
+  }
+
+  define(value: Value, key: string) {
+    if (value.kind !== 'point' || this.definedSet.has(value)) return
+    this.point(value)
+    this.points.get(value)!.key ??= key
+    this.definedSet.add(value)
+    this.defined.push(value)
+    for (const [inverse, partner] of this.invertedPoints.get(value) ?? []) this.define(partner, `${key}/inverse/${inverse}`)
+  }
+
+  private curve(value: Extract<Value, { kind: 'curve' }>, key: string, through: readonly Value[]) {
+    // Two distinct points proven to lie on an infinite line determine that line.
+    // Share their incidence without changing each call's branch-history identity.
+    let incidenceKey = this.incidence.get(value.equation) ?? key
+    const unboundedLine = value.equation.kind === 'line' && !value.equation.inequality
+    if (unboundedLine && through.length === 2 && through[0].kind === 'point' && through[1].kind === 'point') {
+      const first = this.points.get(through[0]), second = this.points.get(through[1])
+      incidenceKey = [...first?.curves ?? []].find(id => this.unboundedLines.has(id) && second?.curves.has(id)) ?? key
+    }
+    this.curves.set(value.equation, key)
+    this.incidence.set(value.equation, incidenceKey)
+    if (unboundedLine) this.unboundedLines.add(incidenceKey)
+    for (const point of through) if (point.kind === 'point') this.point(point, [value])
+  }
+
+  isPointOnCurve(point: PointValue, equation: Equation): boolean {
+    const id = this.incidence.get(equation)
+    return id !== undefined && !!this.points.get(point)?.curves.has(id)
+  }
+
+  call(name: string, args: readonly Value[], value: Value, key: string, call?: Extract<Expression, { kind: 'call' }>): Value {
+    if (name === 'Intersect' && value.kind === 'point') {
+      // An already defined construction point keeps its original identity and
+      // its existing place in the trivial prefix.
+      if (this.definedSet.has(value)) return value
+      // Keep incidence, but selecting an intersection must not reorder subsequent
+      // calls. Copy the value so a selection never marks a shared list item or
+      // an original construction point as nontrivial.
+      const selected: PointValue = { ...value }
+      const identity = this.points.get(value)
+      this.points.set(selected, { curves: new Set(identity?.curves), intersectionSelection: true })
+      return selected
+    }
+    const inverse = ['Invert', 'NegativeInvert', 'InversionImage'].includes(name) ||
+      name === 'Reflect' && args[1]?.kind === 'curve' && args[1].equation.kind === 'conic'
+    if (inverse && (value.kind === 'point' || value.kind === 'curve')) {
+      const inversion = inversionArguments(args[1], args[2], name === 'NegativeInvert')
+      const mirror = args[1]
+      const reference = mirror.kind === 'point' ? this.points.get(mirror)?.key ??
+        (call ? expressionSource(call.arguments[1]) : `${key}/center`) :
+        mirror.kind === 'curve' ? this.curves.get(mirror.equation) ?? `${key}/circle` : key
+      const id = `${name === 'NegativeInvert' ? 'negative:' : ''}${mirror.kind}:${reference}${mirror.kind === 'point' ?
+        `:radius:${call ? expressionSource(call.arguments[2]) : key}` : ''}`
+      if (value.kind === 'point' && args[0]?.kind === 'point') return this.inversePoint(args[0], value, id)
+      if (value.kind === 'curve' && args[0]?.kind === 'curve') {
+        const source = args[0], incidence = this.incidence.get(source.equation)
+        const through = [...this.points].flatMap(([point, identity]) => {
+          const partner = this.invertedPoints.get(point)?.get(id)
+          return partner && incidence && identity.curves.has(incidence) ? [partner] : []
+        })
+        this.curve(value, key, through)
+        this.invertedCurves.push({ source, image: value, key: id, inversion })
+        return value
+      }
+    }
+    // Tangent selections already carry the identity of their tracked list item.
+    if (['Tangent', 'ExternalTangent', 'InternalTangent'].includes(name)) return value
+    // Extracted sides retain the original edge's identity and known incidence.
+    if (name === 'Side' && args[0]?.kind === 'polygon') return value
+    if (name === 'Vertex' && value.kind === 'point' && args[0]?.kind === 'polygon' && args[1]?.kind === 'number') {
+      const edges = args[0].edges, index = args[1].value - 1
+      return this.point(value, [edges[index], edges[(index + edges.length - 1) % edges.length]])
+    }
+    if (value.kind === 'curve') {
+      let through: readonly Value[] = []
+      if (['Line', 'Segment', 'Ray', 'Conic'].includes(name)) through = args.filter(arg => arg.kind === 'point')
+      if (['ParallelLine', 'PerpendicularLine', 'AngleBisector'].includes(name)) through = [args[name === 'AngleBisector' ? 1 : 0]]
+      if (name === 'Ellipse' || name === 'Hyperbola') through = [args[2]]
+      if (name === 'Circle') through = args.length === 3 ? args : args[1]?.kind === 'point' ? [args[1]] : []
+      if (['Arc', 'ComplementArc', 'MinorArc', 'MajorArc'].includes(name) && value.equation.kind === 'conic') {
+        const arc = value.equation.arc
+        through = args.filter((arg, index) => index !== 1 || arg.kind === 'point' && withinArc(arg.point, arc))
+      }
+      if (name === 'Polar' && args[0]?.kind === 'point' && args[1]?.kind === 'curve') {
+        if (this.isPointOnCurve(args[0], args[1].equation)) through = [args[0]]
+      }
+      this.curve(value, key, through)
+    } else if (value.kind === 'polygon') {
+      value.edges.forEach((edge, i) => {
+        const through = name === 'Polygon' ? [args[i], args[(i + 1) % args.length]] :
+          name === 'RegularPolygon' ? [
+            ...(i === 0 || i === value.edges.length - 1 ? [args[0]] : []),
+            ...(i === 0 || i === 1 ? [args[1]] : []),
+          ] : name === 'RegularPolygonByCenter' && (i === 0 || i === value.edges.length - 1) ? [args[1]] : []
+        this.curve(edge, `${key}/edge${i}`, through)
+      })
+    } else if (value.kind === 'point') {
+      const on = name === 'Point' ? args[0] : name === 'Foot' || name === 'ClosestPoint' ? args[1] : undefined
+      this.point(value, on?.kind === 'curve' ? [on] : [])
+      if (name === 'Point' && on?.kind === 'curve') {
+        for (const pair of this.invertedCurves) {
+          if (pair.image.equation !== on.equation) continue
+          const original = invertPoint(value.point, pair.inversion)
+          if (original) this.inversePoint(value, { kind: 'point', point: original }, pair.key)
+        }
+      }
+    }
+    return value
+  }
+
+  private inversePoint(source: PointValue, value: PointValue, key: string): PointValue {
+    const cached = this.invertedPoints.get(source)?.get(key)
+    if (cached) return cached
+    const remember = (a: PointValue, b: PointValue) => {
+      const values = this.invertedPoints.get(a) ?? new Map<string, PointValue>()
+      values.set(key, b); this.invertedPoints.set(a, values)
+    }
+    remember(source, value); remember(value, source)
+    this.point(value)
+    for (const pair of this.invertedCurves) {
+      if (pair.key !== key) continue
+      if (this.isPointOnCurve(source, pair.source.equation)) this.point(value, [pair.image])
+      if (this.isPointOnCurve(source, pair.image.equation)) this.point(value, [pair.source])
+    }
+    const identity = this.points.get(source)
+    if (identity?.key && this.definedSet.has(source)) this.define(value, `${identity.key}/inverse/${key}`)
+    return value
+  }
+
+  tangents(point: PointValue, source: CurveValue, callKey: string): readonly CurveValue[] {
+    this.point(point)
+    const pointId = this.points.get(point)!.key ??= `${callKey}/point`
+    const curveId = this.curves.get(source.equation) ?? `${callKey}/curve`
+    const key = JSON.stringify(['tangent', pointId, curveId])
+    const cached = this.solvedTangents.get(key)
+    if (cached) return cached
+    const found = tangentLines(point.point, source)
+    return this.trackTangents(found, key, source, point.point, [point])
+  }
+
+  commonTangents(first: CurveValue, second: CurveValue, callKey: string): readonly CurveValue[] | null {
+    let a = first, b = second
+    let aid = this.curves.get(a.equation) ?? `${callKey}/first`
+    let bid = this.curves.get(b.equation) ?? `${callKey}/second`
+    if (aid > bid) { [a,b] = [b,a]; [aid,bid] = [bid,aid] }
+    const key = JSON.stringify(['common-tangent', aid, bid])
+    const cached = this.solvedTangents.get(key)
+    if (cached !== undefined) return cached
+    const found = commonTangentLines(a, b)
+    if (found === null) { this.solvedTangents.set(key, null); return null }
+    return this.trackTangents(found, key, a, b, [])
+  }
+
+  private trackTangents(found: readonly Tangency[], key: string, first: Curve, second: Curve | Point,
+    through: readonly Value[]): readonly CurveValue[] {
+    const { track } = trackIntersections(first, second,
+      found.map(item => item.contact), this.previous.pairs.get(key))
+    this.pairs.set(key, track)
+    const remaining = [...found]
+    const items: CurveValue[] = []
+    track.branches.forEach((branch, index) => {
+      if (!branch.visible) return
+      const match = remaining.findIndex(item => item.contact === branch.point)
+      const [{ curve }] = remaining.splice(match, 1)
+      const value: CurveValue = { kind: 'curve', ...curve }
+      this.curve(value, `${key}/branch${index}`, through)
+      items.push(value)
+    })
+    this.solvedTangents.set(key, items)
+    return items
+  }
+
+  intersections(first: Curve, second: Curve, remember = true): OrderedIntersections | null {
+    let a = first, b = second
+    let aid = this.curves.get(a.equation), bid = this.curves.get(b.equation)
+    if (aid && bid && aid > bid) { [a,b] = [b,a]; [aid,bid] = [bid,aid] }
+    const key = aid && bid ? JSON.stringify([aid,bid]) : undefined
+    let items = key ? this.solved.get(key) : undefined
+    if (items === undefined) {
+      const found = intersectionPoints(a.equation, b.equation)
+      if (found === null) items = null
+      else {
+        const ordered = trackIntersections(a, b, found, key ? (remember ? this.previous : this.history).pairs.get(key) : undefined)
+        if (key && remember) this.pairs.set(key, ordered.track)
+        items = ordered.points.map(point => this.point({ kind: 'point', point }, [a,b]))
+      }
+      if (key && remember) this.solved.set(key, items)
+    }
+    if (items === null) return null
+    const trivial: PointValue[] = []
+    const remaining = [...items]
+    const magnitude = Math.max(curveMagnitude(a), curveMagnitude(b))
+    const origin = items[0]?.point
+    const extent = items.reduce((r, item) => Math.max(r, Math.hypot(
+      item.point.x - origin.x, item.point.y - origin.y)), 0)
+    for (const value of this.defined) {
+      if (this.points.get(value)?.intersectionSelection) continue
+      if (!this.isPointOnCurve(value, a.equation) || !this.isPointOnCurve(value, b.equation)) continue
+      const p = value.point
+      let index = -1, closest = Infinity
+      remaining.forEach(({ point: q }, i) => {
+        const distance = Math.hypot(p.x - q.x, p.y - q.y)
+        if (distance < closest && distance <= 1e-7 * extent + 128 * Number.EPSILON *
+          Math.max(magnitude, Math.hypot(p.x, p.y), Math.hypot(q.x, q.y))) { index = i; closest = distance }
+      })
+      if (index < 0) continue
+      remaining.splice(index, 1)
+      trivial.push(value)
+    }
+    return { items: [...trivial, ...remaining], trivialCount: trivial.length }
+  }
+}

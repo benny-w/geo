@@ -1,0 +1,161 @@
+/* Small simultaneous restriction solves. Every finite difference, retry, and seed
+ * shares one budget; no global scans or candidate collections survive a solve.
+ */
+import { conditionsHold } from './conditions'
+import { solveDampedSystem } from './damped-system'
+import { configurationTangent } from './configuration-continuation'
+import type { ConditionResidual } from './types'
+import type { JointDerivatives } from './joint-derivatives'
+
+export const jointEvaluationLimit = 256
+export const jointDimensionLimit = 16
+export const jointResidualLimit = 64
+const tolerance = 1e-10
+const dot = (a: readonly number[], b: readonly number[]) => a.reduce((sum, v, i) => sum + v * b[i], 0)
+const violation = (row: ConditionResidual) => row.relation === 'equal' ? row.value : Math.max(0, row.value)
+
+interface Trial<T> { residuals: readonly ConditionResidual[]; value: T }
+interface Sample<T> extends Trial<T> { x: number[]; signed: ConditionResidual[]; cost: number }
+export interface ProjectionBounds { min: number; max: number }
+
+export function jointProjection<T>(dimensions: number, test: (x: readonly number[]) => Trial<T> | undefined,
+  retained: readonly number[], dragged: readonly number[] = [], bounds: readonly ProjectionBounds[] = [],
+  derivatives?: JointDerivatives): T | undefined {
+  if (!dimensions || dimensions > jointDimensionLimit) return undefined
+  let remaining = jointEvaluationLimit
+  let references: number[] | undefined
+  const sample = (coordinates: readonly number[]): Sample<T> | undefined => {
+    const x = coordinates.map((v, j) => bounds[j] ? Math.max(bounds[j].min, Math.min(bounds[j].max, v)) : v)
+    if (!remaining || !x.every(Number.isFinite)) return undefined
+    remaining--
+    const trial = test(x)
+    if (!trial?.residuals.length || trial.residuals.length > jointResidualLimit ||
+      trial.residuals.some(r => !Number.isFinite(r.value))) return undefined
+    references ??= trial.residuals.map(r => r.normalization || 1)
+    if (trial.residuals.length !== references.length) return undefined
+    // Freeze scales for this solve so a changing denominator cannot fake progress.
+    const signed = trial.residuals.map((r, i) => ({ relation: r.relation,
+      value: r.value * (r.normalization || 1) / references![i] }))
+    const cost = signed.reduce((sum, r) => sum + violation(r) ** 2, 0)
+    return Number.isFinite(cost) ? { ...trial, x: [...x], signed, cost } : undefined
+  }
+  const valid = (s: Sample<T> | undefined): boolean => !!s &&
+    conditionsHold(s.residuals, tolerance) && conditionsHold(s.signed, tolerance)
+  const mobility = Array.from({ length: dimensions }, (_, j) => dragged.includes(j) ? 1 / 32 : 1)
+  const distance = (s: Sample<T>) => s.x.reduce((sum, v, j) => sum + (v / mobility[j]) ** 2, 0)
+  let best: Sample<T> | undefined
+  const consider = (s: Sample<T> | undefined) => {
+    if (s && valid(s) && (!best || distance(s) < distance(best) - 1e-12)) best = s
+  }
+  const target = Array<number>(dimensions).fill(0)
+  const direct = sample(target)
+  if (direct && valid(direct)) return direct.value
+  consider(sample(retained))
+
+  const differences = (current: Sample<T>, axes: readonly number[], central = false): number[][] => axes.map(j => {
+    const h = Math.max(1e-6, 32 * Number.EPSILON * Math.abs(current.x[j]))
+    const x = [...current.x]; x[j] += h
+    const plus = sample(x)
+    x[j] = current.x[j] - h
+    const flat = plus?.signed.every((r, i) => r.value === current.signed[i].value)
+    const minus = central || !plus || flat ? sample(x) : undefined
+    return current.signed.map((r, i) => plus && minus && central && plus.x[j] !== minus.x[j]
+      ? (plus.signed[i].value - minus.signed[i].value) / (plus.x[j] - minus.x[j]) :
+      plus && !flat && plus.x[j] !== current.x[j] ? (plus.signed[i].value - r.value) / (plus.x[j] - current.x[j]) :
+      minus && minus.x[j] !== current.x[j] ? (r.value - minus.signed[i].value) / (current.x[j] - minus.x[j]) : 0)
+  })
+  const all = target.map((_, j) => j)
+
+  const project = (seed: readonly number[], axes = all, allowance = remaining): Sample<T> | undefined => {
+    const stop = Math.max(0, remaining - allowance)
+    let current = sample(seed), damping = 1e-4, trust = 4
+    if (!current) return undefined
+    let columns = seed === target && derivatives?.columns.length === dimensions &&
+      derivatives.references.length === references?.length ? axes.map(j =>
+        derivatives.columns[j].map((v, i) => v * derivatives.references[i] / references![i])) : undefined
+    let borrowed = !!columns
+    for (let iteration = 0; iteration < 24 && remaining > stop; iteration++) {
+      if (valid(current)) return current
+      if (remaining - stop < axes.length + 2 || !axes.length) break
+      columns ??= differences(current, axes)
+      const r = current.signed.map(violation)
+      const active = columns.map((column, j) => column.map((v, i) =>
+        current!.signed[i].relation === 'equal' || current!.signed[i].value >= 0 ? v * mobility[axes[j]] : 0))
+      const magnitude = Math.max(...active.map(column => dot(column, column)))
+      if (!magnitude || !Number.isFinite(magnitude)) {
+        if (borrowed) { columns = undefined; borrowed = false; continue }
+        break
+      }
+      const matrix = active.map((a, i) => active.map((b, j) => dot(a, b) + (i === j ? damping * magnitude : 0)))
+      const step = solveDampedSystem(matrix, active.map(a => -dot(a, r)))
+      if (!step) {
+        if (borrowed) { columns = undefined; borrowed = false; continue }
+        break
+      }
+      const factor = Math.min(1, trust / (Math.hypot(...step) || 1))
+      const x = [...current.x]
+      axes.forEach((axis, j) => { x[axis] += step[j] * factor * mobility[axis] })
+      const next = sample(x)
+      if (next && next.cost < current.cost) {
+        current = next; columns = undefined; borrowed = false; damping = Math.max(1e-12, damping / 5); trust *= 2
+      } else {
+        if (borrowed) { columns = undefined; borrowed = false; continue }
+        damping *= 10
+        if (damping > 1e8) break
+      }
+    }
+    return valid(current) ? current : undefined
+  }
+
+  // Give the mouse priority when the other points can accommodate its position.
+  // An impossible pinned target cannot consume the general correction's budget.
+  if (dragged.length) {
+    const pinned = project(target, all.filter(j => !dragged.includes(j)), 80)
+    if (pinned) return pinned.value
+  }
+  // Reserve trials for genuinely different starts if local continuation stalls.
+  const localAllowance = Math.max(96, 8 * dimensions)
+  consider(project(target, all, localAllowance))
+  if (!best && retained.some(v => v !== 0) && remaining > dimensions + 2) consider(project(retained, all, 48))
+  // A few deterministic perturbations escape collapsed constructions/zero gradients.
+  for (let seed = 0; !best && seed < 4 && remaining > dimensions + 2; seed++) {
+    const start = target.map((_, j) => {
+      const spread = Math.sin((j + 1) * (seed + 1) * 2.4)
+      const domain = bounds[j]
+      return domain && Number.isFinite(domain.min) && Number.isFinite(domain.max)
+        ? domain.min + (0.5 + 0.4 * spread) * (domain.max - domain.min) : (seed < 2 ? 0.5 : 2) * spread
+    })
+    consider(project(start, all, Math.max(dimensions + 2, Math.floor(remaining / (4 - seed)))))
+  }
+
+  // Improve proximity along the feasible tangent, reprojecting all coordinates.
+  for (let iteration = 0; best && iteration < 6 && remaining > 4 * dimensions + 4; iteration++) {
+    const current: Sample<T> = best
+    const columns = differences(current, all, true).map((column, j) => column.map(v => v * mobility[j]))
+    // Cusp conditions such as Distance(P,Q)=0 have no first-order normal at
+    // coincidence. Roundoff in their central differences must not erase freedoms.
+    const lengths = current.signed.map((_, i) => Math.hypot(...columns.map(column => column[i])))
+    const cutoff = 1e-5 * Math.max(...lengths)
+    for (const column of columns) column.forEach((_, i) => { if (lengths[i] < cutoff) column[i] = 0 })
+    const frame = configurationTangent(current.signed, columns)
+    if (!frame) break
+    const direction = current.x.map((v, j) => -v / mobility[j])
+    for (const normal of frame.normals) {
+      const along = dot(direction, normal)
+      direction.forEach((v, j) => { direction[j] = v - along * normal[j] })
+    }
+    for (const { value, gradient } of frame.inequalities) {
+      const outward = dot(direction, gradient), squared = dot(gradient, gradient)
+      if (value >= -1e-9 && outward > 0 && squared) {
+        direction.forEach((v, j) => { direction[j] = v - outward * gradient[j] / squared })
+      }
+    }
+    if (Math.hypot(...direction) < 1e-7) break
+    for (const stride of [1, 0.5, 0.25]) {
+      consider(project(current.x.map((v, j) => v + stride * direction[j] * mobility[j]), all, 48))
+      if (best !== current || remaining < dimensions + 2) break
+    }
+    if (best === current) break
+  }
+  return best?.value
+}

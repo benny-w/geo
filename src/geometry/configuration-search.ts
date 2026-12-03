@@ -1,0 +1,193 @@
+/* Bounded multi-start Levenberg–Marquardt search over dimensionless inputs.
+ * Finite differences, damping, and step limits handle singular/underdetermined
+ * systems; deterministic dispersed restarts escape local minima and singular seeds.
+ */
+import { solveDampedSystem } from './damped-system'
+import { conditionsHold } from './conditions'
+import type { ConditionResidual } from './types'
+import type { ConfigurationSymmetries } from './configuration-equivalence'
+import { configurationTangent, continuationStep, type ConfigurationTangent } from './configuration-continuation'
+
+export const configurationLimit = 20
+
+interface FeasibleSeed {
+  coordinates: number[]
+  residuals: readonly ConditionResidual[]
+  restart: number
+  tangent?: ConfigurationTangent | null
+}
+
+export interface ConfigurationSearchOptions extends ConfigurationSymmetries {
+  limit?: number
+  restarts?: number
+  maxEvaluations?: number
+  cancelled?: () => boolean
+  yieldControl?: () => Promise<void>
+  onProgress?: (fraction: number) => void
+}
+
+const primes = [2]
+
+// Halton samples spread restarts across all coordinates without random global state.
+function dispersed(start: number, dimension: number): number {
+  while (primes.length <= dimension) {
+    let candidate = primes.at(-1)! + 1
+    while (primes.some(p => p * p <= candidate && candidate % p === 0)) candidate++
+    primes.push(candidate)
+  }
+  const base = primes[dimension]
+  let fraction = 0, weight = 1, index = start + 1
+  while (index) { weight /= base; fraction += (index % base) * weight; index = Math.floor(index / base) }
+  return 2 * fraction - 1
+}
+
+export async function configurationSearch(
+  dimensions: number,
+  test: (coordinates: readonly number[], restart: number) => readonly ConditionResidual[] | undefined,
+  accept: (coordinates: readonly number[], restart: number) => boolean,
+  options: ConfigurationSearchOptions = {},
+): Promise<void> {
+  const limit = Math.max(1, Math.min(configurationLimit, options.limit ?? configurationLimit))
+  const budget = options.maxEvaluations ?? 18000
+  const restarts = options.restarts ?? 64
+  let evaluations = 0, found = 0
+  let restartProgress = 0, reportedPercent = -1
+  function report(fraction: number) {
+    const percent = Math.floor(Math.max(0, Math.min(1, fraction)) * 100)
+    if (percent <= reportedPercent || options.cancelled?.()) return
+    reportedPercent = percent
+    options.onProgress?.(percent / 100)
+  }
+  const reportWork = () => report(Math.min(0.99, Math.max(evaluations / Math.max(1, budget), restartProgress)))
+  const stopped = () => !!options.cancelled?.() || evaluations >= budget || found >= limit
+  const sample = (x: readonly number[], restart: number) => {
+    if (stopped()) return undefined
+    evaluations++
+    const residuals = test(x, restart)
+    reportWork()
+    return residuals?.length && residuals.every(r => Number.isFinite(r.value)) ? residuals : undefined
+  }
+  const seeds: FeasibleSeed[] = []
+
+  async function differences(x: readonly number[], raw: readonly ConditionResidual[], restart: number,
+    vector: (values: readonly ConditionResidual[]) => number[], central = false): Promise<number[][] | undefined> {
+    const base = vector(raw), columns: number[][] = []
+    for (let j = 0; j < dimensions && !stopped(); j++) {
+      if (j % 8 === 0) await options.yieldControl?.()
+      if (stopped()) return undefined
+      // Forward differences need smaller probes near coincident points and sharp
+      // angle changes. Central differences cancel their leading truncation error.
+      const h = (central ? 1e-5 : 1e-7) * Math.max(1, Math.abs(x[j]))
+      const next = [...x]; next[j] += h
+      const plus = sample(next, restart)
+      next[j] = x[j] - h
+      const minus = central || plus?.length !== raw.length ? sample(next, restart) : undefined
+      const a = plus?.length === raw.length ? vector(plus) : undefined
+      const b = minus?.length === raw.length ? vector(minus) : undefined
+      columns.push(a && b ? a.map((v, i) => (v - b[i]) / (2 * h)) :
+        a ? a.map((v, i) => (v - base[i]) / h) : b ? b.map((v, i) => (base[i] - v) / h) : base.map(() => 0))
+    }
+    return stopped() ? undefined : columns
+  }
+
+  async function continueFromSolution(attempt: number): Promise<FeasibleSeed | undefined> {
+    const available = seeds.filter(seed => seed.tangent !== null)
+    if (!available.length || !dimensions) return undefined
+    const seed = available[attempt % available.length]
+    if (seed.tangent === undefined) {
+      const signed = (values: readonly ConditionResidual[]) => values.map((r, i) =>
+        r.value * (r.normalization ?? 1) / (seed.residuals[i].normalization ?? 1))
+      const columns = await differences(seed.coordinates, seed.residuals, seed.restart, signed, true)
+      if (!columns) return undefined
+      seed.tangent = configurationTangent(seed.residuals, columns) ?? null
+    }
+    if (!seed.tangent) return undefined
+    for (let direction = 0; direction < 4 && !stopped(); direction++) {
+      const desired = Array.from({ length: dimensions }, (_, j) => dispersed(attempt * 4 + direction + 1, j))
+      const step = continuationStep(seed.tangent, desired, [0.15, 0.35, 0.75, 1.5][attempt % 4])
+      if (!step) continue
+      // Vary the stride as well as direction; fixed steps can cycle on 1D families.
+      const stride = 0.75 + 0.25 * dispersed(attempt * 4 + direction + 1, dimensions)
+      for (let backtrack = 0; backtrack < 12 && !stopped(); backtrack++) {
+        if (backtrack % 4 === 0) await options.yieldControl?.()
+        const coordinates = seed.coordinates.map((v, j) => v + step[j] * stride * 2 ** -backtrack)
+        const residuals = sample(coordinates, seed.restart)
+        if (residuals) return { coordinates, residuals, restart: seed.restart }
+      }
+    }
+    return undefined
+  }
+
+  let globalRestart = 0, continuationAttempt = 0
+  report(0)
+  for (let restart = 0; restart < restarts && !stopped(); restart++) {
+    restartProgress = restart / Math.max(1, restarts)
+    reportWork()
+    await options.yieldControl?.()
+    // Interleave continuation along known feasible families with global discovery.
+    const nearby = restart % 4 ? await continueFromSolution(continuationAttempt++) : undefined
+    const branch = nearby?.restart ?? globalRestart++
+    const radius = [1, 3, 10, 30][Math.floor(branch / 8) % 4]
+    let x = nearby?.coordinates ?? Array.from({ length: dimensions }, (_, j) => branch ? radius * dispersed(branch, j) : 0)
+    let raw = nearby?.residuals ?? sample(x, branch)
+    if (!raw) continue
+    // Freeze normalization within a solve: varying scales must not create descent
+    // merely by inflating the denominator of an unsatisfied comparison.
+    const scales = raw.map(r => r.normalization ?? 1)
+    const vector = (values: readonly ConditionResidual[]) => values.map((r, i) => {
+      const v = r.value * (r.normalization ?? 1) / scales[i]
+      return r.relation === 'equal' ? v : Math.max(0, v)
+    })
+    let r = vector(raw), cost = r.reduce((sum, v) => sum + v * v, 0), damping = 1e-3
+    let columns: number[][] | undefined
+    for (let iteration = 0; iteration < 90 && !stopped(); iteration++) {
+      restartProgress = (restart + iteration / 90) / Math.max(1, restarts)
+      reportWork()
+      if (iteration % 3 === 0) await options.yieldControl?.()
+      if (stopped()) break
+      if (conditionsHold(raw, 1e-9)) {
+        if (accept(x, branch)) {
+          found++
+          seeds.push({ coordinates: [...x], residuals: raw, restart: branch })
+        }
+        break
+      }
+      if (!dimensions) break
+      // Rejected steps only change damping. Reuse their Jacobian until x moves.
+      if (!columns) {
+        columns = await differences(x, raw, branch, vector)
+      }
+      if (!columns || stopped()) break
+      const jacobian = columns
+      const dot = (a: readonly number[], b: readonly number[]) => a.reduce((sum, v, i) => sum + v * b[i], 0)
+      // Solve in residual space for underdetermined figures, often much smaller
+      // than the number of movable coordinates. Both forms give the same step.
+      let delta: number[] | undefined
+      if (r.length < dimensions) {
+        const rows = r.map((_, i) => jacobian.map(column => column[i]))
+        const normal = rows.map((a, i) => rows.map((b, j) => dot(a, b) + (i === j ? damping : 0)))
+        const dual = solveDampedSystem(normal, r.map(v => -v))
+        delta = dual && jacobian.map(column => dot(column, dual))
+      } else {
+        const normal = jacobian.map((a, i) => jacobian.map((b, j) => dot(a, b) + (i === j ? damping : 0)))
+        delta = solveDampedSystem(normal, jacobian.map(a => -dot(a, r)))
+      }
+      if (!delta) break
+      const length = Math.hypot(...delta), factor = Math.min(1, 8 / (length || 1))
+      const trial = x.map((v, j) => v + delta[j] * factor)
+      const values = sample(trial, branch)
+      const next = values?.length === r.length ? vector(values) : undefined
+      const nextCost = next?.reduce((sum, v) => sum + v * v, 0) ?? Infinity
+      if (values && next && Number.isFinite(nextCost) && nextCost < cost) {
+        x = trial; raw = values; r = next; cost = nextCost
+        columns = undefined
+        damping = Math.max(1e-12, damping / 3)
+      } else {
+        damping *= 10
+        if (damping > 1e10) break
+      }
+    }
+    if (!dimensions) break
+  }
+  report(1)
+}

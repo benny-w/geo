@@ -1,0 +1,21 @@
+/* Two equal workspaces with definitions above each live canvas. */
+.original-pane { display: contents; }
+.inversion-active .original-pane, .inversion-pane { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
+.inversion-pane { border-left: 1px solid #ccc; }
+.inversion-active .equation-panel { width: 100%; height: 30%; min-height: 100px; flex-shrink: 0; border-right: 0; border-bottom: 1px solid #ccc; }
+.inversion-active .editor-content { display: flex !important; }
+.inversion-active .editor-resize, .inversion-active .editor-toggle { display: none; }
+.inversion-source { width: 100%; height: 30%; min-height: 100px; resize: none; flex-shrink: 0; border: 0; border-bottom: 1px solid #ccc; padding: 8px; font: 14px/24px ui-monospace, SFMono-Regular, Consolas, monospace; white-space: pre; }
+.inversion-footer { display: flex; align-items: center; gap: 12px; padding: 8px; flex-wrap: wrap; border-top: 1px solid #ccc; font-size: 13px; }
+.inversion-footer label { display: flex; align-items: center; gap: 4px; }
+.inversion-footer button, .inversion-prompt button { color: inherit; font: inherit; padding: 6px 8px; border: 1px solid #bbb; border-radius: 3px; background: white; cursor: pointer; }
+.inversion-footer button:hover:not(:disabled), .inversion-prompt button:hover:not(:disabled) { background: #edf2fa; }
+.inversion-footer button:focus-visible, .inversion-prompt button:focus-visible { outline: 2px solid #527ec4; outline-offset: 1px; }
+.inversion-footer button:disabled, .inversion-prompt button:disabled { opacity: 0.5; cursor: default; }
+.inversion-prompt form { display: flex; flex-direction: column; gap: 12px; }
+.inversion-prompt output, .inversion-footer output { color: #a21b1b; }
+
+.inversion-prompt { position: fixed; z-index: 30; width: 280px; max-width: calc(100vw - 16px); padding: 12px; border: 1px solid #ccc; background: #fff; font-size: 13px; }
+.inversion-prompt label { display: flex; align-items: center; gap: 8px; }
+.inversion-prompt input { min-width: 0; width: 100%; }
+.inversion-prompt output:empty { display: none; }

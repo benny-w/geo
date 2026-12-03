@@ -1,0 +1,15 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2023"],
+    "types": []
+  },
+  "include": [
+    "src/geometry",
+    "src/language",
+    "src/document",
+    "src/presentation",
+    "src/utils",
+    "src/errors.ts"
+  ]
+}

@@ -1,0 +1,637 @@
+<!-- Defines the static editor, annotations, controls, and canvas markup; loads the app entry module. Contains no functions. -->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Curves — Geometry</title>
+  </head>
+  <body>
+    <div id="app">
+      <header class="project-bar">
+        <button type="button" class="projects-open" aria-haspopup="dialog" aria-controls="projects-dialog" aria-label="Projects" title="Projects"><img src="/icons/lucide/folder-open.svg" alt="" width="20" height="20" /></button>
+        <input class="project-name" aria-label="Project name" value="Untitled" maxlength="120" disabled />
+        <output class="project-save-status" role="status" aria-live="polite">Loading…</output>
+        <button type="button" class="settings-open" aria-label="Settings" title="Settings" aria-haspopup="dialog" aria-controls="settings-dialog"><img src="/icons/lucide/settings.svg" alt="" width="20" height="20" /></button>
+      </header>
+      <dialog id="projects-dialog" class="projects-dialog" aria-labelledby="projects-heading">
+        <div class="projects-header">
+          <h1 id="projects-heading">Projects</h1>
+          <button type="button" class="projects-new">New</button>
+          <button type="button" class="projects-new-folder">New folder</button>
+          <button type="button" class="projects-import">Import</button>
+          <input class="projects-file" type="file" accept=".geometry,.json,application/json" hidden />
+          <button type="button" class="projects-close icon-close" aria-label="Close projects" title="Close projects"><span aria-hidden="true">×</span></button>
+        </div>
+        <p class="projects-error" role="status" hidden></p>
+        <input class="projects-search" type="search" aria-label="Search projects by name" placeholder="Search projects…" aria-controls="projects-grid" autocomplete="off" autofocus />
+        <nav class="projects-path" aria-label="Project folders"></nav>
+        <div id="projects-grid" class="projects-grid"></div>
+        <p class="projects-empty" role="status" hidden>No projects found.</p>
+        <footer class="projects-footer">Saved in this browser · Export to keep a file backup</footer>
+        <dialog class="projects-move-dialog" aria-labelledby="projects-move-heading">
+          <form class="projects-move-form">
+            <div class="projects-move-header">
+              <h2 id="projects-move-heading">Move project</h2>
+              <button type="button" class="projects-move-close icon-close" aria-label="Close move project" title="Close"><span aria-hidden="true">×</span></button>
+            </div>
+            <p class="projects-move-name"></p>
+            <label class="projects-move-label">Folder <select class="projects-move-folder"></select></label>
+            <div class="projects-move-actions"><button type="submit">Move</button></div>
+          </form>
+        </dialog>
+      </dialog>
+      <!-- GeoGebra icons by Markus Hohenwarter and Michael Borcherds, CC BY-SA 3.0; see /icons/CREDITS.txt. -->
+      <div class="toolbar" role="group" aria-label="Geometry tools">
+        <div class="tool-panel" data-panel="0">
+          <button type="button" class="tool-primary" data-mode="pointer" aria-label="Move" title="Move" aria-pressed="true">
+            <img src="/icons/pointer.gif" alt="" width="32" height="32" draggable="false" />
+          </button>
+          <button type="button" class="tool-toggle" aria-label="Move tools" aria-haspopup="menu" aria-expanded="false" aria-controls="tool-menu-0" hidden>▾</button>
+          <div class="tool-menu" id="tool-menu-0" role="menu" aria-label="Move tools" hidden>
+            <button type="button" role="menuitemradio" aria-checked="true" data-choice="pointer"><img src="/icons/pointer.gif" alt="" width="32" height="32" draggable="false" /><span>Move</span></button>
+          </div>
+        </div>
+        <div class="tool-panel" data-panel="1">
+          <button type="button" class="tool-primary" data-mode="point" aria-label="Point" title="Point" aria-pressed="false">
+            <img src="/icons/point.gif" alt="" width="32" height="32" draggable="false" />
+          </button>
+          <button type="button" class="tool-toggle" aria-label="Point tools" aria-haspopup="menu" aria-expanded="false" aria-controls="tool-menu-1">▾</button>
+          <div class="tool-menu" id="tool-menu-1" role="menu" aria-label="Point tools" hidden>
+            <button type="button" role="menuitemradio" aria-checked="false" data-choice="point"><img src="/icons/point.gif" alt="" width="32" height="32" draggable="false" /><span>Point</span></button>
+            <button type="button" role="menuitemradio" aria-checked="false" data-choice="intersect"><img src="/icons/intersect.gif" alt="" width="32" height="32" draggable="false" /><span>Intersect</span></button>
+            <button type="button" role="menuitemradio" aria-checked="false" data-choice="center"><img src="/icons/midpoint.gif" alt="" width="32" height="32" draggable="false" /><span>Midpoint or center</span></button>
+          </div>
+        </div>
+        <div class="tool-panel" data-panel="2">
+          <button type="button" class="tool-primary" data-mode="line" aria-label="Line" title="Line" aria-pressed="false">
+            <img src="/icons/line.gif" alt="" width="32" height="32" draggable="false" />
+          </button>
+          <button type="button" class="tool-toggle" aria-label="Line tools" aria-haspopup="menu" aria-expanded="false" aria-controls="tool-menu-2">▾</button>
+          <div class="tool-menu" id="tool-menu-2" role="menu" aria-label="Line tools" hidden>
+            <button type="button" role="menuitemradio" aria-checked="false" data-choice="line"><img src="/icons/line.gif" alt="" width="32" height="32" draggable="false" /><span>Line</span></button>
+            <button type="button" role="menuitemradio" aria-checked="false" data-choice="segment"><img src="/icons/segment.gif" alt="" width="32" height="32" draggable="false" /><span>Segment</span></button>
+            <button type="button" role="menuitemradio" aria-checked="false" data-choice="segmentLength"><img src="/icons/segment-fixed.gif" alt="" width="32" height="32" draggable="false" /><span>Segment with given length</span></button>
+            <button type="button" role="menuitemradio" aria-checked="false" data-choice="ray"><img src="/icons/ray.gif" alt="" width="32" height="32" draggable="false" /><span>Ray</span></button>
+          </div>
+        </div>
+        <div class="tool-panel" data-panel="3">
+          <button type="button" class="tool-primary" data-mode="perpendicular" aria-label="Perpendicular line" title="Perpendicular line" aria-pressed="false">
+            <img src="/icons/perpendicular.gif" alt="" width="32" height="32" draggable="false" />
+          </button>
+          <button type="button" class="tool-toggle" aria-label="Perpendicular line tools" aria-haspopup="menu" aria-expanded="false" aria-controls="tool-menu-3">▾</button>
+          <div class="tool-menu" id="tool-menu-3" role="menu" aria-label="Perpendicular line tools" hidden>
+            <button type="button" role="menuitemradio" aria-checked="false" data-choice="perpendicular"><img src="/icons/perpendicular.gif" alt="" width="32" height="32" draggable="false" /><span>Perpendicular line</span></button>
+            <button type="button" role="menuitemradio" aria-checked="false" data-choice="parallel"><img src="/icons/parallel.gif" alt="" width="32" height="32" draggable="false" /><span>Parallel line</span></button>
+            <button type="button" role="menuitemradio" aria-checked="false" data-choice="perpendicularBisector"><img src="/icons/line-bisector.gif" alt="" width="32" height="32" draggable="false" /><span>Perpendicular bisector</span></button>
+            <button type="button" role="menuitemradio" aria-checked="false" data-choice="angleBisector"><img src="/icons/angle-bisector.gif" alt="" width="32" height="32" draggable="false" /><span>Angle bisector</span></button>
+            <button type="button" role="menuitemradio" aria-checked="false" data-choice="tangent"><img src="/icons/tangent.gif" alt="" width="32" height="32" draggable="false" /><span>Tangents</span></button>
+            <button type="button" role="menuitemradio" aria-checked="false" data-choice="polar"><img src="/icons/polar.gif" alt="" width="32" height="32" draggable="false" /><span>Polar or pole</span></button>
+          </div>
+        </div>
+        <div class="tool-panel" data-panel="4">
+          <button type="button" class="tool-primary" data-mode="reflect" aria-label="Reflect" title="Reflect" aria-pressed="false">
+            <img src="/icons/reflect.gif" alt="" width="32" height="32" draggable="false" />
+          </button>
+          <button type="button" class="tool-toggle" aria-label="Reflect tools" aria-haspopup="menu" aria-expanded="false" aria-controls="tool-menu-4">▾</button>
+          <div class="tool-menu" id="tool-menu-4" role="menu" aria-label="Reflect tools" hidden>
+            <button type="button" role="menuitemradio" aria-checked="false" data-choice="reflect"><img src="/icons/reflect.gif" alt="" width="32" height="32" draggable="false" /><span>Reflect</span></button>
+            <button type="button" role="menuitemradio" aria-checked="false" data-choice="foot"><img src="/icons/perpendicular.gif" alt="" width="32" height="32" draggable="false" /><span>Foot</span></button>
+          </div>
+        </div>
+        <div class="tool-panel" data-panel="5">
+          <button type="button" class="tool-primary" data-mode="polygon" aria-label="Polygon" title="Polygon" aria-pressed="false">
+            <img src="/icons/polygon.gif" alt="" width="32" height="32" draggable="false" />
+          </button>
+          <button type="button" class="tool-toggle" aria-label="Polygon tools" aria-haspopup="menu" aria-expanded="false" aria-controls="tool-menu-5">▾</button>
+          <div class="tool-menu" id="tool-menu-5" role="menu" aria-label="Polygon tools" hidden>
+            <button type="button" role="menuitemradio" aria-checked="false" data-choice="polygon"><img src="/icons/polygon.gif" alt="" width="32" height="32" draggable="false" /><span>Polygon</span></button>
+            <button type="button" role="menuitem" data-choice="command:RegularPolygon"><img src="/icons/lucide/triangle.svg" alt="" width="32" height="32" draggable="false" /><span>Regular Polygon</span></button>
+            <button type="button" role="menuitem" data-choice="command:RegularPolygonByCenter"><img src="/icons/lucide/triangle.svg" alt="" width="32" height="32" draggable="false" /><span>Regular Polygon By Center</span></button>
+          </div>
+        </div>
+        <div class="tool-panel" data-panel="6">
+          <button type="button" class="tool-primary" data-mode="circle" aria-label="Circle: center through point" title="Circle: center through point" aria-pressed="false">
+            <img src="/icons/circle.gif" alt="" width="32" height="32" draggable="false" />
+          </button>
+          <button type="button" class="tool-toggle" aria-label="Circle: center through point tools" aria-haspopup="menu" aria-expanded="false" aria-controls="tool-menu-6">▾</button>
+          <div class="tool-menu" id="tool-menu-6" role="menu" aria-label="Circle: center through point tools" hidden>
+            <button type="button" role="menuitemradio" aria-checked="false" data-choice="circle"><img src="/icons/circle.gif" alt="" width="32" height="32" draggable="false" /><span>Circle: center through point</span></button>
+            <button type="button" role="menuitemradio" aria-checked="false" data-choice="circleRadius"><img src="/icons/circle-radius.gif" alt="" width="32" height="32" draggable="false" /><span>Circle: center and radius</span></button>
+            <button type="button" role="menuitemradio" aria-checked="false" data-choice="circleThree"><img src="/icons/circle-three.gif" alt="" width="32" height="32" draggable="false" /><span>Circle through three points</span></button>
+          </div>
+        </div>
+        <div class="tool-panel" data-panel="7">
+          <button type="button" class="tool-primary" data-mode="conic" aria-label="Conic through five points" title="Conic through five points" aria-pressed="false">
+            <img src="/icons/conic.gif" alt="" width="32" height="32" draggable="false" />
+          </button>
+          <button type="button" class="tool-toggle" aria-label="Conic through five points tools" aria-haspopup="menu" aria-expanded="false" aria-controls="tool-menu-7">▾</button>
+          <div class="tool-menu" id="tool-menu-7" role="menu" aria-label="Conic through five points tools" hidden>
+            <button type="button" role="menuitemradio" aria-checked="false" data-choice="conic"><img src="/icons/conic.gif" alt="" width="32" height="32" draggable="false" /><span>Conic through five points</span></button>
+            <button type="button" role="menuitemradio" aria-checked="false" data-choice="ellipse"><img src="/icons/ellipse.gif" alt="" width="32" height="32" draggable="false" /><span>Ellipse</span></button>
+            <button type="button" role="menuitemradio" aria-checked="false" data-choice="hyperbola"><img src="/icons/hyperbola.gif" alt="" width="32" height="32" draggable="false" /><span>Hyperbola</span></button>
+            <button type="button" role="menuitemradio" aria-checked="false" data-choice="parabola"><img src="/icons/parabola.gif" alt="" width="32" height="32" draggable="false" /><span>Parabola</span></button>
+          </div>
+        </div>
+        <div class="tool-panel" data-panel="8">
+          <button type="button" class="tool-primary" data-mode="angle" aria-label="Angle" title="Angle" aria-pressed="false">
+            <img src="/icons/angle.gif" alt="" width="32" height="32" draggable="false" />
+          </button>
+          <button type="button" class="tool-toggle" aria-label="Angle tools" aria-haspopup="menu" aria-expanded="false" aria-controls="tool-menu-8">▾</button>
+          <div class="tool-menu" id="tool-menu-8" role="menu" aria-label="Angle tools" hidden>
+            <button type="button" role="menuitemradio" aria-checked="false" data-choice="angle"><img src="/icons/angle.gif" alt="" width="32" height="32" draggable="false" /><span>Angle</span></button>
+            <button type="button" role="menuitemradio" aria-checked="false" data-choice="distance"><img src="/icons/distance.gif" alt="" width="32" height="32" draggable="false" /><span>Distance</span></button>
+          </div>
+        </div>
+        <div class="tool-panel" data-panel="9">
+          <button type="button" class="tool-primary" data-mode="command:Circumcenter" aria-label="Circumcenter" title="Circumcenter" aria-pressed="false">
+            <img src="/icons/lucide/triangle.svg" alt="" width="32" height="32" draggable="false" />
+          </button>
+          <button type="button" class="tool-toggle" aria-label="Triangle centers tools" aria-haspopup="menu" aria-expanded="false" aria-controls="tool-menu-9">▾</button>
+          <div class="tool-menu" id="tool-menu-9" role="menu" aria-label="Triangle centers tools" hidden>
+            <button type="button" role="menuitem" data-choice="command:Circumcenter"><img src="/icons/lucide/triangle.svg" alt="" width="32" height="32" draggable="false" /><span>Circumcenter</span></button>
+            <button type="button" role="menuitem" data-choice="command:Incenter"><img src="/icons/lucide/triangle.svg" alt="" width="32" height="32" draggable="false" /><span>Incenter</span></button>
+            <button type="button" role="menuitem" data-choice="command:Excenter"><img src="/icons/lucide/triangle.svg" alt="" width="32" height="32" draggable="false" /><span>Excenter</span></button>
+            <button type="button" role="menuitem" data-choice="command:Orthocenter"><img src="/icons/lucide/triangle.svg" alt="" width="32" height="32" draggable="false" /><span>Orthocenter</span></button>
+            <button type="button" role="menuitem" data-choice="command:TriangleCenter"><img src="/icons/lucide/triangle.svg" alt="" width="32" height="32" draggable="false" /><span>Triangle Center</span></button>
+          </div>
+        </div>
+        <div class="tool-search">
+          <button class="tool-search-toggle" type="button" aria-label="Search construction tools" aria-haspopup="dialog" aria-controls="tool-search-popup" aria-expanded="false" title="Search construction tools"><img src="/icons/lucide/search.svg" alt="" width="22" height="22" /></button>
+          <div id="tool-search-popup" class="tool-search-popup" role="dialog" aria-label="Construction tools" hidden>
+            <input class="tool-search-input" type="search" aria-label="Search construction tools" placeholder="Search tools" autocomplete="off" spellcheck="false" />
+            <div class="tool-search-results" role="group" aria-label="Matching tools"></div>
+            <div class="tool-search-empty" role="status" hidden>No tools found.</div>
+          </div>
+        </div>
+        <button class="image-insert" type="button" aria-label="Insert image" title="Insert image"><img src="/icons/lucide/image-plus.svg" alt="" width="22" height="22" /></button>
+        <div class="wizard-menu">
+          <button type="button" class="wizard-menu-toggle" aria-haspopup="menu" aria-controls="wizard-menu-popup" aria-expanded="false"><img src="/icons/lucide/wand-sparkles.svg" alt="" width="22" height="22" /><span>Wizards</span><span aria-hidden="true">▾</span></button>
+          <div id="wizard-menu-popup" class="wizard-menu-popup tool-menu" role="menu" aria-label="Wizards" hidden>
+            <button type="button" role="menuitem" class="configuration-open" aria-controls="configuration-wizard" aria-expanded="false">Configuration wizard</button>
+            <button type="button" role="menuitem" class="inversion-open" aria-haspopup="dialog" aria-controls="inversion-prompt inversion-pane" aria-expanded="false">Inversion wizard</button>
+            <button type="button" role="menuitem" class="asymptote-open" aria-controls="asymptote-wizard" aria-expanded="false">Asymptote wizard</button>
+          </div>
+        </div>
+      </div>
+      <div class="command-dialog construction-bar" role="group" aria-label="Construction" hidden>
+        <strong class="command-heading"></strong>
+        <span class="command-status" role="status" aria-live="polite"></span>
+        <form class="command-form" novalidate hidden>
+          <select class="command-method" aria-label="Constraint" hidden></select>
+          <div class="command-fields"></div>
+          <button class="command-submit" type="submit" hidden>Next</button>
+        </form>
+        <div class="number-input" role="group" aria-label="Construction number" aria-labelledby="number-label" hidden>
+          <form novalidate>
+            <label id="number-label" for="construction-number">Radius</label>
+            <input id="construction-number" type="text" inputmode="decimal" autocomplete="off" aria-describedby="number-error" />
+            <div id="number-error" role="status" aria-live="polite"></div>
+            <div class="number-actions"><button type="button" class="number-cancel">Cancel</button><button type="submit">Create</button></div>
+          </form>
+        </div>
+        <output class="command-error" role="status"></output>
+        <button class="command-cancel" type="button" aria-label="Cancel construction">×</button>
+      </div>
+      <div class="workspace">
+        <section class="original-pane" aria-label="Original diagram">
+        <aside class="equation-panel">
+          <div id="editor-content" class="editor-content">
+            <div id="editor-function-suggestions" class="function-suggestions" role="listbox" aria-label="Functions" hidden></div>
+            <div class="editor">
+              <div class="editor-visibility"><div class="editor-visibility-lines"></div></div>
+              <div class="editor-gutter"><div class="editor-line-numbers"></div></div>
+              <div class="editor-highlights" aria-hidden="true"><div class="editor-highlight-lines"></div></div>
+              <div class="editor-input-scroll">
+                <div class="editor-input-content">
+                  <div class="editor-input-size" aria-hidden="true"></div>
+                  <div class="editor-completions" aria-hidden="true"></div>
+                  <textarea id="equations" aria-label="Geometry program" aria-describedby="errors"
+                    wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+                </div>
+                <div class="editor-results" aria-label="Line results"><div class="editor-result-lines"></div></div>
+              </div>
+            </div>
+            <footer class="editor-status"><output class="editor-position" aria-live="off">Ln 1, Col 1</output></footer>
+          </div>
+          <div class="editor-resize" role="separator" tabindex="0" aria-label="Resize editor"
+            aria-orientation="vertical" aria-controls="editor-content"></div>
+          <button class="editor-toggle" type="button" aria-controls="editor-content"
+            aria-expanded="true" aria-label="Hide editor" title="Hide editor">‹</button>
+          <div id="editor-tooltip" class="editor-tooltip" role="tooltip" hidden></div>
+          <div id="errors" class="visually-hidden" role="status" aria-live="polite"></div>
+        </aside>
+        <main class="canvas-panel">
+          <canvas aria-label="Coordinate plane" tabindex="0"></canvas>
+          <div class="asymptote-preview-badge" role="status" hidden>Asymptote preview · Temporary appearance</div>
+          <div class="canvas-sliders" role="group" aria-label="Sliders"></div>
+          <button class="axes-toggle" type="button" aria-label="Coordinate axes" aria-pressed="false" title="Show coordinate axes">Axes</button>
+          <input class="image-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif,image/bmp" hidden />
+          <output class="image-status" role="status" aria-live="polite"></output>
+        </main>
+        </section>
+        <section id="inversion-pane" class="inversion-pane" aria-label="Inverted diagram" hidden>
+          <textarea class="inversion-source" aria-label="Inverted definitions" wrap="off" spellcheck="false" readonly></textarea>
+          <div class="canvas-panel"><canvas aria-label="Inverted coordinate plane" tabindex="0"></canvas></div>
+          <footer class="inversion-footer">
+            <label><input type="checkbox" class="inversion-stars" checked /> Star point names</label>
+            <label><input type="checkbox" class="inversion-full-circles" /> Draw segments/rays as complete circles</label>
+            <button type="button" class="inversion-create">Create inverted project</button>
+            <button type="button" class="inversion-close icon-close" aria-label="Close inversion wizard" title="Close inversion wizard"><span aria-hidden="true">×</span></button>
+            <output role="status"></output>
+          </footer>
+        </section>
+        <aside id="configuration-wizard" class="configuration-wizard" aria-label="Configuration wizard" hidden>
+          <div class="configuration-header">
+            <span>Configuration wizard</span>
+            <button type="button" class="configuration-close icon-close" aria-label="Close configuration wizard" title="Close configuration wizard"><span aria-hidden="true">×</span></button>
+          </div>
+          <form>
+            <label for="configuration-conditions">Conditions</label>
+            <div id="configuration-function-suggestions" class="function-suggestions" role="listbox" aria-label="Functions" hidden></div>
+            <textarea id="configuration-conditions" class="configuration-conditions" aria-label="Configuration conditions"
+              wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+            <fieldset class="configuration-symmetries">
+              <legend>Count as distinct</legend>
+              <label><input type="checkbox" class="configuration-count-rotations" /> Rotations</label>
+              <label><input type="checkbox" class="configuration-count-reflections" /> Reflections</label>
+              <label><input type="checkbox" class="configuration-count-translations" /> Translations</label>
+            </fieldset>
+            <button type="submit" class="configuration-submit">Find configurations</button>
+          </form>
+          <progress class="configuration-progress" max="1" value="0" aria-label="Configuration search progress" hidden></progress>
+          <output class="configuration-status" role="status" aria-live="polite"></output>
+          <div class="configuration-results" role="group" aria-label="Configurations"></div>
+        </aside>
+        <aside id="asymptote-wizard" class="asymptote-wizard" aria-label="Asymptote wizard" hidden>
+          <div class="asymptote-header"><span>Asymptote wizard</span><button type="button" class="asymptote-close icon-close" aria-label="Close Asymptote wizard" title="Close Asymptote wizard"><span aria-hidden="true">×</span></button></div>
+          <label>Temporary appearance<select class="asymptote-preset" aria-label="Temporary appearance"></select></label>
+          <label>Dot sizes (%)<input class="asymptote-point-scale" type="number" min="10" max="500" step="10" value="100" /></label>
+          <label>Curve widths (%)<input class="asymptote-stroke-scale" type="number" min="10" max="500" step="10" value="100" /></label>
+          <label>unitsize (cm)<input class="asymptote-unitsize" type="number" min="0.000001" max="10000" step="0.05" /></label>
+          <label>All labels (pt)<input class="asymptote-font" type="number" min="1" max="144" step="0.5" value="10.5" /></label>
+          <label><span>Automatic label positions</span><input class="asymptote-automatic" type="checkbox" /></label>
+          <label><span>White label outlines</span><input class="asymptote-outline" type="checkbox" checked /></label>
+          <label><span>Hide shaded backgrounds</span><input class="asymptote-hide-shading" type="checkbox" /></label>
+          <fieldset class="asymptote-crop"><legend>Clipping box</legend>
+            <label>Left<input class="asymptote-crop-left" type="number" step="any" /></label>
+            <label>Right<input class="asymptote-crop-right" type="number" step="any" /></label>
+            <label>Bottom<input class="asymptote-crop-bottom" type="number" step="any" /></label>
+            <label>Top<input class="asymptote-crop-top" type="number" step="any" /></label>
+          </fieldset>
+          <details><summary>Individual label sizes (pt)</summary><div class="asymptote-labels"></div></details>
+          <div class="asymptote-actions"><button type="button" class="asymptote-generate">Generate source</button><button type="button" class="asymptote-download" disabled>Download .asy</button></div>
+          <output class="asymptote-status" role="status" aria-live="polite"></output>
+          <textarea class="asymptote-source" aria-label="Asymptote source" readonly spellcheck="false" wrap="off"></textarea>
+        </aside>
+      </div>
+      <div class="canvas-menu" role="dialog" aria-label="Canvas menu" hidden>
+        <div class="canvas-menu-main">
+          <button class="canvas-menu-action canvas-menu-paste" type="button">Paste</button>
+          <button class="canvas-menu-action canvas-menu-cut" type="button">Cut</button>
+          <button class="canvas-menu-action canvas-menu-copy" type="button">Copy</button>
+          <button class="canvas-menu-action canvas-menu-rename" type="button" hidden>Rename…</button>
+          <div class="canvas-menu-appearance">
+            <div class="attributes-color-controls">
+              <div class="attributes-colors" role="group" aria-label="Object color">
+                <button class="attributes-color attributes-color-picker-toggle" type="button" aria-label="Custom color" title="Custom color" aria-expanded="false"><span aria-hidden="true">+</span></button>
+              </div>
+              <div class="attributes-color-picker" hidden>
+                <div class="attributes-color-picker-menu">
+                  <div class="attributes-color-preview" role="img" aria-label="Color preview"></div>
+                  <label class="attributes-color-slider-row">Hue <input class="attributes-color-slider attributes-color-hue" type="range" min="0" max="360" step="1" aria-label="Hue" /></label>
+                  <label class="attributes-color-slider-row">Saturation <input class="attributes-color-slider attributes-color-saturation" type="range" min="0" max="100" step="1" aria-label="Saturation" /></label>
+                  <label class="attributes-color-slider-row">Brightness <input class="attributes-color-slider attributes-color-brightness" type="range" min="0" max="100" step="1" aria-label="Brightness" /></label>
+                  <label class="attributes-custom-color-row">Hex <input class="attributes-custom-color" type="text" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Custom color" /></label>
+                  <button class="attributes-color-add" type="button">Add to toolkit</button>
+                  <div class="attributes-recent-colors" role="group" aria-label="Color toolkit" hidden></div>
+                </div>
+              </div>
+            </div>
+            <div class="canvas-menu-toggles">
+              <label><input class="canvas-menu-visible" type="checkbox" />Show objects</label>
+              <label><input class="canvas-menu-labels" type="checkbox" />Show labels</label>
+            </div>
+          </div>
+          <button class="canvas-menu-action canvas-menu-expand" type="button">More attributes…</button>
+          <div class="canvas-menu-status" role="status" hidden></div>
+        </div>
+        <form class="object-rename" hidden>
+          <label class="object-rename-field">Name<input class="object-rename-name" type="text" aria-label="Object name" aria-describedby="object-rename-error" autocomplete="off" spellcheck="false" /></label>
+          <label class="object-rename-toggle"><input class="object-rename-label" type="checkbox" checked />Update label</label>
+          <div id="object-rename-error" class="object-rename-error" role="alert" hidden></div>
+          <div class="object-rename-actions"><button class="object-rename-cancel" type="button">Cancel</button><button type="submit">Rename</button></div>
+        </form>
+      </div>
+      <div id="object-attributes" class="object-attributes" role="dialog" aria-label="Object attributes" hidden>
+        <div class="attributes-header">
+          <span class="attributes-title"></span>
+          <input class="attributes-visible" type="checkbox" aria-label="Show object" title="Show object" />
+        </div>
+        <fieldset class="attributes-controls" aria-label="Appearance">
+          <div class="attributes-color-controls">
+            <div class="attributes-colors" role="group" aria-label="Object color">
+              <button class="attributes-color attributes-color-picker-toggle" type="button" aria-label="Custom color" title="Custom color" aria-expanded="false"><span aria-hidden="true">+</span></button>
+            </div>
+            <div class="attributes-color-picker" hidden>
+              <div class="attributes-color-picker-menu">
+                <div class="attributes-color-preview" role="img" aria-label="Color preview"></div>
+                <label class="attributes-color-slider-row">Hue <input class="attributes-color-slider attributes-color-hue" type="range" min="0" max="360" step="1" aria-label="Hue" /></label>
+                <label class="attributes-color-slider-row">Saturation <input class="attributes-color-slider attributes-color-saturation" type="range" min="0" max="100" step="1" aria-label="Saturation" /></label>
+                <label class="attributes-color-slider-row">Brightness <input class="attributes-color-slider attributes-color-brightness" type="range" min="0" max="100" step="1" aria-label="Brightness" /></label>
+                <label class="attributes-custom-color-row">Hex <input class="attributes-custom-color" type="text" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Custom color" /></label>
+                <button class="attributes-color-add" type="button">Add to toolkit</button>
+                <div class="attributes-recent-colors" role="group" aria-label="Color toolkit" hidden></div>
+              </div>
+            </div>
+          </div>
+          <div class="attributes-type-controls">
+            <div class="attributes-dimensions">
+              <label class="attributes-thickness-row">Thickness <input class="attributes-thickness" type="number" min="1" max="16" step="1" /></label>
+              <label class="attributes-point-style-row">Point style <select class="attributes-point-style"><option value="dot">Dot</option><option value="ring">Hollow</option><option value="adaptive">Blend into curves</option></select></label>
+              <label class="attributes-size-row">Size <input class="attributes-size" type="number" min="2" max="40" step="1" /></label>
+              <label class="attributes-line-style-row attributes-select-row">Line style
+                <select class="attributes-line-style"><option value="solid">Solid</option><option value="dotted">Dotted</option><option value="dashed">Dashed</option></select>
+              </label>
+              <label class="attributes-angle-row" hidden>Angle
+                <select class="attributes-angle-display" aria-label="Angle display">
+                  <option value="smaller">Smaller angle</option>
+                  <option value="directional">Directional angle</option>
+                </select>
+              </label>
+              <label class="attributes-precision-row" hidden>Decimal places <input class="attributes-precision" type="number" min="0" max="15" step="1" placeholder="Auto" aria-label="Decimal places" /></label>
+              <div class="attributes-marker-controls" hidden>
+                <label>Ticks
+                  <select class="attributes-marker-style">
+                    <option value="none">None</option><option value="ticks">Ticks</option><option value="slashes">Slashes</option><option value="crosses">Crosses</option><option class="attributes-marker-arcs" value="arcs">Arcs</option>
+                  </select>
+                </label>
+                <label class="attributes-marker-count-row" hidden>Mark count <input class="attributes-marker-count" type="number" min="1" max="4" step="1" /></label>
+                <label class="attributes-marker-size-row" hidden>Mark size <input class="attributes-marker-size" type="number" min="4" max="24" step="1" /></label>
+              </div>
+              <div class="attributes-fill-controls">
+                <div class="attributes-fill-color-controls">
+                  <span class="attributes-color-label">Region color</span>
+                  <div class="attributes-colors" role="group" aria-label="Region color">
+                    <button class="attributes-color attributes-color-none" type="button" aria-label="No fill" title="No fill"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="4" width="12" height="12" fill="none" stroke="currentColor" /><path d="M3 17 17 3" stroke="currentColor" stroke-width="2" /></svg></button>
+                    <button class="attributes-color attributes-color-boundary" type="button" aria-label="Use boundary color" title="Use boundary color"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" /><path d="m6 13 7-7m-5 0h5v5" fill="none" stroke="currentColor" stroke-width="1.5" /></svg></button>
+                    <button class="attributes-color attributes-color-picker-toggle" type="button" aria-label="Custom region color" title="Custom region color" aria-expanded="false"><span aria-hidden="true">+</span></button>
+                  </div>
+                  <div class="attributes-color-picker" hidden>
+                    <div class="attributes-color-picker-menu">
+                      <div class="attributes-color-preview" role="img" aria-label="Color preview"></div>
+                      <label class="attributes-color-slider-row">Hue <input class="attributes-color-slider attributes-color-hue" type="range" min="0" max="360" step="1" aria-label="Hue" /></label>
+                      <label class="attributes-color-slider-row">Saturation <input class="attributes-color-slider attributes-color-saturation" type="range" min="0" max="100" step="1" aria-label="Saturation" /></label>
+                      <label class="attributes-color-slider-row">Brightness <input class="attributes-color-slider attributes-color-brightness" type="range" min="0" max="100" step="1" aria-label="Brightness" /></label>
+                      <label class="attributes-custom-color-row">Hex <input class="attributes-custom-color attributes-fill-color" type="text" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Region color" /></label>
+                      <button class="attributes-color-add" type="button">Add to toolkit</button>
+                      <div class="attributes-recent-colors" role="group" aria-label="Color toolkit" hidden></div>
+                    </div>
+                  </div>
+                </div>
+                <fieldset class="attributes-fill-settings" aria-label="Region appearance">
+                  <label class="attributes-fill-style-row attributes-select-row">Fill style
+                    <select class="attributes-fill-style"><option value="solid">Solid</option><option value="striped">Striped</option><option value="dotted">Dotted</option><option value="crosshatched">Crosshatched</option></select>
+                  </label>
+                  <label class="attributes-opacity-row">Opacity (%) <input class="attributes-opacity" type="number" min="0" max="100" step="1" /></label>
+                </fieldset>
+              </div>
+            </div>
+          </div>
+          <div class="attributes-line-controls" hidden>
+            <div class="attributes-extent" hidden>
+              <label class="attributes-extent-row">Extent
+                <select class="attributes-extent-mode" aria-label="Line extent">
+                  <option value="screen">Entire screen</option>
+                  <option value="points">Between points</option>
+                  <option value="outermost">Outermost points</option>
+                </select>
+              </label>
+              <div class="attributes-line-endpoints">
+                <div class="attributes-endpoints" hidden>
+                  <label>From <select class="attributes-extent-from" aria-label="First endpoint"></select></label>
+                  <label>To <select class="attributes-extent-to" aria-label="Second endpoint"></select></label>
+                </div>
+                <div class="attributes-extent-status" role="status" hidden></div>
+              </div>
+              <div class="attributes-line-endpoint-groups"></div>
+            </div>
+          </div>
+          <div class="attributes-label-row">
+            <label for="object-label">Label</label>
+            <label class="attributes-label-toggle">
+              <input class="attributes-label-visible" type="checkbox" aria-label="Show label" title="Show label" checked />
+              <span class="attributes-label-toggle-text" hidden>Show labels</span>
+            </label>
+            <input id="object-label" class="attributes-label" type="text" aria-label="Label content" />
+          </div>
+          <label class="attributes-select-row attributes-line-label-position-row" hidden>Label position
+            <select class="attributes-line-label-position" aria-label="Line label position">
+              <option value="screen">Screen edge</option>
+              <option value="parameter">Fixed on line</option>
+            </select>
+          </label>
+          <div class="attributes-groups"></div>
+        </fieldset>
+      </div>
+      <dialog id="settings-dialog" class="settings-dialog" aria-labelledby="settings-heading">
+        <div class="settings-header">
+          <h1 id="settings-heading">Settings</h1>
+          <button type="button" class="settings-close icon-close" aria-label="Close settings" title="Close settings"><span aria-hidden="true">×</span></button>
+        </div>
+        <div class="settings-body">
+          <nav class="settings-nav" aria-label="Settings sections">
+            <button type="button" data-settings-tab="appearance" aria-pressed="true">Default styles</button>
+            <button type="button" data-settings-tab="editor" aria-pressed="false">Editor</button>
+            <button type="button" data-settings-tab="memory" aria-pressed="false">Point memory</button>
+            <button type="button" data-settings-tab="canvas" aria-pressed="false">Canvas</button>
+            <button type="button" data-settings-tab="toolbar" aria-pressed="false">Construction menu</button>
+            <button type="button" data-settings-tab="shortcuts" aria-pressed="false">Shortcuts</button>
+            <button type="button" data-settings-tab="aliases" aria-pressed="false">Function aliases</button>
+          </nav>
+          <div class="settings-content">
+            <section data-settings-section="appearance" class="settings-appearance" aria-label="Default styles">
+              <h2>Default styles</h2>
+              <div class="settings-style-defaults">
+                <label class="setting-row"><span>Default for new projects</span><select class="settings-style-new-default" aria-label="Default preset for new projects"></select></label>
+                <label class="setting-row"><span>Current project <strong class="settings-style-project-name"></strong></span><select class="settings-style-project-default" aria-label="Default preset for current project"></select></label>
+                <button type="button" class="settings-help" aria-label="Choosing a project preset updates its defaults and retains object-specific styling. Editing a preset does not restyle saved projects; choose it again to apply the updated defaults." data-tooltip="Choosing a project preset updates its defaults and retains object-specific styling. Editing a preset does not restyle saved projects; choose it again to apply the updated defaults.">?</button>
+              </div>
+              <div class="settings-style-workspace">
+                <aside class="settings-style-library" aria-label="Preset library">
+                  <select class="settings-style-list" size="6" aria-label="Appearance presets"></select>
+                  <button type="button" class="settings-style-create">New preset</button>
+                  <button type="button" class="settings-style-clone">Clone preset</button>
+                  <button type="button" class="settings-style-apply-all" title="Replace all object styling in the current project with this preset. Undo available.">Apply to all objects in current project</button>
+                </aside>
+                <div class="settings-style-editor">
+                  <label class="setting-row"><span>Preset name</span><input class="settings-style-name" maxlength="80" aria-label="Preset name" /></label>
+                  <div class="settings-style-preview"><canvas aria-label="Style preview with points, lines, circles, ellipse, region, angle, and distance"></canvas></div>
+                  <fieldset class="settings-style-fields"><legend class="visually-hidden">Preset appearance</legend>
+                    <div class="settings-style-color attributes-color-controls" data-appearance-color="pointColor">
+                      <span>Point color</span>
+                      <div class="attributes-colors" role="group" aria-label="Point color">
+                        <button class="attributes-color attributes-color-picker-toggle" type="button" aria-label="Custom color" title="Custom color" aria-expanded="false"><span aria-hidden="true">+</span></button>
+                      </div>
+                      <div class="attributes-color-picker" hidden>
+                        <div class="attributes-color-picker-menu">
+                          <div class="attributes-color-preview" role="img" aria-label="Color preview"></div>
+                          <label class="attributes-color-slider-row">Hue <input class="attributes-color-slider attributes-color-hue" type="range" min="0" max="360" step="1" aria-label="Hue" /></label>
+                          <label class="attributes-color-slider-row">Saturation <input class="attributes-color-slider attributes-color-saturation" type="range" min="0" max="100" step="1" aria-label="Saturation" /></label>
+                          <label class="attributes-color-slider-row">Brightness <input class="attributes-color-slider attributes-color-brightness" type="range" min="0" max="100" step="1" aria-label="Brightness" /></label>
+                          <label class="attributes-custom-color-row">Hex <input class="attributes-custom-color" type="text" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Custom color" /></label>
+                          <button class="attributes-color-add" type="button">Add to toolkit</button>
+                          <div class="attributes-recent-colors" role="group" aria-label="Color toolkit" hidden></div>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="settings-style-color attributes-color-controls" data-appearance-color="curveColor">
+                      <span>Line and boundary color</span>
+                      <div class="attributes-colors" role="group" aria-label="Line and boundary color">
+                        <button class="attributes-color attributes-color-picker-toggle" type="button" aria-label="Custom color" title="Custom color" aria-expanded="false"><span aria-hidden="true">+</span></button>
+                      </div>
+                      <div class="attributes-color-picker" hidden>
+                        <div class="attributes-color-picker-menu">
+                          <div class="attributes-color-preview" role="img" aria-label="Color preview"></div>
+                          <label class="attributes-color-slider-row">Hue <input class="attributes-color-slider attributes-color-hue" type="range" min="0" max="360" step="1" aria-label="Hue" /></label>
+                          <label class="attributes-color-slider-row">Saturation <input class="attributes-color-slider attributes-color-saturation" type="range" min="0" max="100" step="1" aria-label="Saturation" /></label>
+                          <label class="attributes-color-slider-row">Brightness <input class="attributes-color-slider attributes-color-brightness" type="range" min="0" max="100" step="1" aria-label="Brightness" /></label>
+                          <label class="attributes-custom-color-row">Hex <input class="attributes-custom-color" type="text" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Custom color" /></label>
+                          <button class="attributes-color-add" type="button">Add to toolkit</button>
+                          <div class="attributes-recent-colors" role="group" aria-label="Color toolkit" hidden></div>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="settings-style-color attributes-color-controls" data-appearance-color="conicColor">
+                      <span>Circle and conic color</span>
+                      <div class="attributes-colors" role="group" aria-label="Circle and conic color">
+                        <button class="attributes-color attributes-color-picker-toggle" type="button" aria-label="Custom color" title="Custom color" aria-expanded="false"><span aria-hidden="true">+</span></button>
+                      </div>
+                      <div class="attributes-color-picker" hidden>
+                        <div class="attributes-color-picker-menu">
+                          <div class="attributes-color-preview" role="img" aria-label="Color preview"></div>
+                          <label class="attributes-color-slider-row">Hue <input class="attributes-color-slider attributes-color-hue" type="range" min="0" max="360" step="1" aria-label="Hue" /></label>
+                          <label class="attributes-color-slider-row">Saturation <input class="attributes-color-slider attributes-color-saturation" type="range" min="0" max="100" step="1" aria-label="Saturation" /></label>
+                          <label class="attributes-color-slider-row">Brightness <input class="attributes-color-slider attributes-color-brightness" type="range" min="0" max="100" step="1" aria-label="Brightness" /></label>
+                          <label class="attributes-custom-color-row">Hex <input class="attributes-custom-color" type="text" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Custom color" /></label>
+                          <button class="attributes-color-add" type="button">Add to toolkit</button>
+                          <div class="attributes-recent-colors" role="group" aria-label="Color toolkit" hidden></div>
+                        </div>
+                      </div>
+                    </div>
+                    <label class="setting-row"><span>Point style</span><select data-appearance="pointStyle"><option value="dot">Dot</option><option value="ring">Hollow</option><option value="adaptive">Blend into curves</option></select></label>
+                    <button type="button" class="settings-help" aria-label="Blend into curves hides the marker wherever a visible line, segment, or curve passes through it. Its own color cannot cover the curve. The label and selection handle remain available." data-tooltip="Blend into curves hides the marker wherever a visible line, segment, or curve passes through it. Its own color cannot cover the curve. The label and selection handle remain available.">?</button>
+                    <label class="setting-row"><span>Point diameter (px)</span><input type="number" data-appearance="pointSize" min="2" max="40" step="1" /></label>
+                    <label class="setting-row"><span>Stroke thickness (px)</span><input type="number" data-appearance="thickness" min="1" max="16" step="0.25" /></label>
+                    <label class="setting-row"><span>Shade shapes by default</span><input type="checkbox" data-appearance="fill" /></label>
+                    <label class="setting-row"><span>Fill opacity</span><input type="number" data-appearance="opacity" min="0" max="1" step="0.05" /></label>
+                    <label class="setting-row"><span>Show point labels</span><input type="checkbox" data-appearance="pointLabels" /></label>
+                    <label class="setting-row"><span>Show curve and region labels</span><input type="checkbox" data-appearance="curveLabels" /></label>
+                    <label class="setting-row"><span>Show angle and distance captions</span><input type="checkbox" data-appearance="measurementLabels" /></label>
+                    <label class="setting-row"><span>Label size (px)</span><input type="number" data-appearance="labelSize" min="8" max="36" step="1" /></label>
+                    <label class="setting-row"><span>White outlines around labels</span><input type="checkbox" data-appearance="labelOutline" /></label>
+                  </fieldset>
+                </div>
+              </div>
+            </section>
+            <section data-settings-section="editor" aria-label="Editor" hidden>
+              <h2>Editor</h2>
+              <label class="setting-row"><span>Function suggestions in editor</span><input type="checkbox" data-setting="editor.suggestions" /></label>
+              <button type="button" class="settings-help" aria-label="Shows matching function names and accepted argument types outside the source. Use arrows to choose a name and Tab or click to insert." data-tooltip="Shows matching function names and accepted argument types outside the source. Use arrows to choose a name and Tab or click to insert.">?</button>
+              <label class="setting-row"><span>Function suggestions in configuration wizard</span><input type="checkbox" data-setting="editor.wizardSuggestions" /></label>
+              <button type="button" class="settings-help" aria-label="Uses the same completion popup in the condition editor." data-tooltip="Uses the same completion popup in the condition editor.">?</button>
+              <label class="setting-row"><span>Preview missing closing brackets</span><input type="checkbox" data-setting="editor.bracketPreview" /></label>
+              <button type="button" class="settings-help" aria-label="Evaluates incomplete rows when adding closing brackets makes them valid. Enter at the end inserts those brackets. Turn off to require explicit brackets." data-tooltip="Evaluates incomplete rows when adding closing brackets makes them valid. Enter at the end inserts those brackets. Turn off to require explicit brackets.">?</button>
+              <label class="setting-row"><span>Wait for a closed <span data-function-help="Restrict">Restrict()</span> call</span><input type="checkbox" data-setting="editor.requireClosedRestrict" /></label>
+              <button type="button" class="settings-help" aria-label="Keeps unfinished restrictions from moving points while typing. If off, bracket preview may enforce a valid unfinished restriction. This only matters when bracket preview is on." data-tooltip="Keeps unfinished restrictions from moving points while typing. If off, bracket preview may enforce a valid unfinished restriction. This only matters when bracket preview is on.">?</button>
+              <label class="setting-row"><span>Update references when renaming points</span><input type="checkbox" data-setting="editor.renameReferences" /></label>
+              <button type="button" class="settings-help" aria-label="Renaming a point definition updates its uses, including graph equations and restrictions. Turn off to edit definition names literally." data-tooltip="Renaming a point definition updates its uses, including graph equations and restrictions. Turn off to edit definition names literally.">?</button>
+            </section>
+            <section data-settings-section="memory" aria-label="Point memory" hidden>
+              <h2>Point memory</h2>
+              <p class="settings-note">Controls remembered <span data-function-help="Point">Point()</span> and <span data-function-help="Point">Point(curve)</span> positions. Active point inputs and undo snapshots retain their precision.</p>
+              <label class="setting-row"><span>Remember deleted point names</span><input type="checkbox" data-setting="memory.deletedNames" /></label>
+              <button type="button" class="settings-help" aria-label="Reusing a deleted name restores its last position or curve parameter. Turn off to discard dormant named inputs on the next edit. Existing active points keep their positions." data-tooltip="Reusing a deleted name restores its last position or curve parameter. Turn off to discard dormant named inputs on the next edit. Existing active points keep their positions.">?</button>
+              <label class="setting-row"><span>Remember points through partial edits</span><input type="checkbox" data-setting="memory.lineHistory" /></label>
+              <button type="button" class="settings-help" aria-label="Retains a line’s last stored point through invalid text, non-point text, and renaming. Turn off to discard dormant line inputs on the next edit. Name memory can still restore a named point." data-tooltip="Retains a line’s last stored point through invalid text, non-point text, and renaming. Turn off to discard dormant line inputs on the next edit. Name memory can still restore a named point.">?</button>
+            </section>
+            <section data-settings-section="canvas" aria-label="Canvas" hidden>
+              <h2>Canvas</h2>
+              <label class="setting-row"><span>Coinciding curves</span><select data-setting="canvas.curveOverlap"><option value="bands">Color bands</option><option value="blend">Blend colors</option><option value="layered">Original layering</option></select></label>
+              <label class="setting-row"><span>Show construction tooltips</span><input type="checkbox" data-setting="canvas.tooltips" /></label>
+              <button type="button" class="settings-help" aria-label="Shows input order and any assigned keyboard shortcuts when hovering or focusing a tool." data-tooltip="Shows input order and any assigned keyboard shortcuts when hovering or focusing a tool.">?</button>
+              <label class="setting-row"><span>Return to Select after construction</span><input type="checkbox" data-setting="canvas.returnToSelect" /></label>
+              <label class="setting-row"><span>Show construction previews</span><input type="checkbox" data-setting="canvas.constructionPreview" /></label>
+              <button type="button" class="settings-help" aria-label="Shows dashed provisional geometry before the tool is completed." data-tooltip="Shows dashed provisional geometry before the tool is completed.">?</button>
+              <label class="setting-row"><span>Allow label dragging</span><input type="checkbox" data-setting="canvas.labelDragging" /></label>
+              <button type="button" class="settings-help" aria-label="Drag labels of selected objects to reposition them independently of geometry." data-tooltip="Drag labels of selected objects to reposition them independently of geometry.">?</button>
+              <label class="setting-row"><span>Snap new points to curves</span><input type="checkbox" data-setting="canvas.snapCurves" /></label>
+              <button type="button" class="settings-help" aria-label="Clicking near a visible curve creates a constrained point. Turning off both snap settings creates free points away from existing point handles." data-tooltip="Clicking near a visible curve creates a constrained point. Turning off both snap settings creates free points away from existing point handles.">?</button>
+              <label class="setting-row"><span>Snap new points to intersections</span><input type="checkbox" data-setting="canvas.snapIntersections" /></label>
+              <button type="button" class="settings-help" aria-label="Prefers nearby intersections of visible curves over a single-curve projection." data-tooltip="Prefers nearby intersections of visible curves over a single-curve projection.">?</button>
+              <label class="setting-row"><span>Scroll to zoom</span><input type="checkbox" data-setting="canvas.wheelZoom" /></label>
+              <button type="button" class="settings-help" aria-label="Zooms around the pointer. Object drags continue to suppress wheel zoom." data-tooltip="Zooms around the pointer. Object drags continue to suppress wheel zoom.">?</button>
+              <label class="setting-row"><span>Snap distance (px)</span><input type="number" data-setting="canvas.snapRadius" min="2" max="20" step="1" /></label>
+              <label class="setting-row"><span>Zoom speed</span><input type="number" data-setting="canvas.zoomSpeed" min="0.2" max="3" step="0.1" /></label>
+            </section>
+            <section data-settings-section="toolbar" aria-label="Construction menu" hidden>
+              <h2>Construction menu</h2>
+              <div class="settings-toolbar-layout">
+                <div class="settings-toolbar-sections">
+                  <label for="toolbar-sections">Sections</label>
+                  <select id="toolbar-sections" class="settings-toolbar-list" size="9" aria-label="Construction sections"></select>
+                  <div class="settings-toolbar-actions">
+                    <button type="button" class="settings-toolbar-section-up" aria-label="Move section left">←</button>
+                    <button type="button" class="settings-toolbar-section-down" aria-label="Move section right">→</button>
+                    <button type="button" class="settings-toolbar-section-remove">Remove section</button>
+                  </div>
+                  <button type="button" class="settings-toolbar-section-add">Add section</button>
+                </div>
+                <div class="settings-toolbar-editor">
+                  <label class="setting-row"><span>Section name</span><input class="settings-toolbar-name" maxlength="80" aria-label="Section name" /></label>
+                  <div class="settings-toolbar-buttons" aria-label="Buttons in section"></div>
+                  <h3>Available commands</h3>
+                  <input type="search" class="settings-toolbar-search" aria-label="Filter construction commands" placeholder="Filter commands" />
+                  <div class="settings-toolbar-available" aria-label="Available commands"></div>
+                </div>
+              </div>
+              <button type="button" class="settings-toolbar-reset">Restore construction menu</button>
+            </section>
+            <section data-settings-section="shortcuts" aria-label="Shortcuts" hidden>
+              <h2>Shortcuts</h2>
+              <p class="settings-note">Click a field and press a letter, digit, or F-key, with optional modifiers. Shortcuts without <span data-shortcut-modifier>Ctrl</span> stay inactive in text fields. Reserved combinations show their reason; some browser or system shortcuts cannot reach this page.</p>
+              <input type="search" class="settings-shortcut-search" aria-label="Filter shortcut functions" placeholder="Filter functions" />
+              <div class="settings-shortcuts">
+              </div>
+              <button type="button" class="settings-shortcut-reset">Restore shortcuts</button>
+            </section>
+            <section data-settings-section="aliases" aria-label="Function aliases" hidden>
+              <h2>Function aliases</h2>
+              <p class="settings-note">Edit or remove aliases in each field, separated by commas. Names are case sensitive and must be unique; function names are reserved.</p>
+              <input type="search" class="settings-alias-search" aria-label="Filter functions" placeholder="Filter functions" />
+              <div class="settings-aliases">
+              </div>
+            </section>
+          </div>
+        </div>
+        <footer class="settings-footer">
+          <output class="settings-status" role="status">Saved in this browser · All projects</output><button type="button" class="settings-export">Export settings</button>
+          <button type="button" class="settings-import">Import settings</button>
+          <input type="file" class="settings-file" accept=".json,application/json" hidden /><button type="button" class="settings-reset">Reset all</button>
+        </footer>
+      </dialog>
+      <div id="inversion-prompt" class="inversion-prompt" role="dialog" aria-label="Inversion center" hidden>
+        <form>
+          <label>Center point <input name="center" autocomplete="off" required /></label>
+          <output role="status"></output>
+          <div><button type="submit">Invert diagram</button> <button type="button" class="inversion-cancel">Cancel</button></div>
+        </form>
+      </div>
+      <footer class="feedback-note">
+        This website is currently in testing. Please <a href="https://forms.gle/d8zYVEjEm2NUrWm7A" target="_blank" rel="noopener noreferrer">report bugs and share feedback</a>.
+      </footer>
+      <div id="ui-tooltip" class="ui-tooltip" role="tooltip" hidden></div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

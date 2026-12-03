@@ -1,0 +1,6 @@
+/* Numeric construction values share the inline construction bar. */
+.number-input, .number-input form, .number-actions { display: flex; align-items: center; gap: 6px; }
+.number-input input { width: 110px; min-width: 0; padding: 3px 6px; font: inherit; border: 1px solid #bbb; border-radius: 3px; }
+.number-input [role="status"] { color: #a12424; }
+.number-input [role="status"]:empty { display: none; }
+.number-cancel { display: none; }

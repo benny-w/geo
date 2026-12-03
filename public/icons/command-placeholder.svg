@@ -1,0 +1,5 @@
+<!-- Temporary icon shared by commands without a dedicated construction image. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <rect x="3" y="3" width="26" height="26" rx="3" fill="#f3f4f6" stroke="#9099a3" stroke-dasharray="3 2"/>
+  <path d="M12 10c-3 0-3 12 0 12m8-12c3 0 3 12 0 12M15 16h2" fill="none" stroke="#596775" stroke-width="2" stroke-linecap="round"/>
+</svg>

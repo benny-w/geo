@@ -1,0 +1,107 @@
+/* Settings form presentation; preferences and validation live in settings/model. */
+import { createAppearanceSettings, type ProjectAppearanceActions } from './appearance'
+import { createToolbarSettings } from './toolbar'
+import { createAliasSettings } from './aliases'
+import { defaultSettings, getSettings, updateSettings, validateSettings, saveSettings } from '../../settings/model'
+import { createShortcutSettings } from './shortcuts'
+import { functionTooltip } from '../../settings/toolbar'
+import { shortcutAltModifier, shortcutModifier } from '../shortcut-labels'
+
+export function createSettingsUI(root: HTMLElement, projects: ProjectAppearanceActions) {
+  const dialog = root.querySelector<HTMLDialogElement>('#settings-dialog')!
+  const toggle = root.querySelector<HTMLButtonElement>('.settings-open')!
+  const doc = root.ownerDocument
+  const events = new AbortController()
+  const options = { signal: events.signal }
+  const status = dialog.querySelector<HTMLOutputElement>('.settings-status')!
+  let download: string | undefined
+
+  function message(text: string, error = false) {
+    status.textContent = text
+    status.classList.toggle('is-error', error)
+  }
+  function persist() {
+    let saved = false
+    try { saved = saveSettings(window.localStorage) } catch { /* Storage can be blocked. */ }
+    message(saved ? 'Saved in this browser · All projects' : 'Applied for this session. Browser storage unavailable.', !saved)
+  }
+  function commit(next: ReturnType<typeof defaultSettings>) {
+    if (!updateSettings(next)) { message('Invalid setting. Check values and shortcut conflicts.', true); return false }
+    persist()
+    return true
+  }
+  const appearance = createAppearanceSettings(dialog.querySelector('[data-settings-section="appearance"]')!, projects, commit, message)
+  const toolbar = createToolbarSettings(dialog.querySelector('[data-settings-section="toolbar"]')!, commit)
+  const aliases = createAliasSettings(dialog.querySelector('[data-settings-section="aliases"]')!, commit, message)
+
+  const shortcuts = createShortcutSettings(dialog.querySelector('[data-settings-section="shortcuts"]')!, commit, message)
+
+  function render() {
+    const settings = getSettings()
+    for (const label of dialog.querySelectorAll<HTMLElement>('[data-shortcut-modifier]')) label.textContent = shortcutModifier()
+    for (const label of dialog.querySelectorAll<HTMLElement>('[data-shortcut-alt]')) label.textContent = shortcutAltModifier()
+    for (const name of dialog.querySelectorAll<HTMLElement>('[data-function-help]')) {
+      name.dataset.tooltip = functionTooltip(name.dataset.functionHelp!)
+      name.setAttribute('aria-description', name.dataset.tooltip)
+    }
+    for (const field of dialog.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-setting]')) {
+      const [section, key] = field.dataset.setting!.split('.')
+      const value = (settings[section as 'appearance'] as unknown as Record<string, unknown>)[key]
+      if (field instanceof HTMLInputElement && field.type === 'checkbox') field.checked = value as boolean
+      else field.value = String(value)
+    }
+    appearance.render()
+    toolbar.render()
+    shortcuts.render(); aliases.render()
+  }
+
+  function edit(event: Event, complete: boolean) {
+    const field = event.target as HTMLInputElement
+    if (!field.dataset.setting) return
+    const [section, key] = field.dataset.setting.split('.')
+    const next = structuredClone(getSettings())
+    const target = next[section as 'appearance'] as unknown as Record<string, unknown>
+    target[key] = field.type === 'checkbox' ? field.checked : field.type === 'number' ? Number(field.value) : field.value
+    if (field.type === 'number' && !field.value.trim()) {
+      message('Enter a numeric value.', true)
+      if (complete) field.value = String((getSettings()[section as 'appearance'] as unknown as Record<string, unknown>)[key])
+      return
+    }
+    if (!commit(next) && complete) field.value = String((getSettings()[section as 'appearance'] as unknown as Record<string, unknown>)[key])
+  }
+  dialog.addEventListener('input', event => edit(event, false), options)
+  dialog.addEventListener('change', event => edit(event, true), options)
+  toggle.addEventListener('click', () => { render(); dialog.showModal() }, options)
+  dialog.querySelector('.settings-close')!.addEventListener('click', () => dialog.close(), options)
+  dialog.addEventListener('keydown', event => { event.stopPropagation() }, options)
+  dialog.addEventListener('close', () => { appearance.closeColors(); toggle.focus() }, options)
+  for (const tab of dialog.querySelectorAll<HTMLButtonElement>('[data-settings-tab]')) {
+    tab.addEventListener('click', () => {
+      appearance.closeColors()
+      for (const item of dialog.querySelectorAll<HTMLElement>('[data-settings-tab]')) item.setAttribute('aria-pressed', String(item === tab))
+      for (const section of dialog.querySelectorAll<HTMLElement>('[data-settings-section]')) section.hidden = section.dataset.settingsSection !== tab.dataset.settingsTab
+      dialog.querySelector('.settings-content')!.scrollTop = 0
+      if (tab.dataset.settingsTab === 'appearance') appearance.render()
+    }, options)
+  }
+  dialog.querySelector('.settings-reset')!.addEventListener('click', () => { commit(defaultSettings()); render() }, options)
+  const file = dialog.querySelector<HTMLInputElement>('.settings-file')!
+  dialog.querySelector('.settings-import')!.addEventListener('click', () => file.click(), options)
+  file.addEventListener('change', async () => {
+    const selected = file.files?.[0]; file.value = ''
+    if (!selected) return
+    try {
+      if (selected.size > 1_000_000) throw new Error('Settings file is too large.')
+      const data = JSON.parse(await selected.text())
+      const next = data.version === 1 ? validateSettings(data.settings) : undefined
+      if (!next) throw new Error('Invalid settings file.')
+      if (!events.signal.aborted) { commit(next); render() }
+    } catch (error) { if (!events.signal.aborted) message(error instanceof Error ? error.message : 'Import failed.', true) }
+  }, options)
+  dialog.querySelector('.settings-export')!.addEventListener('click', () => {
+    if (download) URL.revokeObjectURL(download)
+    download = URL.createObjectURL(new Blob([JSON.stringify({ version: 1, settings: getSettings() }, null, 2)], { type: 'application/json' }))
+    const link = doc.createElement('a'); link.href = download; link.download = 'geometry-settings.json'; link.click()
+  }, options)
+  return { dispose() { appearance.dispose(); toolbar.dispose(); aliases.dispose(); shortcuts.dispose(); events.abort(); dialog.close(); if (download) URL.revokeObjectURL(download) } }
+}

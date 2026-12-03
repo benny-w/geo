@@ -1,0 +1,90 @@
+GeoGebra toolbar icons
+
+Authors: Markus Hohenwarter and Michael Borcherds
+License: Creative Commons Attribution-ShareAlike 3.0 Unported (CC BY-SA 3.0)
+https://creativecommons.org/licenses/by-sa/3.0/
+
+pointer.gif: GeoGebra button move.gif
+https://commons.wikimedia.org/wiki/File:GeoGebra_button_move.gif
+
+point.gif: GeoGebra button point.gif
+https://commons.wikimedia.org/wiki/File:GeoGebra_button_point.gif
+
+line.gif: GeoGebra button join.gif
+https://commons.wikimedia.org/wiki/File:GeoGebra_button_join.gif
+
+polygon.gif: GeoGebra button polygon.gif
+https://commons.wikimedia.org/wiki/File:GeoGebra_button_polygon.gif
+
+The original files are included unchanged, with local filenames.
+
+intersect.gif: GeoGebra button intersect.gif
+https://commons.wikimedia.org/wiki/File:GeoGebra_button_intersect.gif
+
+midpoint.gif: GeoGebra button midpoint.gif
+https://commons.wikimedia.org/wiki/File:GeoGebra_button_midpoint.gif
+
+segment.gif: GeoGebra button segment.gif
+https://commons.wikimedia.org/wiki/File:GeoGebra_button_segment.gif
+
+segment-fixed.gif: GeoGebra button segment fixed.gif
+https://commons.wikimedia.org/wiki/File:GeoGebra_button_segment_fixed.gif
+
+ray.gif: GeoGebra button ray.gif
+https://commons.wikimedia.org/wiki/File:GeoGebra_button_ray.gif
+
+perpendicular.gif: GeoGebra button orthogonal.gif
+https://commons.wikimedia.org/wiki/File:GeoGebra_button_orthogonal.gif
+
+parallel.gif: GeoGebra button parallel.gif
+https://commons.wikimedia.org/wiki/File:GeoGebra_button_parallel.gif
+
+line-bisector.gif: GeoGebra button line bisector.gif
+https://commons.wikimedia.org/wiki/File:GeoGebra_button_line_bisector.gif
+
+angle-bisector.gif: GeoGebra button angular bisector.gif
+https://commons.wikimedia.org/wiki/File:GeoGebra_button_angular_bisector.gif
+
+tangent.gif: GeoGebra button tangent.gif
+https://commons.wikimedia.org/wiki/File:GeoGebra_button_tangent.gif
+
+circle-radius.gif: GeoGebra button circle point radius.gif
+https://commons.wikimedia.org/wiki/File:GeoGebra_button_circle_point_radius.gif
+
+angle.gif: GeoGebra button angle.gif
+https://commons.wikimedia.org/wiki/File:GeoGebra_button_angle.gif
+
+polar.gif: GeoGebra button polar diameter.gif
+https://commons.wikimedia.org/wiki/File:GeoGebra_button_polar_diameter.gif
+
+circle.gif: GeoGebra button circle 2.gif
+https://commons.wikimedia.org/wiki/File:GeoGebra_button_circle_2.gif
+
+circle-three.gif: GeoGebra button circle 3.gif
+https://commons.wikimedia.org/wiki/File:GeoGebra_button_circle_3.gif
+
+conic.gif: GeoGebra button conic 5.gif
+https://commons.wikimedia.org/wiki/File:GeoGebra_button_conic_5.gif
+
+reflect.gif: GeoGebra button mirror at line.gif
+https://commons.wikimedia.org/wiki/File:GeoGebra_button_mirror_at_line.gif
+
+foot.gif: unchanged copy of point.gif, used as a temporary Foot tool placeholder.
+
+ellipse.gif: GeoGebra button ellipse 3.gif
+https://commons.wikimedia.org/wiki/File:GeoGebra_button_ellipse_3.gif
+
+hyperbola.gif: GeoGebra button hyperbola 3.gif
+https://commons.wikimedia.org/wiki/File:GeoGebra_button_hyperbola_3.gif
+
+parabola.gif: GeoGebra button parabola.gif
+https://commons.wikimedia.org/wiki/File:GeoGebra_button_parabola.gif
+
+distance.gif: GeoGebra button distance.gif
+https://commons.wikimedia.org/wiki/File:GeoGebra_button_distance.gif
+
+Lucide icons (public/icons/lucide/*.svg)
+Source: https://github.com/lucide-icons/lucide/tree/main/icons
+Authors: Lucide Icons and Contributors; some icons derived from Feather by Cole Bemis.
+License: ISC and MIT, with full notices in lucide/LICENSE.
+The original SVG files are included unchanged.

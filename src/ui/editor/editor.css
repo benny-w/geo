@@ -1,0 +1,225 @@
+/*
+ * Styles the editor panel, text area, row annotations, visibility controls,
+ * selection, tooltips, resize handle, and collapse toggle. Contains no functions.
+ */
+.equation-panel {
+  --editor-line-height: 24px;
+  position: relative;
+  z-index: 1;
+  width: min(var(--editor-width, clamp(240px, 32vw, 400px)), max(0px, calc(100vw - 160px)));
+  flex-shrink: 0;
+  border-right: 1px solid #ccc;
+  background: #fff;
+}
+.equation-panel.is-collapsed { width: 0; border: 0; }
+.equation-panel.is-collapsed .editor-resize { display: none; }
+.editor-resize {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  bottom: 0;
+  right: -4px;
+  width: 8px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.editor-resize:hover, .editor-resize:focus-visible { background: #167d9a40; outline: none; }
+.editor-content { display: flex; flex-direction: column; height: 100%; }
+.editor {
+  display: grid;
+  grid-template-columns: 24px auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  align-items: start;
+  flex: 1;
+  min-height: 0;
+  overflow: visible;
+  font: 14px/var(--editor-line-height) ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+.editor-input-scroll {
+  display: grid;
+  position: relative;
+  z-index: 1;
+  grid-column: 3;
+  grid-row: 1;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+.editor-input-content {
+  grid-area: 1 / 1;
+  display: grid;
+  width: max-content;
+  min-width: 100%;
+  min-height: 100%;
+}
+.editor-input-size {
+  grid-area: 1 / 1;
+  padding-right: 24px;
+  padding-bottom: var(--editor-line-height);
+  white-space: pre;
+  tab-size: 2;
+  visibility: hidden;
+  pointer-events: none;
+}
+.editor-completions {
+  grid-area: 1 / 1;
+  padding-right: 24px;
+  white-space: pre;
+  tab-size: 2;
+  color: #aaa;
+  pointer-events: none;
+  user-select: none;
+}
+.editor-completion-row { height: var(--editor-line-height); }
+.editor-completion-source { visibility: hidden; }
+#equations, .editor-completions {
+  mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+  mask-size: var(--editor-viewport-width) 100%;
+  mask-position: var(--editor-scroll-left) 0;
+  mask-repeat: no-repeat;
+}
+#equations {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  contain: size;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  box-shadow: none;
+  resize: none;
+  overflow: hidden;
+  white-space: pre;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  tab-size: 2;
+}
+
+.editor-visibility, .editor-gutter { overflow: hidden; }
+.editor-visibility { grid-column: 1; grid-row: 1; background: #f5f5f5; }
+.editor-visibility-row { height: var(--editor-line-height); display: flex; align-items: center; justify-content: center; }
+.editor-visibility-toggle {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.editor-visibility-toggle::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border: 1px solid var(--object-color, #333333);
+  border-radius: 50%;
+}
+.editor-visibility-toggle[aria-pressed="true"]::before { background: var(--object-color, #333333); }
+.editor-visibility-toggle:focus-visible { outline: 1px solid #555; outline-offset: -2px; }
+.editor-gutter { grid-column: 2; grid-row: 1; background: #f5f5f5; }
+.editor-line-number {
+  display: block;
+  height: var(--editor-line-height);
+  width: 100%;
+  margin: 0;
+  padding: 0 8px 0 0;
+  border: 0;
+  background: transparent;
+  color: #888;
+  font: inherit;
+  text-align: right;
+}
+.editor-line-number.has-error { font-weight: bold; cursor: help; }
+.editor-line-number[data-selectable] { cursor: pointer; }
+.editor-line-number.has-syntax-error { color: #b42318; }
+.editor-line-number.has-value-error { color: #a07800; }
+.editor-line-number:focus-visible, .editor-toggle:focus-visible { outline: 1px solid #555; outline-offset: -1px; }
+.editor-highlights { grid-column: 3; grid-row: 1; width: 100%; overflow: hidden; pointer-events: none; }
+.editor-highlight-row { height: var(--editor-line-height); }
+.editor-highlight-row.is-selected, .editor-line-number.is-selected, .editor-visibility-row.is-selected { background: #e7eefc; }
+.editor-results {
+  position: sticky;
+  top: 0;
+  left: 0;
+  grid-area: 1 / 1;
+  width: 100%;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.editor-result-row {
+  position: relative;
+  height: var(--editor-line-height);
+}
+.editor-result-row.is-right-clipped {
+  mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 24px), transparent 100%);
+}
+.editor-result-row.is-selected { --editor-row-background: #e7eefc; }
+.editor-result {
+  position: absolute;
+  top: 0;
+  width: max-content;
+  min-width: 0;
+  font-size: 11px;
+  line-height: 18px;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+.editor-result-body {
+  position: relative;
+  display: block;
+  padding: 3px;
+  background: var(--editor-row-background, #fff);
+}
+.editor-result-text {
+  display: block;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: #f0f0f0;
+}
+.editor-result:focus-visible { outline: 1px solid #888; outline-offset: 1px; }
+.editor-status { flex-shrink: 0; padding: 3px 8px; border-top: 1px solid #ddd; font-size: 11px; text-align: right; }
+.editor-toggle {
+  position: absolute;
+  z-index: 4;
+  left: 100%;
+  top: 8px;
+  width: 22px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid #ccc;
+  border-left: 0;
+  border-radius: 0 4px 4px 0;
+  background: #f5f5f5;
+  color: #444;
+  font-size: 20px;
+  cursor: pointer;
+}
+.editor-tooltip {
+  position: fixed;
+  z-index: 10;
+  width: max-content;
+  max-width: min(360px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  padding: 6px 9px;
+  border: 1px solid #e0b4af;
+  border-radius: 4px;
+  background: #fff4f2;
+  color: #8a2018;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}

@@ -1,0 +1,554 @@
+/* Export-only settings, validation, stale async results, and listener cleanup. */
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { moduleUrl } from './helpers/load-source.mjs'
+import { assertEditorSource, editorFixture } from './helpers/editor-fixture.mjs'
+import { browserFixture, canvasFixture, emit, pointApp } from './helpers/app-fixture.mjs'
+const { createAsymptoteWizard } = await import(moduleUrl('src/ui/asymptote/index.ts'))
+const { createViewport } = await import(moduleUrl('src/canvas/viewport.ts'))
+const { createSliders } = await import(moduleUrl('src/ui/sliders/index.ts'))
+const { appearancePresets, defaultSettings, updateSettings } = await import(moduleUrl('src/settings/model.ts'))
+const { decodeWorkspace } = await import(moduleUrl('src/workspace-storage.ts'))
+
+function fixture() {
+  const f = editorFixture()
+  const sidebar = f.asymptote, toggle = f.asymptoteToggle, badge = f.asymptoteBadge, nodes = f.asymptoteNodes
+  const previews = [], calls = []
+  let resolveSource
+  const wizard = createAsymptoteWizard(sidebar, toggle, badge, {
+    open: () => { calls.push('open'); return { scale: 60, bounds: { left: -8, right: 8, bottom: -6, top: 6 }, clipBounds: { left: -8, right: 8, bottom: -6, top: 6 } } },
+    close: () => calls.push('close'), preview: settings => previews.push(settings),
+    labels: () => [{ id: '1:', text: 'A' }, { id: '2:', text: 'B' }],
+    source: () => new Promise(resolve => { resolveSource = resolve }),
+  })
+  const set = (key, value) => { nodes[key].value = String(value); emit(nodes[key], 'input') }
+  return { wizard, sidebar, toggle, badge, nodes, previews, calls, set, finish: text => resolveSource(text) }
+}
+
+test('unitsize starts at the current zoom; all and individual label sizes preview without committing appearance', () => {
+  const f = fixture()
+  emit(f.toggle, 'click')
+  assert.equal(f.badge.hidden, false)
+  assert.equal(f.nodes.labels.children.length, 2)
+  assert.equal(f.nodes.outline.checked, true)
+  assert.equal(f.nodes['hide-shading'].checked, false)
+  assert.equal(f.nodes.unitsize.value, '1.5875')
+  assert.equal(f.nodes.font.value, '10.5')
+  f.set('unitsize', 2.5)
+  assert.equal(f.previews.at(-1).unitSizeCm, 2.5)
+  f.set('font', 18)
+  const individual = f.nodes.labels.children[0].children[1]
+  individual.value = '24'; emit(individual, 'input')
+  assert.deepEqual(f.previews.at(-1).labelSizes, { '1:': 24 })
+  f.nodes.automatic.checked = true; emit(f.nodes.automatic, 'change')
+  assert.equal(f.previews.at(-1).automatic, true)
+  f.nodes.outline.checked = false; emit(f.nodes.outline, 'change')
+  assert.equal(f.previews.at(-1).labelOutline, false)
+  f.nodes['hide-shading'].checked = true; emit(f.nodes['hide-shading'], 'change')
+  assert.equal(f.previews.at(-1).hideShading, true)
+  emit(f.sidebar, 'keydown', { key: 'Escape' })
+  assert.equal(f.sidebar.hidden, true)
+  assert.equal(f.badge.hidden, true)
+  assert.deepEqual(f.calls, ['open', 'close'])
+  emit(f.toggle, 'click')
+  assert.equal(f.nodes.outline.checked, false)
+  assert.equal(f.nodes['hide-shading'].checked, true)
+  f.wizard.dispose()
+  emit(f.toggle, 'click')
+  assert.equal(f.sidebar.hidden, true)
+})
+
+test('invalid values block generation across other setting changes; closing ignores pending source', async () => {
+  const f = fixture()
+  emit(f.toggle, 'click')
+  f.set('font', '')
+  f.set('unitsize', 1.5)
+  assert.equal(f.nodes.generate.disabled, true)
+  f.set('font', 12)
+  assert.equal(f.nodes.generate.disabled, false)
+  f.set('unitsize', 0)
+  assert.equal(f.nodes.generate.disabled, true)
+  f.set('unitsize', 1.6)
+  assert.equal(f.nodes.generate.disabled, false)
+  emit(f.nodes.generate, 'click')
+  emit(f.nodes.close, 'click')
+  f.finish('stale source')
+  await Promise.resolve()
+  assert.equal(f.nodes.source.value, '')
+  assert.equal(f.nodes.download.disabled, true)
+  emit(f.toggle, 'click')
+  emit(f.nodes.generate, 'click')
+  f.finish('fresh source')
+  await Promise.resolve()
+  assert.equal(f.nodes.source.value, 'fresh source')
+  assert.equal(f.nodes.download.disabled, false)
+  f.set('unitsize', 1.6)
+  assert.equal(f.nodes.source.value, '')
+  assert.equal(f.nodes.download.disabled, true)
+  f.wizard.dispose()
+})
+
+test('preview keeps its original framing across sidebar resizing, blocks empty-space panning and zoom, and restores the normal drawing', t => {
+  const browser = browserFixture(t), main = canvasFixture(), previews = []
+  const doc = editorFixture().panel.ownerDocument
+  main.canvas.ownerDocument = doc
+  const create = doc.createElement
+  doc.createElement = tag => {
+    if (tag !== 'canvas') return create(tag)
+    const preview = canvasFixture(); preview.canvas.ownerDocument = doc; previews.push(preview); return preview.canvas
+  }
+  const graphs = [{ row: 1, name: 'A', equation: { kind: 'point', point: { x: 1, y: 2 } } }]
+  let gestures = 0
+  const viewport = createViewport(main.canvas, () => graphs, undefined, undefined, {
+    targets: () => new Map(), start() { gestures++ }, move() {}, finish() {},
+  })
+  browser.flush()
+  const before = structuredClone(viewport.view)
+  const dots = calls => calls.filter(call => call[0] === 'arc' && call[3] === 4).map(call => call.slice(1, 3))
+  const original = dots(main.calls)
+  viewport.beginAsymptote({ unitSizeCm: 1.5875, fontSizePt: 24, labelSizes: {}, automatic: true })
+  main.canvas.rect.width = 500; browser.observers[0].callback(); browser.flush()
+  assert.deepEqual(dots(previews[0].calls), original, 'the preview retains the captured frame, before fitting it into the sidebar layout')
+  emit(main.canvas, 'wheel', { deltaY: 100, deltaMode: 0, clientX: 500, clientY: 300 })
+  emit(main.canvas, 'pointerdown', { button: 0, pointerId: 1, clientX: 500, clientY: 300 })
+  assert.equal(gestures, 0)
+  emit(main.canvas, 'pointerup', { button: 0, pointerId: 1, clientX: 500, clientY: 300 })
+  assert.equal(main.captured.size, 0)
+  assert.deepEqual(viewport.view, before)
+  viewport.endAsymptote(); main.canvas.rect.width = 800; browser.observers[0].callback()
+  main.calls.length = 0; browser.flush()
+  assert.deepEqual(dots(main.calls), original)
+  assert.deepEqual(viewport.view, before)
+  viewport.dispose()
+  assert.equal(browser.frames.size, 0)
+})
+
+test('export sidebar resizing leaves saved slider positions and canvas captions untouched', t => {
+  const browser = browserFixture(t), { canvas } = canvasFixture()
+  const doc = editorFixture().panel.ownerDocument, layer = doc.createElement('div')
+  const sliders = createSliders(layer, canvas, { start() {}, move() {}, finish() {} }, new Map([[1, { x: 550, y: 400 }]]))
+  sliders.render([{ id: 1, row: 1, name: 's', value: 0.5, min: 0, max: 1, increment: 0.1 }])
+  const before = sliders.getPositions(), captions = sliders.getLabels()
+  sliders.setSuspended(true)
+  canvas.rect.width = 300; browser.observers[0].callback()
+  assert.equal(layer.hidden, true)
+  assert.deepEqual(sliders.getPositions(), before)
+  assert.deepEqual(sliders.getLabels(), captions)
+  canvas.rect.width = 800; sliders.setSuspended(false); browser.observers[0].callback()
+  assert.equal(layer.hidden, false)
+  assert.deepEqual(sliders.getPositions(), before)
+  sliders.dispose()
+})
+
+function previewApp(t, source, storage) {
+  const app = pointApp(t, source, storage)
+  const doc = app.panel.ownerDocument, create = doc.createElement, previews = []
+  doc.createElement = tag => {
+    if (tag !== 'canvas') return create(tag)
+    const preview = canvasFixture(); previews.push(preview); preview.canvas.ownerDocument = doc; return preview.canvas
+  }
+  app.browser.flush()
+  emit(app.asymptoteToggle, 'click')
+  app.canvas.rect.width = 500
+  app.browser.observers[0].callback()
+  // The captured 800x600 view fits within 32px horizontal and 64px vertical margins.
+  const scale = 60 * (500 - 32) / 800
+  const pointer = (type, x, y, id = 1) => app.pointer(type, 350 + x * scale, 332 - y * scale, id)
+  return { ...app, previewPointer: pointer,
+    previewLabels() {
+      for (const preview of previews) preview.calls.length = 0
+      app.browser.flush()
+      return previews.flatMap(preview => preview.calls.filter(call => call[0] === 'fillText').map(([, text, x, y]) => ({ text, x, y })))
+    },
+    labelGesture(label, dx, dy, finish = 'pointerup') {
+      const x = (label.x + 3 - 400) / 60, y = (300 - label.y + 6) / 60
+      pointer('pointerdown', x, y); pointer('pointermove', x + dx / 60, y - dy / 60); pointer(finish, x + dx / 60, y - dy / 60)
+    },
+    reopen() {
+      app.browser.flush(); emit(app.asymptoteToggle, 'click'); app.canvas.rect.width = 500
+      app.browser.observers[0].callback()
+    },
+    dots: () => app.dots().map(point => point.map(value => Number(value.toFixed(8)))),
+    move(from, to, finish = 'pointerup') {
+      pointer('pointerdown', ...from); pointer('pointermove', ...to); pointer(finish, ...to)
+    },
+    close() {
+      emit(app.asymptoteNodes.close, 'click')
+      app.canvas.rect.width = 800; app.browser.observers[0].callback()
+    },
+    async generate() {
+      emit(app.asymptoteNodes.generate, 'click')
+      await new Promise(resolve => setImmediate(resolve))
+      return app.asymptoteNodes.source.value
+    },
+  }
+}
+
+test('wizard undo stops at opening, supports document edits and redo, and discards its session on closing',t=>{
+ const app=previewApp(t,'A=(0,0)\nB=(3,0)')
+ app.close()
+ const baseline='k=2\nA=(0,0)\nB=(3,0)'
+ app.edit(baseline);app.reopen()
+ app.undo();assertEditorSource(app.input,baseline)
+ app.move([0,0],[1,1]);app.move([3,0],[2,2])
+ emit(app.asymptote,'keydown',{key:'z',ctrlKey:true})
+ assertEditorSource(app.input,baseline.replace('A=(0,0)','A=(1,1)'))
+ app.undo();app.undo();assertEditorSource(app.input,baseline)
+ emit(app.asymptote,'keydown',{key:'z',metaKey:true,shiftKey:true})
+ const moved=baseline.replace('A=(0,0)','A=(1,1)')
+ assertEditorSource(app.input,moved)
+ app.edit(`${moved}\nC=(4,1)`);app.undo();assertEditorSource(app.input,moved)
+ app.close();app.undo();assertEditorSource(app.input,baseline)
+ app.undo();assertEditorSource(app.input,'A=(0,0)\nB=(3,0)')
+ app.undo(true);app.undo(true);assertEditorSource(app.input,moved)
+ app.reopen();app.undo();app.undo(true);assertEditorSource(app.input,moved)
+})
+
+test('appearance dropdown changes immediately affect export and preview without changing project appearance',async t=>{
+ t.after(()=>updateSettings(defaultSettings()))
+ const settings=defaultSettings()
+ settings.customPresets=[{id:'custom:export',name:'Export red',appearance:{...appearancePresets.Sketch,pointColor:'#ff0000',curveColor:'#00ff00',pointSize:20,thickness:4}}]
+ updateSettings(settings)
+ const app=previewApp(t,'A=(0,0)\nB=(3,0)\ng=Line(A,B)')
+ const before=await app.generate(),profile=app.getAppearance()
+ const nodes=app.asymptoteNodes
+ assert.ok(nodes.preset.children.some(option=>option.textContent==='Export red'))
+ nodes.preset.value='custom:export';emit(nodes.preset,'change')
+ assert.equal(nodes.source.value,'','changing appearance immediately invalidates the previous export')
+ let exported=await app.generate()
+ assert.match(exported,/dotfilltype=Fill\(white1\)/)
+ assert.match(exported,/rgb\(1, 0, 0\)/);assert.match(exported,/linewidth\(4\*px\)/)
+ nodes['point-scale'].value='150';emit(nodes['point-scale'],'input')
+ nodes['stroke-scale'].value='50';emit(nodes['stroke-scale'],'input')
+ exported=await app.generate()
+ assert.match(exported,/linewidth\(6.6\*px\)/);assert.match(exported,/linewidth\(2\*px\)/)
+ nodes['point-scale'].value='0';emit(nodes['point-scale'],'input')
+ assert.equal(nodes.generate.disabled,true)
+ app.close();assert.deepEqual(app.getAppearance(),profile)
+ assert.deepEqual(app.dots(),[[400,300],[580,300]])
+ app.reopen()
+ assert.equal(nodes.preset.value,'');assert.equal(nodes['point-scale'].value,'100')
+ assert.equal(nodes['stroke-scale'].value,'100');assert.equal(nodes['point-scale'].attributes['aria-invalid'],'false')
+ assert.equal(await app.generate(),before)
+})
+
+test('switching temporary appearances and returning to project appearance restores label settings', () => {
+  const f = fixture()
+  emit(f.toggle, 'click')
+  f.set('font', 18)
+  const individual = f.nodes.labels.children[0].children[1]
+  individual.value = '24'; emit(individual, 'input')
+  f.nodes.outline.checked = false; emit(f.nodes.outline, 'change')
+  const before = f.previews.at(-1)
+  for (const name of ['Sketch', 'Olympiad']) {
+    f.nodes.preset.value = `builtin:${name}`; emit(f.nodes.preset, 'change')
+    assert.deepEqual(f.previews.at(-1).appearance, appearancePresets[name])
+    assert.equal(f.previews.at(-1).fontSizePt, appearancePresets[name].labelSize * 0.75)
+    assert.deepEqual(f.previews.at(-1).labelSizes, {})
+  }
+  f.nodes.preset.value = ''; emit(f.nodes.preset, 'change')
+  const { appearance, ...restored } = f.previews.at(-1)
+  assert.equal(appearance, undefined)
+  assert.deepEqual(restored, before)
+  assert.equal(f.nodes.font.value, '18')
+  assert.equal(f.nodes.labels.children[0].children[1].value, '24')
+  assert.equal(f.nodes.outline.checked, false)
+  f.wizard.dispose()
+})
+
+test('saving during a wizard session stores one project undo step and excludes temporary styling',t=>{
+ const values=new Map(),storage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value)}
+ const app=previewApp(t,'A=(0,0)\nB=(3,0)',storage)
+ app.move([0,0],[1,1]);app.move([3,0],[2,2])
+ app.asymptoteNodes.preset.value='builtin:Sketch';emit(app.asymptoteNodes.preset,'change')
+ app.flush()
+ const saved=decodeWorkspace(storage.getItem('geometryapp.workspace'))
+ assert.equal(saved.history.entries.length,2)
+ assert.equal(saved.history.index,1)
+ assert.equal(saved.history.entries[0].document.source.trimEnd(),'A=(0,0)\nB=(3,0)')
+ assert.deepEqual(saved.appearance,appearancePresets.Classic)
+ assert.equal(saved.attributes.named.get('A').pointStyle,'dot')
+ app.dispose()
+ const restored=pointApp(t,'',storage)
+ restored.undo();assertEditorSource(restored.input,'A=(0,0)\nB=(3,0)')
+ restored.undo(true);assertEditorSource(restored.input,'A=(1,1)\nB=(2,2)')
+ restored.dispose()
+})
+
+test('a temporary preset replaces individual distance-caption visibility and restores it on close',t=>{
+ const app=previewApp(t,'A=(0,0)\nB=(3,0)\nd=Distance(A,B)')
+ app.close()
+ emit(app.elements['.editor-visibility-lines'].children[2].children[0],'contextmenu')
+ const visible=app.popupElements['.attributes-label-visible']
+ visible.checked=false;emit(visible,'change')
+ app.reopen()
+ assert.ok(!app.previewLabels().some(label=>/^3(?:\.0*)?$/.test(label.text)))
+ app.asymptoteNodes.preset.value='builtin:Sketch';emit(app.asymptoteNodes.preset,'change')
+ assert.ok(app.previewLabels().some(label=>/^3(?:\.0*)?$/.test(label.text)))
+ app.close();app.calls.length=0;app.browser.flush()
+ assert.ok(!app.calls.some(call=>call[0]==='fillText'&&/^3(?:\.0*)?$/.test(call[1])))
+})
+
+test('preview aliases drag stored points in construction units, refresh export, and persist with one undo step', async t => {
+  const original = 'A=Point()\nB=(2,0)\nQ=A\nM=Midpoint(A,B)'
+  const app = previewApp(t, original)
+  assert.match(await app.generate(), /pair A = \(0, 0\);/)
+  app.previewPointer('pointerdown', 0, 0)
+  app.previewPointer('pointermove', 1, 1)
+  app.previewPointer('pointermove', 2, 1)
+  app.previewPointer('pointerup', 2, 1)
+  assert.equal(app.asymptoteNodes.source.value, '', 'a drag invalidates previously generated source')
+  assertEditorSource(app.input, original, 'Point() keeps its source while its stored input changes')
+  assert.match(await app.generate(), /pair A = \(2, 1\);/)
+  app.close()
+  assert.deepEqual(app.dots(), [[520, 240], [520, 300], [520, 240], [520, 270]])
+  app.undo()
+  assert.deepEqual(app.dots(), [[400, 300], [520, 300], [400, 300], [460, 300]])
+  app.undo(true)
+  assert.deepEqual(app.dots(), [[520, 240], [520, 300], [520, 240], [520, 270]])
+})
+
+test('preview keeps curve-constrained points on their curve and leaves fixed points immovable', t => {
+  const source = 'A=(0,0)\nB=(3,0)\ns=Segment(A,B)\nP=Point(s)\nQ=P\nF=(1+1,2)'
+  const app = previewApp(t, source)
+  app.move([0, 0], [1, 2]) // Q projects onto the segment.
+  app.move([2, 2], [3, 3]) // Fixed F does not pan the preview or change the construction.
+  app.close()
+  assertEditorSource(app.input, source)
+  assert.deepEqual(app.dots(), [[400, 300], [580, 300], [460, 300], [460, 300], [520, 180]])
+  app.undo()
+  assert.deepEqual(app.dots(), [[400, 300], [580, 300], [400, 300], [400, 300], [520, 180]])
+})
+
+test('selected shapes retain group dragging through preview point handles and shared aliases move once', t => {
+  const source = 'A=Point()\nB=(2,0)\nC=(0,2)\nQ=A\nr=Region(A,B,C)'
+  const app = previewApp(t, source)
+  emit(app.elements['.editor-line-numbers'].children[4], 'click')
+  app.move([0, 0], [1, 1])
+  app.close()
+  assertEditorSource(app.input, source.replace('B=(2,0)', 'B=(3,1)').replace('C=(0,2)', 'C=(1,3)'))
+  assert.deepEqual(app.dots(), [[460, 240], [580, 240], [460, 120], [460, 240]])
+  app.undo()
+  assertEditorSource(app.input, source)
+  assert.deepEqual(app.dots(), [[400, 300], [520, 300], [400, 180], [400, 300]])
+})
+
+for (const finish of ['pointercancel', 'lostpointercapture', 'close', 'dispose']) {
+  test(`unfinished preview point moves roll back and release capture on ${finish}`, t => {
+    const source = 'A=(0,0)\nB=(2,0)'
+    const app = previewApp(t, source)
+    app.previewPointer('pointerdown', 0, 0)
+    app.previewPointer('pointermove', 1, 1)
+    assertEditorSource(app.input, source.replace('A=(0,0)', 'A=(1,1)'))
+    if (finish === 'close') app.close()
+    else if (finish === 'dispose') app.dispose()
+    else { app.previewPointer(finish, 1, 1); app.close() }
+    assertEditorSource(app.input, source)
+    assert.equal(app.captured.size, 0)
+    if (finish !== 'dispose') assert.deepEqual(app.dots(), [[400, 300], [520, 300]])
+    else assert.equal(app.browser.frames.size, 0)
+  })
+}
+
+test('crop controls validate all four sides and stay synchronized with canvas gestures', () => {
+  const f = fixture()
+  emit(f.toggle, 'click')
+  assert.equal(f.nodes['crop-left'].value, '-8')
+  f.set('crop-right', 3)
+  f.set('crop-top', 4)
+  assert.deepEqual(f.previews.at(-1).clipBounds, { left: -8, right: 3, bottom: -6, top: 4 })
+  f.set('crop-left', 4)
+  assert.equal(f.nodes.generate.disabled, true)
+  f.set('font', 16)
+  assert.equal(f.nodes.generate.disabled, true, 'unrelated controls cannot bypass invalid bounds')
+  f.set('crop-left', -2)
+  assert.equal(f.nodes.generate.disabled, false)
+  f.set('crop-top', 7)
+  assert.equal(f.nodes.generate.disabled, true, 'the box stays within the captured canvas')
+  f.wizard.setClipBounds({ left: -3, right: 2, bottom: -4, top: 3 })
+  assert.equal(f.nodes.generate.disabled, false)
+  assert.equal(f.nodes['crop-top'].value, '3')
+  f.wizard.dispose()
+})
+
+test('dragging a crop side and corner updates exported clipping without changing geometry or view history', async t => {
+  const source = 'A=(0,0)\nB=(2,0)\ng=Line(A,B)'
+  const app = previewApp(t, source)
+  const before = await app.generate()
+  assert.match(before, /clip\(currentpicture, box\(/)
+  app.move([800 / 120, 0], [3, 0])
+  assert.ok(Math.abs(Number(app.asymptoteNodes['crop-right'].value) - 3) < 1e-12)
+  assert.equal(app.asymptoteNodes.source.value, '')
+  app.move([-800 / 120, 5], [-4, 2])
+  assert.ok(Math.abs(Number(app.asymptoteNodes['crop-left'].value) + 4) < 1e-12)
+  assert.ok(Math.abs(Number(app.asymptoteNodes['crop-top'].value) - 2) < 1e-12)
+  assert.match(await app.generate(), /clip\(currentpicture, box\(\(-4, -5\), \(3, 2\)\)\);/)
+  app.close()
+  assertEditorSource(app.input, source)
+  assert.deepEqual(app.dots(), [[400, 300], [520, 300]])
+  app.undo()
+  assertEditorSource(app.input, source, 'crop edits do not add construction undo steps')
+})
+
+for (const finish of ['pointercancel', 'lostpointercapture', 'close']) {
+  test(`crop gestures restore their previous bounds on ${finish}`, async t => {
+    const app = previewApp(t, 'A=(0,0)')
+    const before = await app.generate()
+    app.previewPointer('pointerdown', 800 / 120, 0)
+    app.previewPointer('pointermove', 3, 0)
+    if (finish === 'close') { app.close(); app.reopen() }
+    else app.previewPointer(finish, 3, 0)
+    assert.equal(app.captured.size, 0)
+    assert.equal(await app.generate(), before)
+  })
+}
+
+test('unselected preview labels drag independently, export their positions, and return only inside the wizard', async t => {
+  const source = 'A=(0,0)\nB=(2,0)'
+  const app = previewApp(t, source)
+  const initial = app.previewLabels().find(label => label.text === 'A')
+  const before = await app.generate()
+  app.labelGesture(initial, -36, 24)
+  const moved = app.previewLabels().find(label => label.text === 'A')
+  assert.ok(Math.abs(moved.x - initial.x + 36) < 1e-10)
+  assert.ok(Math.abs(moved.y - initial.y - 24) < 1e-10)
+  assertEditorSource(app.input, source, 'dragging the label does not move its point')
+  assert.equal(app.asymptoteNodes.source.value, '')
+  const exported = await app.generate()
+  assert.notEqual(exported, before)
+  app.close()
+  app.calls.length = 0; app.browser.flush()
+  const mainLabel = app.calls.find(call => call[0] === 'fillText' && call[1] === 'A')
+  assert.deepEqual(mainLabel.slice(2), [initial.x, initial.y])
+  app.reopen()
+  assert.deepEqual(app.previewLabels().find(label => label.text === 'A'), moved)
+  assert.equal(await app.generate(), exported)
+  app.close(); app.undo()
+  assertEditorSource(app.input, source, 'label drags do not enter the construction undo history')
+})
+
+test('wizard label memory follows surviving points through row insertions, renaming, and moving geometry', t => {
+  const app = previewApp(t, 'A=(0,0)\nB=(2,0)')
+  const initial = app.previewLabels().find(label => label.text === 'A')
+  app.labelGesture(initial, -30, 20)
+  app.close()
+  app.edit('n=2\nA=(1,1)\nB=(2,0)')
+  app.reopen()
+  let moved = app.previewLabels().find(label => label.text === 'A')
+  assert.ok(Math.abs(moved.x - (initial.x + 60 - 30)) < 1e-10)
+  assert.ok(Math.abs(moved.y - (initial.y - 60 + 20)) < 1e-10)
+  app.close()
+  app.edit('n=2\nC=(1,1)\nB=(2,0)')
+  app.reopen()
+  assert.deepEqual(app.previewLabels().find(label => label.text === 'C'), { ...moved, text: 'C' })
+  app.close()
+  app.edit('n=2\nB=(2,0)')
+  app.edit('n=2\nC=(1,1)\nB=(2,0)')
+  app.reopen()
+  moved = app.previewLabels().find(label => label.text === 'C')
+  assert.ok(Math.abs(moved.x - (initial.x + 60)) < 1e-10, 'deleting a point forgets its wizard label placement')
+})
+
+test('manual preview label placement overrides automatic placement without moving other geometry', t => {
+  const app = previewApp(t, 'A=(0,0)\nB=(2,0)\ns=Segment(A,B)')
+  app.asymptoteNodes.automatic.checked = true; emit(app.asymptoteNodes.automatic, 'change')
+  const initial = app.previewLabels().find(label => label.text === 'A')
+  app.labelGesture(initial, -30, 20)
+  const moved = app.previewLabels().find(label => label.text === 'A')
+  assert.ok(Math.abs(moved.x - initial.x + 30) < 1e-10)
+  assert.ok(Math.abs(moved.y - initial.y - 20) < 1e-10)
+  app.close(); app.reopen()
+  assert.deepEqual(app.previewLabels().find(label => label.text === 'A'), moved)
+})
+
+for (const finish of ['pointercancel', 'lostpointercapture', 'close', 'dispose']) {
+  test(`unfinished preview label moves roll back on ${finish}`, async t => {
+    const app = previewApp(t, 'A=(0,0)')
+    const initial = app.previewLabels().find(label => label.text === 'A')
+    const before = await app.generate()
+    app.labelGesture(initial, -30, 20, finish === 'close' || finish === 'dispose' ? 'pointermove' : finish)
+    if (finish === 'dispose') { app.dispose(); assert.equal(app.browser.frames.size, 0) }
+    else {
+      if (finish === 'close') { app.close(); app.reopen() }
+      assert.deepEqual(app.previewLabels().find(label => label.text === 'A'), initial)
+      assert.equal(await app.generate(), before)
+    }
+    assert.equal(app.captured.size, 0)
+  })
+}
+
+test('infinite-line labels can be dragged along their line directly and retain their export attachment', async t => {
+  const source = 'A=(0,0)\nB=(2,0)\ng=Line(A,B)'
+  const app = previewApp(t, source)
+  emit(app.elements['.editor-visibility-lines'].children[2].children[0], 'contextmenu')
+  const visible = app.popupElements['.attributes-label-visible']
+  visible.checked = true; emit(visible, 'change')
+  const initial = app.previewLabels().find(label => label.text === 'g')
+  app.labelGesture(initial, -180, 36)
+  const moved = app.previewLabels().find(label => label.text === 'g')
+  assert.ok(Math.abs(moved.x - initial.x + 180) < 1e-10)
+  assert.ok(Math.abs(moved.y - initial.y - 36) < 1e-10)
+  const exported = await app.generate()
+  app.close(); app.reopen()
+  assert.deepEqual(app.previewLabels().find(label => label.text === 'g'), moved)
+  assert.equal(await app.generate(), exported)
+  assertEditorSource(app.input, source)
+})
+
+test('a full replacement of a definition does not reuse its old wizard placement', t => {
+  const source = 'A=(0,0)\nB=(2,0)'
+  const app = previewApp(t, source)
+  const initial = app.previewLabels().find(label => label.text === 'A')
+  app.labelGesture(initial, -30, 20)
+  app.close()
+  app.edit('A=(1,0)\nB=(2,0)', { start: 0, end: 'A=(0,0)'.length })
+  app.reopen()
+  const label = app.previewLabels().find(label => label.text === 'A')
+  assert.ok(Math.abs(label.x - initial.x - 60) < 1e-10)
+  assert.equal(label.y, initial.y)
+})
+
+test('moving a group retains the wizard placement of a surviving point between edited source rows', t => {
+  const app = previewApp(t, 'A=(-2,0)\nB=(0,2)\nC=(2,0)')
+  const initial = app.previewLabels().find(label => label.text === 'B')
+  app.labelGesture(initial, -30, 20)
+  const moved = app.previewLabels().find(label => label.text === 'B')
+  for (const [index, row] of [1, 3].entries()) emit(app.elements['.editor-line-numbers'].children[row - 1], 'click', { metaKey: index > 0 })
+  app.move([-2, 0], [-1, 1])
+  assert.deepEqual(app.previewLabels().find(label => label.text === 'B'), moved)
+  assertEditorSource(app.input, 'A=(-1,1)\nB=(0,2)\nC=(3,1)')
+  app.undo()
+  assert.deepEqual(app.previewLabels().find(label => label.text === 'B'), moved)
+  app.undo(true)
+  assert.deepEqual(app.previewLabels().find(label => label.text === 'B'), moved)
+})
+
+test('disposing a viewport during a crop gesture rolls back bounds and releases capture', t => {
+  const browser = browserFixture(t), main = canvasFixture()
+  main.canvas.ownerDocument = editorFixture().panel.ownerDocument
+  const changed = []
+  const viewport = createViewport(main.canvas, () => [], undefined, undefined, undefined, undefined, undefined, undefined,
+    { onAsymptoteCropChange: bounds => changed.push(bounds) })
+  const settings = { unitSizeCm: 1.5875, fontSizePt: 10.5, labelSizes: {}, automatic: false }
+  const original = viewport.beginAsymptote(settings).clipBounds
+  viewport.previewAsymptote({ ...settings, fontSizePt: 18 })
+  const from = viewport.screenPoint({ x: original.right, y: 0 }), to = viewport.screenPoint({ x: 3, y: 0 })
+  for (const [type, point] of [['pointerdown', from], ['pointermove', to]]) emit(main.canvas, type,
+    { button: 0, pointerId: 1, clientX: point.x, clientY: point.y })
+  assert.notDeepEqual(changed.at(-1), original)
+  viewport.dispose()
+  assert.deepEqual(changed.at(-1), original)
+  assert.equal(main.captured.size, 0)
+  assert.equal(browser.frames.size, 0)
+})
+
+test('a narrow numerically specified crop stays inside the frame when its sides are dragged', t => {
+  const app = previewApp(t, 'A=(0,0)')
+  const right = Number(app.asymptoteNodes['crop-right'].value)
+  const input = app.asymptoteNodes['crop-left']
+  input.value = String(right - 0.01); emit(input, 'input')
+  app.move([right, 0], [right + 1, 0])
+  assert.equal(Number(app.asymptoteNodes['crop-right'].value), right)
+  app.move([right - 0.01, 0], [right + 1, 0])
+  assert.ok(Number(app.asymptoteNodes['crop-left'].value) < right)
+})

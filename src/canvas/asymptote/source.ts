@@ -1,0 +1,241 @@
+/* Export evaluated geometry as editable, idiomatic Asymptote source. */
+import type { Point } from '../../geometry/types'
+import { conicFillPaths } from '../../geometry/conic-fill'
+import { defaultAngleAttributes, defaultAttributes, hasFill, lineDash, regionColor, restyleAttributes, type LabelPlacement, type ObjectAttributes } from '../../presentation/attributes'
+import { exportLabelOptions, exportPixelScale, type AsymptoteSettings } from '../../presentation/asymptote'
+import { appearanceAttributes } from '../../settings/appearance'
+import { toWorld, visibleBounds, type View } from '../view'
+import { labelId, labelLayouts, type LabelLayout, type ScreenLabel } from '../rendering/labels'
+import { objectBasePaths, objectPaths } from '../rendering/paths'
+import type { DiagramObject } from '../rendering/renderer'
+import { tickSpacing } from '../rendering/axes'
+import { createNames, createPointReferences, number, pair } from './names'
+import { analyticConicPaths, nativePath } from './paths'
+import { asyString, texLabel } from './text'
+import { incidentThickness, pointMarker } from '../../presentation/point-style'
+import { createColors } from './colors'
+import { labelAlignment } from './label-alignment'
+
+export interface NamedPoint { name: string; point: Point }
+export interface AsymptoteScene {
+  view: View
+  objects: DiagramObject[]
+  labels?: readonly ScreenLabel[]
+  points?: readonly NamedPoint[]
+  traces?: readonly (readonly DiagramObject[])[]
+  axesVisible?: boolean
+  labelPlacements?: Readonly<Record<string, LabelPlacement>>
+}
+
+// Pattern fills are deferred in both the export and its temporary preview.
+export function exportObjects<T extends DiagramObject>(objects: readonly T[], hideShading = false): T[] {
+  return objects.filter(object => !object.attributes?.hidden).map(object => {
+    const attributes = object.attributes ?? (hideShading && object.equation.kind === 'angle' ? defaultAngleAttributes : undefined)
+    return attributes && (hideShading || attributes.fillStyle && attributes.fillStyle !== 'solid') ?
+      { ...object, attributes: { ...attributes, fillColor: 'none' } } : object
+  })
+}
+
+// The same temporary styling supplies exported pens, preview drawing, and label layout.
+export function asymptoteObjects<T extends DiagramObject>(objects: readonly T[], settings: AsymptoteSettings, scale?: number): T[] {
+  const pixels = scale === undefined ? 1 : exportPixelScale(settings, scale)
+  return exportObjects(objects.map(object => {
+    const equation = object.equation
+    let attributes = object.attributes ?? (equation.kind === 'angle' ? defaultAngleAttributes : defaultAttributes)
+    if (settings.appearance) attributes = { ...restyleAttributes(attributes, appearanceAttributes(settings.appearance, {
+      row: object.row ?? 0, kind: equation.kind === 'point' ? 'point' : equation.kind === 'region' ? 'region' : equation.kind === 'angle' ? 'angle' : 'curve',
+      conic: equation.kind === 'conic' && !equation.arc,
+    })), lineStyle: attributes.lineStyle }
+    return { ...object, attributes: { ...attributes, size: attributes.size * (settings.pointScale ?? 1) * pixels,
+      thickness: attributes.thickness * (settings.strokeScale ?? 1) * pixels } }
+  }), settings.hideShading)
+}
+
+interface Paint { kind: 'fill' | 'draw'; path: string; pen: string }
+interface ExportLabel { text: string; size: number; layout: LabelLayout }
+interface Dot { source: string; fill: string }
+
+// Fuse only adjacent operations on the same path; keep every layer in order.
+function paint(operations: readonly Paint[]): string[] {
+  const result: string[] = []
+  for (let i = 0; i < operations.length; i++) {
+    const operation = operations[i], next = operations[i + 1]
+    if (operation.kind === 'fill' && next?.kind === 'draw' && operation.path === next.path) {
+      result.push(`filldraw(${operation.path}, ${operation.pen}, ${next.pen});`)
+      i++
+    } else result.push(`${operation.kind}(${operation.path}, ${operation.pen});`)
+  }
+  return result
+}
+
+export function asymptoteSource(ctx: CanvasRenderingContext2D, scene: AsymptoteScene, settings: AsymptoteSettings): string {
+  const { view } = scene, bounds = visibleBounds(view)
+  const unique = createNames(), references = createPointReferences(), colors = createColors(unique)
+  const objects = asymptoteObjects(scene.objects, settings)
+  const layoutObjects = asymptoteObjects(scene.objects, settings, view.scale)
+  const pointDefinitions: string[] = [], definitions: string[] = []
+  const conicFills: Paint[] = [], regions: Paint[] = [], angleFills: Paint[] = [], curves: Paint[] = []
+  let usesGraph = false, usesHollowDots = false
+  const named = new Map<string, string>(), pointNames = new Map<DiagramObject, string>()
+  function definePoint(original: string, point: Point, anonymous = false) {
+    if (!anonymous && named.has(original)) return named.get(original)!
+    const name = unique(original)
+    pointDefinitions.push(`pair ${name} = ${pair(point)};`)
+    references.add(point, name)
+    if (!anonymous) named.set(original, name)
+    return name
+  }
+  for (const entry of scene.points ?? []) definePoint(entry.name, entry.point)
+  for (const object of objects) if (object.equation.kind === 'point') {
+    pointNames.set(object, definePoint(object.name ?? `P${pointNames.size + 1}`, object.equation.point, !object.name))
+  }
+  const point = references.endpoint
+  const options = exportLabelOptions(settings, view.scale, scene.labelPlacements)
+  const pointLabels = new Map<DiagramObject, ExportLabel>(), labels: string[] = []
+  const layouts = labelLayouts(ctx, view, layoutObjects, scene.labels, options)
+  const outline = settings.labelOutline !== false && layouts.length ? unique('outlinedLabel') : undefined
+  const pixelsToPoints = settings.unitSizeCm * 72 / 2.54 / view.scale
+  const fontPen = (size: number) => size === settings.fontSizePt ? '' : `+fontsize(${number(size)})`
+  for (const layout of layouts) {
+    const object = objects.find(object => object.row === layout.row && (object.labelKey ?? '') === layout.key)
+    const size = settings.labelSizes[labelId(layout.row, layout.key)] ?? settings.fontSizePt
+    const color = colors.at(layout.color)
+    const text = outline ? `${outline}(${asyString(texLabel(layout.text))}, ${color})` : asyString(texLabel(layout.text))
+    if (object?.equation.kind === 'point') pointLabels.set(object, { text, size, layout })
+    else {
+      const align = labelAlignment(layout, (0.28 * size + 0.25) / pixelsToPoints)
+      labels.push(`label(${text}, ${point(toWorld(layout.anchor, view))}, ${align}, ${color}${fontPen(size)});`)
+    }
+  }
+  function stroke(attributes: ObjectAttributes, solid = false) {
+    const dash = solid ? [] : lineDash(attributes)
+    return `${colors.at(attributes.color)}+linewidth(${number(attributes.thickness)}*px)${dash.length ?
+      `+linetype(new real[] {${dash.map(n => `${number(n)}*px`).join(', ')}}, scale=false, adjust=false)` : ''}`
+  }
+  const fill = (attributes: ObjectAttributes) => `${colors.at(regionColor(attributes))}+opacity(${number(attributes.opacity)})`
+  let dots: Dot[] = []
+  const dotFills = new Map<string, number>()
+  function addObject(object: DiagramObject, layer: readonly DiagramObject[], trace = false) {
+    const geometry = object.equation
+    const attributes = object.attributes ?? (geometry.kind === 'angle' ? defaultAngleAttributes : defaultAttributes)
+    if (geometry.kind === 'point') {
+      const name = trace ? point(geometry.point) : pointNames.get(object)!
+      const label = trace ? undefined : pointLabels.get(object)
+      const marker = pointMarker(attributes, attributes.pointStyle === 'adaptive' ? incidentThickness(geometry.point, layer) : 0)
+      if (!marker.visible && !label) return
+      const width = !marker.visible ? 0 : marker.innerRadius ? marker.radius - marker.innerRadius : attributes.size
+      const color = colors.at(attributes.color)
+      const align = label && labelAlignment(label.layout, (0.28 * label.size + 0.75 * width / 2) / pixelsToPoints)
+      const style = !marker.visible ? 'NoFill' : marker.innerRadius ? `Fill(${colors.at('#ffffff')})` : 'Fill'
+      usesHollowDots ||= marker.visible && marker.innerRadius > 0
+      dotFills.set(style, (dotFills.get(style) ?? 0) + 1)
+      dots.push({ source: `dot(${label ? `${label.text}, ` : ''}${name}, ${label ? `${align}, ` : ''}${color}+linewidth(${number(width)}*px)${label ? fontPen(label.size) : ''}`, fill: style })
+      return
+    }
+    if (geometry.kind === 'region') {
+      if (geometry.points.length < 3) return
+      const path = `${geometry.points.map(point).join('--')}--cycle`
+      if (hasFill(attributes)) regions.push({ kind: 'fill', path, pen: `${fill(attributes)}+evenodd` })
+      if (object.regionOutline !== false) regions.push({ kind: 'draw', path, pen: stroke(attributes, true) })
+      return
+    }
+    const paths = objectPaths(geometry, view, attributes).map(path => path.kind === 'point' ?
+      { kind: 'arc' as const, center: path.point, radius: 1 / view.scale, start: 0, sweep: 2 * Math.PI } : path)
+    if (!paths.length) return
+    const baseCount = objectBasePaths(geometry, view, attributes).length
+    const name = geometry.kind === 'angle' ? unique(object.name ?? 'angle') : object.name ?? 'curve'
+    const native = geometry.kind === 'conic' && !geometry.arc ?
+      analyticConicPaths(geometry.conic, paths, name, unique, point) :
+      { definitions: [], expressions: paths.map(path => nativePath(path, point)) }
+    definitions.push(...native.definitions)
+    usesGraph ||= native.expressions.some(expression => expression.includes('graph('))
+    // Retained construction frames make clipped endpoints meaningful references.
+    if (geometry.kind === 'line' && object.parameterization?.kind === 'line') {
+      const frame = object.parameterization, origin = references.at(frame.origin)
+      const end = { x: frame.origin.x + frame.direction.x, y: frame.origin.y + frame.direction.y }
+      const destination = references.at(end)
+      const direction = destination !== pair(end) ? `(${destination}-${origin})` : pair(frame.direction)
+      const at = (p: Point) => {
+        const known = references.endpoint(p)
+        if (known !== pair(p)) return known
+        const t = Math.abs(frame.direction.x) >= Math.abs(frame.direction.y) ?
+          (p.x - frame.origin.x) / frame.direction.x : (p.y - frame.origin.y) / frame.direction.y
+        return `(${origin} + ${number(t)}*${direction})`
+      }
+      native.expressions = paths.map((path, index) => index < baseCount && path.kind === 'polyline' ? path.points.map(at).join('--') : nativePath(path, point))
+    }
+    const expressions = native.expressions.map((expression, i) => {
+      if (geometry.kind === 'angle') {
+        const pathName = i ? unique(`${name}_${i + 1}`) : name
+        definitions.push(`path ${pathName} = ${expression};`)
+        expression = pathName
+      }
+      curves.push({ kind: 'draw', path: expression, pen: stroke(attributes, i >= baseCount) })
+      return expression
+    })
+    if (geometry.kind === 'angle' && geometry.sweep && hasFill(attributes) && (paths[0]?.kind === 'arc' || paths[0]?.kind === 'polyline')) {
+      angleFills.push({ kind: 'fill', path: `${expressions[0]}--${point(geometry.vertex)}--cycle`, pen: fill(attributes) })
+    }
+    if (geometry.kind === 'conic' && !geometry.arc && hasFill(attributes)) {
+      for (const [i, path] of conicFillPaths(geometry.conic, bounds, 0.35 / view.scale).entries()) {
+        const boundary = expressions[Math.min(i, expressions.length - 1)]
+        const closing = path.closing.length ? `--${path.closing.map(point).join('--')}--cycle` : ''
+        conicFills.push({ kind: 'fill', path: `${boundary}${closing}`, pen: fill(attributes) })
+      }
+    }
+  }
+  const trails: (string | Dot)[] = []
+  for (const sample of scene.traces ?? []) {
+    const layer = asymptoteObjects(sample, settings)
+    for (const object of layer) addObject(object, layer, true)
+    trails.push(...paint([...conicFills.splice(0), ...regions.splice(0), ...angleFills.splice(0), ...curves.splice(0)]), ...dots)
+    dots = []
+  }
+  for (const object of objects) addObject(object, objects)
+  let defaultDotFill = 'Fill'
+  for (const [fill, count] of dotFills) if (count > (dotFills.get(defaultDotFill) ?? 0)) defaultDotFill = fill
+  const dotSource = (dot: Dot) => `${dot.source}${dot.fill === defaultDotFill ? '' : `, filltype=${dot.fill}`});`
+  const axes = scene.axesVisible ? axesSource(view, colors.at) : []
+  const sections = [
+    '// Generated by Geometry app. Coordinates are in world units.',
+    ...(usesGraph ? ['import graph;'] : []),
+    ...(outline ? ['usepackage("contour");',
+      `texpreamble(${asyString(`\\contourlength{${number(1.5 * settings.unitSizeCm * 72 / 2.54 / view.scale)}bp}`)});`] : []),
+    `unitsize(${number(settings.unitSizeCm)}cm);`,
+    'real px = 0.75pt;',
+    `defaultpen(roundcap+roundjoin+fontsize(${number(settings.fontSizePt)}));`,
+    usesHollowDots ? 'dotfactor=1/0.22; // Hollow dot border/diameter ratio.' : 'dotfactor=1;', '', '// Colors', ...colors.definitions,
+    ...(defaultDotFill !== 'Fill' ? ['', `dotfilltype=${defaultDotFill};`] : []),
+    ...(outline ? ['', '// Keep text colors inside LaTeX contour groups.',
+      `string ${outline}(string text, pen p) {`, '  real[] c = colors(p);',
+      `  return ${asyString('\\textcolor[rgb]{')}+string(c[0])+","+string(c[1])+","+string(c[2])+${asyString('}{\\contour{white}{')}+text+"}}";`, '}'] : []),
+    '', '// Points', ...pointDefinitions,
+    ...(definitions.length ? ['', '// Angles and parametric curves', ...definitions] : []),
+    '', '// Drawing', ...axes, ...trails.map(command => typeof command === 'string' ? command : dotSource(command)),
+    ...paint([...conicFills, ...regions, ...angleFills, ...curves]), ...dots.map(dotSource),
+    ...(labels.length ? ['', '// Labels', ...labels] : []),
+    ...(settings.clipBounds ? ['', '// Clip drawing',
+      `clip(currentpicture, box(${pair({ x: settings.clipBounds.left, y: settings.clipBounds.bottom })}, ${pair({ x: settings.clipBounds.right, y: settings.clipBounds.top })}));`] : []), '',
+  ]
+  return sections.join('\n')
+}
+
+function axesSource(view: View, color: (hex: string) => string): string[] {
+  const bounds = visibleBounds(view), step = tickSpacing(view.scale), tick = 4 / view.scale
+  const axisPen = `${color('#b7c1c7')}+linewidth(px)`, tickPen = `${color('#76848c')}+fontsize(11*px)`
+  const result = [
+    `draw((${number(bounds.left)}, 0)--(${number(bounds.right)}, 0), ${axisPen});`,
+    `draw((0, ${number(bounds.bottom)})--(0, ${number(bounds.top)}), ${axisPen});`,
+  ]
+  if (bounds.bottom <= 0 && bounds.top >= 0) result.push(
+    `for (int i=${Math.ceil(bounds.left / step)}; i<=${Math.floor(bounds.right / step)}; ++i) {`,
+    `  draw((i*${number(step)}, ${number(-tick)})--(i*${number(step)}, ${number(tick)}), ${axisPen});`,
+    `  if (i!=0) label(string(i*${number(step)}), (i*${number(step)}, ${number(Math.max(bounds.bottom + 14 / view.scale, -9 / view.scale))}), S, ${tickPen});`, '}',
+  )
+  if (bounds.left <= 0 && bounds.right >= 0) result.push(
+    `for (int i=${Math.ceil(bounds.bottom / step)}; i<=${Math.floor(bounds.top / step)}; ++i) {`,
+    `  draw((${number(-tick)}, i*${number(step)})--(${number(tick)}, i*${number(step)}), ${axisPen});`,
+    `  if (i!=0) label(string(i*${number(step)}), (${number(Math.max(bounds.left + 32 / view.scale, -9 / view.scale))}, i*${number(step)}), W, ${tickPen});`, '}',
+  )
+  return result
+}

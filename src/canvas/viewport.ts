@@ -1,0 +1,515 @@
+/*
+ * Owns Canvas sizing, redraw scheduling, picking, and object-drag coordination.
+ * createViewport() binds the canvas lifecycle; renderFrame() draws and updates hover;
+ * invalidate() coalesces redraws; resize() updates CSS dimensions; renderFrame()
+ * resizes the DPR bitmap immediately before drawing so it never presents an empty resize;
+ * watchPixelRatio() subscribes to density changes; onPixelRatioChange() renews it.
+ * Interaction callbacks select hits, track hover, and translate object move()/finish()
+ * into document drag callbacks. cancelDrag() cancels the active gesture; dispose()
+ * releases observers, listeners, interaction, and pending animation frames.
+ */
+import type { Bounds, Geometry, Point } from '../geometry/types'
+import { errors } from '../errors'
+import type { DisplayedGraph } from '../language/types'
+import type { DiagramObject } from './rendering/renderer'
+import { bindInteraction, type ObjectDrag } from './interaction'
+import { draw } from './rendering/renderer'
+import { hitTestLabels, labelId, labelLayouts, limitLabelOffset, type ScreenLabel, type WorldLabel, type LabelOptions } from './rendering/labels'
+import { labelFont } from './rendering/label-text'
+import { parameterAt, pointAt } from '../geometry/parameterization'
+import type { LabelPlacement } from '../presentation/attributes'
+import { hitTestEquations, hitTestPoints, hitTestRectangle } from './rendering/hit-test'
+import { toWorld, toScreen, visibleBounds, type ScreenPoint, type ScreenRect, type View, type ViewState } from './view'
+import { getSettings } from '../settings/model'
+import { pointPlacement } from './point-placement'
+import { createThumbnail } from './thumbnail'
+import { createTraceLayer } from './rendering/traces'
+import type { PlacementCurve, PointPlacement } from '../document/point-placement'
+import { exportLabelOptions, type AsymptoteSettings } from '../presentation/asymptote'
+import { asymptoteSource, asymptoteObjects, type NamedPoint } from './asymptote/source'
+import { cropCursor, cropSides, drawCropBox, startCropDrag } from './asymptote/crop'
+import type { CanvasImage, ImagePlacement } from '../document/images'
+import { createImageRenderer, pickImage } from './rendering/images'
+
+export interface ObjectDragging {
+  targets(): ReadonlyMap<number, readonly number[]>
+  // Translation receives a world-space delta; point modes receive a world position.
+  start(rows: readonly number[], pointRow?: number): 'translation' | 'point' | 'constrained' | undefined
+  move(point: Point): void
+  finish(cancelled: boolean): void
+}
+
+export interface PointConstruction {
+  isActive(): boolean
+  curves(): readonly PlacementCurve[]
+  create(placement: PointPlacement): void
+  acceptObject?(geometry: Geometry): boolean
+  overlay?(): readonly Geometry[]
+  reusePoints?(): boolean
+  rawPointer?(): boolean
+  preview?(placement: PointPlacement): readonly Geometry[]
+  cancel?(): void
+}
+
+export type SelectionMode = 'replace' | 'toggle' | 'add'
+interface ViewportOptions {
+  images?(): readonly CanvasImage[]
+  selectedImage?(): string | undefined
+  selectImage?(id?: string): void
+  imageDragging?: { start(): void; move(id: string, placement: ImagePlacement): void; finish(cancelled: boolean): void }
+  labels?: LabelOptions
+  namedPoints?(): readonly NamedPoint[]
+  traceKeys?(): ReadonlySet<string>
+  initialView?: ViewState
+  onViewChange?(): void
+  onViewStart?(): void
+  onViewFinish?(cancelled: boolean): void
+  axesVisible?(): boolean
+  onContextMenu?(point: ScreenPoint, rows: readonly number[]): void
+  onAsymptoteCropChange?(bounds: Bounds): void
+  asymptoteLabels?: {
+    placements(): Readonly<Record<string, LabelPlacement>>
+    move(row: number, key: string, placement: LabelPlacement | undefined): void
+  }
+  labelDragging?: {
+    start(): void
+    move(row: number, key: string, placement: LabelPlacement): void
+    finish(cancelled: boolean): void
+  }
+}
+
+// Owns the canvas lifecycle: view, frame scheduling, resizing, and display density.
+export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (DisplayedGraph & DiagramObject & { sourceEquation?: Geometry })[], onSelect?: (rows: number[], mode?: SelectionMode) => void, getSelectedRows: () => ReadonlySet<number> = () => new Set(), objectDragging?: ObjectDragging, isInteractionBlocked = () => false, getLabels: (includeUnlabeled?: boolean) => readonly (ScreenLabel | WorldLabel)[] = () => [], construction?: PointConstruction, options: ViewportOptions = {}) {
+  const context = canvas.getContext('2d')
+  if (!context) throw errors.canvasUnavailable()
+  const traces = createTraceLayer(canvas.ownerDocument)
+  const images = createImageRenderer(canvas.ownerDocument, invalidate)
+  // Trace ink is a visual output; it must not cover the original drag handles.
+  const interactiveGraphs = () => (exportPreview ? asymptoteObjects(getGraphs(), exportPreview.settings, previewView.scale) : getGraphs()).filter(graph => !graph.trace)
+  const view: View = { center: { ...options.initialView?.center ?? { x: 0, y: 0 } }, scale: options.initialView?.scale ?? 60, width: 0, height: 0 }
+  let frame = 0
+  let pixelRatioQuery: MediaQueryList
+  let hoverPoint: ScreenPoint | null = null
+  let selectionBox: ScreenRect | undefined
+  let exportPreview: { view: View; settings: AsymptoteSettings } | undefined
+  let previewCanvas: HTMLCanvasElement | undefined
+  const previewView: View = { ...view, center: { ...view.center } }
+  let previewHover: ScreenPoint | null = null
+
+  function previewFrame() {
+    const frameView = exportPreview!.view
+    const ratio = Math.max(0.01, Math.min(Math.max(1, view.width - 32) / frameView.width, Math.max(1, view.height - 64) / frameView.height))
+    const x = (view.width - frameView.width * ratio) / 2, y = (view.height - frameView.height * ratio) / 2 + 12
+    Object.assign(previewView, { width: view.width, height: view.height, scale: frameView.scale * ratio,
+      center: { x: frameView.center.x, y: frameView.center.y + 12 / (frameView.scale * ratio) } })
+    return { ratio, x, y }
+  }
+
+  function screenLabels(frameView = view): ScreenLabel[] {
+    const appearance = exportPreview?.settings.appearance
+    return (appearance && !appearance.measurementLabels ? [] : getLabels(!!appearance)).map(label => {
+      const positioned = 'worldAnchor' in label ? { ...label, anchor: toScreen(label.worldAnchor, frameView) } : label
+      return appearance ? { ...positioned, color: appearance.curveColor } : positioned
+    })
+  }
+
+  function previewLabelOptions() {
+    return exportLabelOptions(exportPreview!.settings, exportPreview!.view.scale, options.asymptoteLabels?.placements())
+  }
+
+  function previewLabelAt(pointer: ScreenPoint) {
+    const { view, settings } = exportPreview!
+    return hitTestLabels(labelLayouts(context!, view, asymptoteObjects(getGraphs(), settings, view.scale), screenLabels(view), previewLabelOptions()),
+      toScreen(toWorld(pointer, previewView), view))
+  }
+
+  function cropHover(point: ScreenPoint | null) {
+    const cursor = point && exportPreview?.settings.clipBounds ? cropCursor(cropSides(exportPreview.settings.clipBounds, previewView, point)) : undefined
+    for (const name of ['horizontal', 'vertical', 'nwse', 'nesw']) canvas.classList.toggle(`asymptote-crop-${name}`, name === cursor)
+  }
+
+  function changeCrop(bounds: Bounds) {
+    exportPreview!.settings.clipBounds = { ...bounds }
+    options.onAsymptoteCropChange?.(bounds)
+    invalidate()
+  }
+
+  function startPreviewLabelDrag(pointer: ScreenPoint): ObjectDrag | undefined {
+    const dragging = options.asymptoteLabels, label = previewLabelAt(pointer)
+    if (!dragging || label?.row === undefined) return
+    const row = label.row, frameView = exportPreview!.view
+    const start = toScreen(toWorld(pointer, previewView), frameView)
+    const before = dragging.placements()[labelId(row, label.key)]
+    const graph = getGraphs().find(graph => graph.row === row && (graph.labelKey ?? '') === label.key)
+    const frame = graph?.parameterization
+    let moved = false
+    return {
+      move(pointer) {
+        const position = toScreen(toWorld(pointer, previewView), frameView)
+        const origin = { x: label.origin.x + position.x - start.x, y: label.origin.y + position.y - start.y }
+        const parameter = frame?.kind === 'line' && !frame.segment && !frame.ray ? parameterAt(frame, toWorld(origin, frameView)) : label.placement?.parameter
+        const anchor = parameter && frame && parameter.kind === frame.kind ? toScreen(pointAt(frame, parameter)!, frameView) : label.anchor
+        moved = true
+        dragging.move(row, label.key, { parameter, offset: limitLabelOffset({ x: origin.x - anchor.x, y: origin.y - anchor.y }) })
+        invalidate()
+      },
+      finish(cancelled) { if (moved && cancelled) { dragging.move(row, label.key, before); invalidate() } },
+    }
+  }
+
+  function labelAt(pointer: ScreenPoint, selectedOnly = false) {
+    const selected = getSelectedRows()
+    const graphs = getGraphs()
+    const eligible = new Set(graphs.filter(graph => !graph.trace && (selected.has(graph.row) || !selectedOnly && graph.equation.kind === 'point')).map(graph => graph.row))
+    const labels = screenLabels()
+    for (const label of labels) if (label.row !== undefined && selected.has(label.row)) eligible.add(label.row)
+    // Use the complete scene, exactly as drawing does, before filtering pick targets.
+    const layouts = labelLayouts(context!, view, graphs, labels, options.labels).filter(layout => layout.row !== undefined && eligible.has(layout.row))
+    return hitTestLabels(layouts, pointer)
+  }
+
+  function inBounds(point: ScreenPoint) {
+    return point.x >= 0 && point.y >= 0 && point.x < view.width && point.y < view.height
+  }
+
+  const placementAt = (pointer: ScreenPoint, graphs = interactiveGraphs()): PointPlacement => {
+    if (construction?.rawPointer?.()) return { point: toWorld(pointer, view) }
+    if (construction?.acceptObject) {
+      const eligible = graphs.filter(graph => construction.acceptObject!(graph.sourceEquation ?? graph.equation))
+      const [index] = hitTestEquations(context, view, eligible.map(graph => graph.equation), pointer, index => eligible[index].attributes, true)
+      const object = index === undefined ? undefined : eligible[index]
+      if (object) {
+        const placement = object.equation.kind === 'point' ? undefined : pointPlacement(pointer, view, construction.curves())
+        return { point: object.equation.kind === 'point' ? object.equation.point : placement!.point,
+          constraint: placement?.constraint, object: { ...object, equation: object.sourceEquation ?? object.equation }, ...(object.equation.kind === 'point' ? { existing: { row: object.row } } : {}) }
+      }
+    }
+    if (construction?.reusePoints?.()) {
+      const index = hitTestPoints(context, view, graphs.map(graph => graph.equation), pointer, index => graphs[index].attributes)
+      const graph = index === undefined ? undefined : graphs[index]
+      if (graph?.equation.kind === 'point') return { point: graph.equation.point, existing: { row: graph.row } }
+    }
+    return pointPlacement(pointer, view, construction?.curves() ?? [])
+  }
+
+  const renderFrame = () => {
+    frame = 0
+    // Changing either bitmap dimension clears it. Resize and redraw in the same
+    // frame, retaining the previous image until its replacement is ready.
+    const dpr = window.devicePixelRatio || 1
+    const width = Math.round(view.width * dpr), height = Math.round(view.height * dpr)
+    if (canvas.width !== width) canvas.width = width
+    if (canvas.height !== height) canvas.height = height
+    const graphs = getGraphs()
+    if (exportPreview) {
+      const { view: frameView, settings } = exportPreview
+      const appearance = (objects: readonly DiagramObject[]) => asymptoteObjects(objects, settings, frameView.scale)
+      const { ratio, x, y } = previewFrame()
+      previewCanvas ??= canvas.ownerDocument.createElement('canvas')
+      previewCanvas.width = Math.max(1, Math.round(frameView.width * ratio * dpr))
+      previewCanvas.height = Math.max(1, Math.round(frameView.height * ratio * dpr))
+      const previewContext = previewCanvas.getContext('2d')!
+      traces.update(graphs, frameView, previewCanvas.width, previewCanvas.height, options.traceKeys?.())
+      draw(previewContext, frameView, appearance(graphs), new Set(), screenLabels(frameView), new Set(), undefined, undefined,
+        options.axesVisible?.() ?? true, (ctx, view) => traces.draw(ctx, view, appearance), previewLabelOptions())
+      context.setTransform(dpr, 0, 0, dpr, 0, 0)
+      context.clearRect(0, 0, view.width, view.height)
+      context.fillStyle = '#eef0f2'
+      context.fillRect(0, 0, view.width, view.height)
+      context.fillStyle = '#ffffff'
+      context.fillRect(x, y, frameView.width * ratio, frameView.height * ratio)
+      context.drawImage(previewCanvas, x, y, frameView.width * ratio, frameView.height * ratio)
+      if (settings.clipBounds) drawCropBox(context, previewView, settings.clipBounds)
+      const pickable = interactiveGraphs()
+      cropHover(previewHover)
+      canvas.classList.toggle('hovering', !!previewHover && !cropSides(settings.clipBounds!, previewView, previewHover).length && (!!previewLabelAt(previewHover) || hitTestPoints(context, previewView, pickable.map(graph => graph.equation),
+        previewHover, index => pickable[index].attributes) !== undefined))
+      return
+    }
+    const pickable = graphs.filter(graph => !graph.trace)
+    const rows = getSelectedRows()
+    const selected = new Set(graphs.flatMap((graph, index) => rows.has(graph.row) ? [index] : []))
+    const placement = hoverPoint && !selectionBox && construction?.isActive() && !isInteractionBlocked() && inBounds(hoverPoint)
+      ? placementAt(hoverPoint, pickable) : undefined
+    const constraint = placement?.constraint
+    const targets = constraint?.kind === 'curve' ? [constraint.curve] :
+      constraint?.kind === 'intersection' ? [constraint.first, constraint.second] : []
+    const highlighted = new Set(graphs.flatMap((graph, index) =>
+      placement?.object?.equation === (graph.sourceEquation ?? graph.equation) || placement?.existing?.row === graph.row || targets.some(target =>
+        target.row === graph.row && target.equation === graph.equation) ? [index] : []))
+    const preview = getSettings().canvas.constructionPreview ? [
+      ...(placement ? construction?.preview?.(placement) ?? [] : []),
+      ...(construction?.overlay?.() ?? []),
+    ] : []
+    const traceCanvas = traces.update(graphs, view, width, height, options.traceKeys?.())
+    draw(context, view, graphs, selected, screenLabels(), highlighted, preview, selectionBox, options.axesVisible?.() ?? true, traceCanvas, options.labels,
+      (ctx, frameView) => images.draw(ctx, frameView, options.images?.() ?? [], options.selectedImage?.()))
+    const hovering = !!placement?.object || !!placement?.existing || !!constraint || !construction?.isActive() && hoverPoint && hoverPoint.x >= 0 && hoverPoint.y >= 0 &&
+      hoverPoint.x < view.width && hoverPoint.y < view.height &&
+      (!!labelAt(hoverPoint) || hitTestEquations(context, view, pickable.map(graph => graph.equation), hoverPoint,
+        index => pickable[index].attributes).length > 0)
+    if (hovering) canvas.classList.add('hovering')
+    else canvas.classList.remove('hovering')
+  }
+
+  function invalidate() {
+    if (frame) return
+    frame = requestAnimationFrame(renderFrame)
+  }
+
+  function resize() {
+    const rect = canvas.getBoundingClientRect()
+    view.width = rect.width
+    view.height = rect.height
+    if (exportPreview) previewFrame()
+    invalidate()
+  }
+
+  // Moving between displays can change DPR without changing CSS dimensions.
+  function watchPixelRatio() {
+    pixelRatioQuery?.removeEventListener('change', onPixelRatioChange)
+    pixelRatioQuery = matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`)
+    pixelRatioQuery.addEventListener('change', onPixelRatioChange, { once: true })
+  }
+
+  function onPixelRatioChange() {
+    resize()
+    watchPixelRatio()
+  }
+
+  const observer = new ResizeObserver(resize)
+  observer.observe(canvas)
+  window.addEventListener('resize', resize)
+  // Canvas text does not repaint itself when web fonts finish loading. Remeasure
+  // both drawing and picking on the next frame, even if the diagram is idle.
+  const fonts = canvas.ownerDocument?.fonts
+  fonts?.addEventListener('loadingdone', invalidate)
+  void fonts?.load(labelFont, 'Aa0α').catch(() => {})
+  function startObjectDrag(pointer: ScreenPoint, dragView: View, pointOnly = false): ObjectDrag | undefined {
+    if (!objectDragging) return
+    const graphs = interactiveGraphs()
+    const targets = objectDragging.targets()
+    const pointHit = hitTestPoints(context!, dragView, graphs.map(graph => graph.equation), pointer, index => graphs[index].attributes)
+    if (pointOnly && pointHit === undefined) return
+    if (pointHit === undefined && !graphs.some(graph => graph.equation.kind !== 'point' && targets.has(graph.row))) return
+    const hits = pointHit !== undefined ? [pointHit] :
+      hitTestEquations(context!, dragView, graphs.map(graph => graph.equation), pointer, index => graphs[index].attributes)
+    if (!hits.length) return
+    const graph = graphs[hits[0]]
+    const point = graph.equation.kind === 'point' ? graph.equation.point : undefined
+    const selected = getSelectedRows()
+    const selectedOrigins = new Set([...selected].flatMap(row => targets.get(row) ?? []))
+    // A selected shape's vertices and point aliases also serve as handles for the selection.
+    const keepSelection = hits.some(index => selected.has(graphs[index].row)) ||
+      !!point && (targets.get(graph.row)?.some(origin => selectedOrigins.has(origin)) ?? false)
+    const rows = keepSelection ? [...selected] : [...new Set(hits.map(index => graphs[index].row))]
+    if (!point && !rows.some(row => targets.has(row))) return
+    const initial = point ? toScreen(point, dragView) : pointer
+    const offset = { x: pointer.x - initial.x, y: pointer.y - initial.y }
+    const start = toWorld(pointer, dragView)
+    let started = false
+    let movement: ReturnType<ObjectDragging['start']>
+    return {
+      move(position) {
+        if (!started) {
+          started = true
+          if (!keepSelection) onSelect?.(rows)
+          movement = objectDragging.start(rows, point ? graph.row : undefined)
+        }
+        if (!movement) return
+        const world = toWorld(position, dragView)
+        objectDragging.move(movement === 'translation' ? { x: world.x - start.x, y: world.y - start.y } :
+          toWorld(movement === 'constrained' ? position : { x: position.x - offset.x, y: position.y - offset.y }, dragView))
+      },
+      finish(cancelled) { if (started) objectDragging.finish(cancelled) },
+    }
+  }
+
+  const disposeInteraction = bindInteraction(canvas, view, () => {
+    invalidate()
+    options.onViewChange?.()
+  }, (point, additive) => {
+    if (construction?.isActive() && !additive) {
+      if (!inBounds(point)) return
+      construction.create(placementAt(point))
+      return
+    }
+    const label = labelAt(point)
+    if (label?.row !== undefined) {
+      const selected = getSelectedRows()
+      onSelect?.(!additive && selected.has(label.row) ? [...selected] : [label.row], additive ? 'toggle' : 'replace')
+      return
+    }
+    const graphs = interactiveGraphs()
+    const hits = hitTestEquations(context, view, graphs.map(graph => graph.equation), point, index => graphs[index].attributes)
+    const image = !hits.length && pickImage(options.images?.() ?? [], view, point, options.selectedImage?.())
+    options.selectImage?.(image ? image.image.id : undefined)
+    if (image) return
+    onSelect?.(hits.map(index => graphs[index].row), additive ? 'toggle' : 'replace')
+  }, point => {
+    hoverPoint = point
+    if (point || construction?.isActive()) invalidate()
+    if (!point) canvas.classList.remove('hovering')
+  }, pointer => {
+    if (construction?.isActive()) return
+    const label = getSettings().canvas.labelDragging && options.labelDragging && labelAt(pointer, true)
+    if (label && label.row !== undefined) {
+      const dragging = options.labelDragging!
+      const row = label.row
+      const offset = { x: label.origin.x - label.anchor.x, y: label.origin.y - label.anchor.y }
+      const graph = getGraphs().find(graph => graph.row === row && (graph.labelKey ?? '') === label.key)
+      const frame = graph?.parameterization
+      const line = frame?.kind === 'line' && !frame.segment && !frame.ray ? frame : undefined
+      let started = false
+      return {
+        move(position) {
+          if (!started) { dragging.start(); started = true }
+          const origin = { x: label.origin.x + position.x - pointer.x, y: label.origin.y + position.y - pointer.y }
+          if (line) {
+            const parameter = parameterAt(line, toWorld(origin, view))
+            const anchor = toScreen(pointAt(line, parameter)!, view)
+            dragging.move(row, label.key, { parameter, offset: limitLabelOffset({ x: origin.x - anchor.x, y: origin.y - anchor.y }) })
+          } else {
+            dragging.move(row, label.key, { ...label.placement, offset: limitLabelOffset({
+              x: offset.x + position.x - pointer.x, y: offset.y + position.y - pointer.y,
+            }) })
+          }
+        },
+        finish(cancelled) { if (started) dragging.finish(cancelled) },
+      }
+    }
+    const geometry = startObjectDrag(pointer, view)
+    if (geometry) return geometry
+    const imageObjects = options.images?.() ?? []
+    if (!imageObjects.length) return
+    const graphs = interactiveGraphs()
+    if (hitTestEquations(context, view, graphs.map(graph => graph.equation), pointer, index => graphs[index].attributes).length) return
+    const hit = pickImage(imageObjects, view, pointer, options.selectedImage?.())
+    if (!hit || !options.imageDragging) return
+    const { image, corner } = hit, dragging = options.imageDragging
+    const start = toWorld(pointer, view)
+    let moved = false
+    return {
+      move(position) {
+        if (!moved) { options.selectImage?.(image.id); dragging.start(); moved = true }
+        const world = toWorld(position, view)
+        if (corner) {
+          const left = image.center.x - image.width / 2, top = image.center.y + image.height / 2
+          const ratio = image.height / image.width
+          const width = Math.max(20 / view.scale, (world.x - left + (top - world.y) * ratio) / (1 + ratio * ratio))
+          dragging.move(image.id, { center: { x: left + width / 2, y: top - width * ratio / 2 }, width, height: width * ratio })
+        } else dragging.move(image.id, { ...image, center: { x: image.center.x + world.x - start.x, y: image.center.y + world.y - start.y } })
+      },
+      finish(cancelled) { if (moved) dragging.finish(cancelled) },
+    }
+  }, () => !!exportPreview || isInteractionBlocked(), () => true, point => {
+    if (construction?.isActive()) { hoverPoint = point; invalidate() }
+    return false
+  }, {
+    start() { construction?.cancel?.() },
+    change(rectangle) { selectionBox = rectangle; invalidate() },
+    finish(rectangle, additive) {
+      const graphs = interactiveGraphs()
+      const rows = hitTestRectangle(view, graphs.map(graph => graph.equation), rectangle, index => graphs[index].attributes).map(index => graphs[index].row)
+      onSelect?.(rows, additive ? 'add' : 'replace')
+    },
+  }, { start: () => options.onViewStart?.(), finish: cancelled => options.onViewFinish?.(cancelled) }, point => {
+    if (exportPreview) return
+    const graphs = interactiveGraphs()
+    const label = labelAt(point)
+    const rows = label?.row !== undefined ? [label.row] : hitTestEquations(context, view,
+      graphs.map(graph => graph.equation), point, index => graphs[index].attributes).map(index => graphs[index].row)
+    const rect = canvas.getBoundingClientRect()
+    options.onContextMenu?.({ x: point.x + rect.left, y: point.y + rect.top }, rows)
+  }, () => true, () => !!construction?.isActive())
+  const disposePreviewInteraction = bindInteraction(canvas, previewView, invalidate, (point, additive) => {
+    if (cropSides(exportPreview!.settings.clipBounds!, previewView, point).length) return
+    const label = previewLabelAt(point)
+    if (label?.row !== undefined) { onSelect?.([label.row], additive ? 'toggle' : 'replace'); return }
+    const graphs = interactiveGraphs()
+    const hit = hitTestPoints(context, previewView, graphs.map(graph => graph.equation), point, index => graphs[index].attributes)
+    onSelect?.(hit === undefined ? [] : [graphs[hit].row], additive ? 'toggle' : 'replace')
+  }, point => {
+    if (!exportPreview) return
+    previewHover = point
+    invalidate()
+  }, pointer => startCropDrag(exportPreview!.settings.clipBounds!, visibleBounds(exportPreview!.view), previewView, pointer, changeCrop) ??
+    startPreviewLabelDrag(pointer) ?? startObjectDrag(pointer, previewView, true), () => !exportPreview || isInteractionBlocked(),
+    () => true, undefined, undefined, undefined, undefined, () => false)
+  watchPixelRatio()
+  resize()
+
+  return {
+    invalidate,
+    beginAsymptote(settings: AsymptoteSettings) {
+      disposeInteraction.cancel()
+      const bounds = visibleBounds(view), requested = settings.clipBounds
+      const clipBounds = requested && requested.left >= bounds.left && requested.right <= bounds.right && requested.bottom >= bounds.bottom &&
+        requested.top <= bounds.top && requested.left < requested.right && requested.bottom < requested.top ? { ...requested } : bounds
+      exportPreview = { view: { ...view, center: { ...view.center } }, settings: { ...structuredClone(settings), clipBounds } }
+      previewFrame()
+      canvas.parentElement?.classList.add('asymptote-preview')
+      invalidate()
+      return { scale: view.scale, bounds, clipBounds }
+    },
+    previewAsymptote(settings: AsymptoteSettings) {
+      if (exportPreview) exportPreview.settings = { ...structuredClone(settings), clipBounds: settings.clipBounds ?? exportPreview.settings.clipBounds }
+      invalidate()
+    },
+    endAsymptote() {
+      disposePreviewInteraction.cancel()
+      previewHover = null
+      cropHover(null)
+      exportPreview = undefined; previewCanvas = undefined
+      canvas.parentElement?.classList.remove('asymptote-preview')
+      invalidate()
+    },
+    asymptoteLabels() {
+      const frameView = exportPreview?.view ?? view
+      const objects = exportPreview ? asymptoteObjects(getGraphs(), exportPreview.settings, frameView.scale) : getGraphs()
+      return labelLayouts(context, frameView, objects, screenLabels(frameView), exportPreview ? previewLabelOptions() : options.labels).map(layout => ({
+        id: labelId(layout.row, layout.key), text: layout.text,
+      }))
+    },
+    asymptote() {
+      if (!exportPreview) throw new Error('Open the Asymptote wizard first.')
+      const { view: frameView, settings } = exportPreview
+      return asymptoteSource(context, { view: frameView, objects: getGraphs(), labels: screenLabels(frameView),
+        points: options.namedPoints?.(), traces: traces.objects(), axesVisible: options.axesVisible?.() ?? true,
+        labelPlacements: options.asymptoteLabels?.placements() }, settings)
+    },
+    thumbnail: () => createThumbnail(canvas.ownerDocument, view, getGraphs(), options.images?.(),
+      (ctx, frameView) => images.draw(ctx, frameView, options.images?.() ?? [])),
+    get view(): ViewState { return { center: { ...view.center }, scale: view.scale } },
+    labelPlacement(row: number, key = ''): LabelPlacement | undefined {
+      return labelLayouts(context, view, getGraphs(), screenLabels(), options.labels).find(layout => layout.row === row && layout.key === key)?.placement
+    },
+    cancelDrag() { disposeInteraction.cancel(); disposePreviewInteraction.cancel() },
+    flushView: disposeInteraction.flushView,
+    setView(state: ViewState) { view.center = { ...state.center }; view.scale = state.scale; invalidate() },
+    worldPoint(client: ScreenPoint): Point {
+      const rect = canvas.getBoundingClientRect()
+      return toWorld({ x: client.x - rect.left, y: client.y - rect.top }, view)
+    },
+    screenPoint(point: Point) {
+      const screen = toScreen(point, exportPreview ? previewView : view)
+      const rect = canvas.getBoundingClientRect()
+      return { x: screen.x + rect.left, y: screen.y + rect.top }
+    },
+    dispose() {
+      disposeInteraction()
+      disposePreviewInteraction()
+      exportPreview = undefined
+      previewCanvas = undefined
+      canvas.parentElement?.classList.remove('asymptote-preview')
+      cropHover(null)
+      traces.dispose()
+      images.dispose()
+      observer.disconnect()
+      window.removeEventListener('resize', resize)
+      fonts?.removeEventListener('loadingdone', invalidate)
+      pixelRatioQuery.removeEventListener('change', onPixelRatioChange)
+      cancelAnimationFrame(frame)
+    },
+  }
+}

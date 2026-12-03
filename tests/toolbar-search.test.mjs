@@ -1,0 +1,252 @@
+/* Tool search selects canvas modes and command forms through the shared toolbar. */
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { moduleUrl } from './helpers/load-source.mjs'
+import { editorFixture } from './helpers/editor-fixture.mjs'
+import { browserFixture, emit } from './helpers/app-fixture.mjs'
+const { createToolbar } = await import(moduleUrl('src/ui/toolbar/index.ts'))
+const { defaultSettings, updateSettings } = await import(moduleUrl('src/settings/model.ts'))
+const searchKey = (extra = {}) => ({ key: 'k', code: 'KeyK', ctrlKey: true, ...extra })
+function pressSearch(doc, extra) {
+ const event = Object.assign(new Event('keydown', { cancelable: true }), searchKey(extra))
+ doc.dispatchEvent(event)
+ return event
+}
+
+function setup(t, sections) {
+ const browser = browserFixture(t), fixture = editorFixture(), doc = fixture.panel.ownerDocument
+ const settings = defaultSettings()
+ if (sections) settings.toolbar = sections
+ updateSettings(settings); t.after(() => updateSettings(defaultSettings()))
+ const make = (tag, name) => { const node = doc.createElement(tag); node.className = `tool-search${name}`; return node }
+ const root = make('div', ''), toggle = make('button', '-toggle'), popup = make('div', '-popup')
+ const input = make('input', '-input'), results = make('div', '-results'), empty = make('div', '-empty')
+ input.value = ''; popup.append(input, results, empty); root.append(toggle, popup)
+ const image = doc.createElement('button'); image.className = 'image-insert'
+ fixture.toolbar.append(root, image)
+ const modes = [], commands = []
+ const toolbar = createToolbar(fixture.toolbar, (mode, keyboard) => modes.push({ mode, keyboard }),
+  (command, anchor) => commands.push({ command, anchor }))
+ t.after(() => toolbar.dispose())
+ const query = value => { input.value = value; emit(input, 'input') }
+ return { ...fixture, ...browser, doc, settings, root, toggle, popup, input, results, empty, image, modes, commands, toolbar, query,
+  get items() { return results.children.map(row => row.firstElementChild) } }
+}
+
+test('pointer dropdown opening keeps tooltips off tools until hovered, while keyboard opening focuses a tool', t => {
+ const f = setup(t)
+ const toggle = f.toggles[1], menu = f.menus[1], item = menu.children[0]
+ assert.equal(item.focused, undefined)
+ emit(toggle, 'click', { detail: 1 })
+ assert.equal(menu.hidden, false)
+ assert.equal(item.focused, undefined, 'pointer opening must not focus a tooltip-bearing menu item')
+ emit(toggle, 'click', { detail: 1 })
+ assert.equal(menu.hidden, true)
+ emit(toggle, 'click', { detail: 0 })
+ assert.equal(item.focused, true, 'keyboard activation retains menu focus')
+ item.focused = false
+ emit(toggle, 'keydown', { key: 'ArrowDown' })
+ assert.equal(item.focused, true)
+})
+
+test('search filters names and commands case-insensitively and selects the existing canvas tool', t => {
+ const f = setup(t)
+ assert.equal(f.popup.hidden, true)
+ emit(f.toggle, 'click')
+ assert.equal(f.popup.hidden, false)
+ assert.equal(f.toggle.attributes['aria-expanded'], 'true')
+ assert.equal(f.input.focused, true)
+ f.query('  PERPENDICULAR BISECTOR  ')
+ assert.deepEqual(f.items.map(item => item.textContent), ['Perpendicular bisector'])
+ emit(f.items[0], 'click')
+ assert.deepEqual(f.modes, [{ mode: 'perpendicularBisector', keyboard: false }])
+ assert.equal(f.popup.hidden, true)
+ assert.equal(f.tools.perpendicular.attributes['aria-label'], 'Perpendicular bisector')
+ assert.equal(f.tools.perpendicular.attributes['aria-pressed'], 'true')
+ emit(f.toggle, 'click'); f.query('PerpendicularLine')
+ assert.deepEqual(f.items.map(item => item.textContent), ['Perpendicular line'])
+ f.query('no matching construction')
+ assert.equal(f.items.length, 0)
+ assert.equal(f.empty.hidden, false)
+ emit(f.input, 'keydown', { key: 'Enter' })
+ assert.equal(f.popup.hidden, false)
+ assert.equal(f.modes.length, 1)
+})
+
+test('search accesses tools and command forms even with every construction panel hidden', t => {
+ const f = setup(t, [])
+ emit(f.toggle, 'click'); f.query('orthocenter')
+ emit(f.items[0], 'click')
+ assert.deepEqual(f.commands, [{ command: 'Orthocenter', anchor: f.toggle }])
+ assert.equal(f.popup.hidden, true)
+ emit(f.toggle, 'click'); f.query('segment with given length')
+ emit(f.input, 'keydown', { key: 'Enter' })
+ assert.deepEqual(f.modes, [{ mode: 'segmentLength', keyboard: true }])
+ assert.equal(f.popup.hidden, true)
+})
+
+for (const [platform, modifier, aria] of [['MacIntel', '⌘', 'Meta'], ['Win32', 'Ctrl', 'Control']]) {
+ test(`search shortcut opens and focuses search from the editor and canvas on ${platform}`, t => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { platform } })
+  t.after(() => previous ? Object.defineProperty(globalThis, 'navigator', previous) : delete globalThis.navigator)
+  const f = setup(t, [])
+  const keys = platform === 'MacIntel' ? { ctrlKey: false, metaKey: true } : {}
+  assert.equal(f.toggle.title, `Search construction tools (${modifier}+K)`)
+  assert.equal(f.toggle.attributes['aria-keyshortcuts'], `${aria}+K`)
+  const editor = f.panel.querySelector('textarea'), canvas = f.doc.createElement('canvas')
+  editor.value = 'A=(1,2)'; editor.tag = 'textarea'
+  f.input.focus = () => { f.doc.activeElement = f.input }
+  f.input.closest = () => f.popup
+  for (const origin of [editor, canvas]) {
+   f.doc.activeElement = origin
+   assert.equal(pressSearch(f.doc, keys).defaultPrevented, true)
+   assert.equal(f.popup.hidden, false)
+   assert.equal(f.doc.activeElement, f.input)
+   assert.equal(f.toggle.attributes['aria-expanded'], 'true')
+   f.query('orthocenter')
+   assert.equal(pressSearch(f.doc, keys).defaultPrevented, true)
+   assert.equal(f.popup.hidden, false, 'shortcut keeps search open')
+   assert.equal(f.input.value, 'orthocenter', 'refocusing preserves the query')
+   emit(f.doc, 'keydown', { key: 'Escape' })
+   assert.equal(f.popup.hidden, true)
+  }
+  assert.equal(editor.value, 'A=(1,2)')
+  assert.deepEqual(f.modes, [])
+  assert.deepEqual(f.commands, [])
+ })
+}
+
+test('search shortcut closes construction menus and leaves unrelated or protected keys untouched', t => {
+ const f = setup(t)
+ for (const extra of [{ ctrlKey: false }, { key: 'f', code: 'KeyF' }, { altKey: true }, { shiftKey: true },
+  { metaKey: true }, { repeat: true }, { isComposing: true }, { getModifierState: key => key === 'AltGraph' }]) {
+  assert.equal(pressSearch(f.doc, extra).defaultPrevented, false)
+  assert.equal(f.popup.hidden, true)
+ }
+ const handled = Object.assign(new Event('keydown', { cancelable: true }), searchKey())
+ handled.preventDefault(); f.doc.dispatchEvent(handled)
+ assert.equal(f.popup.hidden, true)
+ const modalInput = f.doc.createElement('input')
+ modalInput.closest = () => ({})
+ f.doc.activeElement = modalInput
+ assert.equal(pressSearch(f.doc).defaultPrevented, false)
+ assert.equal(f.popup.hidden, true)
+ f.doc.activeElement = null
+ f.panel.toolbar.closest = () => ({})
+ assert.equal(pressSearch(f.doc).defaultPrevented, false)
+ assert.equal(f.popup.hidden, true)
+ f.panel.toolbar.closest = () => null
+ emit(f.toggles[1], 'click')
+ assert.equal(f.menus[1].hidden, false)
+ assert.equal(pressSearch(f.doc, { code: '' }).defaultPrevented, true)
+ assert.equal(f.popup.hidden, false)
+ assert.equal(f.menus[1].hidden, true)
+})
+
+test('every search result has separate help that leaves the tool and search unchanged', t => {
+ const f = setup(t)
+ emit(f.toggle, 'click')
+ for (const row of f.results.children) {
+  const choice = row.firstElementChild, help = row.querySelector('.settings-help')
+  assert.equal(choice.querySelector('button'), null)
+  assert.equal(choice.dataset.tooltip, undefined)
+  assert.equal(row.dataset.tooltip, undefined)
+  assert.equal(help.type, 'button')
+  assert.ok(help.dataset.tooltip.length > 20)
+  assert.equal(help.attributes['aria-label'], `Help for ${choice.textContent}`)
+  assert.equal(help.attributes['aria-description'], help.dataset.tooltip)
+  emit(help, 'click')
+ }
+ assert.deepEqual(f.modes, [])
+ assert.deepEqual(f.commands, [])
+ assert.equal(f.popup.hidden, false)
+ f.query('Orthocenter')
+ const help = f.results.firstElementChild.querySelector('.settings-help')
+ assert.match(help.dataset.tooltip, /intersection.*altitudes/)
+ emit(f.input, 'keydown', { key: 'Enter' })
+ assert.equal(f.commands[0].command, 'Orthocenter')
+})
+
+test('search supports keyboard navigation, Escape, outside focus/click, scroll, and resize', t => {
+ const f = setup(t)
+ f.toggle.rect = { left: 500, top: 4, bottom: 42 }
+ f.popup.offsetWidth = 280; f.popup.offsetHeight = 330
+ emit(f.toggle, 'click'); f.query('circle')
+ assert.equal(f.popup.style.top, '46px')
+ assert.equal(f.popup.style.left, '500px')
+ emit(f.input, 'keydown', { key: 'ArrowDown' })
+ assert.equal(f.items[0].focused, true)
+ emit(f.items[0], 'keydown', { key: 'ArrowDown' })
+ assert.equal(f.items[1].focused, true)
+ emit(f.items[1], 'keydown', { key: 'End' })
+ assert.equal(f.items.at(-1).focused, true)
+ emit(f.input, 'keydown', { key: 'ArrowUp' })
+ assert.equal(f.items.at(-1).focused, true)
+ emit(f.doc, 'keydown', { key: 'Escape' })
+ assert.equal(f.popup.hidden, true)
+ assert.equal(f.toggle.focused, true)
+ assert.equal(f.toggle.attributes['aria-expanded'], 'false')
+ for (const [target, event] of [[f.doc, 'pointerdown'], [f.doc, 'focusin'], [f.panel.toolbar, 'scroll'], [f.window, 'resize']]) {
+  emit(f.toggle, 'click')
+  assert.equal(f.input.value, '')
+  assert.equal(f.empty.hidden, true)
+  emit(target, event)
+  assert.equal(f.popup.hidden, true, event)
+ }
+ emit(f.toggle, 'click'); emit(f.toggle, 'click')
+ assert.equal(f.popup.hidden, true)
+})
+
+test('search and construction menus close one another and survive customized layouts in order', t => {
+ const f = setup(t)
+ emit(f.toggles[1], 'click')
+ assert.equal(f.menus[1].hidden, false)
+ emit(f.toggle, 'click')
+ assert.equal(f.menus[1].hidden, true)
+ emit(f.toggles[1], 'click')
+ assert.equal(f.popup.hidden, true)
+ emit(f.toggle, 'click')
+ f.settings.toolbar = [{ name: 'Drawing', buttons: ['point', 'line'] }]
+ updateSettings(f.settings)
+ assert.equal(f.popup.hidden, true)
+ assert.deepEqual(f.panel.toolbar.children.slice(-2), [f.root, f.image])
+ emit(f.toggle, 'click'); f.query('line')
+ const line = f.items.find(item => item.dataset.tool === 'line')
+ emit(line, 'click')
+ assert.equal(f.modes.at(-1).mode, 'line')
+ assert.equal(f.panel.toolbar.querySelector('.tool-primary').attributes['aria-label'], 'Line')
+})
+
+test('search respects inversion mode and removes popup and result listeners on disposal', t => {
+ const f = setup(t)
+ let inversion = true
+ f.panel.toolbar.closest = () => inversion ? {} : null
+ emit(f.toggle, 'click')
+ assert.equal(f.popup.hidden, true)
+ inversion = false
+ emit(f.toggle, 'click'); f.query('orthocenter')
+ const result = f.items[0]
+ inversion = true; emit(result, 'click')
+ assert.deepEqual(f.commands, [])
+ inversion = false
+ f.toolbar.dispose()
+ assert.equal(f.popup.hidden, true)
+ assert.equal(pressSearch(f.doc).defaultPrevented, false)
+ emit(f.toggle, 'click'); emit(result, 'click')
+ assert.equal(f.popup.hidden, true)
+ assert.deepEqual(f.commands, [])
+})
+
+test('readable command names and source spellings find the same tool', t => {
+ const f = setup(t)
+ emit(f.toggle, 'click')
+ for (const query of ['Radical Axis', 'RadicalAxis']) {
+  f.query(query)
+  assert.deepEqual(f.items.map(item => item.textContent), ['Radical Axis'])
+ }
+ f.query('Inverse Hyperbolic Sine')
+ assert.deepEqual(f.items.map(item => item.textContent), ['Inverse Hyperbolic Sine'])
+ f.query('Arcsinh')
+ assert.deepEqual(f.items.map(item => item.textContent), ['Inverse Hyperbolic Sine'])
+})

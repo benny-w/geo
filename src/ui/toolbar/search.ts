@@ -1,0 +1,113 @@
+/* Searches the full tool catalog and delegates selection to the toolbar. */
+import { toolbarButtons, type ToolbarButton } from '../../settings/toolbar'
+import { isOtherTextInput, isShortcutDialog } from '../../settings/shortcuts'
+import { placePopup } from '../popup'
+import { ariaShortcut, formatShortcut } from '../shortcut-labels'
+import { createHelpButton } from '../tooltip'
+
+export function createToolSearch(element: HTMLElement,
+  onChoose: (tool: ToolbarButton, keyboard: boolean, anchor: HTMLElement) => void, beforeOpen: () => void) {
+  const root = element.querySelector<HTMLElement>('.tool-search')
+  if (!root) return undefined
+  const button = root.querySelector<HTMLButtonElement>('.tool-search-toggle')!
+  const popup = root.querySelector<HTMLElement>('.tool-search-popup')!
+  const input = root.querySelector<HTMLInputElement>('.tool-search-input')!
+  const results = root.querySelector<HTMLElement>('.tool-search-results')!
+  const empty = root.querySelector<HTMLElement>('.tool-search-empty')!
+  const doc = element.ownerDocument
+  const events = new AbortController(), options = { signal: events.signal }
+  let resultEvents = new AbortController()
+  let matches: ToolbarButton[] = []
+  let items: HTMLButtonElement[] = []
+  const catalog = [...toolbarButtons].sort((a, b) => a.label.localeCompare(b.label))
+  button.title = `Search construction tools (${formatShortcut('Mod+K')})`
+  button.setAttribute('aria-keyshortcuts', ariaShortcut('Mod+K'))
+
+  function close() {
+    popup.hidden = true
+    button.setAttribute('aria-expanded', 'false')
+  }
+
+  function choose(index: number, keyboard: boolean) {
+    if (element.closest?.('.inversion-active')) return
+    const tool = matches[index]
+    if (!tool) return
+    close(); button.focus()
+    onChoose(tool, keyboard, button)
+  }
+
+  function render() {
+    resultEvents.abort(); resultEvents = new AbortController()
+    const query = input.value.trim().toLowerCase()
+    matches = catalog.filter(tool => `${tool.label} ${tool.command ?? ''}`.toLowerCase().includes(query))
+    const rows = matches.map((tool, index) => {
+      const row = doc.createElement('div'); row.className = 'tool-search-result'
+      const item = doc.createElement('button'); item.type = 'button'
+      item.className = 'tool-search-choice'
+      item.dataset.tool = tool.id
+      const icon = doc.createElement('img'); icon.src = tool.icon; icon.alt = ''; icon.draggable = false
+      const label = doc.createElement('span'); label.textContent = tool.label
+      item.append(icon, label)
+      const opts = { signal: resultEvents.signal }
+      item.addEventListener('click', event => choose(index, event.detail === 0), opts)
+      item.addEventListener('keydown', event => {
+        let next: number
+        if (event.key === 'ArrowDown') next = (index + 1) % items.length
+        else if (event.key === 'ArrowUp') {
+          if (index === 0) { event.preventDefault(); input.focus(); return }
+          next = index - 1
+        }
+        else if (event.key === 'Home') next = 0
+        else if (event.key === 'End') next = items.length - 1
+        else return
+        event.preventDefault(); items[next].focus()
+      }, opts)
+      row.append(item, createHelpButton(doc, tool.label, tool.description))
+      return row
+    })
+    items = rows.map(row => row.querySelector<HTMLButtonElement>('.tool-search-choice')!)
+    results.replaceChildren(...rows)
+    results.scrollTop = 0
+    empty.hidden = matches.length > 0
+  }
+
+  function open() {
+    if (element.closest?.('.inversion-active')) return
+    if (!popup.hidden) { input.focus(); return }
+    beforeOpen()
+    input.value = ''; render()
+    popup.hidden = false
+    button.setAttribute('aria-expanded', 'true')
+    const rect = button.getBoundingClientRect()
+    placePopup(popup, rect.left, rect.bottom + 4, 4)
+    input.focus()
+  }
+
+  button.addEventListener('click', () => popup.hidden ? open() : close(), options)
+  input.addEventListener('input', render, options)
+  input.addEventListener('keydown', event => {
+    if (event.key === 'Enter') { event.preventDefault(); choose(0, true) }
+    else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      items[event.key === 'ArrowDown' ? 0 : items.length - 1]?.focus()
+    }
+  }, options)
+  doc.addEventListener('pointerdown', event => { if (!root.contains(event.target as Node)) close() }, options)
+  doc.addEventListener('focusin', event => { if (!root.contains(event.target as Node)) close() }, options)
+  doc.addEventListener('keydown', event => {
+    if (event.defaultPrevented || event.isComposing || event.repeat || event.altKey || event.shiftKey ||
+      !!event.ctrlKey === !!event.metaKey || event.getModifierState?.('AltGraph') ||
+      (event.code ? event.code !== 'KeyK' : event.key.toLowerCase() !== 'k') ||
+      element.closest?.('.inversion-active')) return
+    if ([event.target, doc.activeElement].some(target =>
+      (isShortcutDialog(target) || isOtherTextInput(target)) && !root.contains(target as Node))) return
+    event.preventDefault(); open()
+  }, options)
+  doc.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || popup.hidden) return
+    event.preventDefault(); close(); button.focus()
+  }, options)
+
+  close()
+  return { close, dispose() { events.abort(); resultEvents.abort(); close() } }
+}

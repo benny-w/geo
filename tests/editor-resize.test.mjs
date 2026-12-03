@@ -1,0 +1,90 @@
+/* Exercises editor sizing gestures, bounds, cancellation, and listener cleanup. */
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { moduleUrl } from './helpers/load-source.mjs'
+import { editorFixture, assertEditorSource } from './helpers/editor-fixture.mjs'
+import { browserFixture, emit, pointApp } from './helpers/app-fixture.mjs'
+
+const { bindEditorResize } = await import(moduleUrl('src/ui/editor/resize.ts'))
+
+function fixture(t) {
+  const browser = browserFixture(t)
+  const { panel, elements } = editorFixture()
+  const handle = elements['.editor-resize']
+  let available = 1000
+  panel.parentElement = { getBoundingClientRect: () => ({ width: available }) }
+  panel.getBoundingClientRect = () => ({ width: panel.classList.contains('is-collapsed') ? 0 :
+    Math.min(parseFloat(panel.style['--editor-width'] ?? '320'), available - 160) })
+  const resize = bindEditorResize(panel)
+  t.after(() => resize.dispose())
+  const pointer = (type, x, extra = {}) => emit(handle, type, { button: 0, pointerId: 1, clientX: x, ...extra })
+  return { panel, handle, browser, resize, pointer, width: () => panel.getBoundingClientRect().width,
+    screen(width) { available = width; emit(browser.window, 'resize') } }
+}
+
+test('editor edge resizes within bounds, captures the pointer, and supports keyboard sizing', t => {
+  const app = fixture(t)
+  assert.equal(app.handle.attributes['aria-valuenow'], '320')
+  app.pointer('pointerdown', 320)
+  app.pointer('pointermove', 480, { pointerId: 2 })
+  assert.equal(app.width(), 320)
+  app.pointer('pointermove', 480)
+  assert.equal(app.width(), 480)
+  app.pointer('pointermove', 2000)
+  assert.equal(app.width(), 840)
+  app.pointer('pointermove', -2000)
+  assert.equal(app.width(), 240)
+  app.pointer('pointerup', -2000)
+  assert.equal(app.handle.captured.size, 0)
+  emit(app.handle, 'keydown', { key: 'ArrowRight' })
+  assert.equal(app.width(), 256)
+  emit(app.handle, 'keydown', { key: 'ArrowLeft' })
+  assert.equal(app.width(), 240)
+  emit(app.handle, 'keydown', { key: 'End' })
+  assert.equal(app.width(), 840)
+  app.screen(360)
+  assert.equal(app.width(), 200)
+  assert.equal(app.handle.attributes['aria-valuemax'], '200')
+  emit(app.handle, 'keydown', { key: 'Home' })
+  assert.equal(app.width(), 200)
+})
+
+test('cancelled editor resize gestures restore width, and disposal releases capture and listeners', t => {
+  const app = fixture(t)
+  for (const finish of ['pointercancel', 'lostpointercapture', 'escape', 'cancel']) {
+    app.pointer('pointerdown', 320)
+    app.pointer('pointermove', 480)
+    assert.equal(app.width(), 480)
+    if (finish === 'escape') emit(app.handle, 'keydown', { key: 'Escape' })
+    else if (finish === 'cancel') app.resize.cancel()
+    else app.pointer(finish, 480)
+    assert.equal(app.width(), 320)
+    assert.equal(app.handle.captured.size, 0)
+  }
+  app.pointer('pointerdown', 320, { button: 2 })
+  app.pointer('pointermove', 480)
+  assert.equal(app.width(), 320)
+  app.pointer('pointerdown', 320)
+  app.pointer('pointermove', 480)
+  app.resize.dispose()
+  assert.equal(app.width(), 320)
+  assert.equal(app.handle.captured.size, 0)
+  app.pointer('pointerdown', 320)
+  app.pointer('pointermove', 480)
+  emit(app.handle, 'keydown', { key: 'End' })
+  assert.equal(app.width(), 320)
+})
+
+test('code fade follows horizontal scrolling and viewport resizing without changing source', t => {
+  const source = 'P=(0,0)\ng=Line((0,0),(100,100))'
+  const app = pointApp(t, source)
+  const scroller = app.elements['.editor-input-scroll']
+  assert.equal(scroller.style['--editor-viewport-width'], '300px')
+  scroller.scrollLeft = 120
+  emit(scroller, 'scroll')
+  assert.equal(scroller.style['--editor-scroll-left'], '120px')
+  scroller.clientWidth = 450
+  app.browser.observers.forEach(observer => observer.callback())
+  assert.equal(scroller.style['--editor-viewport-width'], '450px')
+  assertEditorSource(app.input, source)
+})

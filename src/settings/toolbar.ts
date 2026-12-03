@@ -1,0 +1,85 @@
+/* Construction menu catalog, default sections, and saved-layout validation. */
+import { commandInstructions, constructionTools, toolInstructions, type ToolMode } from '../construction-tools'
+import { canonicalFunctionNames } from '../language/builtins'
+import { canonicalBuiltinFunction } from '../language/function-aliases'
+import { commandName } from './command-names'
+import { commandIcon } from './command-icons'
+import { commandDescriptions } from './command-descriptions'
+
+export interface ToolbarButton {
+  id: string
+  label: string
+  icon: string
+  description: string
+  mode?: ToolMode
+  command?: string
+}
+export interface ToolbarSection { name: string; buttons: string[] }
+
+const represented = new Set(['Point', ...Object.values(constructionTools).flatMap(tool => 'command' in tool ? [tool.command] : [])])
+export const toolbarButtons: readonly ToolbarButton[] = [
+  ...Object.entries(constructionTools).map(([mode, tool]) => ({
+    id: mode, label: tool.label, icon: `./icons/${tool.icon}.gif`,
+    command: 'command' in tool ? tool.command : mode === 'point' ? 'Point' : undefined,
+    mode: mode as ToolMode, description: toolInstructions[mode as ToolMode],
+  })),
+  ...canonicalFunctionNames.filter(name => !represented.has(name)).map(command => ({
+    id: `command:${command}`, label: commandName(command), command,
+    icon: commandIcon(command), description: `${commandDescriptions[command]}\n${commandInstructions(command)}`,
+  })),
+]
+const catalog = new Map(toolbarButtons.map(button => [button.id, button]))
+function canonicalButtonId(id: string): string {
+  if (!id.startsWith('command:')) return id
+  const name = id.slice('command:'.length), canonical = canonicalBuiltinFunction(name)
+  if (name === canonical) return id
+  return toolbarButtons.find(button => button.command === canonical)?.id ?? id
+}
+export function toolbarButton(id: string): ToolbarButton | undefined { return catalog.get(canonicalButtonId(id)) }
+export function functionTooltip(name: string): string {
+  return toolbarButtons.filter(button => button.command === name).map(button => button.description).join('\n\n')
+}
+
+export function defaultToolbar(): ToolbarSection[] {
+  return [
+    { name: 'Move', buttons: ['pointer'] },
+    { name: 'Points', buttons: ['point', 'intersect', 'center'] },
+    { name: 'Lines', buttons: ['line', 'segment', 'segmentLength', 'ray'] },
+    { name: 'Related lines', buttons: ['perpendicular', 'parallel', 'perpendicularBisector', 'angleBisector', 'tangent', 'polar'] },
+    { name: 'Transformations', buttons: ['reflect', 'foot'] },
+    { name: 'Polygons', buttons: ['polygon', 'command:RegularPolygon', 'command:RegularPolygonByCenter'] },
+    { name: 'Circles', buttons: ['circle', 'circleRadius', 'circleThree'] },
+    { name: 'Conics', buttons: ['conic', 'ellipse', 'hyperbola', 'parabola'] },
+    { name: 'Measurements', buttons: ['angle', 'distance'] },
+    { name: 'Triangle centers', buttons: ['command:Circumcenter', 'command:Incenter', 'command:Excenter', 'command:Orthocenter', 'command:TriangleCenter'] },
+  ]
+}
+
+export function upgradeDefaultToolbar(sections: ToolbarSection[]): ToolbarSection[] {
+  const defaults = defaultToolbar()
+  const previous = defaults.map(section => ({ ...section, buttons: section.buttons.filter(id => id !== 'command:Excenter') }))
+  return JSON.stringify(sections) === JSON.stringify(previous) ? defaults : sections
+}
+
+export function validateToolbar(value: unknown): ToolbarSection[] | undefined {
+  if (!Array.isArray(value) || value.length > toolbarButtons.length) return
+  const seen = new Set<string>()
+  const originalIds = new Set<string>()
+  const sections: ToolbarSection[] = []
+  for (const section of value) {
+    if (!section || typeof section !== 'object' || typeof section.name !== 'string' ||
+      !section.name.trim() || section.name.length > 80 || !Array.isArray(section.buttons)) return
+    const buttons: string[] = []
+    for (const id of section.buttons) {
+      if (typeof id !== 'string' || originalIds.has(id)) return
+      originalIds.add(id)
+      const canonical = canonicalButtonId(id)
+      if (!catalog.has(canonical)) return
+      // Older layouts could include both an alias and its canonical function.
+      if (seen.has(canonical)) continue
+      seen.add(canonical); buttons.push(canonical)
+    }
+    sections.push({ name: section.name.trim(), buttons })
+  }
+  return sections
+}

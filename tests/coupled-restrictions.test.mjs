@@ -1,0 +1,250 @@
+/* Coupled solves move original inputs atomically, retain history, and bound live work. */
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { moduleUrl } from './helpers/load-source.mjs'
+
+const { createDocument } = await import(moduleUrl('src/document/model.ts'))
+const { createHistory } = await import(moduleUrl('src/document/history.ts'))
+const { parseProgram, evaluateProgram } = await import(moduleUrl('src/language/program.ts'))
+const { jointProjection, jointEvaluationLimit, jointDimensionLimit, jointResidualLimit } =
+  await import(moduleUrl('src/geometry/joint-projection.ts'))
+
+function point(document, name) {
+  assert.deepEqual(document.result.errors, [])
+  return document.result.variables.get(name).point
+}
+function near(actual, expected, tolerance = 1e-7) {
+  assert.ok(Math.hypot(actual.x - expected.x, actual.y - expected.y) < tolerance,
+    `${JSON.stringify(actual)} != ${JSON.stringify(expected)}`)
+}
+
+test('mutually restricted free points and aliases follow the dragged point together', () => {
+  const document = createDocument('P=Point()\nQ=(2,0)\nR=P\nRestrict(R,P.x==Q.x)\nRestrict(Q,Q.y==P.y)\nM=Midpoint(P,Q)')
+  assert.deepEqual([...document.result.restrictedPoints].sort(), [1, 2])
+  for (const [x, y] of [[4, 3], [-8, 1], [2, -5]]) {
+    const drag = document.beginPointMove(3)
+    assert.equal(drag.constrained, true)
+    assert.ok(drag.move({ x, y }))
+    for (const name of ['P', 'Q', 'R', 'M']) near(point(document, name), { x, y })
+  }
+  assert.equal(document.translationTargets.has(1), false)
+  assert.equal(document.translationTargets.has(2), false)
+})
+
+test('three-point components solve between upstream and downstream restricted points', () => {
+  const document = createDocument('U=Point()\nP=Point()\nQ=Point()\nR=Point()\nZ=Point()\nRestrict(P,P.x+Q.x==U.x && P.y==0)\nRestrict(Q,Q.x+R.x==6 && Q.y==0)\nRestrict(R,R.x+P.x==4 && R.y==0)\nRestrict(Z,Z.x==P.x+R.x && Z.y==1)\nRestrict(U,U.x==8 && U.y==0)')
+  near(point(document, 'P'), { x: 3, y: 0 })
+  near(point(document, 'Q'), { x: 5, y: 0 })
+  near(point(document, 'R'), { x: 1, y: 0 })
+  near(point(document, 'Z'), { x: 4, y: 1 })
+})
+
+test('mixed free/curve restrictions reevaluate moving supporting curves in every joint trial', () => {
+  const document = createDocument('P=Point()\ng=Line(P,P+(1,0))\nQ=Point(g)\nRestrict(P,P.y==Q.x)\nRestrict(Q,Q.x==2 && P.x==1)\nd=Distance(Q,g)')
+  near(point(document, 'P'), { x: 1, y: 2 })
+  near(point(document, 'Q'), { x: 2, y: 2 })
+  assert.ok(document.result.variables.get('d').value < 1e-10)
+  const input = document.snapshot().named.get('Q')
+  assert.ok(Math.abs(input.parameters.find(p => p.kind === 'line').value - 1) < 1e-8)
+})
+
+test('curve parameters solve together on circles, rays, and segment endpoints', () => {
+  for (const curve of ['Circle((0,0),1)', 'Segment((-1,0),(1,0))', 'Ray((-1,0),(0,0))']) {
+    const document = createDocument(`P=Point(${curve})\nQ=Point()\nRestrict(P,P.x==Q.x && P.y==0)\nRestrict(Q,Q.x==P.x && Q.y==0)`)
+    document.beginPointMove(1).move({ x: 1, y: 0 })
+    near(point(document, 'P'), { x: 1, y: 0 })
+    near(point(document, 'Q'), { x: 1, y: 0 })
+    // Forward differences at the segment's upper bound must use the inward side.
+    document.updateSource(document.source.replace('Q.x==P.x && Q.y==0', 'Q.x==P.x && Q.y==0 && Q.x==-1'))
+    near(point(document, 'P'), { x: -1, y: 0 })
+    near(point(document, 'Q'), { x: -1, y: 0 })
+    const parameter = document.snapshot().named.get('P').parameters.find(p => p.kind === 'line')
+    if (parameter) assert.ok(Math.abs(parameter.value) < 1e-7)
+  }
+})
+
+test('coupled inequality regions and redundant conditions remain draggable', () => {
+  const document = createDocument('P=Point()\nQ=Point()\nRestrict(P,P.x==Q.x && P.x>=0)\nRestrict(Q,Q.x==P.x && Q.y>=P.y)')
+  document.beginPointMove(1).move({ x: 3, y: 4 })
+  near(point(document, 'P'), { x: 3, y: 4 })
+  assert.ok(point(document, 'Q').y >= 4 - 1e-8)
+  document.beginPointMove(1).move({ x: -3, y: 2 })
+  near(point(document, 'P'), { x: 0, y: 2 }, 1e-6)
+  assert.ok(point(document, 'Q').x >= -1e-8)
+})
+
+test('impossible coupled systems hide their dependents locally and recover saved solutions', () => {
+  const document = createDocument('A=(1,0)\nP=(1,0)\nQ=(1,0)\nRestrict(P,P.x==Q.x && P.y==0)\nRestrict(Q,P.x^2+Q.x^2==A.x && Q.y==0)\nM=Midpoint(P,Q)\nZ=(8,9)')
+  near(point(document, 'P'), { x: Math.SQRT1_2, y: 0 })
+  const saved = document.snapshot()
+  document.beginPointMove(1).move({ x: -1, y: 0 })
+  assert.deepEqual(document.result.errors.map(e => e.row), [4, 5, 6])
+  assert.equal(document.result.variables.has('P'), false)
+  assert.equal(document.result.variables.has('Q'), false)
+  near(document.result.variables.get('Z').point, { x: 8, y: 9 })
+  for (const name of ['P', 'Q']) assert.deepEqual(document.snapshot().named.get(name), saved.named.get(name))
+  document.beginPointMove(1).move({ x: 1, y: 0 })
+  for (const name of ['P', 'Q']) near(point(document, name), saved.named.get(name))
+})
+
+test('coupled literals and parameters share cancellation, undo, refresh, and isolated trial histories', () => {
+  const source = 'P=(1,1)\nQ=Point(Circle((0,0),2))\nRestrict(P,P.x==Q.x && P.y==Q.y)\nRestrict(Q,Distance(Q,P)==0)'
+  const document = createDocument(source)
+  const before = document.snapshot(), history = createHistory(before)
+  const drag = document.beginPointMove(1)
+  drag.move({ x: -1, y: 3 })
+  const changed = point(document, 'Q')
+  near(point(document, 'P'), changed)
+  assert.ok(changed.x < 0 && changed.y > 0)
+  const after = document.snapshot()
+  history.record(after)
+  drag.cancel()
+  assert.deepEqual(document.snapshot(), before)
+  document.restore(after)
+  document.updateSource(document.source + '\nn=42')
+  near(point(document, 'P'), changed, 1e-10)
+  const restored = createDocument()
+  restored.restore(after)
+  near(point(restored, 'P'), changed, 1e-10)
+  document.restore(history.step(-1))
+  assert.deepEqual(document.snapshot(), before)
+  document.restore(history.step(1))
+  assert.deepEqual(document.snapshot(), after)
+  const lines = parseProgram(source)
+  const inputs = new Map(after.byLine), intersections = structuredClone(after.intersections)
+  const originalInputs = structuredClone(inputs)
+  const result = evaluateProgram(lines, inputs, undefined, { row: 2, point: { x: 0, y: -3 } }, new Map(), intersections)
+  assert.deepEqual(result.errors, [])
+  assert.deepEqual(inputs, originalInputs)
+  assert.deepEqual(intersections, after.intersections)
+})
+
+const triangleSource = `A=(-3.659,3.488)
+B=(-4.676,-3.124)
+C=(5.882,-3.091)
+c,a,b,t=Polygon(A,B,C)
+D=Point(Segment(B,C))
+E=Point(Segment(A,C))
+I_a=Intersect(AngleBisector(B,A,E),AngleBisector(A,E,D))
+F=Intersect(Reflect(Line(D,E),Line(D,I_a)),Line(A,B))
+Restrict(D,DF+CE==FE+CD)
+Restrict(E,BF+DE==FE+BD)
+p=DF+CE-FE-CD
+q=BF+DE-FE-BD
+r=AE+DF-ED-AF`
+
+test('the inscribed triangle solves with independent D/E restrictions throughout a sustained vertex drag', () => {
+  const document = createDocument(triangleSource)
+  const before = document.snapshot()
+  const drag = document.beginPointMove(1)
+  for (let i = 0; i < 200; i++) {
+    assert.ok(drag.move({ x: -3.659 + 0.3 * Math.sin(i / 30), y: 3.488 + 0.2 * Math.cos(i / 30) }))
+    assert.deepEqual(document.result.errors, [])
+    for (const name of ['p', 'q', 'r']) assert.ok(Math.abs(document.result.variables.get(name).value) < 1e-8)
+    const d = point(document, 'D'), e = point(document, 'E'), f = point(document, 'F')
+    assert.ok(Math.abs((e.x - d.x) * (f.y - d.y) - (e.y - d.y) * (f.x - d.x)) > 1)
+  }
+  drag.cancel()
+  assert.deepEqual(document.snapshot(), before)
+})
+
+const incircleSource = `A=(-3.282,5.41)
+B=(-6.244,-3.36)
+C=(7.076,-3.179)
+c,a,b,t=Polygon(A,B,C)
+K=Point(Segment(B,C))
+L=Point(Segment(B,C))
+w_1=Incircle(A,B,K)
+w_2=Incircle(A,B,L)
+w_3=Incircle(A,K,C)
+w_4=Incircle(A,L,C)
+Restrict(K,IsTangent(w_1,w_2))
+Restrict(L,IsTangent(w_3,w_4)&&IsDistinct(K,L))`
+
+function checkIncircleContacts(document) {
+  const k = point(document, 'K'), l = point(document, 'L')
+  assert.ok(Math.hypot(k.x - l.x, k.y - l.y) > 1e-6)
+  for (const [first, second] of [['w_1', 'w_2'], ['w_3', 'w_4']]) {
+    const a = document.result.variables.get(first).parameterization
+    const b = document.result.variables.get(second).parameterization
+    assert.ok(a.l > 0 && b.l > 0)
+    // Check the actual external contacts, independently of the solving residual.
+    const distance = Math.hypot(a.focus.x - b.focus.x, a.focus.y - b.focus.y)
+    assert.ok(Math.abs(distance - a.l - b.l) < 1e-8 * Math.max(distance, a.l, b.l))
+  }
+  for (const row of [5, 6]) {
+    const parameter = document.result.pointInputs.get(row).parameters.find(p => p.kind === 'line')
+    assert.ok(parameter.value > 0 && parameter.value < 1)
+  }
+}
+
+test('the reported paired-incircle restrictions stay distinct through sustained vertex dragging and restore', () => {
+  const document = createDocument(incircleSource)
+  checkIncircleContacts(document)
+  const before = document.snapshot(), drag = document.beginPointMove(1)
+  for (let i = 0; i < 600; i++) {
+    assert.ok(drag.move({ x: -3.282 + 12 * Math.sin(i / 30), y: 5.41 + 8 * Math.cos(i / 37) }))
+    checkIncircleContacts(document)
+  }
+  const after = document.snapshot()
+  drag.cancel()
+  assert.deepEqual(document.snapshot(), before)
+  const restored = createDocument()
+  restored.restore(after)
+  checkIncircleContacts(restored)
+  assert.deepEqual(restored.snapshot(), after)
+})
+
+test('paired incircle restrictions recover from large moves, coincident inputs, and undefined triangles', () => {
+  const document = createDocument(incircleSource)
+  const before = document.snapshot()
+  const coincident = before.named.get('K')
+  // Reproduce cached inputs attracted toward the excluded coincident solution.
+  document.restore({ ...before, named: new Map([...before.named, ['L', coincident]]),
+    byLine: new Map([...before.byLine, [6, coincident]]) })
+  checkIncircleContacts(document)
+  const drag = document.beginPointMove(1)
+  for (const p of [{ x: 0, y: 18 }, { x: 13.52, y: -18 }, { x: 0, y: 10 }, { x: -3.282, y: 5.41 }]) {
+    assert.ok(drag.move(p))
+    checkIncircleContacts(document)
+  }
+  const saved = document.snapshot()
+  assert.ok(drag.move({ x: -6.244, y: -3.36 }))
+  assert.ok(document.result.errors.length)
+  for (const name of ['K', 'L']) assert.deepEqual(document.snapshot().named.get(name), saved.named.get(name))
+  assert.ok(drag.move({ x: -3.282, y: 5.41 }))
+  checkIncircleContacts(document)
+})
+
+test('joint search bounds include failed trials, finite differences, and fallback seeds', () => {
+  for (const dimensions of [2, jointDimensionLimit]) {
+    for (const condition of [() => undefined, () => [{ value: 1, relation: 'equal' }],
+      x => [{ value: x.reduce((sum, v) => sum + v * v, 1), relation: 'equal' }]]) {
+      let calls = 0
+      const result = jointProjection(dimensions, x => {
+        calls++
+        const residuals = condition(x)
+        return residuals && { residuals, value: x }
+      }, Array(dimensions).fill(0))
+      assert.equal(result, undefined)
+      assert.ok(calls <= jointEvaluationLimit, `${calls} calls exceed the joint budget`)
+    }
+  }
+  let calls = 0
+  const result = jointProjection(jointDimensionLimit + 1, () => { calls++; return undefined }, [])
+  assert.equal(result, undefined)
+  assert.equal(calls, 0)
+})
+
+test('oversized components fail locally with an explicit limit and leave unrelated restrictions working', () => {
+  const document = createDocument(Array.from({ length: 9 }, (_, i) => `P_${i}=Point()`).join('\n') + '\n' +
+    Array.from({ length: 9 }, (_, i) => `Restrict(P_${i},P_${i}.x==P_${(i + 1) % 9}.x)`).join('\n') +
+    '\nZ=Point()\nRestrict(Z,Z.x==3)')
+  assert.equal(document.result.errors.length, 9)
+  for (const error of document.result.errors) assert.match(error.message, /at most 8/)
+  near(document.result.variables.get('Z').point, { x: 3, y: 0 })
+  const conditions = Array.from({ length: jointResidualLimit }, () => 'P.x==Q.x').join(' && ')
+  const tooMany = createDocument(`P=Point()\nQ=Point()\nRestrict(P,${conditions})\nRestrict(Q,Q.x==P.x)`)
+  assert.equal(tooMany.result.errors.length, 2)
+  for (const error of tooMany.result.errors) assert.match(error.message, /64 conditions/)
+})
