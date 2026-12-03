@@ -428,8 +428,8 @@ and renaming expands resolved shorthand when necessary to avoid name capture.
 
 Documents with `Restrict` use an initial ordinary evaluation, restriction solving,
 then corrected ordinary evaluations. Restrictions are grouped by original editable
-point and ordered by dependencies between restricted points; coupled cycles are
-row-local errors. Restriction rows are standalone commands with no values or
+point and ordered by dependencies between restricted points. Strongly connected
+components solve simultaneously in `restriction-system.ts` using `joint-projection.ts`. Restriction rows are standalone commands with no values or
 displayed objects; assignments and nested calls are errors. Ordinary expressions preserve source ordering, while deferred
 conditions can resolve definitions anywhere in the document. Unsolvable restrictions
 hide their original point and invalidate downstream definitions without publishing
@@ -453,6 +453,15 @@ rebuild incidence in source order. Trial branches never modify persistent histor
 Only the final ordinary evaluation publishes geometry and branch history. Chosen
 parameters live in the existing point inputs, snapshots, and workspace format;
 numeric-search caches are ephemeral and cannot affect undo or restoration.
+
+Coupled projections use a bounded 768-trial search, with longer local corrections
+and eight deterministic starts at several scales. When a solution nearly merges
+previously distinct input points, a second bounded search adds small separation
+preferences against other moving inputs and nearby independent points. These
+preferences are discarded if infeasible; actual restrictions always take priority.
+`document/model.ts` makes restricted-point pointer moves transactional across all
+restriction groups, retrying shorter steps from the last feasible state. Failed
+trials restore source literals, inputs, and branch history without reparsing.
 
 Free `Point()` and literal points use `locus-projection.ts` instead of the curve
 search. Each projection has a shared 192-evaluation budget. Finite differences

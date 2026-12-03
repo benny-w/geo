@@ -240,7 +240,8 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
       renameObjectRow = !inversionState && object ? target : undefined
       canvasMenu?.open(point, value, renameObjectRow === undefined || !object ? undefined : {
         name: object.name ?? '', label: rowAttributes(object.row).label ?? object.defaultLabel,
-      })
+      }, { trace: !inversionState && !!object && ['point', 'curve'].includes(document.result.lineValues.get(object.row)?.kind ?? ''),
+        label: objects.some(row => !document.result.traces.has(row)) })
     },
     labelDragging: {
       start() {
@@ -512,6 +513,22 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
   if (menu?.querySelector('.canvas-menu-paste')) {
     canvasMenu = createCanvasMenu(menu, canvas, recentColors, {
       copy: cut => clipboard.copy(cut), paste: clipboard.paste,
+      trace() {
+        const row = renameObjectRow
+        const graph = document.result.graphs.find(graph => graph.row === row)
+        if (row === undefined || !graph || inversionState || document.result.traces.has(row)) return
+        const before = snapshot()
+        const reference = document.objectReference(row, graph.equation, graph.name)
+        if (!reference) return
+        attributes.reconcile(before.document.source, document.source)
+        if (!graph.name) attributes.nameRow(row, reference)
+        const source = document.source
+        document.appendConstruction('Trace', [reference])
+        attributes.reconcile(source, document.source)
+        history.replaceCurrent(before)
+        present()
+        history.record(snapshot())
+      },
       rename(name, updateLabel) {
         const row = renameObjectRow
         const object = row === undefined ? undefined : attributeObject(document.result, row)
@@ -707,7 +724,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
           cancelDrags(); popup.close()
           if (rows.length && !rows.some(row => selectedRows.has(row))) selectObjects([...rows])
           const row = [...selectedRows].find(row => attributes.rows.has(row))
-          if (row !== undefined) canvasMenu?.open(point, rowAttributes(row))
+          if (row !== undefined) canvasMenu?.open(point, rowAttributes(row), undefined, { label: !document.result.traces.has(row) })
         },
         labelDragging: {
           start() { popup.close(); inverseLabelBefore = attributes.snapshot(); history.replaceCurrent(snapshot()) },

@@ -578,8 +578,12 @@ current solution on ties. Other input drags first refine the current solution in
 a local neighborhood; a broader search is used when that correction fails.
 The restriction and all dependent geometry update in the same frame.
 Restriction-driven parameter changes use the existing undo, cancellation, and
-workspace caches. If no position is found, the restriction row reports an error
-and the point is hidden until it can recover. See the
+workspace caches. Restricted-point dragging retries shorter pointer steps when
+a trial breaks previously working restrictions; if none succeed, it retains the
+last valid configuration. Source edits and other input moves can still produce
+restriction errors and hide the point until a valid position is found. Coupled
+searches prefer a small separation between previously distinct input points when
+feasible, while allowing coincidences required by the conditions. See the
 [condition reference](language.md#restrictions-and-conditions) for supported tests
 and numerical limitations.
 

@@ -193,13 +193,17 @@ export function editorFixture(source = '') {
   canvasMenu.offsetHeight = 360
   const menuMain = doc.createElement('div'); menuMain.className = 'canvas-menu-main'
   canvasMenu.append(menuMain)
-  const menuElements = Object.fromEntries(['paste', 'cut', 'copy', 'rename', 'expand', 'appearance', 'visible', 'labels', 'status'].map(name => {
-    const element = doc.createElement(['paste', 'cut', 'copy', 'rename', 'expand'].includes(name) ? 'button' : 'div')
+  const menuElements = Object.fromEntries(['paste', 'cut', 'copy', 'rename', 'trace', 'expand', 'appearance', 'visible', 'labels', 'status'].map(name => {
+    const element = doc.createElement(['paste', 'cut', 'copy', 'rename', 'trace', 'expand'].includes(name) ? 'button' : 'div')
     element.className = `canvas-menu-${name}`
     element.focus = () => { doc.activeElement = element }
     return [name, element]
   }))
   menuMain.append(...Object.values(menuElements))
+  const menuLabels = doc.createElement('label')
+  menuElements.labels.remove()
+  menuLabels.append(menuElements.labels)
+  menuMain.append(menuLabels)
   const renameForm = doc.createElement('form'); renameForm.className = 'object-rename'; renameForm.hidden = true
   for (const name of ['name', 'label', 'error', 'cancel']) {
     const field = doc.createElement(['name', 'label'].includes(name) ? 'input' : name === 'cancel' ? 'button' : 'div')

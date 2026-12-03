@@ -43,7 +43,7 @@ export function asymptoteObjects<T extends DiagramObject>(objects: readonly T[],
     const equation = object.equation
     let attributes = object.attributes ?? (equation.kind === 'angle' ? defaultAngleAttributes : defaultAttributes)
     if (settings.appearance) attributes = { ...restyleAttributes(attributes, appearanceAttributes(settings.appearance, {
-      row: object.row ?? 0, kind: equation.kind === 'point' ? 'point' : equation.kind === 'region' ? 'region' : equation.kind === 'angle' ? 'angle' : 'curve',
+      row: object.row ?? 0, trace: !!object.trace, kind: equation.kind === 'point' ? 'point' : equation.kind === 'region' ? 'region' : equation.kind === 'angle' ? 'angle' : 'curve',
       conic: equation.kind === 'conic' && !equation.arc,
     })), lineStyle: attributes.lineStyle }
     return { ...object, attributes: { ...attributes, size: attributes.size * (settings.pointScale ?? 1) * pixels,

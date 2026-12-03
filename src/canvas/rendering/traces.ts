@@ -23,7 +23,7 @@ export function createTraceLayer(document: Document) {
       for (const sample of samples) drawGeometry(ctx, view, appearance(sample.objects))
     },
     objects: () => samples.map(sample => sample.objects),
-    update(objects: readonly (DiagramObject & { trace?: string })[], view: View, width: number, height: number, activeKeys?: ReadonlySet<string>) {
+    update(objects: readonly DiagramObject[], view: View, width: number, height: number, activeKeys?: ReadonlySet<string>) {
       const groups = new Map<string, DiagramObject[]>()
       for (const key of activeKeys ?? []) groups.set(key, [])
       for (const object of objects) {
@@ -32,7 +32,7 @@ export function createTraceLayer(document: Document) {
         // Text placement never changes the retained ink.
         const attributes = object.attributes && { ...object.attributes,
           label: undefined, labelVisible: false, labelPlacements: undefined, lineExtent: undefined }
-        group.push({ equation: object.equation, attributes, regionOutline: object.regionOutline })
+        group.push({ equation: object.equation, attributes, regionOutline: object.regionOutline, trace: object.trace })
         groups.set(object.trace, group)
       }
       let rebuild = false

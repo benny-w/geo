@@ -8,6 +8,7 @@ const { createAsymptoteWizard } = await import(moduleUrl('src/ui/asymptote/index
 const { createViewport } = await import(moduleUrl('src/canvas/viewport.ts'))
 const { createSliders } = await import(moduleUrl('src/ui/sliders/index.ts'))
 const { appearancePresets, defaultSettings, updateSettings } = await import(moduleUrl('src/settings/model.ts'))
+const classicSettings = () => ({ ...defaultSettings(), appearance: { ...appearancePresets.Classic } })
 const { decodeWorkspace } = await import(moduleUrl('src/workspace-storage.ts'))
 
 function fixture() {
@@ -205,8 +206,8 @@ test('wizard undo stops at opening, supports document edits and redo, and discar
 })
 
 test('appearance dropdown changes immediately affect export and preview without changing project appearance',async t=>{
- t.after(()=>updateSettings(defaultSettings()))
- const settings=defaultSettings()
+ t.after(()=>updateSettings(classicSettings()))
+ const settings=classicSettings()
  settings.customPresets=[{id:'custom:export',name:'Export red',appearance:{...appearancePresets.Sketch,pointColor:'#ff0000',curveColor:'#00ff00',pointSize:20,thickness:4}}]
  updateSettings(settings)
  const app=previewApp(t,'A=(0,0)\nB=(3,0)\ng=Line(A,B)')

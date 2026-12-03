@@ -197,8 +197,7 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
       move(point) {
         if (lines !== preparedLines || !Number.isFinite(point.x) || !Number.isFinite(point.y)) return false
         if (isStoredPoint(expression) || restricted) {
-          result = evaluate({ row: line.row, point })
-          return result.pointInputs.has(line.row)
+          return restricted ? moveRestrictedPoint(line, point) : moveStoredPoint(line.row, point)
         } else {
           const apply = preparePointPosition(line, point)
           if (!apply) return false
@@ -216,6 +215,34 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
         result = previousResult
       },
     }
+  }
+
+  function moveStoredPoint(row: number, point: Point): boolean {
+    result = evaluate({ row, point })
+    return result.pointInputs.has(row)
+  }
+
+  // A restricted drag changes several groups in sequence. Commit the whole trial
+  // only when it preserves previously working restrictions; otherwise continue
+  // from the last feasible state with a shorter pointer step.
+  function moveRestrictedPoint(line: ProgramLine, target: Point): boolean {
+    const before = snapshot(), previous = result, restoreLiterals = retainLiterals()
+    const start = previous.pointInputs.get(line.row) ?? literalPoint(line.statement!.expression)
+    const working = new Set(lines.filter(line => line.statement && isRestriction(line.statement.expression) &&
+      !previous.errors.some(error => error.row === line.row)).map(line => line.row))
+    const rollback = () => { restoreInputs(before); restoreLiterals(); result = previous }
+    for (const fraction of [1, 0.5, 0.25, 0.125, 0.0625]) {
+      if (fraction !== 1) rollback()
+      const point = start ? { x: start.x + fraction * (target.x - start.x), y: start.y + fraction * (target.y - start.y) } : target
+      const next = evaluate({ row: line.row, point })
+      if (next.pointInputs.has(line.row) && !next.errors.some(error => working.has(error.row))) {
+        result = next
+        return true
+      }
+      if (!start) break
+    }
+    rollback()
+    return false
   }
 
   // Prepare every edit before applying a batch, so invalid coordinates never move part of a group.

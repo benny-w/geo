@@ -54,6 +54,8 @@ Icons, fonts, and the bundled demo projects are included in the published files.
 - Points, lines, rays, segments, circles, circular arcs, focal ellipses/hyperbolas/parabolas,
   general quadratic curves, and labeled angles.
 - `Trace(object)` leaves a trail as an object moves, with trails following pan and zoom.
+  Right-click a point or curve and choose **Trace** to add its definition. Traces
+  start solid gray under every style preset and have no labels.
 - Midpoints, perpendicular/parallel lines, bisectors, projections, reflections,
   intersections, tangents, polar lines/poles, triangle centers, isogonal conjugates,
   regions, polygons, and shortest-distance measurements.
@@ -189,7 +191,10 @@ Icons, fonts, and the bundled demo projects are included in the published files.
   Join conditions with `&&` to enforce them together in one call.
   Negate a condition with `!`, as in `!IsCollinear(A,B,C)` or `!(a == b)`.
   Numeric comparisons support `==`, `!=`, `<`, `<=`, `>`, and `>=`.
-  Mutually dependent restrictions on several points solve simultaneously.
+  Mutually dependent restrictions on several points solve simultaneously. Searches
+  prefer separated inputs when feasible, while still allowing required coincidences.
+  Restricted-point drags retry smaller moves when a full move would break working
+  restrictions, retaining the last valid configuration if no step succeeds.
 - A Configuration wizard searches for up to twenty configurations satisfying several
   lengths, angles, comparisons, or geometric predicates together. Choose a result
   to display it, with undo/redo and automatic saving. Searches show progress and
@@ -566,8 +571,10 @@ markers, preserving curve parameterizations and bounds.
 assigned or standalone. For example, `Trace(Midpoint(A,B))` leaves successive
 positions behind as `A` or `B` moves. Trails accumulate during point/slider drags
 and edits; unrelated redraws do not erase them. Pan, zoom, resize, and display
-density changes redraw the retained positions in world coordinates. Only the
-current object has a label; retained ink does not intercept clicks or drags.
+density changes redraw the retained positions in world coordinates. Traces have no
+labels or label attributes; retained ink does not intercept clicks or drags.
+Trace points start as solid dots, including in Sketch mode. Explicit color and
+line-style changes remain available.
 Trails survive temporary undefined positions, but hiding or removing the trace
 clears its trail. Trail ink is session-only and is cleared on reload or project
 switch; the `Trace` definition is saved normally.
@@ -576,7 +583,8 @@ switch; the `Trace` definition is saved normally.
 
 The gear in the top-right project bar opens global settings:
 
-- **Default styles:** a preset list with Classic, Olympiad, Sketch, Color, and saved
+- **Default styles:** Sketch is the initial default for new projects. A preset list
+  contains Classic, Olympiad, Sketch, Color, and saved
   custom presets. **Clone preset** makes a named copy of the selected style;
   **New preset** also copies the selected style, starting with the name “New preset”.
   Adjust its colors, point styles and sizes, thickness, shading, label visibility, size, and

@@ -11,7 +11,8 @@ const { createConstructionController } = await import(moduleUrl('src/constructio
 const { createDocument } = await import(moduleUrl('src/document/model.ts'))
 const { createHistory } = await import(moduleUrl('src/document/history.ts'))
 const { createAttributeStore } = await import(moduleUrl('src/presentation/attribute-store.ts'))
-const { defaultSettings, updateSettings } = await import(moduleUrl('src/settings/model.ts'))
+const { appearancePresets, defaultSettings, updateSettings } = await import(moduleUrl('src/settings/model.ts'))
+const classicSettings = () => ({ ...defaultSettings(), appearance: { ...appearancePresets.Classic } })
 
 const source = 'A=(0,0)\nB=(6,0)\nC=(1,4)\nP=(4,3)\nT=Centroid(A,B,C)\ng=Line(A,B)\nh=Line(B,C)\nc=Circle(A,2)\nd=Circle(B,1)\ne=Circle(C,1)\nr=Region(A,B,C)\nE=(2,0)\nF=(4,0)\na=Arc((2,0),(0,2),(-2,0))'
 
@@ -177,10 +178,10 @@ test('canvas pick filters distinguish circles, segments, points, and region targ
 })
 
 function appTool(t, command, initial = 'A=(0,0)\nB=(4,0)\nC=(1,3)') {
- updateSettings(defaultSettings())
- const next = defaultSettings(); next.toolbar = [{ name: 'Tool', buttons: [`command:${command}`] }]
+ updateSettings(classicSettings())
+ const next = classicSettings(); next.toolbar = [{ name: 'Tool', buttons: [`command:${command}`] }]
  next.canvas.returnToSelect = true
- updateSettings(next); t.after(() => updateSettings(defaultSettings()))
+ updateSettings(next); t.after(() => updateSettings(classicSettings()))
  const app = pointApp(t, initial)
  emit(app.toolbar.querySelector('.tool-primary'), 'click')
  return app
@@ -373,7 +374,7 @@ test('side picking follows the dividing line after panning and pointer-centered 
 
 test('side selection never relies on a preceding preview or enabled construction previews', t => {
  const initial = 'A=(0,0)\nB=(4,0)', app = appTool(t, 'RegularPolygon', initial)
- const settings = defaultSettings(); settings.canvas.constructionPreview = false
+ const settings = classicSettings(); settings.canvas.constructionPreview = false
  settings.canvas.returnToSelect = true
  settings.toolbar = [{ name: 'Polygon', buttons: ['command:RegularPolygon'] }]
  updateSettings(settings)

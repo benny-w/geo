@@ -186,3 +186,11 @@ test('all presets and legacy font preferences keep measured labels in Computer M
   assert.ok(layouts[0].runs.every(run=>run.font.includes('"Geometry Labels"')))
  }
 })
+
+test('new installations and new projects use Sketch by default', t => {
+ const next = preferences(t)
+ assert.deepEqual(next.appearance, appearancePresets.Sketch)
+ updateSettings(next)
+ const app = pointApp(t, 'A=(0,0)')
+ assert.deepEqual(app.getAppearance().appearance, appearancePresets.Sketch)
+})

@@ -10,7 +10,8 @@ const { createHistory } = await import(moduleUrl('src/document/history.ts'))
 const { createAttributeStore } = await import(moduleUrl('src/presentation/attribute-store.ts'))
 const { toolbarButtons } = await import(moduleUrl('src/settings/toolbar.ts'))
 const { functionOverloads } = await import(moduleUrl('src/language/signatures.ts'))
-const { defaultSettings, updateSettings } = await import(moduleUrl('src/settings/model.ts'))
+const { appearancePresets, defaultSettings, updateSettings } = await import(moduleUrl('src/settings/model.ts'))
+const classicSettings = () => ({ ...defaultSettings(), appearance: { ...appearancePresets.Classic } })
 const source = 'A=(0,0)\nB=(6,0)\nC=(1,4)\nP=(4,3)\ng=Line(A,B)\nc=Circle(A,2)\nt=Polygon(A,B,C)\nE=(2,0)'
 
 function session() {
@@ -126,8 +127,8 @@ test('supplied numeric values preview transformations and update without mutatin
 })
 
 test('point outputs render as temporary markers, follow the mouse, honor settings, and clear on leave/cancellation', t => {
- const settings = defaultSettings(); settings.toolbar = [{name:'Center',buttons:['command:Orthocenter']}]
- updateSettings(settings); t.after(() => updateSettings(defaultSettings()))
+ const settings = classicSettings(); settings.toolbar = [{name:'Center',buttons:['command:Orthocenter']}]
+ updateSettings(settings); t.after(() => updateSettings(classicSettings()))
  const app = pointApp(t, source)
  emit(app.toolbar.querySelector('.tool-primary'), 'click')
  const click = (x,y=320) => { app.pointer('pointerdown',x,y); app.pointer('pointerup',x,y) }

@@ -21,6 +21,7 @@ export interface AttributeObject extends AttributeDimensions {
   type: string
   name?: string
   defaultLabel: string
+  label?: boolean
   allowEmptyLabel?: boolean
   linePoints?: readonly LinePoint[]
 }
@@ -65,6 +66,7 @@ export function attributeObject(result: ProgramResult, row: number): AttributeOb
       marker: geometry.kind === 'angle' || type === 'Segment',
       ...(geometry.kind === 'line' && !geometry.inequality ? { linePoints: pointsOnLine(result, geometry) } : {}) }
   } else return
+  object.label = !result.traces.has(row)
   return object
 }
 
@@ -72,7 +74,7 @@ export function attributeTargets(result: ProgramResult): AttributeTarget[] {
   // Multiple outputs on a polygon row share one target, keyed by the region name.
   const targets = new Map<number, AttributeTarget>()
   for (const graph of result.graphs) {
-    targets.set(graph.row, { row: graph.row, name: graph.name,
+    targets.set(graph.row, { row: graph.row, name: graph.name, trace: !!graph.trace,
       line: graph.equation.kind === 'line' && !graph.equation.inequality ||
         (graph.equation.kind === 'line' || graph.equation.kind === 'conic') && graph.equation.image?.source.kind === 'line',
       conic: graph.equation.kind === 'conic' && !graph.equation.arc ||

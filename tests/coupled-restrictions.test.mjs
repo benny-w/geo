@@ -248,3 +248,10 @@ test('oversized components fail locally with an explicit limit and leave unrelat
   assert.equal(tooMany.result.errors.length, 2)
   for (const error of tooMany.result.errors) assert.match(error.message, /64 conditions/)
 })
+
+test('a feasible retained root does not prevent searching for a closer root across an undefined target', () => {
+  const found = jointProjection(1, ([x]) => Math.abs(x) < 0.3 ? undefined : {
+    residuals: [{ value: (x - 1) * (x - 0.6), relation: 'equal' }], value: x,
+  }, [1])
+  assert.ok(Math.abs(found - 0.6) < 1e-7, `retained the distant root at ${found}`)
+})

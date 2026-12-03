@@ -7,7 +7,7 @@ import { configurationTangent } from './configuration-continuation'
 import type { ConditionResidual } from './types'
 import type { JointDerivatives } from './joint-derivatives'
 
-export const jointEvaluationLimit = 256
+export const jointEvaluationLimit = 768
 export const jointDimensionLimit = 16
 export const jointResidualLimit = 64
 const tolerance = 1e-10
@@ -50,7 +50,8 @@ export function jointProjection<T>(dimensions: number, test: (x: readonly number
   const target = Array<number>(dimensions).fill(0)
   const direct = sample(target)
   if (direct && valid(direct)) return direct.value
-  consider(sample(retained))
+  const kept = sample(retained)
+  consider(kept)
 
   const differences = (current: Sample<T>, axes: readonly number[], central = false): number[][] => axes.map(j => {
     const h = Math.max(1e-6, 32 * Number.EPSILON * Math.abs(current.x[j]))
@@ -74,7 +75,7 @@ export function jointProjection<T>(dimensions: number, test: (x: readonly number
       derivatives.references.length === references?.length ? axes.map(j =>
         derivatives.columns[j].map((v, i) => v * derivatives.references[i] / references![i])) : undefined
     let borrowed = !!columns
-    for (let iteration = 0; iteration < 24 && remaining > stop; iteration++) {
+    for (let iteration = 0; iteration < 64 && remaining > stop; iteration++) {
       if (valid(current)) return current
       if (remaining - stop < axes.length + 2 || !axes.length) break
       columns ??= differences(current, axes)
@@ -110,22 +111,29 @@ export function jointProjection<T>(dimensions: number, test: (x: readonly number
   // Give the mouse priority when the other points can accommodate its position.
   // An impossible pinned target cannot consume the general correction's budget.
   if (dragged.length) {
-    const pinned = project(target, all.filter(j => !dragged.includes(j)), 80)
+    const pinned = project(target, all.filter(j => !dragged.includes(j)), 128)
     if (pinned) return pinned.value
   }
   // Reserve trials for genuinely different starts if local continuation stalls.
-  const localAllowance = Math.max(96, 8 * dimensions)
+  const localAllowance = Math.max(192, 16 * dimensions)
   consider(project(target, all, localAllowance))
-  if (!best && retained.some(v => v !== 0) && remaining > dimensions + 2) consider(project(retained, all, 48))
+  // A saved feasible state is a fallback, not a reason to stop searching. For a
+  // large pointer jump, correct intermediate targets before trying distant seeds.
+  const advanced = () => !!best && (!kept || !valid(kept) || distance(best) < distance(kept) - 1e-9)
+  for (const fraction of [0.5, 0.25, 0.125, 0.0625]) {
+    if (advanced() || !retained.some(v => v !== 0) || remaining < 2 * dimensions + 4) break
+    consider(project(retained.map(v => v * (1 - fraction)), all, 64))
+  }
+  if (!best && retained.some(v => v !== 0) && remaining > dimensions + 2) consider(project(retained, all, 160))
   // A few deterministic perturbations escape collapsed constructions/zero gradients.
-  for (let seed = 0; !best && seed < 4 && remaining > dimensions + 2; seed++) {
+  for (let seed = 0; !advanced() && seed < 8 && remaining > dimensions + 2; seed++) {
     const start = target.map((_, j) => {
       const spread = Math.sin((j + 1) * (seed + 1) * 2.4)
       const domain = bounds[j]
       return domain && Number.isFinite(domain.min) && Number.isFinite(domain.max)
-        ? domain.min + (0.5 + 0.4 * spread) * (domain.max - domain.min) : (seed < 2 ? 0.5 : 2) * spread
+        ? domain.min + (0.5 + 0.4 * spread) * (domain.max - domain.min) : [0.025, 0.1, 0.5, 2][Math.floor(seed / 2)] * spread
     })
-    consider(project(start, all, Math.max(dimensions + 2, Math.floor(remaining / (4 - seed)))))
+    consider(project(start, all, Math.max(dimensions + 2, Math.floor(remaining / (8 - seed)))))
   }
 
   // Improve proximity along the feasible tangent, reprojecting all coordinates.

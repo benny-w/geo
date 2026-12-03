@@ -1,9 +1,10 @@
 /* Converts project defaults to object-specific presentation attributes. */
-import { defaultAttributes, type ObjectAttributes } from '../presentation/attributes'
+import { defaultAttributes, defaultTraceAttributes, type ObjectAttributes } from '../presentation/attributes'
 import type { AttributeTarget } from '../presentation/attribute-store'
 import type { AppearanceSettings } from '../presentation/appearance-defaults'
 
 export function appearanceAttributes(settings: AppearanceSettings, target: AttributeTarget): ObjectAttributes {
+  if (target.trace) return { ...defaultTraceAttributes }
   const point = target.kind === 'point'
   const labels = point || target.kind === 'slider' ? settings.pointLabels :
     target.kind === 'angle' || target.kind === 'measurement' ? settings.measurementLabels : settings.curveLabels

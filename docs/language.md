@@ -75,7 +75,10 @@ fixed point; use `Point(curve)` for a draggable constrained point.
 curves), polygon, region, or angle. Standalone traces, assigned traces, and aliases
 draw the current object and retain its earlier displayed positions as dependencies
 move. Nested traces inside lists draw only when extracted as a top-level result.
-Trace values are visual outputs, not inputs to geometry constructions.
+Trace values are visual outputs, not inputs to geometry constructions. They start
+solid gray independently of project presets; trace points use solid dots. Traces
+have no labels or label attributes, including their current positions. Right-click
+a point or curve and choose **Trace** to add the corresponding source definition.
 
 Retained positions follow the world coordinates through panning, zooming,
 resizing, and changes in pixel density. Historical ink has no labels or hit targets;

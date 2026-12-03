@@ -18,6 +18,7 @@ import { drawConicFills } from './conic-fills'
 
 export interface DiagramObject {
   row?: number
+  trace?: string
   equation: Geometry; name?: string; attributes?: ObjectAttributes; parameterization?: CurveParameterization; labelKey?: string
   regionOutline?: boolean // Polygon outputs already supply their boundary edges.
 }

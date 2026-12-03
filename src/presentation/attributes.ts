@@ -64,6 +64,10 @@ export const defaultAttributes: Readonly<ObjectAttributes> = {
   hidden: false, color: colors[6].value, fillColor: 'none', thickness: 2, size: 8, opacity: 0.2, fillStyle: 'solid', labelVisible: true,
 }
 
+export const defaultTraceAttributes: Readonly<ObjectAttributes> = {
+  ...defaultAttributes, color: '#999999', lineStyle: 'solid', pointStyle: 'dot', labelVisible: false,
+}
+
 export const defaultAngleAttributes: Readonly<ObjectAttributes> = { ...defaultAttributes, fillColor: 'boundary' }
 
 // Round caps give dots the stroke's diameter; leave one CSS pixel between them.

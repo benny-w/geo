@@ -214,3 +214,68 @@ test('viewport pan, wheel zoom, resize, and display changes preserve accumulated
   viewport = undefined
   assert.equal(browser.frames.size, 0)
 })
+
+test('trace defaults stay solid gray without labels under every preset and after restyling', async () => {
+  const { createAttributeStore } = await import(moduleUrl('src/presentation/attribute-store.ts'))
+  const { attributeTargets, attributeObject } = await import(moduleUrl('src/presentation/objects.ts'))
+  const { appearanceAttributes } = await import(moduleUrl('src/settings/appearance.ts'))
+  const { appearancePresets } = await import(moduleUrl('src/settings/model.ts'))
+  const result = runProgram('A=(0,0)\nT=Trace(A)\ncopy=T\ng=Trace(Line(A,(1,1)))')
+  for (const preset of Object.values(appearancePresets)) {
+    const store = createAttributeStore(target => appearanceAttributes(preset, target))
+    const targets = attributeTargets(result)
+    store.resolve(targets)
+    store.applyStyle(target => appearanceAttributes(preset, target))
+    for (const row of [2, 3, 4]) {
+      assert.equal(store.rows.get(row).color, '#999999')
+      assert.equal(store.rows.get(row).lineStyle, 'solid')
+      assert.equal(store.rows.get(row).labelVisible, false)
+      assert.equal(attributeObject(result, row).label, false)
+      assert.equal(store.update(row, { ...store.rows.get(row), labelVisible: true, label: 'Forbidden' }, ['label', 'labelVisible']), false)
+      assert.equal(store.rows.get(row).label, undefined)
+    }
+    assert.equal(store.rows.get(2).pointStyle, 'dot')
+    store.update(4, { ...store.rows.get(4), color: '#ff0000', lineStyle: 'dashed' })
+    store.rebaseDefaults()
+    assert.equal(store.rows.get(4).color, '#ff0000', 'explicit trace styling is retained')
+    assert.equal(store.rows.get(4).lineStyle, 'dashed')
+  }
+})
+
+test('Sketch traces leave solid ink and expose no label controls, including restored labels', async t => {
+  const { appearancePresets } = await import(moduleUrl('src/settings/model.ts'))
+  const { attributeApp } = await import('./helpers/app-fixture.mjs')
+  const app = attributeApp(t, 'A=(0,0)\nT=Trace(A)')
+  app.setAppearance(appearancePresets.Sketch)
+  const layers = installLayerCanvas(app.input.ownerDocument)
+  app.browser.flush()
+  app.drag(500, 560)
+  app.browser.flush()
+  const ctx = layers[0].canvas.getContext()
+  assert.equal(ctx.fillStyle, '#999999')
+  assert.equal(layers[0].calls.filter(([name]) => name === 'fill').length, 1, 'no white centers erase the trail')
+  app.open(2)
+  assert.equal(app.field('label-row').hidden, true)
+  assert.equal(app.field('label-visible').disabled, true)
+  app.set('label-visible', true)
+  app.set('label', 'Never drawn', 'input')
+  app.calls.length = 0
+  app.browser.flush()
+  assert.ok(!app.calls.some(([name, text]) => ['fillText', 'strokeText'].includes(name) && ['T', 'Never drawn'].includes(text)))
+})
+
+test('restored trace labels and temporary Sketch export styles cannot label or hollow out traces', async () => {
+  const { labelLayouts } = await import(moduleUrl('src/canvas/rendering/labels.ts'))
+  const { asymptoteObjects } = await import(moduleUrl('src/canvas/asymptote/source.ts'))
+  const { appearancePresets } = await import(moduleUrl('src/settings/model.ts'))
+  const { layer, update, canvas } = layerFixture()
+  const objects = runProgram('T=Trace((0,0))').graphs.map(object => ({ ...object,
+    attributes: { ...defaultAttributes, labelVisible: true, label: 'Old label' } }))
+  assert.deepEqual(labelLayouts(canvas.getContext(), view, objects), [])
+  update(objects)
+  update([{ ...objects[0], equation: { kind: 'point', point: { x: 1, y: 0 } } }])
+  const retained = asymptoteObjects(layer.objects()[0], { appearance: appearancePresets.Sketch })
+  assert.equal(retained[0].attributes.pointStyle, 'dot')
+  assert.equal(retained[0].attributes.color, '#999999')
+  assert.deepEqual(labelLayouts(canvas.getContext(), view, retained), [])
+})

@@ -156,6 +156,7 @@ export function labelLayouts(ctx: CanvasRenderingContext2D, view: View, objects:
   ctx.textBaseline = 'bottom'
   const layouts: LabelLayout[] = []
   for (const object of objects) {
+    if (object.trace) continue
     ctx.textBaseline = 'bottom'
     const attributes = object.attributes ?? defaultAttributes
     const name = attributes.label ?? object.name

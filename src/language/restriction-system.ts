@@ -5,6 +5,8 @@ import { prepareJointDerivatives, type JointDerivatives } from '../geometry/join
 import { errors } from '../errors'
 import { jointDimensionLimit, jointProjection, jointResidualLimit, type ProjectionBounds } from '../geometry/joint-projection'
 import type { ConditionResidual, Curve, Point, PointInput } from '../geometry/types'
+import { getDependentRows } from './dependencies'
+import { conditionsHold } from '../geometry/conditions'
 import { literalPoint } from './editable-points'
 import { evaluateExpression } from './evaluator'
 import type { ProgramLine } from './program'
@@ -118,10 +120,53 @@ function reuseDerivatives(system: ReturnType<typeof restrictionSystem>, cache?: 
     columns: cache.derivatives.columns.map((column, j) => column.map(v => v * factors[j])) }
 }
 
+// Prefer a small clearance around inputs that were distinct before the move.
+// Earlier independent points anchor the clearance; downstream restriction outputs
+// have not been solved yet. An explicitly required coincidence still wins.
+function separationPreferences(origins: readonly ProgramLine[], result: ProgramResult,
+  stored: ReadonlyMap<number, PointInput>, system: ReturnType<typeof restrictionSystem>) {
+  const affected = getDependentRows(result.dependencyGraph, origins.map(origin => origin.row))
+  const moving = new Set(origins.map(origin => origin.row))
+  const anchors = [...result.lineValues].flatMap(([row, value]) =>
+    value.kind === 'point' && row < origins[0].row && !moving.has(row) && !affected.has(row) ? [{ row, point: value.point }] : [])
+  const previous = system.slots.map(slot => ({ row: slot.row, point: stored.get(slot.row) ?? slot.input }))
+  const neighborhoods = previous.map(a => [...anchors].sort((b, c) =>
+    Math.hypot(a.point.x - b.point.x, a.point.y - b.point.y) - Math.hypot(a.point.x - c.point.x, a.point.y - c.point.y)).slice(0, 4))
+  const scale = Math.max(system.scale, ...previous.flatMap((a, i) =>
+    neighborhoods[i].map(b => Math.hypot(a.point.x - b.point.x, a.point.y - b.point.y))))
+  const pairs: { a: number; b: number; anchor?: Point; clearance: number }[] = []
+  const add = (a: typeof previous[number], b: typeof previous[number], anchor = false) => {
+    const distance = Math.hypot(a.point.x - b.point.x, a.point.y - b.point.y)
+    if (distance <= 1e-7 * scale) return
+    pairs.push({ a: a.row, b: b.row, ...(anchor ? { anchor: b.point } : {}), clearance: 0.01 * scale })
+  }
+  previous.forEach((a, i) => {
+    for (const b of previous.slice(i + 1)) add(a, b)
+    for (const b of neighborhoods[i]) add(a, b, true)
+  })
+  if (!pairs.length) return undefined
+  return (inputs: ReadonlyMap<number, PointInput>): ConditionResidual[] => pairs.map(({ a, b, anchor, clearance }) => {
+    const first = inputs.get(a)!, second = anchor ?? inputs.get(b)!
+    return { value: (clearance - Math.hypot(first.x - second.x, first.y - second.y)) / scale, relation: 'lessEqual' }
+  })
+}
+
 export function solveRestrictionSystem(origins: readonly ProgramLine[], result: ProgramResult,
   inputs: ReadonlyMap<number, PointInput>, stored: ReadonlyMap<number, PointInput>,
   pointMove: { row: number; point: Point } | undefined, test: Test, cache?: RestrictionSystemCache): Map<number, PointInput> | undefined {
   const system = restrictionSystem(origins, result, inputs, stored, pointMove, test)
-  return jointProjection(system.dimensions, system.evaluate, system.retained, system.dragged, system.bounds,
+  const chosen = jointProjection(system.dimensions, system.evaluate, system.retained, system.dragged, system.bounds,
     reuseDerivatives(system, cache))
+  const preferences = separationPreferences(origins, result, stored, system)
+  if (!preferences) return chosen
+  if (chosen) {
+    const clearance = preferences(chosen)
+    if (conditionsHold(clearance, 1e-10)) return chosen
+  }
+  const separated = jointProjection(system.dimensions, x => {
+    const trial = system.evaluate(x)
+    return trial && { ...trial, residuals: [...trial.residuals,
+      ...preferences(trial.value).slice(0, jointResidualLimit - trial.residuals.length)] }
+  }, system.retained, system.dragged, system.bounds)
+  return separated ?? chosen
 }

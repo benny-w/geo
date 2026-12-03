@@ -2,6 +2,10 @@
 import { moduleUrl } from './load-source.mjs'
 import { editorFixture } from './editor-fixture.mjs'
 
+// Most interaction fixtures use Classic so their pixel and color assertions stay explicit.
+const { defaultSettings, updateSettings, appearancePresets } = await import(moduleUrl('src/settings/model.ts'))
+updateSettings({ ...defaultSettings(), appearance: { ...appearancePresets.Classic } })
+
 export const { startApp } = await import(moduleUrl('src/app.ts'))
 
 export function canvasFixture() {

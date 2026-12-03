@@ -1,9 +1,9 @@
 /* Retains appearance by name and surviving line, forgetting deleted definitions. */
 import { reconcileLineInputs, type SourceEdit } from '../document/input-history'
 import { assignmentNames } from '../language/parser'
-import { attributeKeys, defaultAttributes, presetAttributeKeys, restyleAttributes, type ObjectAttributes } from './attributes'
+import { attributeKeys, defaultAttributes, defaultTraceAttributes, presetAttributeKeys, restyleAttributes, type ObjectAttributes } from './attributes'
 
-export interface AttributeTarget { row: number; name?: string; kind: 'point' | 'curve' | 'slider' | 'region' | 'polygon' | 'angle' | 'measurement'; line?: boolean; conic?: boolean; segment?: boolean }
+export interface AttributeTarget { row: number; name?: string; kind: 'point' | 'curve' | 'slider' | 'region' | 'polygon' | 'angle' | 'measurement'; line?: boolean; conic?: boolean; segment?: boolean; trace?: boolean }
 // Only overrides are user choices; the other cached values follow current defaults.
 // automaticColor is read only to migrate workspaces from the earlier color-only fix.
 export type SavedAttributes = Omit<ObjectAttributes, 'size' | 'thickness' | 'opacity' | 'labelVisible'> &
@@ -15,6 +15,9 @@ export interface AttributeSnapshot {
   named: ReadonlyMap<string, SavedAttributes>
   byLine: ReadonlyMap<number, SavedAttributes>
 }
+
+const traceLabelKeys: readonly (keyof ObjectAttributes)[] = ['label', 'labelVisible', 'labelPlacements', 'labelPosition', 'lineLabelPosition']
+const unlabeled = { labelVisible: false, label: undefined, labelPlacements: undefined, labelPosition: undefined, lineLabelPosition: undefined }
 
 const strokeTarget = (target: AttributeTarget) => ['curve', 'polygon', 'angle'].includes(target.kind)
 const fillTarget = (target: AttributeTarget) => !!target.conic || ['region', 'polygon', 'angle'].includes(target.kind)
@@ -52,7 +55,7 @@ export function createAttributeStore(defaults: (target: AttributeTarget) => Obje
 
   function remember(target: AttributeTarget, saved: SavedAttributes) {
     const base = baseAttributes(target)
-    const overrides = saved.overrides ?? legacyOverrides(saved)
+    const overrides = (saved.overrides ?? legacyOverrides(saved)).filter(key => !target.trace || !traceLabelKeys.includes(key))
     const chosen = Object.fromEntries(overrides.map(key => [key, saved[key]]))
     const value = { ...base, ...chosen } as ObjectAttributes
     const { lineExtent, angleDisplay, decimalPlaces, lineStyle, fillStyle, fillColor, pointStyle, markerStyle, markerCount, markerSize, ...common } = value
@@ -68,6 +71,7 @@ export function createAttributeStore(defaults: (target: AttributeTarget) => Obje
       thickness: target.kind === 'curve' || target.kind === 'slider' || target.kind === 'polygon' || target.kind === 'angle' ? value.thickness : base.thickness,
       opacity: fillTarget(target) ? value.opacity : base.opacity,
     }
+    if (target.trace) Object.assign(displayed, unlabeled)
     const { automaticColor: _automaticColor, ...cached } = saved
     const next = { ...cached, ...applicable(target, displayed), overrides }
     if (target.name) named.set(target.name, next)
@@ -76,13 +80,14 @@ export function createAttributeStore(defaults: (target: AttributeTarget) => Obje
   }
 
   function baseAttributes(target: AttributeTarget): ObjectAttributes {
-    const base = defaults(target)
+    const base = target.trace ? defaultTraceAttributes : defaults(target)
     return { ...base, size: target.kind === 'slider' ? 14 : base.size,
       fillColor: target.kind === 'angle' ? 'boundary' : base.fillColor ?? 'none' }
   }
 
   function applicable(target: AttributeTarget, value: ObjectAttributes): SavedAttributes {
     const { size, thickness, opacity, lineExtent, angleDisplay, decimalPlaces, lineStyle, fillStyle, fillColor, pointStyle, markerStyle, markerCount, markerSize, ...common } = value
+    if (target.trace) Object.assign(common, unlabeled)
     if (common.label === '' && target.kind !== 'angle' && target.kind !== 'measurement') common.label = undefined
     return {
       ...common,
@@ -123,7 +128,7 @@ export function createAttributeStore(defaults: (target: AttributeTarget) => Obje
       let changed = false
       for (const target of targets.values()) {
         const saved = byLine.get(target.row)!
-        const supplied = style(target), base = baseAttributes(target)
+        const supplied = target.trace ? defaultTraceAttributes : style(target), base = baseAttributes(target)
         const styled = restyleAttributes(rows.get(target.row)!, supplied)
         const overrides = new Set(saved.overrides)
         for (const key of presetAttributeKeys) {
@@ -194,7 +199,7 @@ export function createAttributeStore(defaults: (target: AttributeTarget) => Obje
           overrides.add(key)
           Object.assign(next, { [key]: value[key] })
         }
-        if (explicitKeys.includes(key) && !overrides.has(key)) { overrides.add(key); changed = true }
+        if (explicitKeys.includes(key) && !(target.trace && traceLabelKeys.includes(key)) && !overrides.has(key)) { overrides.add(key); changed = true }
       }
       if (!changed) return false
       // Preserve settings for currently inapplicable dimensions through family changes.

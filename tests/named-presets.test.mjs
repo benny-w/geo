@@ -84,7 +84,7 @@ test('cloning built-in and custom presets preserves their styles without changin
  library.value=first.id;emit(library,'change');emit(clone,'click')
  custom=getSettings().customPresets[2]
  assert.ok(custom.name.endsWith(' 2'));assert.equal(custom.name.length,80)
- assert.deepEqual(getSettings().appearance,appearancePresets.Classic)
+ assert.deepEqual(getSettings().appearance,appearancePresets.Sketch)
  assert.equal(getSettings().defaultPresetId,undefined)
  assert.deepEqual(project.appearance,appearancePresets.Classic)
  doc.activeElement=name

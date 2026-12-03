@@ -11,6 +11,7 @@ export function createCanvasMenu(menu: HTMLElement, canvas: HTMLCanvasElement, r
   paste(): Promise<void>
   change(patch: Partial<ObjectAttributes>): void
   expand(anchor: AttributeAnchor): void
+  trace(): void
   rename(name: string, updateLabel: boolean): string | undefined
 }) {
   const doc = menu.ownerDocument
@@ -20,6 +21,7 @@ export function createCanvasMenu(menu: HTMLElement, canvas: HTMLCanvasElement, r
   const copy = menu.querySelector<HTMLButtonElement>('.canvas-menu-copy')!
   const cut = menu.querySelector<HTMLButtonElement>('.canvas-menu-cut')!
   const rename = menu.querySelector<HTMLButtonElement>('.canvas-menu-rename')!
+  const trace = menu.querySelector<HTMLButtonElement>('.canvas-menu-trace')!
   const main = menu.querySelector<HTMLElement>('.canvas-menu-main')!
   const expand = menu.querySelector<HTMLButtonElement>('.canvas-menu-expand')!
   const appearance = menu.querySelector<HTMLElement>('.canvas-menu-appearance')!
@@ -82,6 +84,7 @@ export function createCanvasMenu(menu: HTMLElement, canvas: HTMLCanvasElement, r
   paste.addEventListener('click', () => { void command(callbacks.paste) }, options)
   copy.addEventListener('click', () => { void command(() => callbacks.copy(false)) }, options)
   cut.addEventListener('click', () => { void command(() => callbacks.copy(true)) }, options)
+  trace.addEventListener('click', () => { close(true); callbacks.trace() }, options)
   rename.addEventListener('click', () => {
     if (!renameTarget) return
     palette.close()
@@ -108,7 +111,7 @@ export function createCanvasMenu(menu: HTMLElement, canvas: HTMLCanvasElement, r
     if (menu.hidden) return
     if (event.key === 'Escape') { event.preventDefault(); close(true); return }
     if (main.hidden) return
-    const buttons = [paste, cut, copy, rename, expand].filter(button => !button.hidden)
+    const buttons = [paste, cut, copy, rename, trace, expand].filter(button => !button.hidden)
     if (!buttons.includes(doc.activeElement as HTMLButtonElement)) return
     if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
     event.preventDefault()
@@ -121,13 +124,15 @@ export function createCanvasMenu(menu: HTMLElement, canvas: HTMLCanvasElement, r
   window.addEventListener('resize', () => close(), options)
   menu.addEventListener('toggle', () => { if (!menu.hidden) place() }, { ...options, capture: true })
   return { close, error,
-    ownsClipboardFocus: () => !menu.hidden && !main.hidden && [paste, copy, cut, rename, expand].includes(doc.activeElement as HTMLButtonElement),
-    open(point: { x: number; y: number }, value?: ObjectAttributes, target?: { name: string; label: string }) {
+    ownsClipboardFocus: () => !menu.hidden && !main.hidden && [paste, copy, cut, rename, trace, expand].includes(doc.activeElement as HTMLButtonElement),
+    open(point: { x: number; y: number }, value?: ObjectAttributes, target?: { name: string; label: string }, capabilities: { trace?: boolean; label?: boolean } = {}) {
     close()
     position = point
     attributes = value
     renameTarget = target
     rename.hidden = !target
+    trace.hidden = !capabilities.trace
+    labels.parentElement!.hidden = capabilities.label === false
     for (const element of [copy, cut, expand, appearance]) element.hidden = !value
     status.hidden = true
     sync()

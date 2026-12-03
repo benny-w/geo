@@ -221,3 +221,33 @@ test('Control clipboard shortcuts also work on macOS without replacing text inpu
   await new Promise(setImmediate)
   assertEditorSource(app.input, 'P=(0,0)')
 })
+
+test('right-click Trace adds a live point or curve definition in one undo step', t => {
+  const app = attributeApp(t, '(0,0)\nc=Circle((2,0),1)')
+  menu(app, 500, 320)
+  assert.equal(app.menuElements.trace.hidden, false)
+  emit(app.menuElements.trace, 'click')
+  assert.equal(app.canvasMenu.hidden, true)
+  assert.match(app.input.value, /^A = \(0,0\)/)
+  assert.match(app.input.value, /Trace\(A\)/)
+  assert.equal(app.errors.textContent, '')
+  const pointTrace = app.input.value
+  app.undo()
+  assertEditorSource(app.input, '(0,0)\nc=Circle((2,0),1)')
+  app.undo(true)
+  assert.equal(app.input.value, pointTrace)
+  app.open(3)
+  assert.equal(app.field('label-row').hidden, true)
+  // Curve picking in this fixture normally reports no stroke hits.
+  app.canvas.getContext().isPointInStroke = () => true
+  menu(app, 680, 320)
+  assert.equal(app.menuElements.trace.hidden, false)
+  emit(app.menuElements.trace, 'click')
+  assert.match(app.input.value, /Trace\(c\)/)
+  app.open(4)
+  assert.equal(app.field('custom-color').value, '#999999')
+  assert.equal(app.field('line-style').value, 'solid')
+  assert.equal(app.field('label-row').hidden, true)
+  app.undo()
+  assert.equal(app.input.value, pointTrace)
+})

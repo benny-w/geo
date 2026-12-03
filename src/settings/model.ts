@@ -23,7 +23,7 @@ export interface Settings {
 }
 
 export function defaultSettings(): Settings {
-  return { appearance: { ...appearancePresets.Classic }, customPresets: [],
+  return { appearance: { ...appearancePresets.Sketch }, customPresets: [],
     editor: { suggestions: true, wizardSuggestions: true, bracketPreview: true, requireClosedRestrict: true, renameReferences: true },
     memory: { deletedNames: true, lineHistory: true },
     canvas: { curveOverlap: 'bands', returnToSelect: false, wheelZoom: true, zoomSpeed: 1, labelDragging: true, constructionPreview: true, snapCurves: true, snapIntersections: true, snapRadius: 6, tooltips: true },

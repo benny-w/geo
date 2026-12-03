@@ -17,6 +17,7 @@ export function createAttributes(popup: HTMLElement, onChange: (changes: readonl
   const controls = popup.querySelector<HTMLFieldSetElement>('.attributes-controls')!
   const typeControls = popup.querySelector<HTMLElement>('.attributes-type-controls')!
   const groups = popup.querySelector<HTMLElement>('.attributes-groups')!
+  const labelRow = popup.querySelector<HTMLElement>('.attributes-label-row')!
   const labelVisible = popup.querySelector<HTMLInputElement>('.attributes-label-visible')!
   const label = popup.querySelector<HTMLInputElement>('.attributes-label')!
   const lineLabelRow = popup.querySelector<HTMLElement>('.attributes-line-label-position-row')!
@@ -50,8 +51,9 @@ export function createAttributes(popup: HTMLElement, onChange: (changes: readonl
     }
     lines.sync(entries.every(entry => entry.object.linePoints !== undefined) ? entries : noLines, attributes.hidden)
     labelVisible.checked = attributes.labelVisible
-    labelVisible.disabled = attributes.hidden
-    labelLines = entries.filter(entry => entry.object.linePoints !== undefined)
+    labelRow.hidden = object.label === false
+    labelVisible.disabled = attributes.hidden || object.label === false
+    labelLines = entries.filter(entry => entry.object.label !== false && entry.object.linePoints !== undefined)
     lineLabelRow.hidden = !labelLines.some(entry => entry.attributes.labelVisible)
     lineLabel.value = labelLines[0] ? lineLabelPosition(labelLines[0].attributes) : 'screen'
     lineLabel.disabled = attributes.hidden || lineLabelRow.hidden
@@ -69,7 +71,12 @@ export function createAttributes(popup: HTMLElement, onChange: (changes: readonl
     if (!active || (active.attributes.hidden && (typeof patch === 'function' || patch.hidden === undefined))) return
     if (!entries) return
     const changes = entries.map(entry => {
-      const value = typeof patch === 'function' ? patch(entry) : patch
+      const value = { ...(typeof patch === 'function' ? patch(entry) : patch) }
+      if (entry.object.label === false) {
+        delete value.label
+        delete value.labelVisible
+        delete value.lineLabelPosition
+      }
       entry.attributes = { ...entry.attributes, ...value }
       return { row: entry.object.row, patch: value }
     })
@@ -129,6 +136,7 @@ export function createAttributes(popup: HTMLElement, onChange: (changes: readonl
     if (entries.length > 1) {
       object.type = `${entries.length} objects`
       object.name = undefined
+      object.label = entries.some(entry => entry.object.label !== false)
       attributes.hidden = entries.every(entry => entry.attributes.hidden)
       for (const property of ['thickness', 'size', 'opacity', 'angle', 'stroke', 'point', 'marker', 'precision'] as const) {
         object[property] = entries.every(entry => entry.object[property])
