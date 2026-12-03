@@ -42,6 +42,7 @@ export interface ProgramResult {
   dependencyGraph: DependencyGraph
   inversionHandles?: Map<number, { row: number; inversion: Inversion }>
   editablePoints: Map<number, number> // Display row to original editable definition row, including aliases.
+  restrictionSatisfaction?: Map<number, number> // Per-command score, 0 at acceptance and 100 for zero residual.
   restrictedPoints: Set<number> // Original editable definitions controlled by Restrict commands.
   measurements: DisplayedMeasurement[]
   graphs: DisplayedGraph[]

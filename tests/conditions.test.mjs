@@ -54,7 +54,7 @@ test('comparisons retain arithmetic precedence and treat strict inequalities as 
     ['!(2!=2)', true], ['1!=2 && 3>=3 && 4<=4', true],
     ['1e308 == -1e308', false], ['[3,4][1] == 4', true],
   ]) check(expression, expected)
-  assert.equal(runProgram('a=1==2==3').errors[0].kind, 'syntax')
+  check('1==2==3', false)
   assert.equal(runProgram('a=(1==1)+1').errors[0].kind, 'value')
   assert.deepEqual(runProgram('g=Graph("x^2+y^2=1")').errors, [])
   const standalone = runProgram('a=2\na==2')
@@ -71,7 +71,7 @@ test('comparison operands must be numeric and malformed operators stay row-local
       assert.deepEqual(result.variables.get('Z').point, { x: 7, y: 8 })
     }
   }
-  for (const expression of ['1!=', '1!==2', '1>==2', '1<==2', '1!=2!=3']) {
+  for (const expression of ['1!=', '1!==2', '1>==2', '1<==2']) {
     assert.equal(runProgram(expression).errors[0].kind, 'syntax', expression)
   }
 })

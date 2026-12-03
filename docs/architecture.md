@@ -36,6 +36,7 @@ src/
     parameterization.ts   Explicit Cartesian parameterizations and stored curve parameters
     conditions.ts         Scale-normalized signed geometric conditions
     restriction-search.ts  Reusable one-dimensional roots and feasible intervals
+    idle-projection.ts     Cancellable extra starts for failed restriction solves
     configuration-search.ts  Bounded multi-start damped least-squares feasibility search
     configuration-continuation.ts  Equality tangent spaces and inequality-bounded family steps
     configuration-equivalence.ts  Pairwise point distances for congruence under all isometries
@@ -430,12 +431,16 @@ Documents with `Restrict` use an initial ordinary evaluation, restriction solvin
 then corrected ordinary evaluations. Restrictions are grouped by original editable
 point and ordered by dependencies between restricted points. Strongly connected
 components solve simultaneously in `restriction-system.ts` using `joint-projection.ts`. Restriction rows are standalone commands with no values or
-displayed objects; assignments and nested calls are errors. Ordinary expressions preserve source ordering, while deferred
+displayed objects; assignments and nested calls are errors. Per-row satisfaction
+is stored separately from language values and shown by editor annotations. Ordinary expressions preserve source ordering, while deferred
 conditions can resolve definitions anywhere in the document. Unsolvable restrictions
 hide their original point and invalidate downstream definitions without publishing
 an invalid trial position.
 
 `restrictions.ts` prepares moving dependency slices once per parsed document.
+Independent groups share a corrected document pass unless a later group depends
+on a correction. Failed groups can release relevant unmentioned free inputs in a
+joint fallback that enforces every restriction.
 Candidate evaluations reuse unaffected values and memoize invariant expression
 subtrees. Searches use signed geometric residuals from `geometry/conditions.ts`;
 `restriction-search.ts` handles crossings, touching minima, curve components/poles,
@@ -454,6 +459,9 @@ Only the final ordinary evaluation publishes geometry and branch history. Chosen
 parameters live in the existing point inputs, snapshots, and workspace format;
 numeric-search caches are ephemeral and cannot affect undo or restoration.
 
+Joint projections memoize duplicate candidates and scale their damped normal
+matrices to avoid absolute pivot cutoffs on small residuals. Acceptance tolerates
+small numerical errors while corrections target higher precision.
 Coupled projections use a bounded 256-trial search, including deterministic starts
 at several scales for initialization and recovery after other input changes.
 During restricted-point dragging, coupled components instead use at most 80 trials,
@@ -488,6 +496,12 @@ Residual normalization metadata permits fixed scales during differentiation.
 This is a local, best-effort solve, without exhaustive component enumeration or
 a guarantee of the globally nearest point. The same deferred evaluation and
 dependency slices serve both kinds of point.
+
+Failed restriction recovery runs through `idle-projection.ts`, yielding before each
+trial. `restrictions.ts` retains an unblocked baseline for the failed result;
+`document/model.ts` validates and adopts a completed solution only for the current
+result. `app.ts` presents the correction and updates the current history snapshot.
+`idle-preparation.ts` cancels on interaction and bounds both callbacks and total work.
 
 Solved literal coordinates are published through corrected evaluations at full
 precision. Source and the retained literal AST use four significant digits;

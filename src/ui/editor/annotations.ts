@@ -97,7 +97,11 @@ export function createAnnotations(panel: HTMLElement, onToggleVisibility: (row: 
       const showResult = value?.kind === 'number' || value?.kind === 'angle' || value?.kind === 'list' || value?.kind === 'polygon' ||
         (program.dependencyGraph.dependencies.get(row)?.size ?? 0) > 0
       const center = program.triangleCenterIndices?.get(row)
-      resultRows.append(createResultRow(row, showResult ? value : undefined, center === undefined ? undefined : triangleCenterLabel(center)))
+      const satisfaction = program.restrictionSatisfaction?.get(row)
+      const percentage = satisfaction === undefined ? undefined : satisfaction === 100 ? '100%' :
+        `${Math.min(99.999999, satisfaction).toFixed(6).replace(/\.?0+$/, '')}%`
+      resultRows.append(createResultRow(row, percentage === undefined ? showResult ? value : undefined :
+        { kind: 'number', value: satisfaction! }, percentage ?? (center === undefined ? undefined : triangleCenterLabel(center))))
       const highlightRow = doc.createElement('div')
       highlightRow.className = 'editor-highlight-row'
       highlightRows.append(highlightRow)

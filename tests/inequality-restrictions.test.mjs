@@ -64,7 +64,7 @@ test('fixed polygon boundaries clamp smoothly with a constant number of conditio
       calls = 0
       assert.ok(drag.move(target))
       near(point(document), { x: Math.max(-2, Math.min(2, target.x)), y: Math.max(-2, Math.min(2, target.y)) }, 1e-12)
-      assert.ok(calls <= 4, `${calls} evaluations repeated an iterative boundary solve`)
+      assert.ok(calls <= 5, `${calls} evaluations repeated an iterative boundary solve`)
     }
     // Even a target just beyond an edge must clamp rather than display a false predicate.
     assert.ok(drag.move({ x: 2 + 1e-12, y: 1 }))

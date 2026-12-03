@@ -611,6 +611,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
   if (asymptoteElement?.querySelector('.asymptote-unitsize') && asymptoteToggle && asymptoteBadge) {
     asymptote = createAsymptoteWizard(asymptoteElement, asymptoteToggle, asymptoteBadge, {
       open(settings) {
+        idlePreparation?.cancel()
         cancelDrags(); construction.cancel(); popup.close(); canvasMenu?.close(); wizard?.close()
         const initial = snapshot()
         history.replaceCurrent(initial)
@@ -631,6 +632,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
           if (changed) history.record(snapshot())
         }
         storage.schedule()
+        idlePreparation?.schedule()
       },
       history: stepHistory,
       labels: () => viewport.asymptoteLabels(),
@@ -976,7 +978,11 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
   history = createHistory(snapshot(), saved?.history)
   idlePreparation = createIdlePreparation(panel.ownerDocument, () => document.result, () => document.prepareRestrictions(),
     () => !!drag || !!sliderDrag || !!labelBefore || construction.active ||
-      !!wizardElement && !wizardElement.hidden)
+      !!asymptote?.isOpen || !!wizardElement && !wizardElement.hidden, () => {
+      // A recovered solution is part of the edit that requested the restriction.
+      present()
+      history.replaceCurrent(snapshot())
+    })
   present()
   const unsubscribeSettings = subscribeSettings((next, previous) => {
     cancelDrags()

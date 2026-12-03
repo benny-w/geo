@@ -210,8 +210,10 @@ test('paired incircle restrictions recover from large moves, coincident inputs, 
   }
   const saved = document.snapshot()
   assert.ok(drag.move({ x: -6.244, y: -3.36 }))
-  assert.ok(document.result.errors.length)
-  for (const name of ['K', 'L']) assert.deepEqual(document.snapshot().named.get(name), saved.named.get(name))
+  // The unmentioned free B/C inputs may now move to avoid the undefined triangle.
+  checkIncircleContacts(document)
+  near(point(document, 'A'), { x: -6.244, y: -3.36 })
+  assert.notDeepEqual(document.snapshot().named.get('B'), saved.named.get('B'))
   assert.ok(drag.move({ x: -3.282, y: 5.41 }))
   checkIncircleContacts(document)
 })

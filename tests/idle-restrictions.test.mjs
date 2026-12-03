@@ -117,3 +117,55 @@ test('wrong or singular cached derivatives fall back to fresh corrections', () =
     assert.ok(Math.abs(value[0] + value[1] - 1) < 1e-10)
   }
 })
+
+test('idle retries publish a missed solution atomically with dependent geometry, precise inputs, and restore', () => {
+  const document=createDocument('P=Point()\nRestrict(P,(P.x-100)^2==0)\nQ=P+(0,1)')
+  assert.ok(document.result.errors.length)
+  const before=document.snapshot(), owner=document.result, task=document.prepareRestrictions()
+  let step, count=0
+  do {
+    assert.equal(document.result,owner)
+    assert.deepEqual(document.snapshot(),before)
+    step=task.next()
+    assert.ok(count++<600)
+  } while(!step.done)
+  assert.deepEqual(document.result.errors,[])
+  const p=document.result.variables.get('P').point,q=document.result.variables.get('Q').point
+  assert.ok(Math.abs(p.x-100)<1e-6)
+  assert.equal(q.x,p.x)
+  assert.equal(q.y,p.y+1)
+  assert.ok(document.result.restrictionSatisfaction.get(2)>99)
+  const restored=createDocument();restored.restore(document.snapshot())
+  assert.deepEqual(restored.snapshot(),document.snapshot())
+})
+
+test('failed idle retries yield between trials, stop finitely, and cannot publish after edits or cancellation', () => {
+  for(const change of ['edit','cancel','restore']) {
+    const document=createDocument('P=Point()\nRestrict(P,(P.x-100)^2==0)')
+    const task=document.prepareRestrictions()
+    task.next();task.next();task.next()
+    if(change==='edit')document.updateSource('P=(7,8)')
+    else if(change==='cancel')task.return()
+    else document.restore(document.snapshot())
+    const before=document.snapshot(),owner=document.result
+    finish(task)
+    assert.equal(document.result,owner)
+    assert.deepEqual(document.snapshot(),before)
+  }
+  const impossible=createDocument('P=Point()\nRestrict(P,P.x^2==-1)')
+  const before=impossible.snapshot(),owner=impossible.result
+  const task=impossible.prepareRestrictions()
+  let step,count=0
+  do {step=task.next();assert.ok(count++<=513)}while(!step.done)
+  assert.equal(impossible.result,owner)
+  assert.deepEqual(impossible.snapshot(),before)
+})
+
+test('independent failed groups receive retries even when the whole document exceeds the joint input limit', () => {
+  const document=createDocument(Array.from({length:9},(_,i)=>`P_${i}=Point()\nRestrict(P_${i},${i ? `P_${i}.x==${i}` : '(P_0.x-100)^2==0'})`).join('\n'))
+  assert.deepEqual(document.result.errors.map(e=>e.row),[2])
+  finish(document.prepareRestrictions())
+  assert.deepEqual(document.result.errors,[])
+  assert.ok(Math.abs(document.result.variables.get('P_0').point.x-100)<1e-6)
+  for(let i=1;i<9;i++)assert.ok(Math.abs(document.result.variables.get(`P_${i}`).point.x-i)<1e-10)
+})

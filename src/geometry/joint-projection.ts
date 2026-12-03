@@ -1,7 +1,7 @@
 /* Small simultaneous restriction solves. Every finite difference, retry, and seed
  * shares one budget; no global scans or candidate collections survive a solve.
  */
-import { conditionsHold } from './conditions'
+import { conditionTolerance, conditionsHold, restrictionPrecision } from './conditions'
 import { solveDampedSystem } from './damped-system'
 import { configurationTangent } from './configuration-continuation'
 import type { ConditionResidual } from './types'
@@ -11,7 +11,7 @@ export const jointEvaluationLimit = 256
 export const jointContinuationEvaluationLimit = 80
 export const jointDimensionLimit = 16
 export const jointResidualLimit = 64
-const tolerance = 1e-10
+const tolerance = conditionTolerance
 const dot = (a: readonly number[], b: readonly number[]) => a.reduce((sum, v, i) => sum + v * b[i], 0)
 const violation = (row: ConditionResidual) => row.relation === 'equal' ? row.value : Math.max(0, row.value)
 
@@ -25,9 +25,13 @@ export function jointProjection<T>(dimensions: number, test: (x: readonly number
   if (!dimensions || dimensions > jointDimensionLimit) return undefined
   let remaining = continuation ? jointContinuationEvaluationLimit : jointEvaluationLimit
   let references: number[] | undefined
+  const samples = new Map<string, Sample<T> | undefined>()
   const sample = (coordinates: readonly number[]): Sample<T> | undefined => {
     const x = coordinates.map((v, j) => bounds[j] ? Math.max(bounds[j].min, Math.min(bounds[j].max, v)) : v)
     if (!remaining || !x.every(Number.isFinite)) return undefined
+    const key = x.join(',')
+    if (samples.has(key)) return samples.get(key)
+    samples.set(key, undefined)
     remaining--
     const trial = test(x)
     if (!trial?.residuals.length || trial.residuals.length > jointResidualLimit ||
@@ -38,19 +42,24 @@ export function jointProjection<T>(dimensions: number, test: (x: readonly number
     const signed = trial.residuals.map((r, i) => ({ relation: r.relation,
       value: r.value * (r.normalization || 1) / references![i] }))
     const cost = signed.reduce((sum, r) => sum + violation(r) ** 2, 0)
-    return Number.isFinite(cost) ? { ...trial, x: [...x], signed, cost } : undefined
+    const found = Number.isFinite(cost) ? { ...trial, x: [...x], signed, cost } : undefined
+    samples.set(key, found)
+    return found
   }
-  const valid = (s: Sample<T> | undefined): boolean => !!s &&
-    conditionsHold(s.residuals, tolerance) && conditionsHold(s.signed, tolerance)
+  const valid = (s: Sample<T> | undefined, epsilon = tolerance): boolean => !!s &&
+    conditionsHold(s.residuals, epsilon) && (epsilon === tolerance || conditionsHold(s.signed, epsilon))
   const mobility = Array.from({ length: dimensions }, (_, j) => dragged.includes(j) ? 1 / 32 : 1)
   const distance = (s: Sample<T>) => s.x.reduce((sum, v, j) => sum + (v / mobility[j]) ** 2, 0)
   let best: Sample<T> | undefined
   const consider = (s: Sample<T> | undefined) => {
-    if (s && valid(s) && (!best || distance(s) < distance(best) - 1e-12)) best = s
+    if (s && valid(s) && (!best ||
+      valid(s, restrictionPrecision) && !valid(best, restrictionPrecision) ||
+      valid(s, restrictionPrecision) === valid(best, restrictionPrecision) && distance(s) < distance(best) - 1e-12)) best = s
   }
   const target = Array<number>(dimensions).fill(0)
   const direct = sample(target)
-  if (direct && valid(direct)) return direct.value
+  if (direct && valid(direct, restrictionPrecision)) return direct.value
+  consider(direct)
   const kept = sample(retained)
   consider(kept)
 
@@ -77,7 +86,7 @@ export function jointProjection<T>(dimensions: number, test: (x: readonly number
         derivatives.columns[j].map((v, i) => v * derivatives.references[i] / references![i])) : undefined
     let borrowed = !!columns
     for (let iteration = 0; iteration < 32 && remaining > stop; iteration++) {
-      if (valid(current)) return current
+      if (valid(current, restrictionPrecision)) return current
       if (remaining - stop < axes.length + 2 || !axes.length) break
       columns ??= differences(current, axes)
       const r = current.signed.map(violation)
@@ -88,8 +97,8 @@ export function jointProjection<T>(dimensions: number, test: (x: readonly number
         if (borrowed) { columns = undefined; borrowed = false; continue }
         break
       }
-      const matrix = active.map((a, i) => active.map((b, j) => dot(a, b) + (i === j ? damping * magnitude : 0)))
-      const step = solveDampedSystem(matrix, active.map(a => -dot(a, r)))
+      const matrix = active.map((a, i) => active.map((b, j) => dot(a, b) / magnitude + (i === j ? damping : 0)))
+      const step = solveDampedSystem(matrix, active.map(a => -dot(a, r) / magnitude))
       if (!step) {
         if (borrowed) { columns = undefined; borrowed = false; continue }
         break

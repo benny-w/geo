@@ -85,7 +85,7 @@ test('search accesses tools and command forms even with every construction panel
 test('intersection search lists one Intersect tool and a distinct list command', t => {
  const f = setup(t)
  emit(f.toggle, 'click'); f.query('Intersect')
- assert.deepEqual(f.items.map(item => item.textContent), ['Intersect', 'Intersect List'])
+ assert.deepEqual(f.items.map(item => item.textContent), ['Intersect', 'Intersect List', 'Is Intersecting'])
  emit(f.items[0], 'click')
  assert.deepEqual(f.modes, [{ mode: 'intersect', keyboard: false, persistent: false }])
 })

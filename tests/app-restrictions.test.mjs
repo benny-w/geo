@@ -171,13 +171,15 @@ test('canvas dragging selects the foot root beside B and keeps it while A moves'
   nearDots([app.dots()[3]], [expected])
 })
 
-test('restriction rows have no color button, attributes, result tag, or duplicate canvas point', t => {
+test('restriction rows show satisfaction without a color button, attributes, or duplicate canvas point', t => {
   const source = 'P=Point(Circle((0,0),2))\nRestrict(P,P.y==0)'
   const app = pointApp(t, source)
   const visibility = () => app.elements['.editor-visibility-lines'].children
   assert.equal(visibility()[0].children.length, 1)
   assert.equal(visibility()[1].children.length, 0)
-  assert.equal(app.elements['.editor-result-lines'].children[1].children.length, 0)
+  const tag = app.elements['.editor-result-lines'].children[1].children[0]
+  assert.match(tag.title, /%/)
+  assert.match(tag.getAttribute('aria-label'), /Line 2 result/)
   nearDots(app.dots(), [[520, 300]])
   emit(visibility()[0].children[0], 'click')
   nearDots(app.dots(), [])
@@ -224,4 +226,41 @@ test('ISL canvas dragging towards V11 can move away again before release and ret
   app.undo(); check()
   app.undo(true); check()
   assert.equal(app.input.value, changed)
+})
+
+test('idle recovery refreshes restriction percentages and joins the edit undo step through reload', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const entries=new Map(), storage={getItem:key=>entries.get(key)??null,setItem:(key,value)=>entries.set(key,value)}
+  let app=pointApp(t,'P=Point()',storage)
+  const callbacks=new Map();let id=0
+  Object.assign(app.browser.window,{
+    requestIdleCallback(callback){callbacks.set(++id,callback);return id},
+    cancelIdleCallback(key){callbacks.delete(key)},
+  })
+  const source='P=Point()\nRestrict(P,(P.x-100)^2==0)'
+  app.edit(source)
+  assert.match(app.errors.textContent,/Restrict/)
+  emit(app.asymptoteToggle,'click')
+  t.mock.timers.tick(250)
+  assert.equal(callbacks.size,0,'recovery ran inside temporary export history')
+  assert.match(app.errors.textContent,/Restrict/)
+  emit(app.asymptoteNodes.close,'click')
+  t.mock.timers.tick(250)
+  let steps=0
+  while(callbacks.size){
+    const [key,callback]=callbacks.entries().next().value;callbacks.delete(key)
+    callback({timeRemaining:()=>50})
+    assert.ok(steps++<640)
+  }
+  assert.equal(app.errors.textContent,'')
+  assert.match(app.elements['.editor-result-lines'].children[1].children[0].title,/%/)
+  app.undo()
+  assertEditorSource(app.input,'P=Point()')
+  app.undo(true)
+  assertEditorSource(app.input,source)
+  assert.equal(app.errors.textContent,'')
+  emit(app.browser.window,'pagehide');app.dispose()
+  app=pointApp(t,'',storage)
+  assertEditorSource(app.input,source)
+  assert.equal(app.errors.textContent,'')
 })

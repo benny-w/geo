@@ -9,6 +9,7 @@ import { literalPoint } from './editable-points'
 import { evaluateExpression } from './evaluator'
 import type { ProgramLine } from './program'
 import type { ProgramResult } from './types'
+import { idleProjection } from '../geometry/idle-projection'
 
 type Test = (inputs: ReadonlyMap<number, PointInput>) => {
   residuals: readonly ConditionResidual[]; value: Map<number, PointInput>
@@ -124,4 +125,10 @@ export function solveRestrictionSystem(origins: readonly ProgramLine[], result: 
   const system = restrictionSystem(origins, result, inputs, stored, pointMove, test)
   return jointProjection(system.dimensions, system.evaluate, system.retained, system.dragged, system.bounds,
     reuseDerivatives(system, cache), continuation)
+}
+
+export function* retryRestrictionSystem(origins: readonly ProgramLine[], result: ProgramResult,
+  inputs: ReadonlyMap<number, PointInput>, test: Test): Generator<void, Map<number, PointInput> | undefined> {
+  const system = restrictionSystem(origins, result, inputs, inputs, undefined, test)
+  return yield* idleProjection(system.dimensions, system.evaluate, system.bounds)
 }

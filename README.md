@@ -69,8 +69,11 @@ Icons, fonts, and the bundled demo projects are included in the published files.
 - Cross ratio, affine ratio, harmonic conjugates, vector products/directions,
   polygon boundary queries, arc measurements, and closest-point constructions.
 - `IsOn` and `IsContained` queries for points on curves or in polygonal geometry.
+- `IsCoincident(A,B)` and `A == B` compare point positions; `!=` also accepts points.
+- `IsIntersecting(s,t)` tests closed segments, including shared endpoints and overlap.
 - `IsDistinct(A,B,...)` tests whether two or more points have pairwise distinct coordinates.
 - `IsTangent(a,b)` tests whether two curves have a finite tangent contact within their bounds.
+- Absolute values with `|expression|` or `abs(expression)`, including nested bars.
 - Numeric expressions, degree-based trigonometry, hyperbolic functions, variables,
   point/vector arithmetic, rotations, translations,
   immutable lists, and sliders.
@@ -201,6 +204,11 @@ Icons, fonts, and the bundled demo projects are included in the published files.
   Join conditions with `&&` to enforce them together in one call.
   Negate a condition with `!`, as in `!IsCollinear(A,B,C)` or `!(a == b)`.
   Numeric comparisons support `==`, `!=`, `<`, `<=`, `>`, and `>=`.
+  Chains such as `a == b == c` enforce each adjacent comparison.
+  Each restriction row shows satisfaction from 0% at the acceptance boundary to
+  100% for an exact match. Solves target greater precision while accepting small
+  floating-point discrepancies. Relevant unmentioned free points may move only
+  when the explicit targets cannot satisfy the conditions by themselves.
   Mutually dependent restrictions on several points solve simultaneously.
   Restricted-point drags follow local solutions with a small search budget and
   retry shorter moves before crossing a collapsing configuration. Connected
@@ -361,7 +369,7 @@ does not establish impossibility. See the
 Ordinary definitions evaluate from top to bottom. `Restrict(P, condition)` solves
 after ordinary evaluation and updates the original editable point definition;
 its condition may reference dependent definitions below the restriction row.
-It is a standalone command with no return value or appearance controls.
+It is a standalone command with a satisfaction percentage and no assignable value or appearance controls.
 Dragging chooses among valid positions and intervals, with `<` and `>` treated
 as inclusive. Changes to other inputs first continue the nearby solution before
 falling back to a broader search. Free points use bounded local projection onto
@@ -374,10 +382,13 @@ only where needed. Cached straight and circular intervals avoid repeated distanc
 Mutually dependent restricted points use a bounded joint solve, moving their free
 coordinates and curve parameters together. Each coupled group supports up to eight
 points and 64 condition residuals, sharing at most 256 condition trials per update.
-After interaction pauses, a finite idle job prepares derivatives for up to four
-coupled groups to reduce work on the next nearby drag. It yields between condition
-trials, stops on interaction or hidden tabs, and leaves geometry and undo history
-untouched. Cached corrections are checked against the current construction.
+Independent restriction groups share document evaluation, and repeated joint trials
+reuse their results. After interaction pauses, a finite idle job retries failed
+restrictions with additional starts, yielding between condition trials. A recovered
+solution updates the document atomically and joins the originating undo step.
+Otherwise idle work prepares derivatives for up to four coupled groups to reduce
+work on the next nearby drag. Interaction and hidden tabs cancel unfinished work.
+Cached corrections are checked against the current construction.
 Restricted literal coordinates display four significant digits while retaining
 full-precision solved positions internally through edits, undo, and refresh. See
 [restriction syntax and numerical limits](docs/language.md#restrictions-and-conditions).
@@ -680,7 +691,7 @@ in the destination browser. Invalid imports leave active settings intact, and bl
 | --- | --- |
 | `src/geometry/` | Pure world-space geometry and curve paths |
 | `src/language/` | Parsing, expressions, built-ins, argument signatures, program evaluation, and isolated center-identification trials |
-| `src/idle-preparation.ts` | Bounded scheduling of optional restriction cache preparation |
+| `src/idle-preparation.ts` | Bounded scheduling of restriction cache preparation and failed-search recovery |
 | `src/document/` | Source edits, stored inputs, clipboard fragments, snapshots, and history |
 | `src/presentation/` | Object classification and appearance capabilities, project defaults, point styles, and appearance persistence |
 | `src/settings/` | Validated global preferences, named preset library, new-project defaults, and shortcuts |

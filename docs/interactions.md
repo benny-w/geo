@@ -313,7 +313,7 @@ nonexistence. It interleaves dispersed deterministic starting positions with
 continuation from feasible configurations and damped least-squares correction,
 with up to 64 starts, 90 iterations per start, and 18,000
 optimization evaluations. Each candidate is checked again with the ordinary
-condition tolerance of `1e-8`. `<` and `>` are inclusive, as in `Restrict`.
+condition tolerance of `2e-8`. `<` and `>` are inclusive, as in `Restrict`.
 Narrow feasible regions, singularities, disconnected branches, or distant solutions
 can be missed. Pairwise distances between participating points identify congruent
 solutions within numerical tolerance, with centroid, orientation, and handedness
@@ -593,7 +593,10 @@ and numerical limitations.
 Deleting a selected restricted point removes its original definition, point aliases,
 and all attached `Restrict` rows together in one undo step. Editing the source
 or selecting a restriction's source row can remove that command alone. `Restrict`
-has no return value, separate point, result tag, or appearance controls.
+has no assignable value, separate point, or appearance controls. Its result tag
+shows a satisfaction percentage, with zero at the accepted error boundary and
+100 only for exact residuals. Idle recovery can apply a missed solution after
+interaction settles, updating the current undo step.
 
 Dragging a literal point rewrites its defining coordinates in the editor and
 updates its parsed representation without reparsing. Written coordinates use four

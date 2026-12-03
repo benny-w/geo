@@ -74,17 +74,18 @@ export function isSlider(expression: Expression): boolean {
 }
 
 export function evaluateProgram(lines: ProgramLine[], pointInputs: ReadonlyMap<number, PointInput> = new Map(), dependencyGraph = buildDependencyGraph(lines), pointMove?: { row: number; point: Point }, sliderInputs: ReadonlyMap<number, number> = new Map(), intersectionHistory?: IntersectionHistory,
-  knownCenters?: ReadonlyMap<Expression, number>): ProgramResult {
+  knownCenters?: ReadonlyMap<Expression, number>, heldRow = pointMove?.row): ProgramResult {
   const identify = centerIdentifier(lines, pointInputs, dependencyGraph, pointMove, sliderInputs, intersectionHistory, knownCenters)
   const initial = evaluatePass(lines, pointInputs, dependencyGraph, pointMove, sliderInputs, intersectionHistory, undefined, identify)
   if (!hasRestrictions(lines)) return initial
   return applyRestrictions(lines, initial, pointInputs, pointMove, sliderInputs,
     (inputs, failures) => evaluatePass(lines, inputs, dependencyGraph, undefined, sliderInputs, intersectionHistory, failures, identify),
-    (result, excluded) => evaluationConstructions.get(result)!.fork(excluded))
+    (result, excluded) => evaluationConstructions.get(result)!.fork(excluded), heldRow)
 }
 
-export function prepareProgramRestrictions(lines: ProgramLine[], result: ProgramResult, isCurrent: () => boolean): Generator<void> {
-  return prepareRestrictionCaches(lines, result, excluded => evaluationConstructions.get(result)!.fork(excluded), isCurrent)
+export function prepareProgramRestrictions(lines: ProgramLine[], result: ProgramResult,
+  isCurrent: () => boolean): Generator<void, Map<number, PointInput> | undefined> {
+  return prepareRestrictionCaches(lines, result, (baseline, excluded) => evaluationConstructions.get(baseline)!.fork(excluded), isCurrent)
 }
 
 // The configuration wizard solves Restrict residuals in its joint numerical

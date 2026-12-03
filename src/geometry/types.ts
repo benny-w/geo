@@ -10,6 +10,7 @@ export interface ConditionResidual {
   normalization?: number // Recover a fixed solver scale without changing displayed truth tolerances.
   power?: 1 | 2 | 4
   satisfied?: boolean // Exact predicate truth for display; searches use the continuous signed value.
+  strict?: true // Discrete exclusions require precise companion equations, not tolerance-created roots.
 }
 export type Triangle = readonly [Point, Point, Point]
 export interface DistanceMeasurement { value: number; anchor: Point }

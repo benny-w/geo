@@ -2,7 +2,7 @@
  * per idle callback bounds each slice to one condition trial; no polling after completion.
  */
 export function createIdlePreparation(host: Document, owner: () => object,
-  prepare: () => Generator<void>, blocked: () => boolean) {
+  prepare: () => Generator<void>, blocked: () => boolean, onComplete?: () => void) {
   const view = host.defaultView ?? window
   const events = new AbortController()
   const pointers = new Set<number>()
@@ -46,13 +46,16 @@ export function createIdlePreparation(host: Document, owner: () => object,
         idle = fallback = undefined
         if (suspended()) { cancel(); return }
         if (current !== owner()) { schedule(); return }
-        if (++slices > 160) { finish(); return }
+        if (++slices > 640) { finish(); return }
         if (deadline && deadline.timeRemaining() < 2) { queue(); return }
         const start = performance.now()
         try {
           const step = task!.next()
           spent += performance.now() - start
-          if (step.done || spent >= 32) finish()
+          if (step.done || spent >= 64) {
+            finish()
+            if (step.done && current !== owner()) onComplete?.()
+          }
           else queue()
         } catch { finish() /* Preparation is optional; editing remains usable. */ }
       }

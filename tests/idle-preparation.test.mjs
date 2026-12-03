@@ -96,8 +96,8 @@ test('idle jobs have a finite step budget, including callbacks with no idle time
   const f = fixture(t, function* () { while (true) { steps++; yield } })
   f.job.schedule(); f.quiet()
   let callbacks = 0
-  while (f.callbacks.size) { f.step(callbacks++ % 2 ? 0 : 50); assert.ok(callbacks <= 161) }
-  assert.ok(steps <= 160)
+  while (f.callbacks.size) { f.step(callbacks++ % 2 ? 0 : 50); assert.ok(callbacks <= 641) }
+  assert.ok(steps <= 640)
   f.job.schedule(); f.quiet()
   assert.equal(f.callbacks.size, 0)
 })
@@ -105,7 +105,7 @@ test('idle jobs have a finite step budget, including callbacks with no idle time
 test('the total active-time budget stops expensive preparation after the current step', t => {
   let now = 0, steps = 0
   t.mock.method(performance, 'now', () => now)
-  const f = fixture(t, function* () { while (true) { steps++; now += 40; yield } })
+  const f = fixture(t, function* () { while (true) { steps++; now += 80; yield } })
   f.job.schedule(); f.quiet(); f.step()
   assert.equal(steps, 1)
   assert.equal(f.callbacks.size, 0)

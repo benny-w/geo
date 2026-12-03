@@ -1,6 +1,6 @@
 /* Predicate argument validation; geometry retains signed residuals for solving. */
 import { errors } from '../../errors'
-import { collinear, concurrent, containedByCurve, cyclic, distinctPoints, liesOn, parallel } from '../../geometry/conditions'
+import { coincidentPoints, collinear, concurrent, containedByCurve, cyclic, distinctPoints, intersectingSegments, liesOn, parallel } from '../../geometry/conditions'
 import { regionContainment } from '../../geometry/regions'
 import { tangentResidual } from '../../geometry/tangent-condition'
 import { dot, unitVector } from '../../geometry/vectors'
@@ -12,6 +12,25 @@ const distinctArgumentError = () => errors.conditionArguments('IsDistinct',
   'two or more points, optionally followed by a finite real sensitivity')
 
 export const conditionFunctions: Record<string, BuiltinFunction> = {
+  IsCoincident: {
+    arities: [2], argumentError: () => errors.conditionArguments('IsCoincident', 'two points'),
+    evaluate([a, b]) {
+      if (a.kind !== 'point' || b.kind !== 'point') throw errors.conditionArguments('IsCoincident', 'two points')
+      return { kind: 'condition', residuals: coincidentPoints(a.point, b.point) }
+    },
+  },
+  IsIntersecting: {
+    arities: [2], argumentError: () => errors.conditionArguments('IsIntersecting', 'two segments'),
+    evaluate(args) {
+      const endpoints = args.map(value => {
+        const line = lineCurve(value)
+        if (!line?.parameterization.segment) throw errors.conditionArguments('IsIntersecting', 'two segments')
+        const { origin, direction } = line.parameterization
+        return [origin, { x: origin.x + direction.x, y: origin.y + direction.y }]
+      })
+      return { kind: 'condition', residuals: intersectingSegments(endpoints[0][0], endpoints[0][1], endpoints[1][0], endpoints[1][1]) }
+    },
+  },
   IsPerpendicular: {
     arities: [2], argumentError: () => errors.conditionArguments('IsPerpendicular', 'two supporting lines'),
     evaluate(args) {
@@ -41,7 +60,7 @@ export const conditionFunctions: Record<string, BuiltinFunction> = {
         if (value.kind !== 'point') throw distinctArgumentError()
         return value.point
       })
-      return { kind: 'condition', residuals: [{ value: distinctPoints(points, sensitivity) ? 0 : 1, relation: 'equal' }] }
+      return { kind: 'condition', residuals: [{ value: distinctPoints(points, sensitivity) ? 0 : 1, relation: 'equal', strict: true }] }
     },
   },
   IsContained: membershipCondition('IsContained'),

@@ -202,7 +202,7 @@ const commandLabels: Readonly<Record<string, readonly string[]>> = {
   Rotate: ['Object', 'Angle (°)', 'Center'], Translate: ['Object', 'Translation vector'],
   Invert: ['Object', 'Inversion circle', 'Radius'], NegativeInvert: ['Object', 'Center', 'Radius'],
   InversionImage: ['Object', 'Center', 'Radius'], Slider: ['Minimum', 'Maximum', 'Initial value'],
-  Graph: ['Equation'], sqrt: ['Number'], IsogonalConjugate: ['Point', 'Boundary'],
+  Graph: ['Equation'], sqrt: ['Number'], abs: ['Number'], IsogonalConjugate: ['Point', 'Boundary'],
   RegularPolygon: ['First vertex', 'Next vertex', 'Sides', 'Direction'],
   RegularPolygonByCenter: ['Center', 'First vertex', 'Sides', 'Direction'],
   CrossRatio: ['First point', 'Second point', 'Third point', 'Fourth point'],
@@ -285,7 +285,7 @@ export function commandInstructions(command: string): string {
 
 function restrictionPlans(): CommandPlan[] {
   const plans: CommandPlan[] = []
-  for (const predicate of ['IsOn', 'IsContained', 'IsCollinear', 'IsCyclic', 'IsDistinct', 'IsConcurrent', 'IsParallel', 'IsPerpendicular', 'IsTangent', 'IsConvex']) {
+  for (const predicate of ['IsCoincident', 'IsIntersecting', 'IsOn', 'IsContained', 'IsCollinear', 'IsCyclic', 'IsDistinct', 'IsConcurrent', 'IsParallel', 'IsPerpendicular', 'IsTangent', 'IsConvex']) {
     for (const overload of functionOverloads(predicate)) {
       const sharedPoint = overload[0] === 'Point'
       const types = sharedPoint ? overload : ['Point', ...overload]

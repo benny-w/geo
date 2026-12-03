@@ -42,7 +42,7 @@ export function tokenize(source: string): Token[] {
     } else if (rest.startsWith('&&')) {
       tokens.push({ kind: 'symbol', text: '&&', column })
       offset += 2
-    } else if ('!+-*/^(),=<>.[]'.includes(rest[0])) {
+    } else if ('|!+-*/^(),=<>.[]'.includes(rest[0])) {
       const text = /^[!<>=]=/.test(rest) ? rest.slice(0, 2) : rest[0]
       tokens.push({ kind: 'symbol', text, column })
       offset += text.length

@@ -43,7 +43,7 @@ Values are finite real numbers, conditions, points, curves, angles, regions, pol
 representing a line or conic. A curve is displayed when it is the result of a standalone
 expression or assigned to a variable, including a curve alias such as `h=g`. Nested
 intermediate curves are not displayed. Strings are only accepted as the quoted argument to
-`Graph` or the condition argument to `Restrict`, not as variable values. Built-in functions are `Graph`, `Point`, `Trace`, `Restrict`, `IsCollinear`, `IsCyclic`, `IsDistinct`, `IsOn`, `IsConcurrent`, `IsParallel`, `IsTangent`, `Radius`, `Inradius`, `Circumradius`, `Line`, `Ray`, `Segment`,
+`Graph` or the condition argument to `Restrict`, not as variable values. Built-in functions are `Graph`, `Point`, `Trace`, `Restrict`, `IsCoincident`, `IsIntersecting`, `abs`, `IsCollinear`, `IsCyclic`, `IsDistinct`, `IsOn`, `IsConcurrent`, `IsParallel`, `IsTangent`, `Radius`, `Inradius`, `Circumradius`, `Line`, `Ray`, `Segment`,
 `Circle`, `Arc`, `ComplementArc`, `MinorArc`, `MajorArc`, `Ellipse`, `Hyperbola`, `Parabola`, `Exsimilicenter`, `Insimilicenter`, `Incircle`, `RadicalAxis`, `RadicalCenter`, `Conic`, `Angle`, `DirectedAngle`, `MeasuredAngle`, `Region`, `Polygon`, `Area`, `IsConvex`, `IsContained`, `Slider`, `IntersectList`, `Intersect`, `TangentList`, `Tangent`, `PerpendicularLine`, `ParallelLine`, `Foot`, `Distance`, `Dist`,
 `Polar`, `PerpendicularBisector`, `AngleBisector`, `Midpoint`, `Center`, `Reflect`, `Rotate`, `Translate`, `TriangleCenter`,
 `Incenter`, `Excenter`, `Excircle`, `Centroid`, `Circumcenter`, `Orthocenter`, `NinePointCenter`, `SymmedianPoint`,
@@ -158,13 +158,19 @@ Point coordinates also work directly inside graph equations, such as
 `Restrict(P, condition)` updates the original definition of a named editable point:
 `Point()`, a literal coordinate pair, or `Point(curve)`;
 aliases of that point are accepted. It is a standalone command with no return
-value, result tag, geometry, or appearance controls. It cannot be assigned or
+value, geometry, or appearance controls. Its result tag shows satisfaction: 0% at
+the accepted error boundary, rising to 100% only for zero residuals (or satisfied
+inequalities). Multiple clauses use their worst residual; failed or undefined
+restrictions show 0%. It cannot be assigned or
 used inside an expression; use `Q=P` to make a point alias. Calculated points
 and points extracted from lists cannot be restricted.
 
 Conditions accept numeric comparisons `==`, `!=`, `<`, `<=`, `>`, and `>=`, with
 arithmetic taking precedence. Equality conditions require `==`; `=` is reserved
 for definitions and `Graph` equations. Strict inequalities are treated as inclusive.
+Point equality and inequality use `A == B` and `A != B`; ordering comparisons
+require numbers. Chained comparisons such as `a == b == c` or `0 <= a <= 1`
+enforce every adjacent pair, including point equalities.
 Conditions display `true` or `false` and cannot be used as numbers. A condition
 can be written directly, stored in a variable, or quoted inside `Restrict`.
 Join conditions with `&&`, for example `Restrict(P, P.x >= 0 && P.y >= 0)`.
@@ -231,8 +237,10 @@ Multiple restrictions on one point are enforced together. Restrictions on differ
 points solve in dependency order. Mutually dependent restrictions form a joint
 system: all their original editable points move simultaneously to satisfy all
 conditions. This includes dependencies through supporting curves and calculated
-geometry. Only the named restricted points move; other free inputs and calculated
-definitions retain their ordinary behavior.
+geometry. If the explicit targets cannot solve the conditions alone, relevant
+unmentioned literal points and `Point()` inputs can move as a fallback. All
+restrictions remain enforced together; calculated points remain fixed to their
+definitions, and the point currently held by the user stays under pointer control.
 
 ```text
 P = Point(Line((0,0),(1,0)))
@@ -251,6 +259,8 @@ display; cancellation, undo/redo, and workspace saving retain the entire group.
 
 | Condition | Meaning |
 | --- | --- |
+| `IsCoincident(A,B)` / `A == B` | The two points coincide within local coordinate tolerance, with a magnitude-dependent roundoff allowance. |
+| `IsIntersecting(s,t)` | Closed segments intersect, including shared endpoints and collinear overlap. |
 | `IsDistinct(A,B,...)` / `IsDistinct(A,B,...,s)` | Two or more points are pairwise separated beyond numerical tolerance, with optional real coincidence sensitivity `s`. |
 | `IsCollinear(A,B,C)` | The three points lie on one line; repeated points are allowed. |
 | `IsCyclic(A,B,C,D)` | The four points lie on a finite circle determined by a noncollinear triple; otherwise undefined. |
@@ -268,8 +278,14 @@ tests retain continuous residuals for solving; other conics compare finite conta
 of common tangent lines, so searches can miss branches without nearby real common
 tangents.
 
-Solving uses floating-point, scale-normalized tests, with tighter tolerances during
-search than the `1e-8` condition display tolerance. Bounded, damped Gauss-Newton
+Solving uses floating-point, scale-normalized tests. Corrections aim for residuals
+around `1e-12` while accepting residuals up to `2e-8` to avoid rejecting small
+floating-point discrepancies. Discrete `IsDistinct` exclusions retain a tighter
+`1e-10` companion-equation check so search error cannot create separated roots.
+Frozen differentiation scales guide the search without tightening the acceptance
+threshold. Satisfaction is `100 * max(0, 1 - worstError / tolerance)`; inequalities
+contribute only their positive violations. The percentage measures residual
+accuracy, not a probability or a proof of mathematical equality. Bounded, damped Gauss-Newton
 corrections track nearby solutions without a full scan. Candidate steps must improve
 the condition residuals; undefined constructions cannot be accepted as solutions.
 For curve-constrained points, sign-change refinement and local minimum searches provide a broader fallback,
@@ -292,7 +308,7 @@ cost of its dependent construction.
 Each mutually dependent group supports at most eight editable points and 64
 condition residuals (each comparison or predicate can contribute one or more).
 Its damped simultaneous correction shares a hard budget of 256 condition trials
-across finite differences, mouse-target fitting, backtracking, and up to four
+across finite differences, mouse-target fitting, backtracking, and up to eight
 fallback seeds. The solver reuses invariant expressions and retains no grid or
 growing trial history. Curve parameters follow their current family and degenerate
 component during a solve; components are not exhaustively enumerated. Segment and
@@ -305,11 +321,15 @@ and preserves its last saved inputs for recovery; unrelated groups keep working.
 After 250 ms without interaction, the app can prepare finite-difference derivatives
 at the current solution for up to four coupled groups. Preparation yields between
 condition trials and stops when interaction resumes or the tab becomes hidden.
-Each pass is capped at 160 callbacks and 32 ms of active work, checked after each
-trial. A browser without idle callbacks uses spaced timer callbacks. Preparation
-only fills temporary caches; it does not change the drawing, source, stored inputs,
-branch history, or undo steps. Source edits and restored documents discard these
-caches. Nearby drags may reuse a cached initial correction, verifying it against
+Failed restrictions receive priority: up to 512 additional trials explore
+deterministic starts with a yield before every trial. A recovered solution is
+validated through normal document evaluation and applied atomically only when it
+reduces errors without breaking previously working rows. It joins the current undo
+step and is saved normally. No intermediate trial updates the document.
+Each idle pass is capped at 640 callbacks and 64 ms of active work, checked after
+each trial. A browser without idle callbacks uses spaced timer callbacks.
+Derivative preparation only fills temporary caches and leaves document state
+unchanged. Source edits and restored documents discard these caches. Nearby drags may reuse a cached initial correction, verifying it against
 the updated conditions and reverting to fresh derivatives when it fails to improve
 them. Large point movements and curve-family changes use fresh derivatives.
 
@@ -1059,6 +1079,14 @@ or `Polar() has no unique finite pole.` Singular conics may have point polars,
 but cannot give a unique pole. Polarity is algebraic and also works for
 nondegenerate conics with an empty real locus. Calculations have the same
 floating-point precision limits as other conic constructions.
+
+## Absolute values
+
+`|expression|` and `abs(expression)` return the absolute value of a numeric
+expression, including angle and distance values. Nested bars and implicit
+multiplication work, such as `|1-|-3||` and `2|a-b|`. These expressions also work
+in restrictions and point coordinates. In `Graph` equations, absolute values
+must be independent of `x` and `y`; the graph remains a line or conic.
 
 ## Trigonometric and hyperbolic functions
 

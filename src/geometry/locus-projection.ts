@@ -2,14 +2,14 @@
  * Affine feasibility and tangent steps release inactive inequalities; a 2x2
  * pseudoinverse handles inconsistent linearizations. Trials share one fixed budget.
  */
-import { conditionsHold } from './conditions'
+import { conditionTolerance, conditionsHold } from './conditions'
 import type { ConditionResidual, Point, PointInput, Region } from './types'
 import type { RestrictionSearch } from './restriction-search'
 import { nearestRegionBoundaryPoint, regionContainsPoint } from './regions'
 
 export const locusEvaluationLimit = 192
 export const locusContinuationEvaluationLimit = 64
-const tolerance = 1e-10
+const tolerance = conditionTolerance
 type Test = (point: Point) => readonly ConditionResidual[] | undefined
 interface Sample { point: Point; residuals: readonly ConditionResidual[]; loss: number; holds: boolean; rows?: Row[] }
 interface Row { value: number; equal: boolean; x: number; y: number }
@@ -112,10 +112,11 @@ export function locusProjection(test: Test, hints: LocusHints = {}): Restriction
         if (!column.has(point.y)) column.set(point.y, evaluate(point))
         return column.get(point.y)
       }
-      const valid = (value: Sample | undefined): value is Sample => !!value && value.holds && conditionsHold(value.residuals, tolerance)
+      const valid = (value: Sample | undefined): value is Sample => !!value && value.holds
       const resolve = (value: Sample) => ({ ...input, ...value.point })
       const direct = sample(target)
-      if (valid(direct) && (hints.regions ?? []).every(region => regionContainsPoint(region, target))) return resolve(direct)
+      if (valid(direct) && conditionsHold(direct.residuals, 1e-12) &&
+        (hints.regions ?? []).every(region => regionContainsPoint(region, target))) return resolve(direct)
       // A nearest point of one required region is globally optimal if it also
       // satisfies every other condition. No derivatives or iterations are needed.
       for (const region of hints.regions ?? []) {
@@ -126,8 +127,11 @@ export function locusProjection(test: Test, hints: LocusHints = {}): Restriction
       }
       let best = sample(retained)
       if (!valid(best)) best = undefined
+      if (!best && valid(direct)) best = direct
       const consider = (value: Sample | undefined) => {
-        if (valid(value) && (!best || distance(value.point, target) < distance(best.point, target) -
+        const precise = (sample: Sample) => conditionsHold(sample.residuals, 1e-12)
+        if (valid(value) && (!best || precise(value) && !precise(best) ||
+          precise(value) === precise(best) && distance(value.point, target) < distance(best.point, target) -
           1e-12 * Math.max(scale, distance(best.point, target)))) best = value
       }
 

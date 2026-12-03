@@ -1,0 +1,73 @@
+/* Extra deterministic starts for failed restrictions. Each trial yields first,
+ * so cancellation never leaves a long numerical solve running on the UI thread.
+ */
+import { conditionsHold, restrictionPrecision } from './conditions'
+import { solveDampedSystem } from './damped-system'
+import { jointDimensionLimit, jointResidualLimit, type ProjectionBounds } from './joint-projection'
+import type { ConditionResidual } from './types'
+
+interface Trial<T> { residuals: readonly ConditionResidual[]; value: T }
+interface Sample<T> extends Trial<T> { x: number[]; signed: number[]; loss: number }
+export const idleEvaluationLimit = 512
+const dot = (a: readonly number[], b: readonly number[]) => a.reduce((sum, v, i) => sum + v * b[i], 0)
+
+export function* idleProjection<T>(dimensions: number, test: (x: readonly number[]) => Trial<T> | undefined,
+  bounds: readonly ProjectionBounds[]): Generator<void, T | undefined> {
+  if (!dimensions || dimensions > jointDimensionLimit) return
+  let remaining = idleEvaluationLimit
+  let references: number[] | undefined
+  function* sample(coordinates: readonly number[]): Generator<void, Sample<T> | undefined> {
+    if (!remaining) return
+    const x = coordinates.map((v, j) => Math.max(bounds[j]?.min ?? -Infinity, Math.min(bounds[j]?.max ?? Infinity, v)))
+    if (!x.every(Number.isFinite)) return
+    yield
+    remaining--
+    const trial = test(x)
+    if (!trial?.residuals.length || trial.residuals.length > jointResidualLimit ||
+      trial.residuals.some(r => !Number.isFinite(r.value))) return
+    references ??= trial.residuals.map(r => r.normalization || 1)
+    if (references.length !== trial.residuals.length) return
+    const signed = trial.residuals.map((r, i) =>
+      (r.relation === 'equal' ? r.value : Math.max(0, r.value)) * (r.normalization || 1) / references![i])
+    const loss = dot(signed, signed)
+    return Number.isFinite(loss) ? { ...trial, x, signed, loss } : undefined
+  }
+  let acceptable: T | undefined
+  for (let seed = 0; seed < 24 && remaining > dimensions + 2; seed++) {
+    const radius = seed ? [0.05, 0.25, 1, 4, 16, 64, 256, 1024][Math.floor((seed - 1) / 3)] : 0
+    const start = Array.from({ length: dimensions }, (_, j) => {
+      const spread = Math.sin((seed + 1) * (j + 1) * 2.399963229728653)
+      const domain = bounds[j]
+      return seed && Number.isFinite(domain?.min) && Number.isFinite(domain?.max)
+        ? domain.min + (0.5 + 0.49 * spread) * (domain.max - domain.min) : radius * spread
+    })
+    const initial = yield* sample(start)
+    if (!initial) continue
+    let current: Sample<T> = initial
+    let damping = 1e-4, trust = Math.max(4, radius * 2)
+    for (let iteration = 0; iteration < 40 && remaining > dimensions + 2; iteration++) {
+      if (conditionsHold(current.residuals)) acceptable = current.value
+      if (conditionsHold(current.residuals, restrictionPrecision)) return current.value
+      const columns: number[][] = []
+      for (let j = 0; j < dimensions; j++) {
+        const h = Math.max(1e-6, 32 * Number.EPSILON * Math.abs(current.x[j]))
+        const x = [...current.x]; x[j] += h
+        let next = yield* sample(x)
+        if (!next || next.x[j] === current.x[j]) { x[j] = current.x[j] - h; next = yield* sample(x) }
+        const dx = next ? next.x[j] - current.x[j] : 0
+        columns.push(current.signed.map((v, i) => next && dx ? (next.signed[i] - v) / dx : 0))
+      }
+      const magnitude = Math.max(...columns.map(c => dot(c, c)))
+      if (!magnitude || !Number.isFinite(magnitude)) break
+      const matrix = columns.map((a, i) => columns.map((b, j) => dot(a, b) / magnitude + (i === j ? damping : 0)))
+      const step = solveDampedSystem(matrix, columns.map(c => -dot(c, current!.signed) / magnitude))
+      if (!step) break
+      const factor = Math.min(1, trust / (Math.hypot(...step) || 1))
+      const next: Sample<T> | undefined = yield* sample(current.x.map((v, j) => v + factor * step[j]))
+      if (next && next.loss < current.loss) { current = next; damping = Math.max(1e-12, damping / 5); trust *= 2 }
+      else if ((damping *= 10) > 1e6) break
+    }
+    if (current && conditionsHold(current.residuals)) return current.value
+  }
+  return acceptable
+}

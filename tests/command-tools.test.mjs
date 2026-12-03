@@ -14,7 +14,7 @@ const { createAttributeStore } = await import(moduleUrl('src/presentation/attrib
 const { appearancePresets, defaultSettings, updateSettings } = await import(moduleUrl('src/settings/model.ts'))
 const classicSettings = () => ({ ...defaultSettings(), appearance: { ...appearancePresets.Classic } })
 
-const source = 'A=(0,0)\nB=(6,0)\nC=(1,4)\nP=(4,3)\nT=Centroid(A,B,C)\ng=Line(A,B)\nh=Line(B,C)\nc=Circle(A,2)\nd=Circle(B,1)\ne=Circle(C,1)\nr=Region(A,B,C)\nE=(2,0)\nF=(4,0)\na=Arc((2,0),(0,2),(-2,0))'
+const source = 'A=(0,0)\nB=(6,0)\nC=(1,4)\nP=(4,3)\nT=Centroid(A,B,C)\ng=Line(A,B)\nh=Line(B,C)\nc=Circle(A,2)\nd=Circle(B,1)\ne=Circle(C,1)\nr=Region(A,B,C)\nE=(2,0)\nF=(4,0)\na=Arc((2,0),(0,2),(-2,0))\ns=Segment(A,B)\nu=Segment(B,C)'
 
 function session(initial = source, returnToSelect = true) {
  const document = createDocument(initial), attributes = createAttributeStore()
@@ -80,7 +80,7 @@ for (const returnToSelect of [false, true]) test(`every catalog command complete
       type === 'Circle' || type === 'Conic' ? ['c','d','e'][curveIndex++] :
       ['ArcLength', 'SectorArea'].includes(command) ? 'a' : command === 'Tangent' && type === 'Curve' ? 'c' :
       type === 'Line' || type === 'Curve' ? ['g','h'][curveIndex++ % 2] :
-      type === 'Object' ? 'g' : 'r'
+      type === 'Segment' ? ['s','u'][curveIndex++ % 2] : type === 'Object' ? 'g' : 'r'
      s.pick(name)
     }
    }

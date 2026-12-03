@@ -93,6 +93,12 @@ function evaluatePolynomial(expression: Expression, lookup: (name: string) => nu
       }
     }
     case 'call': {
+      if (expression.name === 'abs') {
+        if (expression.arguments.length !== 1) throw errors.conditionArguments('abs', 'one numeric argument')
+        const argument = polynomial(expression.arguments[0], lookup, resolveCoordinate)
+        if (!isConstant(argument)) throw errors.graphArithmeticRequired()
+        return constant(Math.abs(argument[5]))
+      }
       if (expression.name !== 'sqrt') throw errors.unknownNumericFunction(expression.name)
       if (expression.arguments.length !== 1) throw errors.squareRootArguments()
       const argument = polynomial(expression.arguments[0], lookup, resolveCoordinate)

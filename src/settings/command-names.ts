@@ -1,6 +1,7 @@
 /* Human-readable command names, independent of their source-code spellings. */
 const specialNames: Readonly<Record<string, string>> = {
   sqrt: 'Square Root',
+  abs: 'Absolute Value',
   Sin: 'Sine', Cos: 'Cosine', Tan: 'Tangent', Sec: 'Secant', Csc: 'Cosecant', Cot: 'Cotangent',
   Arcsin: 'Inverse Sine', Arccos: 'Inverse Cosine', Arctan: 'Inverse Tangent',
   Arcsec: 'Inverse Secant', Arccsc: 'Inverse Cosecant', Arccot: 'Inverse Cotangent',

@@ -5,9 +5,45 @@ import { closestPoint } from './projection'
 import { closestArcPoint } from './arcs'
 import { conicFocusContains } from './conic-fill'
 
-export const conditionTolerance = 1e-8
+export const conditionTolerance = 2e-8
+export const restrictionPrecision = 1e-12
+const acceptanceTolerance = (residuals: readonly ConditionResidual[], tolerance: number) =>
+  residuals.some(row => row.strict) ? Math.min(tolerance, 1e-10) : tolerance
+
+export function conditionSatisfaction(residuals: readonly ConditionResidual[]): number {
+  if (!residuals.length || residuals.some(row => !Number.isFinite(row.value))) return 0
+  const error = Math.max(...residuals.map(({ value, relation }) =>
+    relation === 'equal' ? Math.abs(value) : Math.max(0, value)))
+  const tolerance = acceptanceTolerance(residuals, conditionTolerance)
+  if (!Number.isFinite(error) || error >= tolerance) return 0
+  // Reserve 100% for an exact residual, including an inequality's feasible interior.
+  return error === 0 ? 100 : Math.min(100 - Number.EPSILON * 100, 100 * (1 - error / tolerance))
+}
+
+export function coincidentPoints(a: Point, b: Point): ConditionResidual[] {
+  const roundoff = 32 * Number.EPSILON * Math.max(Math.abs(a.x), Math.abs(a.y), Math.abs(b.x), Math.abs(b.y))
+  const scale = 1 + roundoff / conditionTolerance
+  const x = (a.x - b.x) / scale, y = (a.y - b.y) / scale
+  return [x, y, Math.hypot(x, y)].map(value => ({ value, relation: 'equal', normalization: scale }))
+}
+
+// Separating-axis test on two closed segments. Signed gaps remain continuous
+// while the segments move, so the predicate is also useful inside restrictions.
+export function intersectingSegments(a: Point, b: Point, c: Point, d: Point): ConditionResidual[] {
+  const scale = Math.max(Math.hypot(b.x - a.x, b.y - a.y), Math.hypot(d.x - c.x, d.y - c.y)) || 1
+  const axes = [{ x: 1, y: 0 }, { x: 0, y: 1 },
+    { x: -(b.y - a.y), y: b.x - a.x }, { x: -(d.y - c.y), y: d.x - c.x }]
+  return axes.filter(axis => Math.hypot(axis.x, axis.y) > 0).map(axis => {
+    const length = Math.hypot(axis.x, axis.y)
+    const project = (p: Point) => (p.x - a.x) * (axis.x / length) + (p.y - a.y) * (axis.y / length)
+    const first = [0, project(b)], second = [project(c), project(d)]
+    const gap = Math.max(Math.min(...first) - Math.max(...second), Math.min(...second) - Math.max(...first))
+    return { value: gap / scale, relation: 'lessEqual', normalization: scale }
+  })
+}
 
 export function conditionsHold(residuals: readonly ConditionResidual[], tolerance = conditionTolerance): boolean {
+  tolerance = acceptanceTolerance(residuals, tolerance)
   return residuals.length > 0 && residuals.every(({ value, relation }) =>
     Number.isFinite(value) && (relation === 'equal' ? Math.abs(value) : value) <= tolerance)
 }

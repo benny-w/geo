@@ -77,6 +77,10 @@ const builtins = new Map<string, BuiltinFunction>(Object.entries({
     arities: [1], argumentError: errors.squareRootArguments,
     evaluate: ([value]) => ({ kind: 'number', value: squareRoot(numeric(value)) }),
   },
+  abs: {
+    arities: [1], argumentError: () => errors.conditionArguments('abs', 'one numeric argument'),
+    evaluate: ([value]) => ({ kind: 'number', value: Math.abs(numeric(value)) }),
+  },
   Point: {
     arities: [0, 1], argumentError: errors.pointArguments,
     evaluateCall(call, context) {

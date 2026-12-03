@@ -17,7 +17,7 @@ export function* prepareJointDerivatives(dimensions: number,
   const zero = Array<number>(dimensions).fill(0)
   yield
   const base = test(zero)
-  if (!base || base.length > jointResidualLimit || !conditionsHold(base, 1e-10)) return
+  if (!base || base.length > jointResidualLimit || !conditionsHold(base)) return
   const references = base.map(r => r.normalization || 1)
   const normalized = (rows: readonly ConditionResidual[] | undefined): number[] | undefined => {
     if (!rows || rows.length !== base.length) return

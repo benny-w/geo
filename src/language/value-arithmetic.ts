@@ -1,6 +1,6 @@
 /* Applies arithmetic, comparisons, and boolean operators to language values. */
 import { errors } from '../errors'
-import { conditionsHold } from '../geometry/conditions'
+import { coincidentPoints, conditionsHold } from '../geometry/conditions'
 import { arithmetic } from './arithmetic'
 import type { Value } from './types'
 import { numberValue, pointValue } from './values'
@@ -25,12 +25,16 @@ export function binaryValue(operator: string, left: Value, right: Value): Value 
     return { kind: 'condition', residuals: [...left.residuals, ...right.residuals] }
   }
   if (operator === '!=') return unaryValue('!', binaryValue('==', left, right))
+  if (operator === '==' && left.kind === 'point' && right.kind === 'point') {
+    return { kind: 'condition', residuals: coincidentPoints(left.point, right.point) }
+  }
   left = numberValue(left) ?? left
   right = numberValue(right) ?? right
   if (['==', '<', '<=', '>', '>='].includes(operator)) {
     if (left.kind !== 'number' || right.kind !== 'number') throw errors.numericValueRequired(left.kind !== 'number' ? left.kind : right.kind)
     const scale = Math.max(1, Math.abs(left.value), Math.abs(right.value))
-    const difference = left.value / scale - right.value / scale
+    const delta = left.value - right.value
+    const difference = Number.isFinite(delta) ? delta / scale : left.value / scale - right.value / scale
     return { kind: 'condition', residuals: [{
       value: operator.startsWith('>') ? -difference : difference,
       relation: operator === '==' ? 'equal' : 'lessEqual',

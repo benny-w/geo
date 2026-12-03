@@ -77,7 +77,7 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
   let intersections = emptyIntersectionHistory()
   let result = evaluate()
 
-  function evaluate(pointMove?: { row: number; point: Point }) {
+  function evaluate(pointMove?: { row: number; point: Point }, heldRow = pointMove?.row) {
     const inputs = new Map<number, PointInput>()
     const sliderInputs = new Map<number, number>()
     for (const line of lines) {
@@ -99,7 +99,7 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
         }
       }
     }
-    const evaluated = evaluateProgram(lines, inputs, dependencies, pointMove, sliderInputs, intersections)
+    const evaluated = evaluateProgram(lines, inputs, dependencies, pointMove, sliderInputs, intersections, undefined, heldRow)
     intersections = evaluated.intersectionHistory
     const sliderOwners = new Map(evaluated.sliders.flatMap(slider => {
       const input = lineSliders.get(slider.row)
@@ -206,7 +206,7 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
           if (!apply) return false
           apply()
         }
-        result = evaluate()
+        result = evaluate(undefined, line.row)
         return true
       },
       cancel() {
@@ -748,9 +748,24 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
     get placementCurves() { return placementCurves(sourceLines, result) },
     get sliders() { return result.sliders.map(slider => ({ ...slider, id: lineSliders.get(slider.row)!.id })) },
     snapshot,
-    prepareRestrictions() {
+    *prepareRestrictions(): Generator<void> {
       const owner = result
-      return prepareProgramRestrictions(lines, owner, () => owner === result)
+      const inputs = yield* prepareProgramRestrictions(lines, owner, () => owner === result)
+      if (!inputs || owner !== result) return
+      const before = snapshot(), restoreLiterals = retainLiterals()
+      for (const [row, input] of inputs) {
+        const line = lines.find(line => line.row === row)
+        if (!line?.statement) continue
+        if (literalPoint(line.statement.expression)) preparePointPosition(line, input)?.()
+        const retained = { ...input, ...(literalPoint(line.statement.expression) ? { retainPrecision: true as const } : {}) }
+        linePoints.set(row, retained)
+        if (line.name) namedPoints.set(line.name, retained)
+      }
+      const next = evaluate()
+      const previousFailures = new Set(owner.errors.map(error => error.row))
+      if (next.errors.some(error => !previousFailures.has(error.row)) || next.errors.length >= owner.errors.length) {
+        restoreInputs(before); restoreLiterals()
+      } else result = next
     },
     beginPointMove,
     beginTranslation,

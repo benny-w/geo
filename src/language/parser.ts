@@ -73,6 +73,7 @@ export function parseGraphExpression(source: string): Expression {
 
 class Parser {
   private index = 0
+  private absoluteDepth = 0
   private readonly tokens: Token[]
 
   constructor(tokens: Token[]) { this.tokens = tokens }
@@ -100,10 +101,16 @@ class Parser {
   }
 
   private comparison(): Expression {
-    const left = this.sum()
+    let left = this.sum()
+    let condition: Expression | undefined
     if (this.at('=')) throw errors.expectedToken('==', this.current.column)
-    if (!['==', '!=', '<', '<=', '>', '>='].some(operator => this.at(operator))) return left
-    return { kind: 'binary', operator: this.take().text, left, right: this.sum() }
+    while (['==', '!=', '<', '<=', '>', '>='].some(operator => this.at(operator))) {
+      const operator = this.take().text, right = this.sum()
+      const comparison: Expression = { kind: 'binary', operator, left, right }
+      condition = condition ? { kind: 'binary', operator: '&&', left: condition, right: comparison } : comparison
+      left = right
+    }
+    return condition ?? left
   }
 
   sum(): Expression {
@@ -119,7 +126,7 @@ class Parser {
     let left = this.unary()
     while (true) {
       const explicit = this.at('*') || this.at('/')
-      const implicit = this.current.kind === 'name' || this.at('(')
+      const implicit = this.current.kind === 'name' || this.at('(') || this.at('|') && !this.absoluteDepth
       if (!explicit && !implicit) return left
       const operator = explicit ? this.take().text : '*'
       left = { kind: 'binary', operator, left, right: this.unary(), ...(!explicit ? { implicit: true as const } : {}) }
@@ -162,6 +169,13 @@ class Parser {
     const token = this.take()
     if (token.kind === 'number') return { kind: 'number', value: Number(token.text) }
     if (token.kind === 'string') return { kind: 'string', value: token.text }
+    if (token.text === '|') {
+      this.absoluteDepth++
+      const operand = this.expression()
+      this.expect('|')
+      this.absoluteDepth--
+      return { kind: 'call', name: 'abs', arguments: [operand] }
+    }
     if (token.text === '[') {
       const items: Expression[] = []
       if (!this.at(']')) {

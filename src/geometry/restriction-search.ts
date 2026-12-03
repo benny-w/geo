@@ -3,7 +3,7 @@
  * over retained intervals evaluates curve positions without rerunning conditions.
  */
 import type { ConditionResidual, Curve, CurveParameter, Point, PointInput } from './types'
-import { conditionsHold } from './conditions'
+import { conditionTolerance, conditionsHold } from './conditions'
 import { parameterAt, pointAt } from './parameterization'
 
 interface Domain {
@@ -12,7 +12,7 @@ interface Domain {
 }
 interface Sample { s: number; domain: Domain; point: Point; residuals: readonly ConditionResidual[] }
 type Test = (point: Point) => readonly ConditionResidual[] | undefined
-const searchTolerance = 1e-11
+const searchTolerance = conditionTolerance
 
 function straightParameter(curve: Curve, domain: Domain, target: Point): number | undefined {
   const frame = curve.parameterization
@@ -285,7 +285,7 @@ export function restrictionSearch(curve: Curve, test: Test, initial: PointInput)
       if (keep) consider(retained, keep, true)
       // The program already projected the mouse. A valid global projection is optimal.
       const direct = test(input)
-      if (direct && conditionsHold(direct, searchTolerance)) {
+      if (direct && conditionsHold(direct, 1e-12)) {
         consider(input, projectedParameter)
         const chosen = best as { point: Point; parameter: CurveParameter }
         return chosen.point === input ? input : resolve(chosen)
@@ -296,6 +296,7 @@ export function restrictionSearch(curve: Curve, test: Test, initial: PointInput)
         if (continueBranch) return resolve(chosen)
         consider(chosen.point, chosen.parameter)
       }
+      if (!local && direct && conditionsHold(direct, searchTolerance)) consider(input, projectedParameter)
       if (localOnly) return best && resolve(best)
       search()
       for (const item of localCandidates) consider(item.point, item.domain.parameter(item.s))
