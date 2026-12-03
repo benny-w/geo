@@ -396,10 +396,10 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
       canvas.focus({ preventScroll: true })
     },
   })
-  const toolbar = createToolbar(root.querySelector<HTMLElement>('.toolbar')!, (next, keyboard) => {
+  const toolbar = createToolbar(root.querySelector<HTMLElement>('.toolbar')!, (next, keyboard, persistent) => {
     cancelDrags()
     construction.cancel()
-    construction.setMode(next)
+    construction.setMode(next, persistent)
     if (selectedRows.size > 1) {
       selectedRows = new Set()
       editor.selectRows([])
@@ -408,13 +408,13 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     popup.close()
     viewport.invalidate()
     if (keyboard) canvas.focus({ preventScroll: true })
-  }, (command, anchor) => {
+  }, (command, anchor, persistent) => {
     if (inversionState) return
     cancelDrags(); construction.cancel(); popup.close()
     if (selectedRows.size > 1) { selectedRows = new Set(); editor.selectRows([]) }
     commandDialog?.open(anchor)
     canvas.focus({ preventScroll: true })
-    construction.startCommand(command)
+    construction.startCommand(command, undefined, persistent)
   })
 
   const editor = createEditor(panel, (source, edit, historyGroup) => {

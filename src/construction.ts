@@ -28,6 +28,7 @@ interface ConstructionHost<T extends ConstructionSnapshot> {
 
 export function createConstructionController<T extends ConstructionSnapshot>(document: ReturnType<typeof createDocument>, attributes: ReturnType<typeof createAttributeStore>, host: ConstructionHost<T>) {
   let mode: ToolMode = 'pointer'
+  let persistent = true
   let constructionReferences: string[] = []
   let constructionGeometry: Geometry[] = []
   let numericValue: number | undefined
@@ -119,7 +120,7 @@ export function createConstructionController<T extends ConstructionSnapshot>(doc
   }
 
   function completeConstruction(row: number) {
-    const repeat = !host.returnToSelect?.()
+    const repeat = persistent && !host.returnToSelect?.()
     const command = commandChoice
     host.select([...createdPointRows, row])
     // Replace provisional vertex edits with one step from before construction.
@@ -359,15 +360,16 @@ export function createConstructionController<T extends ConstructionSnapshot>(doc
     get firstPoint() { return document.getPoint(constructionReferences[0]) },
     get reusePoints() { return !choosingDirection() && (!!commandState || !!constructionTools[mode].reusePoints) },
     get rawPointer() { return choosingDirection() },
-    setMode(next: ToolMode) { mode = next; notifyTool() },
+    setMode(next: ToolMode, repeat = true) { mode = next; persistent = repeat; notifyTool() },
     accepts(geometry: Geometry) {
       if (choosingDirection()) return false
       return commandState ? (commandState.candidates ?? [commandState.plan]).some(index =>
         !!commandPickValues(commandState!.plans[index], [...commandPicks, { reference: '', geometry }])) : acceptsToolInput(mode, constructionGeometry, geometry)
     },
-    startCommand(command: string, plan?: number) {
+    startCommand(command: string, plan?: number, repeat = true) {
       cancelConstruction()
       mode = 'pointer'
+      persistent = repeat
       initializeCommand(command, plan)
     },
     changeCommandPlan(plan: number) {

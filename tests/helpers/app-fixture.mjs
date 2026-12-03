@@ -1,6 +1,6 @@
 /* Shared app, canvas, and browser fixtures for integration tests. */
 import { moduleUrl } from './load-source.mjs'
-import { editorFixture } from './editor-fixture.mjs'
+import { editorFixture, toolSearchFixture } from './editor-fixture.mjs'
 
 // Most interaction fixtures use Classic so their pixel and color assertions stay explicit.
 const { defaultSettings, updateSettings, appearancePresets } = await import(moduleUrl('src/settings/model.ts'))
@@ -84,6 +84,7 @@ export function pointApp(t, source, storage, persistence) {
   if (storage) browser.window.localStorage = storage
   const { canvas, calls, captured, classes } = canvasFixture()
   const fixture = editorFixture(source)
+  const toolSearch = toolSearchFixture(fixture.toolbar)
   canvas.ownerDocument = fixture.panel.ownerDocument
   const sliderLayer = fixture.panel.ownerDocument.createElement('div')
   canvas.focus = () => { fixture.panel.ownerDocument.activeElement = canvas }
@@ -96,7 +97,7 @@ export function pointApp(t, source, storage, persistence) {
   dispose = startApp({ querySelector: selector => selector === 'canvas' ? canvas : selector === '.command-dialog' ? fixture.commandDialog : selector === '.canvas-menu' ? fixture.canvasMenu : selector === '.canvas-sliders' ? sliderLayer : selector === '.object-attributes' ? fixture.popup : selector === '.toolbar' ? fixture.toolbar : selector === '.number-input' ? fixture.numberInput : selector === '.axes-toggle' ? fixture.axesToggle : selector === '.configuration-wizard' ? fixture.wizard : selector === '.configuration-open' ? fixture.wizardToggle : selector === '.asymptote-wizard' ? fixture.asymptote : selector === '.asymptote-open' ? fixture.asymptoteToggle : selector === '.asymptote-preview-badge' ? fixture.asymptoteBadge : fixture.panel }, persistence)
   const pointer = (type, x, y = 320, id = 1) => emit(canvas, type, { button: 0, pointerId: id, clientX: x, clientY: y })
   return {
-    ...fixture, browser, canvas, calls, captured, classes, pointer, sliderLayer,
+    ...fixture, browser, canvas, calls, captured, classes, pointer, sliderLayer, toolSearch,
     dispose() { dispose?.(); dispose = undefined },
     flush() { dispose?.flush() },
     setAppearance(value, presetId, allObjects) { return dispose?.setAppearance(value, presetId, allObjects) },

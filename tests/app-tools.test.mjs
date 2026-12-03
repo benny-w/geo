@@ -36,7 +36,7 @@ function previews(app) {
 
 test('ten split panels remember tools, close on outside clicks, and support keyboard menus', t => {
   const app = pointApp(t, '')
-  assert.equal(app.toolbar.children.length, 10)
+  assert.equal(app.toolbar.children.filter(child => child.className === 'tool-panel').length, 10)
   emit(app.toggles[2], 'click')
   assert.equal(app.menus[2].hidden, false)
   emit(app.choices[2][1], 'keydown', { key: 'ArrowDown' })

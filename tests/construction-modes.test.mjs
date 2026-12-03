@@ -129,3 +129,56 @@ test('automatic selection updates the toolbar and canvas after a free point or n
   assert.equal(app.classes.has('construction-mode'), false)
  }
 })
+
+for (const inBar of [false, true]) {
+ for (const tool of ['point', 'line', 'circleRadius', 'command:Orthocenter', 'command:Graph']) {
+  test(`search runs ${tool} once with construction bar membership ${inBar}`, t => {
+   const settings = defaultSettings()
+   settings.toolbar = [{ name: 'Move', buttons: ['pointer'] }]
+   if (inBar) settings.toolbar.push({ name: 'Construction', buttons: [tool] })
+   updateSettings(settings); t.after(() => updateSettings(defaultSettings()))
+   const initial = 'A=(0,0)\nB=(4,0)\nC=(1,3)'
+   const app = pointApp(t, initial), search = app.toolSearch
+   emit(search.toggle, 'click')
+   const result = search.results.children.map(row => row.firstElementChild).find(item => item.dataset.tool === tool)
+   if (tool === 'command:Graph') {
+    search.input.value = 'Graph'; emit(search.input, 'input'); emit(search.input, 'keydown', { key: 'Enter' })
+   } else emit(result, 'click', { detail: inBar ? 1 : 0 })
+   assert.equal(app.commandDialog.hidden, false)
+   assert.equal(app.classes.has('construction-mode'), true)
+   if (tool === 'command:Graph') {
+    const equation = app.commandFields.fields.querySelector('input')
+    equation.value = 'y=0'; emit(equation, 'input'); emit(app.commandForm, 'submit')
+   } else {
+    click(app, 500)
+    if (tool === 'line' || tool === 'command:Orthocenter') click(app, 740)
+    if (tool === 'command:Orthocenter') click(app, 560, 140)
+    if (tool === 'circleRadius') {
+     app.numberField.value = '2'; emit(app.numberField, 'input'); emit(app.numberForm, 'submit')
+    }
+   }
+   const completed = app.input.value
+   assert.notEqual(completed.trim(), initial)
+   assert.equal(app.commandDialog.hidden, true)
+   assert.equal(app.classes.has('construction-mode'), false)
+   assert.equal(app.toolbar.querySelector('[data-panel="0"]').querySelector('.tool-primary').attributes['aria-pressed'], 'true')
+   click(app, 850, 500)
+   assertEditorSource(app.input, completed)
+   app.undo(); assertEditorSource(app.input, initial)
+  })
+ }
+}
+
+test('choosing a bar tool after search restores its persistent mode', t => {
+ updateSettings(defaultSettings()); t.after(() => updateSettings(defaultSettings()))
+ const app = pointApp(t, ''), search = app.toolSearch
+ emit(search.toggle, 'click'); search.input.value = 'Point'; emit(search.input, 'input')
+ emit(search.results.children.map(row => row.firstElementChild).find(item => item.dataset.tool === 'point'), 'click')
+ click(app, 500)
+ assert.equal(app.classes.has('construction-mode'), false)
+ emit(app.tools.point, 'click')
+ click(app, 620); click(app, 740)
+ assert.equal(app.classes.has('construction-mode'), true)
+ assert.equal(app.commandDialog.hidden, false)
+ assert.equal(app.input.value.trim().split('\n').length, 3)
+})

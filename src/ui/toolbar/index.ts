@@ -19,8 +19,8 @@ interface Panel {
   items: HTMLButtonElement[]
 }
 
-export function createToolbar(element: HTMLElement, onChange: (mode: ToolMode, keyboard?: boolean) => void,
-  onCommand: (command: string, anchor: HTMLElement) => void = () => {}) {
+export function createToolbar(element: HTMLElement, onChange: (mode: ToolMode, keyboard?: boolean, persistent?: boolean) => void,
+  onCommand: (command: string, anchor: HTMLElement, persistent: boolean) => void = () => {}) {
   const events = new AbortController(), options = { signal: events.signal }
   let panelEvents = new AbortController()
   let selected = 'pointer'
@@ -62,26 +62,26 @@ export function createToolbar(element: HTMLElement, onChange: (mode: ToolMode, k
     }
   }
 
-  function choose(index: number, tool: ToolbarButton, keyboard = false, origin?: HTMLElement) {
+  function choose(index: number, tool: ToolbarButton, keyboard = false, origin?: HTMLElement, persistent = true) {
     if (element.closest?.('.inversion-active')) return
     const entry = panels[index]
     entry.current = tool
     selected = tool.id
     refresh()
     close()
-    if (tool.mode) onChange(tool.mode, keyboard)
-    else if (tool.command) onCommand(tool.command, origin ?? entry.primary)
+    if (tool.mode) onChange(tool.mode, keyboard, persistent)
+    else if (tool.command) onCommand(tool.command, origin ?? entry.primary, persistent)
   }
 
-  function activate(tool: ToolbarButton, keyboard: boolean, origin: HTMLElement) {
+  function activate(tool: ToolbarButton, keyboard: boolean, origin: HTMLElement, persistent = true) {
     if (element.closest?.('.inversion-active')) return
     const index = panels.findIndex(entry => entry.tools.some(item => item.id === tool.id))
-    if (index >= 0) choose(index, tool, keyboard, origin)
+    if (index >= 0) choose(index, tool, keyboard, origin, persistent)
     else {
       selected = tool.id
       refresh(); close()
-      if (tool.mode) onChange(tool.mode, keyboard)
-      else if (tool.command) onCommand(tool.command, origin)
+      if (tool.mode) onChange(tool.mode, keyboard, false)
+      else if (tool.command) onCommand(tool.command, origin, false)
     }
   }
 
@@ -179,7 +179,7 @@ export function createToolbar(element: HTMLElement, onChange: (mode: ToolMode, k
   }
 
   const wizards = createWizardMenu(element, close)
-  const search = createToolSearch(element, activate, close)
+  const search = createToolSearch(element, (tool, keyboard, origin) => activate(tool, keyboard, origin, false), close)
   doc.addEventListener('pointerdown', event => { if (!element.contains(event.target as Node)) close() }, options)
   doc.addEventListener('focusin', event => {
     if (openPanel < 0 || panels[openPanel].panel.contains(event.target as Node)) return

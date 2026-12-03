@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { moduleUrl } from './helpers/load-source.mjs'
-import { editorFixture } from './helpers/editor-fixture.mjs'
+import { editorFixture, toolSearchFixture } from './helpers/editor-fixture.mjs'
 import { browserFixture, emit } from './helpers/app-fixture.mjs'
 const { createToolbar } = await import(moduleUrl('src/ui/toolbar/index.ts'))
 const { defaultSettings, updateSettings } = await import(moduleUrl('src/settings/model.ts'))
@@ -18,15 +18,12 @@ function setup(t, sections) {
  const settings = defaultSettings()
  if (sections) settings.toolbar = sections
  updateSettings(settings); t.after(() => updateSettings(defaultSettings()))
- const make = (tag, name) => { const node = doc.createElement(tag); node.className = `tool-search${name}`; return node }
- const root = make('div', ''), toggle = make('button', '-toggle'), popup = make('div', '-popup')
- const input = make('input', '-input'), results = make('div', '-results'), empty = make('div', '-empty')
- input.value = ''; popup.append(input, results, empty); root.append(toggle, popup)
+ const { root, toggle, popup, input, results, empty } = toolSearchFixture(fixture.toolbar)
  const image = doc.createElement('button'); image.className = 'image-insert'
- fixture.toolbar.append(root, image)
+ fixture.toolbar.append(image)
  const modes = [], commands = []
- const toolbar = createToolbar(fixture.toolbar, (mode, keyboard) => modes.push({ mode, keyboard }),
-  (command, anchor) => commands.push({ command, anchor }))
+ const toolbar = createToolbar(fixture.toolbar, (mode, keyboard, persistent) => modes.push({ mode, keyboard, persistent }),
+  (command, anchor, persistent) => commands.push({ command, anchor, persistent }))
  t.after(() => toolbar.dispose())
  const query = value => { input.value = value; emit(input, 'input') }
  return { ...fixture, ...browser, doc, settings, root, toggle, popup, input, results, empty, image, modes, commands, toolbar, query,
@@ -59,7 +56,7 @@ test('search filters names and commands case-insensitively and selects the exist
  f.query('  PERPENDICULAR BISECTOR  ')
  assert.deepEqual(f.items.map(item => item.textContent), ['Perpendicular bisector'])
  emit(f.items[0], 'click')
- assert.deepEqual(f.modes, [{ mode: 'perpendicularBisector', keyboard: false }])
+ assert.deepEqual(f.modes, [{ mode: 'perpendicularBisector', keyboard: false, persistent: false }])
  assert.equal(f.popup.hidden, true)
  assert.equal(f.tools.perpendicular.attributes['aria-label'], 'Perpendicular bisector')
  assert.equal(f.tools.perpendicular.attributes['aria-pressed'], 'true')
@@ -77,12 +74,22 @@ test('search accesses tools and command forms even with every construction panel
  const f = setup(t, [])
  emit(f.toggle, 'click'); f.query('orthocenter')
  emit(f.items[0], 'click')
- assert.deepEqual(f.commands, [{ command: 'Orthocenter', anchor: f.toggle }])
+ assert.deepEqual(f.commands, [{ command: 'Orthocenter', anchor: f.toggle, persistent: false }])
  assert.equal(f.popup.hidden, true)
  emit(f.toggle, 'click'); f.query('segment with given length')
  emit(f.input, 'keydown', { key: 'Enter' })
- assert.deepEqual(f.modes, [{ mode: 'segmentLength', keyboard: true }])
+ assert.deepEqual(f.modes, [{ mode: 'segmentLength', keyboard: true, persistent: false }])
  assert.equal(f.popup.hidden, true)
+})
+
+for (const inBar of [false, true]) test(`shortcuts repeat only construction bar tools with bar membership ${inBar}`, t => {
+ const f = setup(t, [{ name: 'Tools', buttons: inBar ? ['point', 'command:Graph'] : ['pointer'] }])
+ f.settings.shortcuts = [{ keys: 'Mod+Alt+p', tool: 'point' }, { keys: 'Mod+Alt+g', tool: 'command:Graph' }]
+ updateSettings(f.settings)
+ for (const key of ['p', 'g']) emit(f.doc, 'keydown', { key, ctrlKey: true, altKey: true })
+ assert.deepEqual(f.modes, [{ mode: 'point', keyboard: true, persistent: inBar }])
+ assert.equal(f.commands[0].command, 'Graph')
+ assert.equal(f.commands[0].persistent, inBar)
 })
 
 for (const [platform, modifier, aria] of [['MacIntel', '⌘', 'Meta'], ['Win32', 'Ctrl', 'Control']]) {

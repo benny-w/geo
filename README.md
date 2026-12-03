@@ -108,6 +108,10 @@ Icons, fonts, and the bundled demo projects are included in the published files.
   search from the editor or canvas. Click a result or press Enter
   to use it; arrow keys navigate results and Escape closes the popup.
   Hover or focus the question mark beside a result to see its tool tip.
+  Tools chosen through search run once and return to Select, even when also present
+  in the construction bar. Construction bar tools stay active for repeated use unless
+  **Return to Select after construction** is enabled. Shortcuts follow the bar behavior
+  for tools in the bar; hidden tools run once.
 - **Settings → Construction menu** customizes section names, count, and order,
   button order within each section, and which commands are included. Move buttons
   between sections or remove them to return them to the searchable available list.
@@ -619,7 +623,7 @@ The gear in the top-right project bar opens global settings:
   Name memory still takes priority over line history when enabled.
 - **Canvas:** tooltips, provisional construction previews, label dragging,
   curve/intersection snapping and snap distance, wheel zoom, and zoom speed.
-  All construction tools stay active after creating an object by default. Enable
+  Construction bar tools stay active after creating an object by default. Enable
   **Return to Select after construction** to switch to Select automatically after
   each completed construction.
 - **Shortcuts:** a searchable list of every function, plus selection/move and

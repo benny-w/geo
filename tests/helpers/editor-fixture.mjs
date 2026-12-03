@@ -15,6 +15,15 @@ export function assertEditorSource(input, source, message) {
   assert.equal(input.value, source && !source.endsWith('\n') ? `${source}\n` : source, message)
 }
 
+export function toolSearchFixture(toolbar) {
+  const doc = toolbar.ownerDocument
+  const make = (tag, suffix) => { const node = doc.createElement(tag); node.className = `tool-search${suffix}`; return node }
+  const root = make('div', ''), toggle = make('button', '-toggle'), popup = make('div', '-popup')
+  const input = make('input', '-input'), results = make('div', '-results'), empty = make('div', '-empty')
+  input.value = ''; popup.append(input, results, empty); root.append(toggle, popup); toolbar.append(root)
+  return { root, toggle, popup, input, results, empty }
+}
+
 // Minimal DOM fixture for editor lifecycle tests; browser checks cover actual layout.
 class Element extends EventTarget {
   constructor(doc, tag = 'div') {
