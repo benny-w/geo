@@ -682,7 +682,10 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
             attributes: { ...value, inversionFullCircles: inversionUI?.fullCircles ?? false, label, ...(marker ? { hidden: false, labelVisible: true } : {}) },
             parameterization: graph.equation.kind === 'line' || graph.equation.kind === 'conic' ? frames.get(graph.equation) : undefined }
         })
-      }, selectObjects, () => selectedRows, {
+      }, (rows, mode) => {
+        selectObjects(rows, mode)
+        inverseCanvas.focus({ preventScroll: true })
+      }, () => selectedRows, {
         targets: () => inversionState?.session.translationTargets() ?? new Map(),
         start(rows, pointRow) {
           if (!inversionState) return undefined
@@ -885,6 +888,12 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     }
     const focused = panel.ownerDocument.activeElement
     const canvasFocused = focused === canvas || !!inversionUI && focused === inversionUI.canvas
+    if (!event.defaultPrevented && !event.isComposing && !event.ctrlKey && !event.metaKey && !event.altKey &&
+      canvasFocused && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key) &&
+      selectedRows.size === 1 && !construction.active) {
+      if (nudgePoint(event.key, event.shiftKey, focused !== canvas)) event.preventDefault()
+      return
+    }
     if (!event.defaultPrevented && !event.isComposing && (event.ctrlKey || event.metaKey) && !event.altKey &&
       canvasFocused &&
       ['z', 'y'].includes(event.key.toLowerCase())) {
@@ -916,6 +925,29 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     event.preventDefault()
     deleteSelection()
   }, { signal: events.signal })
+
+  function nudgePoint(key: string, fine: boolean, inverseCanvas: boolean): boolean {
+    cancelDrags()
+    const row = [...selectedRows][0]
+    const inverse = inverseCanvas ? inversionState?.session : undefined
+    const point = (inverse ? inversionState!.result : document.result).lineValues.get(row)
+    if (point?.kind !== 'point') return false
+    const moveRow = inverse ? inverse.pointRow(row) : row
+    const move = moveRow === undefined ? undefined : (inverse?.document ?? document).beginPointMove(moveRow)
+    if (!move) return false
+    idlePreparation?.cancel()
+    history.replaceCurrent(snapshot())
+    const step = (fine ? 1 : 10) / (inverse ? inverseViewport! : viewport).view.scale
+    const moved = move.move({
+      x: point.point.x + (key === 'ArrowLeft' ? -step : key === 'ArrowRight' ? step : 0),
+      y: point.point.y + (key === 'ArrowDown' ? -step : key === 'ArrowUp' ? step : 0),
+    })
+    if (!moved) { move.cancel(); return true }
+    inverse?.synchronize()
+    present()
+    history.record(snapshot())
+    return true
+  }
 
   function deleteSelection() {
     if (inversionState) return

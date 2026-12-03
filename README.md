@@ -160,6 +160,9 @@ Icons, fonts, and the bundled demo projects are included in the published files.
   retain native selection, undo/redo, and editing keys; editor and canvas undo/redo
   use the document history. Menus close when focus leaves them, with Escape returning
   focus to their button.
+- With a single movable point selected and the canvas focused, arrow keys move it
+  about 10 screen pixels per press; hold Shift for 1-pixel steps. Curve-constrained
+  points stay on their curves, and moves support undo/redo.
 - Canvas copy, cut, and paste with Ctrl+C/X/V or the standard macOS Command shortcuts.
   Copies include construction dependencies, stored inputs, appearance, and tracked
   intersection/tangent branches. Colliding names receive subscripts such as `A_{1}`.

@@ -241,7 +241,10 @@ individual-object toggle behavior. Clicking in the textbox clears both single an
 multiple source-row selections. Circle controls and the attribute popup
 preserve the selected objects.
 Selected points have a filled semi-transparent circular glow; selected curves have
-a matching glow along their paths. With the canvas focused, Delete or Backspace
+a matching glow along their paths. With one movable point selected and the canvas
+focused, arrow keys move it about 10 CSS pixels per press; Shift reduces the step
+to 1 CSS pixel. Aliases move their original definition, and constrained points keep
+their constraints. Each step supports undo/redo. Delete or Backspace
 removes the selected objects' source rows as one undo step. Dependent rows remain
 and show errors when their definitions are removed. Deleting an alias removes only
 its own row. These keys retain normal text editing behavior in the editor.

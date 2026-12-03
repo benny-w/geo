@@ -107,6 +107,26 @@ test('star labels stay out of construction identifiers and disposal releases the
   assert.ok(app.browser.observers.some(observer => observer.disconnected))
 })
 
+test('selected points follow arrow keys in either canvas with linked updates and undo', t => {
+  const app = appFixture(t, 'O=(0,0)\nA=(2,0)')
+  app.open()
+  app.drag(app.left, 520, 300, 520, 300)
+  emit(app.input.ownerDocument, 'keydown', { key: 'ArrowRight' })
+  assert.ok(Math.abs(app.dots(app.left)[1].x - 530) < 0.02)
+  app.undo()
+  assert.equal(app.compiled().variables.get('A').point.x, 2)
+  const before = app.dots(app.right)[1]
+  app.drag(app.right, before.x, before.y, before.x, before.y)
+  assert.equal(app.input.ownerDocument.activeElement, app.right.canvas)
+  emit(app.input.ownerDocument, 'keydown', { key: 'ArrowUp', shiftKey: true })
+  const after = app.dots(app.right)[1]
+  assert.ok(Math.abs(after.x - before.x) < 0.02, `before ${JSON.stringify(before)}, after ${JSON.stringify(after)}`)
+  assert.ok(Math.abs(after.y - before.y + 1) < 0.02, `before ${JSON.stringify(before)}, after ${JSON.stringify(after)}`)
+  assert.ok(app.dots(app.left)[1].y < 300)
+  app.undo()
+  assert.equal(app.compiled().variables.get('A').point.y, 0)
+})
+
 test('create inverted project transfers live inputs, selected label style and independent definitions', async t => {
   const source = 'O=(0,0)\nA=(2,0)\nB=(0,2)\nG=Midpoint(A,B)'
   const document = createDocument(source)
