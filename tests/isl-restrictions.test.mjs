@@ -180,9 +180,26 @@ for (const savedInputs of [false, true]) test(`ISL stays usable through changed 
     drag.move(target)
     checkContacts(document)
   }
-  // A point that merely sticks forever would also keep its geometry valid.
-  for (let i = 0; i < 20; i++) drag.move(start)
-  assert.ok(Math.hypot(point(document, 'V_{22}').x - start.x, point(document, 'V_{22}').y - start.y) < 0.05)
+  // Other inputs also move, so the initial cursor position need not remain
+  // reachable on the current branch. Require actual movement while preserving
+  // every contact, rather than a particular endpoint after this long excursion.
+  const recoveryStart = point(document, 'V_{22}')
+  const targets = [start, ...Array.from({ length: 8 }, (_, i) => ({
+    x: recoveryStart.x + 0.5 * Math.cos(i * Math.PI / 4),
+    y: recoveryStart.y + 0.5 * Math.sin(i * Math.PI / 4),
+  }))]
+  let moved = false
+  for (const target of targets) {
+    drag = document.beginPointMove(row)
+    for (let i = 0; i < 20; i++) {
+      drag.move(target)
+      checkContacts(document)
+      const current = point(document, 'V_{22}')
+      moved ||= Math.hypot(current.x - recoveryStart.x, current.y - recoveryStart.y) > 0.05
+    }
+    if (moved) break
+  }
+  assert.ok(moved, 'the restricted point must remain movable after the excursion')
   checkContacts(document)
   const final = document.snapshot(), restored = createDocument()
   restored.restore(final)
