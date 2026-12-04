@@ -9,11 +9,12 @@
  */
 import { defaultAttributes, hasFill, type ObjectAttributes } from '../../presentation/attributes'
 import { pathIntersectsBounds, pointInBounds } from '../../geometry/path-bounds'
-import { inversionFillRegion } from '../../geometry/region-paths'
+import { curvePaths } from '../../geometry/curves'
+import { inversionFillRegion, regionBoundaries } from '../../geometry/region-paths'
 import { regionContainsPoint, regionIntersectsBounds } from '../../geometry/regions'
 import type { Geometry } from '../../geometry/types'
 import { toScreen, toWorld, visibleBounds, type ScreenPoint, type ScreenRect, type View } from '../view'
-import { objectBasePaths, objectPaths, traceAngleInterior, traceCurve } from './paths'
+import { objectBasePaths, objectPaths, screenPath, traceAngleInterior, traceCurve } from './paths'
 import { traceRegion } from './regions'
 import { tracePoint } from './points'
 import { traceConicFill } from './conic-fills'
@@ -25,6 +26,20 @@ export function hitTestRectangle(view: View, equations: Geometry[], rectangle: S
   const left = Math.max(0, rectangle.left), right = Math.min(view.width, rectangle.right)
   const top = Math.max(0, rectangle.top), bottom = Math.min(view.height, rectangle.bottom)
   if (left > right || top > bottom) return []
+  if (view.rotation) {
+    const bounds = { left, right, bottom: top, top: bottom }
+    const center = toWorld({ x: (left + right) / 2, y: (top + bottom) / 2 }, view)
+    return equations.flatMap((geometry, index) => {
+      const paths = geometry.kind === 'region' ? regionBoundaries(geometry).flatMap(edge =>
+        curvePaths(edge, visibleBounds(view), 0.35 / view.scale)) : objectPaths(geometry, view, attributes(index))
+      const hit = geometry.kind === 'point' ? pointInBounds(toScreen(geometry.point, view), bounds) :
+        geometry.kind === 'region' && !geometry.image ? regionIntersectsBounds({ ...geometry, points: geometry.points.map(p => toScreen(p, view)) }, bounds) :
+          paths.some(path => pathIntersectsBounds(screenPath(path, view), bounds)) ||
+          (geometry.kind === 'region' ? regionContainsPoint(geometry, center) :
+            geometry.kind === 'conic' && !geometry.arc && hasFill(attributes(index)) && conicFocusContains(geometry.conic, center))
+      return hit ? [index] : []
+    })
+  }
   const first = toWorld({ x: left, y: bottom }, view)
   const last = toWorld({ x: right, y: top }, view)
   const bounds = { left: first.x, right: last.x, bottom: first.y, top: last.y }

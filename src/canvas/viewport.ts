@@ -9,6 +9,7 @@
  * releases observers, listeners, interaction, and pending animation frames.
  */
 import type { Bounds, Geometry, Point } from '../geometry/types'
+import { framingPoints } from './view-fitting'
 import { errors } from '../errors'
 import type { DisplayedGraph } from '../language/types'
 import type { DiagramObject } from './rendering/renderer'
@@ -19,7 +20,7 @@ import { labelFont } from './rendering/label-text'
 import { parameterAt, pointAt } from '../geometry/parameterization'
 import type { LabelPlacement } from '../presentation/attributes'
 import { hitTestEquations, hitTestPoints, hitTestRectangle } from './rendering/hit-test'
-import { toWorld, toScreen, visibleBounds, type ScreenPoint, type ScreenRect, type View, type ViewState } from './view'
+import { toWorld, toScreen, visibleBounds, type ScreenPoint, type ScreenRect, type View, viewContainingPoints, type ViewState } from './view'
 import { getSettings } from '../settings/model'
 import { pointPlacement } from './point-placement'
 import { createThumbnail } from './thumbnail'
@@ -89,7 +90,7 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
   // Trace ink is a visual output; it must not cover the original drag handles.
   const interactiveGraphs = () => (exportPreview ? asymptoteObjects(getGraphs(), exportPreview.settings, previewView.scale) : getGraphs()).filter(graph => !graph.trace)
   const pointPriority = (graphs: readonly DisplayedGraph[]) => (index: number) => objectDragging?.isPointDraggable(graphs[index].row) ?? false
-  const view: View = { center: { ...options.initialView?.center ?? { x: 0, y: 0 } }, scale: options.initialView?.scale ?? 60, width: 0, height: 0 }
+  const view: View = { center: { ...options.initialView?.center ?? { x: 0, y: 0 } }, scale: options.initialView?.scale ?? 60, width: 0, height: 0, ...(options.initialView?.rotation ? { rotation: options.initialView.rotation } : {}) }
   let frame = 0
   let pixelRatioQuery: MediaQueryList
   let hoverPoint: ScreenPoint | null = null
@@ -104,7 +105,8 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
     const ratio = Math.max(0.01, Math.min(Math.max(1, view.width - 32) / frameView.width, Math.max(1, view.height - 64) / frameView.height))
     const x = (view.width - frameView.width * ratio) / 2, y = (view.height - frameView.height * ratio) / 2 + 12
     Object.assign(previewView, { width: view.width, height: view.height, scale: frameView.scale * ratio,
-      center: { x: frameView.center.x, y: frameView.center.y + 12 / (frameView.scale * ratio) } })
+      rotation: frameView.rotation,
+      center: toWorld({ x: frameView.width / 2, y: frameView.height / 2 - 12 / ratio }, frameView) })
     return { ratio, x, y }
   }
 
@@ -484,13 +486,21 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
     },
     thumbnail: () => createThumbnail(canvas.ownerDocument, view, getGraphs(), options.images?.(),
       (ctx, frameView) => images.draw(ctx, frameView, options.images?.() ?? [])),
-    get view(): ViewState { return { center: { ...view.center }, scale: view.scale } },
+    get view(): ViewState { return { center: { ...view.center }, scale: view.scale, ...(view.rotation ? { rotation: view.rotation } : {}) } },
     labelPlacement(row: number, key = ''): LabelPlacement | undefined {
       return labelLayouts(context, view, getGraphs(), screenLabels(), options.labels).find(layout => layout.row === row && layout.key === key)?.placement
     },
     cancelDrag() { disposeInteraction.cancel(); disposePreviewInteraction.cancel() },
     flushView: disposeInteraction.flushView,
-    setView(state: ViewState) { view.center = { ...state.center }; view.scale = state.scale; invalidate() },
+    fitAll() {
+      const points = framingPoints(getGraphs(), options.images?.())
+      this.setView(viewContainingPoints(points, view, view.width, view.height))
+    },
+    rotate(angle: number) {
+      const rotation = ((view.rotation ?? 0) + angle) % (2 * Math.PI)
+      this.setView({ ...this.view, rotation: Math.abs(Math.sin(rotation / 2)) < 1e-12 ? 0 : rotation })
+    },
+    setView(state: ViewState) { view.rotation = state.rotation; view.center = { ...state.center }; view.scale = state.scale; invalidate() },
     worldPoint(client: ScreenPoint): Point {
       const rect = canvas.getBoundingClientRect()
       return toWorld({ x: client.x - rect.left, y: client.y - rect.top }, view)

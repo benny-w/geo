@@ -69,12 +69,12 @@ export function traceCurve(ctx: CanvasRenderingContext2D, view: View, path: Curv
   switch (path.kind) {
     case 'arc': {
       const center = toScreen(path.center, view)
-      ctx.arc(center.x, center.y, path.radius * view.scale, -path.start, -(path.start + path.sweep), path.sweep > 0)
+      ctx.arc(center.x, center.y, path.radius * view.scale, -path.start - (view.rotation ?? 0), -(path.start + path.sweep) - (view.rotation ?? 0), path.sweep > 0)
       break
     }
     case 'ellipse': {
       const center = toScreen(path.center, view)
-      ctx.ellipse(center.x, center.y, path.rx * view.scale, path.ry * view.scale, -path.angle, 0, 2 * Math.PI)
+      ctx.ellipse(center.x, center.y, path.rx * view.scale, path.ry * view.scale, -path.angle - (view.rotation ?? 0), 0, 2 * Math.PI)
       break
     }
     case 'quadratic': {
@@ -98,5 +98,18 @@ export function traceCurve(ctx: CanvasRenderingContext2D, view: View, path: Curv
       })
       break
     }
+  }
+}
+
+// Screen paths also serve rectangle picking in a rotated viewport.
+export function screenPath(path: CurvePath, view: View): CurvePath {
+  switch (path.kind) {
+    case 'point': return { ...path, point: toScreen(path.point, view) }
+    case 'polyline': return { ...path, points: path.points.map(p => toScreen(p, view)) }
+    case 'quadratic': return { ...path, start: toScreen(path.start, view), control: toScreen(path.control, view), end: toScreen(path.end, view) }
+    case 'arc': return { ...path, center: toScreen(path.center, view), radius: path.radius * view.scale,
+      start: -path.start - (view.rotation ?? 0), sweep: -path.sweep }
+    case 'ellipse': return { ...path, center: toScreen(path.center, view), rx: path.rx * view.scale,
+      ry: path.ry * view.scale, angle: -path.angle - (view.rotation ?? 0) }
   }
 }

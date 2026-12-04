@@ -20,6 +20,12 @@ export function drawAxes(ctx: CanvasRenderingContext2D, view: View) {
   strokeSegment(ctx, view, { x: bounds.left, y: 0 }, { x: bounds.right, y: 0 })
   strokeSegment(ctx, view, { x: 0, y: bounds.bottom }, { x: 0, y: bounds.top })
 
+  if (view.rotation) {
+    drawRotatedTicks(ctx, view, step)
+    ctx.restore()
+    return
+  }
+
   if (bounds.bottom <= 0 && bounds.top >= 0) drawHorizontalTicks(ctx, view, origin.y, step)
   if (bounds.left <= 0 && bounds.right >= 0) drawVerticalTicks(ctx, view, origin.x, step)
   ctx.restore()
@@ -60,5 +66,25 @@ function drawVerticalTicks(ctx: CanvasRenderingContext2D, view: View, axisX: num
     ctx.lineTo(axisX + 4, y)
     ctx.stroke()
     if (i !== 0) ctx.fillText(formatTick(i * step), Math.max(32, axisX - 9), y)
+  }
+}
+
+function drawRotatedTicks(ctx: CanvasRenderingContext2D, view: View, step: number) {
+  const bounds = visibleBounds(view)
+  const rotation = view.rotation ?? 0, cos = Math.cos(rotation), sin = Math.sin(rotation)
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  for (const axis of ['x', 'y'] as const) {
+    const min = axis === 'x' ? bounds.left : bounds.bottom, max = axis === 'x' ? bounds.right : bounds.top
+    const dx = axis === 'x' ? sin : cos, dy = axis === 'x' ? cos : -sin
+    for (let i = Math.ceil(min / step); i <= Math.floor(max / step); i++) {
+      const p = toScreen({ x: axis === 'x' ? i * step : 0, y: axis === 'y' ? i * step : 0 }, view)
+      if (p.x < 0 || p.x > view.width || p.y < 0 || p.y > view.height) continue
+      ctx.beginPath()
+      ctx.moveTo(p.x - 4 * dx, p.y - 4 * dy)
+      ctx.lineTo(p.x + 4 * dx, p.y + 4 * dy)
+      ctx.stroke()
+      if (i) ctx.fillText(formatTick(i * step), p.x + 15 * dx, p.y + 15 * dy)
+    }
   }
 }

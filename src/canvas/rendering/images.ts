@@ -1,6 +1,6 @@
 /* Image loading, drawing, and picking use the same screen rectangle. */
 import type { CanvasImage } from '../../document/images'
-import { toScreen, type View, type ScreenPoint } from '../view'
+import { toScreen, toWorld, type View, type ScreenPoint } from '../view'
 
 export function imageRect(image: CanvasImage, view: View) {
   const center = toScreen(image.center, view)
@@ -9,10 +9,13 @@ export function imageRect(image: CanvasImage, view: View) {
 }
 
 export function pickImage(images: readonly CanvasImage[], view: View, point: ScreenPoint, selected?: string) {
+  const world = toWorld(point, view)
   for (const image of [...images].reverse()) {
-    const rect = imageRect(image, view)
-    const corner = image.id === selected && Math.abs(point.x - rect.left - rect.width) <= 9 && Math.abs(point.y - rect.top - rect.height) <= 9
-    if (corner || point.x >= rect.left && point.x <= rect.left + rect.width && point.y >= rect.top && point.y <= rect.top + rect.height) return { image, corner }
+    const cornerPoint = toScreen({ x: image.center.x + image.width / 2, y: image.center.y - image.height / 2 }, view)
+    const rect = imageRect(image, { ...view, rotation: 0 })
+    const local = toScreen(world, { ...view, rotation: 0 })
+    const corner = image.id === selected && Math.abs(point.x - cornerPoint.x) <= 9 && Math.abs(point.y - cornerPoint.y) <= 9
+    if (corner || local.x >= rect.left && local.x <= rect.left + rect.width && local.y >= rect.top && local.y <= rect.top + rect.height) return { image, corner }
   }
 }
 
@@ -35,6 +38,11 @@ export function createImageRenderer(document: Document, invalidate: () => void) 
           element.src = image.source
         }
         const rect = imageRect(image, view)
+        ctx.save()
+        const center = toScreen(image.center, view)
+        ctx.translate(center.x, center.y)
+        ctx.rotate(-(view.rotation ?? 0))
+        ctx.translate(-center.x, -center.y)
         if (element.complete && element.naturalWidth) ctx.drawImage(element, rect.left, rect.top, rect.width, rect.height)
         if (selected === image.id) {
           ctx.save()
@@ -45,6 +53,7 @@ export function createImageRenderer(document: Document, invalidate: () => void) 
           ctx.fillRect(rect.left + rect.width - 5, rect.top + rect.height - 5, 10, 10)
           ctx.restore()
         }
+        ctx.restore()
       }
     },
     dispose() {

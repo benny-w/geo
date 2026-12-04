@@ -46,6 +46,8 @@ You can pan by dragging empty space during a construction without placing a poin
 | Pan | Drag empty canvas space. |
 | Zoom | Scroll over the canvas; the position under the pointer stays anchored. |
 | Show coordinates | Click **Axes** at the bottom right. |
+| Show all objects | Click **Fit all** beside Axes. Infinite curves use representative positions. |
+| Rotate the view | Click the left or right arrow beside Axes to turn by 15°. |
 | Select an object | In **Move**, click the object or its label. Its source row is highlighted. |
 | Select several objects | Shift-, Ctrl-, or ⌘-click to toggle objects, or drag a rectangle with the right mouse button. |
 | Select all visible objects | Focus the canvas, then Ctrl+A / ⌘A. |

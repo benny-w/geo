@@ -116,6 +116,7 @@ function readSnapshot(state: unknown, legacy = false, fallbackAppearance?: Appea
   if (!record(state) || !record(state.document) || !text(state.document.source) ||
     !record(state.attributes) || !record(state.view) || !point(state.view.center) ||
     !finite(state.view.scale) || state.view.scale < 0.01 || state.view.scale > 100_000 ||
+    (state.view.rotation !== undefined && !finite(state.view.rotation)) ||
     (!legacy && typeof state.axesVisible !== 'boolean')) throw new Error('Invalid workspace')
   const appearance = state.appearance === undefined ? fallbackAppearance : validateAppearance(state.appearance)
   if (state.appearance !== undefined && !appearance) throw new Error('Invalid project appearance')
@@ -146,7 +147,7 @@ function readSnapshot(state: unknown, legacy = false, fallbackAppearance?: Appea
       named: readMap(migrateAttributeEntries(state.attributes.named), text, attributes),
       byLine: readMap(migrateAttributeEntries(state.attributes.byLine), positiveInteger, attributes),
     },
-    view: { center: state.view.center, scale: state.view.scale },
+    view: { center: state.view.center, scale: state.view.scale, ...(state.view.rotation ? { rotation: state.view.rotation as number } : {}) },
     axesVisible: legacy ? true : state.axesVisible as boolean,
   }
 }

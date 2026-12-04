@@ -45,7 +45,7 @@ test('image picking shares draw bounds and loaded images invalidate and dispose'
   assert.equal(pickImage([image], view, { x: 525, y: 365 }), undefined)
   let element, frames = 0
   const renderer = createImageRenderer({ createElement() { return element = {} } }, () => frames++)
-  const draws = [], ctx = { drawImage: (...args) => draws.push(args) }
+  const draws = [], ctx = { save() {}, restore() {}, translate() {}, rotate() {}, drawImage: (...args) => draws.push(args) }
   renderer.draw(ctx, view, [image])
   Object.assign(element, { complete: true, naturalWidth: 100 })
   element.onload()
@@ -158,4 +158,12 @@ test('dropped images use world coordinates at the drop location and support undo
   app.undo(true)
   app.flush()
   assert.deepEqual(saved.document.images[0].center, { x: 4, y: 5 })
+})
+
+test('rotated images pick their visible interior and resize corner', () => {
+  const image = workspace().document.images[0]
+  const view = { center: { x: 0, y: 0 }, scale: 60, width: 800, height: 600, rotation: Math.PI / 2 }
+  assert.equal(pickImage([image], view, { x: 400, y: 190 }).image, image)
+  assert.equal(pickImage([image], view, { x: 510, y: 300 }), undefined)
+  assert.equal(pickImage([image], view, { x: 460, y: 180 }, image.id).corner, true)
 })

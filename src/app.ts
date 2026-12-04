@@ -21,7 +21,7 @@ import type { WorldLabel } from './canvas/rendering/labels'
 import { createWorkspaceStorage, savedHistoryLimit, type WorkspaceSnapshot, type WorkspaceState } from './workspace-storage'
 import { createNumberInput } from './ui/number-input/index'
 import { createConstructionController } from './construction'
-import { createAxesToggle } from './ui/view-controls/index'
+import { createAxesToggle, createViewActions } from './ui/view-controls/index'
 import { lineDisplayGeometry, pointsOnLine } from './presentation/line-extent'
 import { createConfigurationWizard } from './ui/configuration/index'
 import type { ProgramResult } from './language/types'
@@ -354,6 +354,19 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     viewport.invalidate()
     finishViewChange(false)
   })
+
+  const viewActions = createViewActions(root, {
+    fit: () => changeView(() => viewport.fitAll()),
+    rotate: angle => changeView(() => viewport.rotate(angle)),
+  })
+
+  function changeView(change: () => void) {
+    if (asymptoteSession) return
+    cancelDrags()
+    beginViewChange()
+    change()
+    finishViewChange(false)
+  }
 
   function selectObjects(rows: number[], selectionMode: SelectionMode = 'replace', includeSourceRows = false) {
     selectedImage = undefined
@@ -1060,10 +1073,14 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     if (!move) return false
     idlePreparation?.cancel()
     history.replaceCurrent(snapshot())
-    const step = (fine ? 1 : 10) / (inverse ? inverseViewport! : viewport).view.scale
+    const nudgeView = (inverse ? inverseViewport! : viewport).view
+    const step = (fine ? 1 : 10) / nudgeView.scale
+    const cos = Math.cos(nudgeView.rotation ?? 0), sin = Math.sin(nudgeView.rotation ?? 0)
+    const dx = key === 'ArrowLeft' ? -step : key === 'ArrowRight' ? step : 0
+    const dy = key === 'ArrowDown' ? -step : key === 'ArrowUp' ? step : 0
     const moved = move.move({
-      x: point.point.x + (key === 'ArrowLeft' ? -step : key === 'ArrowRight' ? step : 0),
-      y: point.point.y + (key === 'ArrowDown' ? -step : key === 'ArrowUp' ? step : 0),
+      x: point.point.x + cos * dx + sin * dy,
+      y: point.point.y - sin * dx + cos * dy,
     })
     if (!moved) { move.cancel(); return true }
     inverse?.synchronize()
@@ -1183,6 +1200,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     toolbar.dispose()
     commandDialog?.dispose()
     axesToggle.dispose()
+    viewActions.dispose()
     numberInput.dispose()
     canvas.classList.remove('construction-mode')
     popup.dispose()

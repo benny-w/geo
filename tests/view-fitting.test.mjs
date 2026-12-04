@@ -43,3 +43,54 @@ test('a coincident figure keeps its existing zoom, and an empty diagram keeps it
   const limited = viewContainingPoints([{ x: 0, y: 0 }, { x: 1e-10, y: 0 }], initial, 800, 600)
   assert.equal(limited.scale, 100000)
 })
+
+test('fitting a rotated view keeps every extent inside the screen padding', () => {
+  const points = [{ x: -20, y: -2 }, { x: 20, y: -2 }, { x: -20, y: 2 }, { x: 20, y: 2 }]
+  const state = viewContainingPoints(points, { ...initial, rotation: Math.PI / 3 }, 800, 600)
+  for (const point of points) {
+    const screen = toScreen(point, { ...state, width: 800, height: 600 })
+    assert.ok(screen.x >= 40 - 1e-8 && screen.x <= 760 + 1e-8)
+    assert.ok(screen.y >= 40 - 1e-8 && screen.y <= 560 + 1e-8)
+  }
+})
+
+test('Fit all includes a circle extent, images and infinite curves while ignoring hidden objects', async () => {
+  const { framingPoints } = await import(moduleUrl('src/canvas/view-fitting.ts'))
+  const points = framingPoints([
+    { equation: { kind: 'conic', conic: { a: 1, b: 0, c: 1, d: -200, e: 0, f: 9900 } } },
+    { equation: { kind: 'point', point: { x: 1e9, y: 1e9 } }, attributes: { hidden: true } },
+    { equation: { kind: 'line', line: { a: 1, b: 0, c: 100 } },
+      parameterization: { kind: 'line', origin: { x: -100, y: 0 }, direction: { x: 0, y: 1 } } },
+  ], [{ center: { x: 0, y: -50 }, width: 20, height: 10 }])
+  const state = viewContainingPoints(points, initial, 800, 600)
+  for (const point of [{ x: 110, y: 0 }, { x: 100, y: 10 }, { x: -100, y: 0 }, { x: -10, y: -55 }]) {
+    const screen = toScreen(point, { ...state, width: 800, height: 600 })
+    assert.ok(screen.x >= 40 - 1e-8 && screen.x <= 760 + 1e-8)
+    assert.ok(screen.y >= 40 - 1e-8 && screen.y <= 560 + 1e-8)
+  }
+  assert.ok(state.scale > 1)
+})
+
+test('rotated arc and ellipse paths use the same view orientation as their points', async () => {
+  const { traceCurve } = await import(moduleUrl('src/canvas/rendering/paths.ts'))
+  const view = { ...initial, width: 800, height: 600, rotation: Math.PI / 3 }
+  const calls = [], ctx = { beginPath() {}, arc: (...args) => calls.push(args), ellipse: (...args) => calls.push(args) }
+  traceCurve(ctx, view, { kind: 'arc', center: { x: 0, y: 0 }, radius: 3, start: 0.2, sweep: 0.8 })
+  near(calls[0][3], -0.2 - view.rotation)
+  near(calls[0][4], -1 - view.rotation)
+  traceCurve(ctx, view, { kind: 'ellipse', center: { x: 0, y: 0 }, rx: 4, ry: 2, angle: 0.7 })
+  near(calls[1][4], -0.7 - view.rotation)
+})
+
+test('rectangle selection follows rotated points, segments, and polygon interiors', async () => {
+  const { hitTestRectangle } = await import(moduleUrl('src/canvas/rendering/hit-test.ts'))
+  const view = { center: { x: 0, y: 0 }, scale: 60, width: 800, height: 600, rotation: Math.PI / 2 }
+  const objects = [
+    { kind: 'point', point: { x: 1, y: 0 } },
+    { kind: 'point', point: { x: -1, y: 0 } },
+    { kind: 'line', line: { a: 0, b: 1, c: 0 }, inequality: { axis: 'x', min: 0, max: 2 } },
+    { kind: 'region', points: [{ x: 0, y: -1 }, { x: 2, y: -1 }, { x: 2, y: 1 }, { x: 0, y: 1 }] },
+  ]
+  assert.deepEqual(hitTestRectangle(view, objects, { left: 390, right: 410, top: 230, bottom: 250 }), [0,2,3])
+  assert.deepEqual(hitTestRectangle(view, objects, { left: 450, right: 470, top: 350, bottom: 370 }), [])
+})

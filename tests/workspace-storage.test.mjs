@@ -389,3 +389,15 @@ test('background saves preserve unfinished tools while storing only the committe
  assert.match(saved.document.source,/Line\(A, B\)/)
  app.undo();assertEditorSource(app.input,'')
 })
+
+test('view rotation round-trips and rejects invalid saved angles', () => {
+  const state = emptyWorkspace()
+  state.view.rotation = Math.PI / 3
+  const encoded = encodeWorkspace(state)
+  assert.equal(decodeWorkspace(encoded).view.rotation, Math.PI / 3)
+  for (const rotation of ['90', null, {}]) {
+    const invalid = JSON.parse(encoded)
+    invalid.view.rotation = rotation
+    assert.throws(() => decodeWorkspace(JSON.stringify(invalid)))
+  }
+})

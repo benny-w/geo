@@ -6,6 +6,7 @@
 import { pointAt, parameterAt } from '../../geometry/parameterization'
 import type { LabelPlacement, ObjectAttributes } from '../../presentation/attributes'
 import { defaultAttributes, lineLabelPosition } from '../../presentation/attributes'
+import { clipLine } from '../../geometry/lines'
 import { curvePaths } from '../../geometry/curves'
 import { conicAnchor } from '../../geometry/conics'
 import { arcPoint } from '../../geometry/arcs'
@@ -83,7 +84,13 @@ function labelAnchor(geometry: Exclude<Geometry, Angle>, view: View): ScreenPoin
     if (geometry.inequality) {
       return toScreen({ x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 }, view)
     }
-    const p = toScreen(start, view), q = toScreen(end, view)
+    let p = toScreen(start, view), q = toScreen(end, view)
+    if (view.rotation) {
+      const a = p.y - q.y, b = q.x - p.x
+      const clipped = clipLine({ a, b, c: a * p.x + b * p.y }, { left: 0, right: view.width, bottom: 0, top: view.height })
+      if (!clipped) return
+      ;[p, q] = clipped
+    }
     const dx = q.x - p.x, dy = q.y - p.y
     // Prefer the right end of mostly horizontal lines and the top end of steep
     // lines, independent of the equation's sign or construction direction.
@@ -129,7 +136,7 @@ function angleLabelLayout(ctx: CanvasRenderingContext2D, view: View, angle: Angl
   const left = -measured.bounds.left, right = measured.bounds.right
   const ascent = -measured.bounds.top, descent = measured.bounds.bottom
   const width = left + right, height = ascent + descent
-  const middle = angle.start + angle.sweep / 2
+  const middle = angle.start + angle.sweep / 2 + (view.rotation ?? 0)
   const dx = Math.cos(middle), dy = -Math.sin(middle)
   // Keep the reserved label box just outside the arc in every quadrant.
   const distance = angleMarkerOuterRadius(angle, attributes) + attributes.thickness / 2 + 2 + Math.abs(dx) * width / 2 + Math.abs(dy) * height / 2

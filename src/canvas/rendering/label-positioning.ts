@@ -15,9 +15,10 @@ function expanded(rect: ScreenRect, padding: number): ScreenRect {
 }
 
 function worldBounds(rect: ScreenRect, view: View): Bounds {
-  const first = toWorld({ x: rect.left, y: rect.bottom }, view)
-  const last = toWorld({ x: rect.right, y: rect.top }, view)
-  return { left: first.x, right: last.x, bottom: first.y, top: last.y }
+  const points = [{ x: rect.left, y: rect.top }, { x: rect.left, y: rect.bottom },
+    { x: rect.right, y: rect.top }, { x: rect.right, y: rect.bottom }].map(p => toWorld(p, view))
+  return { left: Math.min(...points.map(p => p.x)), right: Math.max(...points.map(p => p.x)),
+    bottom: Math.min(...points.map(p => p.y)), top: Math.max(...points.map(p => p.y)) }
 }
 
 function shifted(layout: LabelLayout, dx: number, dy: number): LabelLayout {

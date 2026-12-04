@@ -214,7 +214,7 @@ function clipRunCaps(ctx: CanvasRenderingContext2D, view: View, run: CurveStroke
     if (end - start >= tau - 1e-12) return
     ctx.beginPath()
     ctx.moveTo(center.x, center.y)
-    ctx.arc(center.x, center.y, radius + margin, -start, -end, true)
+    ctx.arc(center.x, center.y, radius + margin, -start - (view.rotation ?? 0), -end - (view.rotation ?? 0), true)
     ctx.closePath()
     ctx.clip()
   }

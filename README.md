@@ -23,7 +23,9 @@ notes support titles, horizontal resizing, and inline `$…$` and display `$$…
 
 Use **Search tools** (Ctrl+K / ⌘K) to find a construction by name. The bar below
 the toolbar tells you what to select next. Drag empty space to pan; scroll over
-the canvas to zoom.
+the canvas to zoom. Beside **Axes**, **Fit all** frames the visible objects, and
+the rotation arrows turn the view by 15°. Infinite curves use representative
+positions when fitting. View changes support undo/redo and save with the drawing.
 
 To explore an existing drawing, open **Projects** and choose one of the included
 editable demos. Use **New** there to start a separate drawing.

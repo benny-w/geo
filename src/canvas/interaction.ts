@@ -31,7 +31,7 @@ export function bindInteraction(canvas: HTMLCanvasElement, view: View, invalidat
 
   function beginView(kind: 'pan' | 'zoom') {
     if (viewBefore) return
-    viewBefore = { center: { ...view.center }, scale: view.scale }
+    viewBefore = { center: { ...view.center }, scale: view.scale, rotation: view.rotation }
     viewKind = kind
     viewGesture?.start()
   }
@@ -109,8 +109,10 @@ export function bindInteraction(canvas: HTMLCanvasElement, view: View, invalidat
     if (!canNavigate()) return
     if (viewKind === 'zoom') flushView()
     beginView('pan')
-    view.center.x -= (event.clientX - drag.x) / view.scale
-    view.center.y += (event.clientY - drag.y) / view.scale
+    const dx = (event.clientX - drag.x) / view.scale, dy = (event.clientY - drag.y) / view.scale
+    const cos = Math.cos(view.rotation ?? 0), sin = Math.sin(view.rotation ?? 0)
+    view.center.x -= cos * dx - sin * dy
+    view.center.y += sin * dx + cos * dy
     drag.x = event.clientX
     drag.y = event.clientY
     invalidate()
