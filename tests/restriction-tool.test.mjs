@@ -157,13 +157,13 @@ test('all distance and angle input methods select their full condition independe
 test('angle prompts and Back distinguish the adjustable point from the selected vertex', t => {
  const app = appRestriction(t, 'P=(2,2)\nA=(0,0)\nB=(1,0)\nC=P+(0,1)')
  click(app, 620, 200); app.choose('Angle')
- assert.match(app.commandFields.status.textContent, /Adjust P: select first arm point/)
+ assert.match(app.commandFields.status.textContent, /Select first arm point/)
  click(app, 500)
- assert.equal(app.commandFields.status.textContent, 'Adjust P: select vertex')
+ assert.equal(app.commandFields.status.textContent, 'Select vertex')
  click(app, 560)
- assert.equal(app.commandFields.status.textContent, 'Adjust P: select second arm point')
+ assert.equal(app.commandFields.status.textContent, 'Select second arm point')
  emit(app.commandFields.back, 'click')
- assert.equal(app.commandFields.status.textContent, 'Adjust P: select vertex')
+ assert.equal(app.commandFields.status.textContent, 'Select vertex')
  click(app, 560); click(app, 620, 140)
  app.setValue(4, '90')
  assert.equal(app.commandFields.fields.querySelector('.restriction-summary').textContent, 'Adjust P: Angle(A, B, C) = 90')
@@ -269,7 +269,7 @@ test('all supported geometric predicates have a structured restriction choice', 
 
 test('every geometric choice applies its selected inputs through document evaluation', () => {
  const source = 'P=(3,3)\nA=(0,0)\nB=(1,0)\nC=(0,1)\nD=(1,1)\nE=(2,0)\ng=Line(A,B)\nh=Line(A,C)\nj=Line(A,D)\nk=Line(C,D)\nc=Circle((0,1),1)\nr=Polygon((0,0),(2,0),(0,2))\ns=Segment(A,D)\nt=Segment(B,C)'
- const picks = { IsCoincident: ['A','A'], IsCollinear: ['A','B','E'],
+ const picks = { IsSeparated: ['A','P','k'], IsCoincident: ['A','A'], IsCollinear: ['A','B','E'],
   IsCyclic: ['A','B','D','C'], IsDistinct: ['A','B'], IsIntersecting: ['s','t'], IsConcurrent: ['g','h','j'],
   IsParallel: ['g','k'], IsPerpendicular: ['g','h'], IsTangent: ['g','c'], IsConvex: ['r'] }
  for (const [index, plan] of restrictionPlans().entries()) {
@@ -296,4 +296,70 @@ test('constrained point targets apply and undo with their full stored state', ()
  assert.equal(s.completed, 1)
  assert.ok(Math.abs(s.document.result.variables.get('P').point.y - 1) < 1e-6)
  assert.deepEqual(s.history.step(-1).document, before)
+})
+
+test('restriction choices appear only on their step, and advanced summaries omit entered code', t => {
+ const app = appRestriction(t, 'P=(0,0)')
+ click(app,500); app.choose('Compare expressions')
+ assert.equal(app.commandFields.method.hidden,true)
+ app.setValue(1,'P.x + 1'); app.setValue(2,'Distance(P,(1,2))')
+ const summary = app.commandFields.fields.querySelector('.restriction-summary')
+ assert.equal(summary.textContent,'P: Compare expressions')
+ const field = app.commandFields.fields.querySelector('input')
+ assert.ok(field.classList.contains('code-input'))
+ app.flush()
+ assert.equal(app.commandFields.fields.querySelector('input'),field)
+ assert.equal(field.value,'P.x + 1')
+ emit(app.commandFields.back,'click')
+ assert.equal(app.commandFields.method.hidden,false)
+ app.choose('Custom condition'); app.setValue(1,'P.x >= 2 && P.y == 0')
+ assert.equal(app.commandFields.fields.querySelector('.restriction-summary').textContent,'P: Custom condition')
+ assert.ok(!app.commandFields.status.textContent.startsWith('Adjust'))
+})
+
+test('picked inputs retain role colors through Back, saving, and cancellation', t => {
+ const app=appRestriction(t,'P=(2,2)\nA=(0,0)\nB=(4,0)')
+ const colors = () => { app.calls.length=0; app.pointer('pointermove',950,590); app.browser.flush(); return app.calls.filter(([name,,width])=>name==='stroke'&&width===2).map(([,color])=>color) }
+ click(app,620,200); app.choose('Distance'); click(app,500)
+ assert.deepEqual(colors(),['#c25c12','#007d86'])
+ click(app,740)
+ assert.deepEqual(colors(),['#c25c12','#007d86','#007d86'])
+ app.flush(); assert.deepEqual(colors(),['#c25c12','#007d86','#007d86'])
+ emit(app.commandFields.back,'click')
+ assert.deepEqual(colors(),['#c25c12','#007d86'])
+ emit(app.commandFields.cancel,'click')
+ assert.deepEqual(colors(),[])
+})
+
+test('the reported polygon restriction preserves hidden construction lines and their styling through undo/redo', t => {
+ const source = `A = (-3.215, 3.013)
+B = (0.1712, 3.047)
+C = (2.227,0.6727)
+D = (0.4257,-2.162)
+a = Segment(A, B)
+b = ParallelLine(D, a)
+E = Point(b)
+c = Segment(B, C)
+d = Segment(C, D)
+e = ParallelLine(E, c)
+f = ParallelLine(A, d)
+F = Intersect(e, f, 1)
+g1, g2, g3, g4, g5, g6, g = Polygon(A, B, C, D, E, F)`
+ const app=appRestriction(t,source)
+ emit(app.commandFields.cancel,'click')
+ const hidden=[5,6,8,9,10,11]
+ const visibility = row => app.elements['.editor-visibility-lines'].children[row-1].children[0]
+ for(const row of hidden) emit(visibility(row),'click')
+ const assertHidden=()=>{for(const row of hidden) assert.equal(visibility(row).attributes['aria-pressed'],'false',`row ${row}`)}
+ assertHidden()
+ emit(app.tools['command:Restrict'],'click')
+ click(app,500+60*2.227,320-60*0.6727); app.choose('Custom condition')
+ app.setValue(1,'BC*EF == CD*AF == AB*DE')
+ emit(app.commandForm,'submit')
+ assert.equal(app.errors.textContent,'')
+ assert.equal(app.commandFields.error.textContent,'')
+ assert.match(app.input.value,/Restrict\(C, BC\*EF == CD\*AF == AB\*DE\)/)
+ assertHidden()
+ app.undo(); assertHidden()
+ app.undo(true); assertHidden()
 })

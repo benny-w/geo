@@ -154,6 +154,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
   const canvas = root.querySelector<HTMLCanvasElement>('canvas')!
   const panel = root.querySelector<HTMLElement>('.equation-panel')!
   const viewport = createViewport(canvas, () => {
+    const constructionHighlights = construction.highlights
     const frames = new Map(document.placementCurves.map(curve => [curve.equation, curve.parameterization]))
     return document.result.graphs.filter(graph => !attributes.rows.get(graph.row)?.hidden)
       .map(graph => {
@@ -164,7 +165,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
         const equation = value?.lineExtent && graph.equation.kind === 'line' ?
           lineDisplayGeometry(graph.equation, value.lineExtent, pointsOnLine(document.result, graph.equation)) : graph.equation
         const displayed = equation.kind === 'line' || equation.kind === 'conic' ? invertedLineDisplay(equation, value?.lineExtent, document.result) : equation
-        return { ...graph, equation: displayed, sourceEquation: graph.equation, regionOutline: !polygon,
+        return { ...graph, constructionColor: constructionHighlights.get(graph.row), equation: displayed, sourceEquation: graph.equation, regionOutline: !polygon,
           parameterization: graph.equation.kind === 'line' || graph.equation.kind === 'conic' ? frames.get(graph.equation) : undefined,
           labelKey: edge ? `edge:${graph.name ?? ''}` : undefined, attributes: edge && value ? { ...value, label: undefined } : value }
       })
@@ -1128,6 +1129,6 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     getAppearance() { return { appearance: { ...appearance }, presetId: appearancePreset } },
     colorToolkit() { return recentColors },
     setAppearance,
-    flush() { cancelDrags(); construction.cancel(); storage.flush() },
+    flush() { cancelDrags(); storage.flush() },
   })
 }

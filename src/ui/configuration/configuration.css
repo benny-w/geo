@@ -5,7 +5,7 @@
 .configuration-wizard form { display: flex; flex-direction: column; gap: 8px; }
 .configuration-symmetries { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 6px 8px; border: 1px solid #ccc; }
 .configuration-symmetries label { display: flex; align-items: center; gap: 4px; }
-.configuration-conditions { width: 100%; min-height: 180px; resize: vertical; padding: 6px; font: 13px/1.5 monospace; }
+.configuration-conditions { width: 100%; min-height: 180px; resize: vertical; padding: 6px; font: 14px/1.5 var(--code-font); }
 .configuration-wizard button { color: inherit; font: inherit; padding: 6px 8px; border: 1px solid #bbb; border-radius: 3px; background: white; cursor: pointer; }
 .configuration-wizard button:hover { background: #edf2fa; }
 .configuration-status { display: block; white-space: pre-wrap; overflow-wrap: anywhere; margin: 12px 0; }

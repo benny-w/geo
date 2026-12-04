@@ -43,6 +43,7 @@ class Element extends EventTarget {
     this.scrollWidth = 0
     const classes = new Set()
     this.classList = {
+      add: name => classes.add(name),
       toggle(name, force = !classes.has(name)) {
         if (force) classes.add(name)
         else classes.delete(name)
@@ -63,6 +64,7 @@ class Element extends EventTarget {
   contains(node) { return node === this || this.children.some(child => child.contains(node)) }
   getBoundingClientRect() { return this.rect ?? { left: 0, top: 0, right: 24, bottom: 24, width: 24, height: 24 } }
   setAttribute(name, value) { this.attributes[name] = value }
+  removeAttribute(name) { delete this.attributes[name] }
   getAttribute(name) { return this.attributes[name] ?? null }
   select() { this.selectionStart = 0; this.selectionEnd = this.value.length }
   get firstElementChild() { return this.children[0] ?? null }
@@ -103,6 +105,7 @@ export function editorFixture(source = '') {
   doc.documentElement = { clientWidth: 1024, clientHeight: 768 }
   doc.createElement = tag => new Element(doc, tag)
   doc.createDocumentFragment = () => new Element(doc, '#fragment')
+  doc.body = doc.createElement('body')
   const selectors = ['textarea', '[role="status"]', '.editor-content', '.editor-position',
     '.editor-toggle', '.editor-resize', '.editor-line-numbers', '.editor-result-lines', '.editor-gutter',
     '.editor-results', '[role="tooltip"]', '.editor-highlight-lines', '.editor-highlights',

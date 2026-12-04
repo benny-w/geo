@@ -53,3 +53,37 @@ test('preferences persist before blur and recover from empty and out-of-range in
  ui.dispose(); edit('1.2')
  assert.equal(getSettings().canvas.zoomSpeed, 2.3)
 })
+
+test('return-to-select checkboxes stay synchronized in both directions and after settings import/reset', t => {
+ browserFixture(t)
+ const doc=editorFixture().panel.ownerDocument
+ const fields=[doc.createElement('input'),doc.createElement('input')]
+ for(const field of fields) { field.type='checkbox'; field.dataset.setting='canvas.returnToSelect' }
+ function node() {
+  const element=doc.createElement('div'), children=new Map()
+  element.querySelector=selector=>{
+   if(!children.has(selector)) {
+    const child=selector==='.settings-style-preview canvas'?canvasFixture().canvas:node()
+    child.ownerDocument=doc;children.set(selector,child)
+   }
+   return children.get(selector)
+  }
+  element.querySelectorAll=selector=>selector==='[data-setting]'?fields:[]
+  element.close=()=>{}
+  return element
+ }
+ const root=node(), dialog=root.querySelector('#settings-dialog')
+ updateSettings(defaultSettings());t.after(()=>updateSettings(defaultSettings()))
+ const ui=createSettingsUI(root,{current:()=>undefined,apply:()=>false})
+ t.after(()=>ui.dispose())
+ for(const [index,checked] of [[0,true],[1,false]]) {
+  fields[index].checked=checked
+  const event=new Event('change');Object.defineProperty(event,'target',{value:fields[index]});dialog.dispatchEvent(event)
+  assert.deepEqual(fields.map(field=>field.checked),[checked,checked])
+  assert.equal(getSettings().canvas.returnToSelect,checked)
+ }
+ const imported=defaultSettings();imported.canvas.returnToSelect=true;updateSettings(imported)
+ assert.deepEqual(fields.map(field=>field.checked),[true,true])
+ updateSettings(defaultSettings())
+ assert.deepEqual(fields.map(field=>field.checked),[false,false])
+})

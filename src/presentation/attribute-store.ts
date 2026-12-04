@@ -219,6 +219,18 @@ export function createAttributeStore(defaults: (target: AttributeTarget) => Obje
       refreshTraceColors()
       return true
     },
+    // Construction commands retain row order while filling assignments, solving
+    // literal coordinates, and appending outputs. Reconcile those edits separately.
+    reconcileConstruction(previous: string, next: string) {
+      const rows = previous.split('\n'), after = next.split('\n')
+      for (let index = 0; index < rows.length; index++) {
+        if (rows[index] === after[index]) continue
+        const before = rows.join('\n')
+        rows[index] = after[index]
+        this.reconcile(before, rows.join('\n'))
+      }
+      this.reconcile(rows.join('\n'), next)
+    },
     reconcile(previous: string, next: string, edit?: SourceEdit) {
       const oldRows = previous.split('\n')
       const nextRows = next.split('\n')

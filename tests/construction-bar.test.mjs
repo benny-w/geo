@@ -285,3 +285,35 @@ test('TriangleCenter index entry shows the center name live and clears stale tip
  assert.match(app.input.value,/O=TriangleCenter\(A, B, C, 3\)/)
  assert.equal(app.errors.textContent,'')
 })
+
+test('every catalog tool keeps its construction bar when background saving flushes the app', async t => {
+ const { toolbarButtons } = await import(moduleUrl('src/settings/toolbar.ts'))
+ const previous = getSettings(), settings = defaultSettings()
+ settings.toolbar = [{ name: 'All tools', buttons: toolbarButtons.map(tool => tool.id) }]
+ updateSettings(settings); t.after(() => updateSettings(previous))
+ const app = pointApp(t, 'A=(0,0)\nB=(4,0)\nC=(1,3)')
+ for (const tool of toolbarButtons.filter(tool => tool.id !== 'pointer')) {
+  emit(app.toolbar.querySelector(`[data-choice="${tool.id}"]`), 'click')
+  const before = [app.commandFields.heading.textContent, app.commandFields.step.textContent, app.commandFields.status.textContent]
+  app.flush()
+  assert.equal(app.commandDialog.hidden, false, tool.id)
+  assert.deepEqual([app.commandFields.heading.textContent, app.commandFields.step.textContent, app.commandFields.status.textContent], before, tool.id)
+  assert.equal(app.classes.has('construction-mode'), true, tool.id)
+ }
+})
+
+test('background saves retain TriangleCenter value entry and provisional inputs', t => {
+ const app = catalogApp(t, 'TriangleCenter')
+ click(app, 500); click(app, 740); click(app, 560, 140)
+ const source = app.input.value, field = app.commandFields.fields.querySelector('input')
+ field.value = '3'; emit(field, 'input')
+ app.flush()
+ assert.equal(app.input.value, source)
+ assert.equal(app.commandFields.fields.querySelector('input'), field)
+ assert.equal(field.value, '3')
+ assert.equal(app.commandDialog.hidden, false)
+ emit(app.commandForm, 'submit')
+ assert.equal(app.errors.textContent, '')
+ assert.match(app.input.value, /TriangleCenter\(A, B, C, 3\)/)
+ app.undo(); assertEditorSource(app.input, '')
+})

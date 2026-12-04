@@ -35,9 +35,10 @@ export function drawEquations(ctx: CanvasRenderingContext2D, view: View, objects
   })
   paths.forEach((curves, index) => {
     const isSelected = selected.has(index)
-    if (isSelected || highlighted.has(index)) {
+    const color = objects[index].constructionColor
+    if (color || isSelected || highlighted.has(index)) {
       const attributes = objects[index].attributes ?? defaultAttributes
-      ctx.strokeStyle = isSelected ? selectionColor(attributes.color) : `${attributes.color}20`
+      ctx.strokeStyle = color ? `${color}60` : isSelected ? selectionColor(attributes.color) : `${attributes.color}20`
       ctx.lineWidth = widths[index] + (isSelected ? 6 : 4)
       ctx.setLineDash([])
       for (const path of curves) strokeCurve(ctx, view, path)

@@ -1,4 +1,5 @@
 /* Predicate argument validation; geometry retains signed residuals for solving. */
+import { separatedByCurve } from '../../geometry/separation'
 import { errors } from '../../errors'
 import { coincidentPoints, collinear, concurrent, containedByCurve, cyclic, distinctPoints, intersectingSegments, liesOn, parallel } from '../../geometry/conditions'
 import { regionContainment } from '../../geometry/regions'
@@ -12,6 +13,13 @@ const distinctArgumentError = () => errors.conditionArguments('IsDistinct',
   'two or more points, optionally followed by a finite real sensitivity')
 
 export const conditionFunctions: Record<string, BuiltinFunction> = {
+  IsSeparated: {
+    arities: [3], argumentError: () => errors.conditionArguments('IsSeparated', 'two points and a curve'),
+    evaluate([a, b, curve]) {
+      if (a.kind !== 'point' || b.kind !== 'point' || curve.kind !== 'curve') throw errors.conditionArguments('IsSeparated', 'two points and a curve')
+      return { kind: 'condition', residuals: separatedByCurve(a.point, b.point, curve) }
+    },
+  },
   IsCoincident: {
     arities: [2], argumentError: () => errors.conditionArguments('IsCoincident', 'two points'),
     evaluate([a, b]) {

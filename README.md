@@ -71,6 +71,12 @@ Icons, fonts, and the bundled demo projects are included in the published files.
   polygon boundary queries, arc measurements, and closest-point constructions.
 - `IsOn` and `IsContained` queries for points on curves or in polygonal geometry.
 - `IsCoincident(A,B)` and `A == B` compare point positions; `!=` also accepts points.
+- `IsSeparated(A,B,curve)` (default alias `LieOnOppositeSidesOf`) tests whether
+  points lie in different connected regions separated by the curve. Points on
+  the curve return false. Segments and rays use their supporting line. Circles
+  and ellipses separate inside from outside; parabolas separate their two sides;
+  hyperbolas also separate their two outer lobes. Degenerate line pairs separate
+  their component regions; empty curves, singletons, and open arcs do not separate.
 - `IsIntersecting(s,t)` tests closed segments, including shared endpoints and overlap.
 - `IsDistinct(A,B,...)` tests whether two or more points have pairwise distinct coordinates.
 - `IsTangent(a,b)` tests whether two curves have a finite tangent contact within their bounds.
@@ -134,6 +140,9 @@ Icons, fonts, and the bundled demo projects are included in the published files.
   During intermediate steps, Ctrl+Z / ⌘Z restarts its inputs without undoing earlier
   project actions. At step 1 immediately after completion, it undoes that construction
   and keeps the tool active; at a fresh step 1, it exits to Select without undoing.
+  Selected construction inputs stay highlighted in step colors until completion
+  or cancellation. Restrictions use orange for the adjustable point and teal for
+  condition inputs. Switching browser tabs preserves unfinished constructions.
   A brief confirmation appears in the bar
   before the next instruction, including the name when a point is created.
   Input methods are inferred from selections, such as vertices versus a triangle;
@@ -145,7 +154,9 @@ Icons, fonts, and the bundled demo projects are included in the published files.
   adjustable point need not appear directly in the condition; angles use three
   selected points (the second is the vertex) or two lines. Measurements accept numbers
   or expressions; geometric conditions can be required or negated. A custom condition
-  supports compound restrictions. Changing type keeps the selected target; failed
+  supports compound restrictions. Expression inputs share the editor’s font,
+  function suggestions, and argument help. Use **Back** to change the restriction
+  type while keeping the selected target; failed
   applications leave the inputs editable. Intersect chooses the branch near a clicked crossing.
   GUI intersection points use one-based `Intersect(a,b,index)` calls; selecting
   two curves creates a separate definition for each intersection.

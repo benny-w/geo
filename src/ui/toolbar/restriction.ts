@@ -1,4 +1,6 @@
 /* Point-first restriction controls, contextual picking prompts, and an explicit Apply action. */
+import { bindCodeInput } from '../code-input'
+import { constructionInputColor } from '../../construction-tools'
 import type { CommandInputState } from '../../construction-tools'
 import { restrictionComparisons, restrictionSummary } from '../../restriction-tools'
 
@@ -16,7 +18,8 @@ export function renderRestriction(bar: HTMLElement, state: CommandInputState, ac
   const submit = bar.querySelector<HTMLButtonElement>('.command-submit')!
   const error = bar.querySelector<HTMLElement>('.command-error')!
   const target = state.values[0][0]
-  method.hidden = !target
+  status.style.color = constructionInputColor(target ? 1 : 0, true)
+  method.hidden = !target || !inputState.choosing
   submit.hidden = true
   if (!target) {
     step.textContent = 'Step 1'; status.textContent = 'Select the point to adjust'
@@ -55,12 +58,13 @@ export function renderRestriction(bar: HTMLElement, state: CommandInputState, ac
     select.addEventListener('change', () => { error.textContent = ''; change(select.value); updateSummary() }, { signal })
     fields.append(select)
   }
-  if (spec.restriction!.kind === 'predicate') {
+  const current = spec.fields[state.active]
+  const ready = spec.fields.every((field, i) => field.kind === 'object' && state.values[i].length >= (field.multiple ? field.minimum ?? 0 : 1))
+  if (spec.restriction!.kind === 'predicate' && (!current || ready)) {
     choice('Restriction condition', [['true', 'Must hold'], ['false', 'Must not hold']], inputState.negated ? 'false' : 'true', value => {
       actions.restriction(inputState.comparison, value === 'false')
     })
   }
-  const current = spec.fields[state.active]
   if (current?.kind === 'object') {
     const candidates = state.candidates ?? [state.plan]
     const labels = [...new Set(candidates.flatMap(index => {
@@ -72,12 +76,11 @@ export function renderRestriction(bar: HTMLElement, state: CommandInputState, ac
       }
       return []
     }))]
-    status.textContent = `Adjust ${target}: select ${labels.join(' or ')}`
-    const ready = spec.fields.every((field, i) => field.kind === 'object' && state.values[i].length >= (field.multiple ? field.minimum ?? 0 : 1))
+    status.textContent = `Select ${labels.join(' or ')}`
     submit.hidden = !ready
-    if (ready) status.textContent = `Adjust ${target}: select another point or apply`
+    if (ready) status.textContent = 'Select another point or apply'
   } else if (current) {
-    status.textContent = `Adjust ${target}: set ${spec.label.split(':')[0].toLowerCase()} condition`
+    status.textContent = spec.restriction!.kind === 'custom' ? 'Enter the condition to satisfy' : spec.label === 'Compare expressions' ? 'Enter the expressions to compare' : 'Enter the required value or expression'
     let firstInput: HTMLInputElement | undefined
     for (const [index, field] of spec.fields.entries()) {
       if (field.kind === 'object') continue
@@ -90,6 +93,7 @@ export function renderRestriction(bar: HTMLElement, state: CommandInputState, ac
       input.value = state.values[index][0] ?? ''
       input.addEventListener('input', () => { error.textContent = ''; actions.value(index, input.value); updateSummary() }, { signal })
       label.append(input); fields.append(label)
+      bindCodeInput(input, signal)
       firstInput ??= input
     }
     firstInput?.focus()
@@ -98,6 +102,7 @@ export function renderRestriction(bar: HTMLElement, state: CommandInputState, ac
     status.textContent = `Apply condition by adjusting ${target}`
     submit.hidden = false
   }
+  summary.style.color = constructionInputColor(0, true)
   updateSummary(); fields.append(summary)
   submit.textContent = 'Apply restriction'
 }

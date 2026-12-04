@@ -373,3 +373,19 @@ test('line label position modes validate in saved workspaces', () => {
     } else assert.throws(() => decodeWorkspace(encoded))
   }
 })
+
+test('background saves preserve unfinished tools while storing only the committed construction state', t => {
+ let saved
+ const app=pointApp(t,'',undefined,{initial:emptyWorkspace(),save(state){saved=state}})
+ emit(app.tools.line,'click')
+ app.pointer('pointerdown',500);app.pointer('pointerup',500)
+ assert.match(app.input.value,/A =/)
+ app.flush()
+ assert.equal(saved.document.source,'')
+ assert.equal(saved.history.entries[saved.history.index].document.source,'')
+ assert.equal(app.commandFields.step.textContent,'Step 2')
+ app.pointer('pointerdown',620);app.pointer('pointerup',620)
+ app.flush()
+ assert.match(saved.document.source,/Line\(A, B\)/)
+ app.undo();assertEditorSource(app.input,'')
+})

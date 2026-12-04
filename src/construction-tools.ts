@@ -311,3 +311,8 @@ export function acceptsCommandField(field: CommandField, geometry: Geometry): bo
     }
   })
 }
+
+// Temporary input colors shared by the construction bar and canvas.
+export function constructionInputColor(index: number, restriction = false): string {
+  return restriction ? index === 0 ? '#c25c12' : '#007d86' : ['#007d86', '#9054b8', '#c25c12', '#346ac0', '#a34476'][index % 5]
+}

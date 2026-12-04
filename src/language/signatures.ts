@@ -20,6 +20,7 @@ const signatures: Record<string, Overloads> = {
   sqrt: [['Number']],
   abs: [['Number']],
   IsCoincident: [[point, point]],
+  IsSeparated: [[point, point, 'Curve']],
   IsIntersecting: [['Segment', 'Segment']],
   Line: [[point, point], [point, line]],
   Segment: [[point, point]],

@@ -3,8 +3,9 @@ import { functionSignatureHelp, type SignatureHelp } from '../../language/signat
 import { functionSuggestions, type FunctionSuggestions } from '../../language/suggestions'
 import { placePopup } from '../popup'
 
-export function bindSuggestions(input: HTMLTextAreaElement, popup: HTMLElement | null, enabled: () => boolean) {
+export function bindSuggestions(input: HTMLTextAreaElement | HTMLInputElement, popup: HTMLElement | null, enabled: () => boolean) {
   if (!popup) return { refresh() {}, dispose() {} }
+  const target: HTMLElement = input
   const list = popup
   const doc = input.ownerDocument
   const events = new AbortController()
@@ -34,8 +35,8 @@ export function bindSuggestions(input: HTMLTextAreaElement, popup: HTMLElement |
     const style = getComputedStyle(input)
     Object.assign(mirror.style, { position: 'fixed', visibility: 'hidden', left: `${rect.left}px`, top: `${rect.top}px`,
       width: `${rect.width}px`, boxSizing: style.boxSizing, font: style.font, lineHeight: style.lineHeight,
-      padding: style.padding, border: style.border, whiteSpace: input.wrap === 'off' ? 'pre' : 'pre-wrap', overflowWrap: 'break-word' })
-    mirror.textContent = input.value.slice(0, input.selectionStart)
+      padding: style.padding, border: style.border, whiteSpace: !('wrap' in input) || input.wrap === 'off' ? 'pre' : 'pre-wrap', overflowWrap: 'break-word' })
+    mirror.textContent = input.value.slice(0, input.selectionStart ?? input.value.length)
     const marker = doc.createElement('span')
     marker.textContent = '\u200b'
     mirror.append(marker)
@@ -82,12 +83,12 @@ export function bindSuggestions(input: HTMLTextAreaElement, popup: HTMLElement |
   }
 
   function refresh() {
-    const caret = input.selectionStart
+    const caret = input.selectionStart ?? input.value.length
     const atLineEnd = caret === input.value.length || input.value[caret] === '\n'
-    if (!enabled() || composing || doc.activeElement !== input || identity() === dismissed ||
+    if (typeof input.selectionStart !== 'number' || !enabled() || composing || doc.activeElement !== input || identity() === dismissed ||
       typedAt !== identity() || input.selectionStart !== input.selectionEnd || !atLineEnd) { hide(); return }
-    const help = functionSignatureHelp(input.value, input.selectionStart, input.selectionEnd)
-    matches = functionSuggestions(input.value, input.selectionStart, input.selectionEnd)
+    const help = functionSignatureHelp(input.value, caret, input.selectionEnd ?? caret)
+    matches = functionSuggestions(input.value, caret, input.selectionEnd ?? caret)
     itemEvents.abort()
     itemEvents = new AbortController()
     if (help && (help.atName || !matches)) showSignatures(help)
@@ -113,7 +114,7 @@ export function bindSuggestions(input: HTMLTextAreaElement, popup: HTMLElement |
     position()
   }
 
-  input.addEventListener('keydown', event => {
+  target.addEventListener('keydown', event => {
     if (list.hidden || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return
     if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); dismissed = identity(); hide(); return }
     if (!matches) return
@@ -124,17 +125,17 @@ export function bindSuggestions(input: HTMLTextAreaElement, popup: HTMLElement |
       mark()
     }
   }, options)
-  input.addEventListener('input', () => { typedAt = identity(); refresh() }, options)
-  input.addEventListener('pointerdown', stopTyping, options)
-  input.addEventListener('click', stopTyping, options)
-  input.addEventListener('keyup', event => {
+  target.addEventListener('input', () => { typedAt = identity(); refresh() }, options)
+  target.addEventListener('pointerdown', stopTyping, options)
+  target.addEventListener('click', stopTyping, options)
+  target.addEventListener('keyup', event => {
     if (['Escape', 'Tab'].includes(event.key) || matches && ['ArrowDown', 'ArrowUp'].includes(event.key)) return
     if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'].includes(event.key)) stopTyping()
     else refresh()
   }, options)
-  input.addEventListener('blur', stopTyping, options)
-  input.addEventListener('compositionstart', () => { composing = true; stopTyping() }, options)
-  input.addEventListener('compositionend', () => { composing = false; typedAt = identity(); refresh() }, options)
+  target.addEventListener('blur', stopTyping, options)
+  target.addEventListener('compositionstart', () => { composing = true; stopTyping() }, options)
+  target.addEventListener('compositionend', () => { composing = false; typedAt = identity(); refresh() }, options)
   doc.addEventListener('scroll', event => {
     if (!list.contains(event.target as Node)) stopTyping()
   }, { ...options, capture: true })

@@ -18,6 +18,7 @@
 @import './canvas/rendering/label-fonts.css';
 
 :root {
+  --code-font: ui-monospace, SFMono-Regular, Consolas, monospace;
   font-family: system-ui, sans-serif;
   color: #222;
   background: #fff;

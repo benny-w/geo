@@ -2,6 +2,7 @@
 export const builtinFunctionAliases: Readonly<Record<string, string>> = {
   Dist: 'Distance',
   LiesOn: 'IsOn',
+  LieOnOppositeSidesOf: 'IsSeparated',
   MeasuredAngle: 'DirectedAngle',
 }
 

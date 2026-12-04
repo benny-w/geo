@@ -54,6 +54,7 @@ export function restrictionPlans(): CommandPlan[] {
   measurement('Compare expressions', [expression('Left expression')], values => `(${reference(values, 1)})`)
 
   const predicates: Record<string, { label: string; labels: string[] }> = {
+    IsSeparated: { label: 'Separated by curve', labels: ['First point', 'Second point', 'Separating curve'] },
     IsCoincident: { label: 'Coincident points', labels: ['First point', 'Second point'] },
     IsOn: { label: 'On curve or polygon', labels: ['Point to test', 'Curve or polygon'] },
     IsContained: { label: 'Inside curve or polygon', labels: ['Point to test', 'Curve or polygon'] },
@@ -99,6 +100,7 @@ export function restrictionArguments(state: CommandInputState, values = state.va
 
 export function restrictionSummary(state: CommandInputState): string {
   const definition = state.plans[state.plan].restriction!, input = state.restriction!
+  if (definition.group === 'Advanced') return `${reference(state.values, 0)}: ${state.plans[state.plan].label}`
   const text = definition.describe(state.values, input.comparison)
   return `Adjust ${reference(state.values, 0)}: ${input.negated ? 'Not: ' : ''}${text}`
 }

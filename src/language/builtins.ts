@@ -50,6 +50,7 @@ const builtins = new Map<string, BuiltinFunction>(Object.entries({
   ...transformationFunctions,
   ...conditionFunctions,
   LiesOn: conditionFunctions.IsOn,
+  LieOnOppositeSidesOf: conditionFunctions.IsSeparated,
   ...trigonometryFunctions,
   Trace: {
     arities: [1], argumentError: errors.traceArguments,

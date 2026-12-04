@@ -14,9 +14,17 @@ export function tracePoint(ctx: CanvasRenderingContext2D, view: View, point: Poi
   ctx.arc(screen.x, screen.y, radius, 0, 2 * Math.PI)
 }
 
-export function drawPoint(ctx: CanvasRenderingContext2D, view: View, point: Point, selected: boolean, attributes: ObjectAttributes = defaultAttributes, highlighted = false, incidentWidth = 0) {
+export function drawPoint(ctx: CanvasRenderingContext2D, view: View, point: Point, selected: boolean, attributes: ObjectAttributes = defaultAttributes, highlighted = false, incidentWidth = 0, constructionColor?: string) {
   ctx.save()
-  if (selected) {
+  if (constructionColor) {
+    tracePoint(ctx, view, point, Math.max(12, attributes.size / 2 + 8))
+    ctx.fillStyle = `${constructionColor}40`
+    ctx.fill()
+    tracePoint(ctx, view, point, Math.max(12, attributes.size / 2 + 8))
+    ctx.strokeStyle = constructionColor
+    ctx.lineWidth = 2
+    ctx.stroke()
+  } else if (selected) {
     tracePoint(ctx, view, point, Math.max(12, attributes.size / 2 + 8))
     ctx.fillStyle = selectionColor(attributes.color)
     ctx.fill()

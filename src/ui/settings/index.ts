@@ -2,7 +2,7 @@
 import { createAppearanceSettings, type ProjectAppearanceActions } from './appearance'
 import { createToolbarSettings } from './toolbar'
 import { createAliasSettings } from './aliases'
-import { defaultSettings, getSettings, updateSettings, validateSettings, saveSettings } from '../../settings/model'
+import { defaultSettings, getSettings, updateSettings, validateSettings, saveSettings, subscribeSettings } from '../../settings/model'
 import { createShortcutSettings } from './shortcuts'
 import { functionTooltip } from '../../settings/toolbar'
 import { shortcutAltModifier, shortcutModifier } from '../shortcut-labels'
@@ -36,20 +36,26 @@ export function createSettingsUI(root: HTMLElement, projects: ProjectAppearanceA
 
   const shortcuts = createShortcutSettings(dialog.querySelector('[data-settings-section="shortcuts"]')!, commit, message)
 
-  function render() {
+  function renderFields(checkboxesOnly = false) {
     const settings = getSettings()
+    for (const field of dialog.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-setting]')) {
+      if (checkboxesOnly && field.type !== 'checkbox') continue
+      const [section, key] = field.dataset.setting!.split('.')
+      const value = (settings[section as 'appearance'] as unknown as Record<string, unknown>)[key]
+      if (field.type === 'checkbox') (field as HTMLInputElement).checked = value as boolean
+      else field.value = String(value)
+    }
+  }
+  const unsubscribe = subscribeSettings(() => renderFields(true))
+
+  function render() {
     for (const label of dialog.querySelectorAll<HTMLElement>('[data-shortcut-modifier]')) label.textContent = shortcutModifier()
     for (const label of dialog.querySelectorAll<HTMLElement>('[data-shortcut-alt]')) label.textContent = shortcutAltModifier()
     for (const name of dialog.querySelectorAll<HTMLElement>('[data-function-help]')) {
       name.dataset.tooltip = functionTooltip(name.dataset.functionHelp!)
       name.setAttribute('aria-description', name.dataset.tooltip)
     }
-    for (const field of dialog.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-setting]')) {
-      const [section, key] = field.dataset.setting!.split('.')
-      const value = (settings[section as 'appearance'] as unknown as Record<string, unknown>)[key]
-      if (field instanceof HTMLInputElement && field.type === 'checkbox') field.checked = value as boolean
-      else field.value = String(value)
-    }
+    renderFields()
     appearance.render()
     toolbar.render()
     shortcuts.render(); aliases.render()
@@ -103,5 +109,5 @@ export function createSettingsUI(root: HTMLElement, projects: ProjectAppearanceA
     download = URL.createObjectURL(new Blob([JSON.stringify({ version: 1, settings: getSettings() }, null, 2)], { type: 'application/json' }))
     const link = doc.createElement('a'); link.href = download; link.download = 'geometry-settings.json'; link.click()
   }, options)
-  return { dispose() { appearance.dispose(); toolbar.dispose(); aliases.dispose(); shortcuts.dispose(); events.abort(); dialog.close(); if (download) URL.revokeObjectURL(download) } }
+  return { dispose() { unsubscribe(); appearance.dispose(); toolbar.dispose(); aliases.dispose(); shortcuts.dispose(); events.abort(); dialog.close(); if (download) URL.revokeObjectURL(download) } }
 }

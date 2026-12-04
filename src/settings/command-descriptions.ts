@@ -96,6 +96,7 @@ export const commandDescriptions: Readonly<Record<string, string>> = {
   IsContained: 'Test whether a point is inside or on the boundary of a polygon or region.',
   IsCollinear: 'Test whether three points lie on one straight line.',
   IsCyclic: 'Test whether four points lie on one circle.',
+  IsSeparated: 'Test whether two points lie in different regions separated by a curve. Segments and rays use their supporting line; points on the curve return false.',
   IsCoincident: 'Test whether two points occupy the same position.',
   IsIntersecting: 'Test whether two closed segments intersect, including endpoints and overlaps.',
   abs: 'Calculate the absolute value of a number.',

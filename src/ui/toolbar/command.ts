@@ -1,7 +1,8 @@
 /* One compact next-step bar shared by the default and catalog tools. */
-import { constructionTools, toolStep, type CommandInputState, type ToolInputState } from '../../construction-tools'
+import { constructionTools, constructionInputColor, toolStep, type CommandInputState, type ToolInputState } from '../../construction-tools'
 import { commandName } from '../../settings/command-names'
 import { triangleCenterLabel } from '../../geometry/triangle-center-names'
+import { bindCodeInput } from '../code-input'
 import { renderRestriction } from './restriction'
 
 interface CommandActions {
@@ -83,6 +84,7 @@ export function createCommandDialog(root: HTMLElement, actions: CommandActions) 
       form.hidden = true
       heading.textContent = constructionTools[state.mode].label
       step.textContent = state.mode === 'pointer' ? '' : `Step ${state.inputs.length + 1}`
+      status.style.color = constructionInputColor(state.inputs.length)
       status.textContent = toolStep(state)
       error.textContent = ''
     },
@@ -100,6 +102,7 @@ export function createCommandDialog(root: HTMLElement, actions: CommandActions) 
       if (state.restriction) { renderRestriction(bar, state, actions, fieldEvents.signal); return }
       method.hidden = true
       const spec = state.plans[state.plan], current = spec.fields[state.active]
+      status.style.color = constructionInputColor(state.values.flat().length)
       const objects = spec.fields.reduce((count, field, i) => count + (field.kind === 'object' ? state.values[i].length : 0), 0)
       // Object selections precede value entry, even when signature arguments interleave them.
       const values = current?.kind === 'object' ? 0 : spec.fields.slice(0, Math.max(0, state.active)).filter(field => field.kind !== 'object').length
@@ -143,6 +146,7 @@ export function createCommandDialog(root: HTMLElement, actions: CommandActions) 
         input.addEventListener('input', () => { error.textContent = ''; actions.value(state.active, input.value); updateTip() }, { signal: fieldEvents.signal })
         updateTip()
         label.append(input); fields.append(label)
+        if (current.kind === 'equation') bindCodeInput(input, fieldEvents.signal)
         submit.hidden = false; submit.textContent = spec.fields.slice(state.active + 1).some(field => field.kind !== 'object') ? 'Next' : 'Create'
         input.focus()
       } else {
