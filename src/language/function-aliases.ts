@@ -1,6 +1,7 @@
 /* Built-in alternative names; canonical names identify one function in catalogs. */
 export const builtinFunctionAliases: Readonly<Record<string, string>> = {
   Dist: 'Distance',
+  LiesOn: 'IsOn',
   MeasuredAngle: 'DirectedAngle',
 }
 

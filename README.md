@@ -538,6 +538,7 @@ uses `2e-8 * 10^s` world units, keeping the roundoff allowance. The default is `
 tenfold, and fractional values give finer control. It also works with more points.
 
 `IsOn(P,object)` and `IsContained(P,object)` accept curves, polygons, and regions.
+`LiesOn(P,object)` is a default alias for `IsOn(P,object)`.
 Both test membership on lines, rays, segments, and arcs (respecting their bounds),
 and inside or on the boundary of regions. For complete proper conics, `IsOn`
 tests the curve, while `IsContained` includes its boundary and the side containing

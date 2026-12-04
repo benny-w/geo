@@ -2,6 +2,7 @@
 import type { Point, Region } from '../geometry/types'
 import type { LocusHints } from '../geometry/locus-projection'
 import { evaluateExpression } from './evaluator'
+import { canonicalBuiltinFunction } from './function-aliases'
 import type { Expression } from './parser'
 import type { Value } from './types'
 
@@ -47,7 +48,8 @@ export function restrictionHints(expressions: readonly Expression[], dynamic: Re
       case 'binary': visit(expression.left); visit(expression.right); break
       case 'unary': visit(expression.operand); break
       case 'call': {
-        if ((expression.name === 'IsContained' || expression.name === 'IsOn') && expression.arguments.length === 2 &&
+        const name = canonicalBuiltinFunction(expression.name)
+        if ((name === 'IsContained' || name === 'IsOn') && expression.arguments.length === 2 &&
           !dynamic.has(expression.arguments[1]) && moving?.value) {
           try {
             const point = evaluateExpression(expression.arguments[0], lookup)

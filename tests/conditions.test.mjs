@@ -211,7 +211,7 @@ test('IsOn and IsContained preserve curve boundaries, bounds, and degeneracy han
     ['(0,1)', 'Arc((1,0),(0,1),(-1,0))', true],
     ['(0,-1)', 'Arc((1,0),(0,1),(-1,0))', false],
   ]) {
-    for (const name of ['IsOn', 'IsContained']) check(`${name}(${point},${curve})`, expected)
+    for (const name of ['IsOn', 'LiesOn', 'IsContained']) check(`${name}(${point},${curve})`, expected)
   }
 })
 

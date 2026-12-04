@@ -143,6 +143,8 @@ test('expanded membership predicates solve restrictions during dragging and roll
     ['IsOn(P,Polygon((0,0),(4,0),(4,4),(0,4)))', { x: 3, y: 2 }, { x: 4, y: 2 }],
     ['IsOn(P,Region((0,0),(4,0),(4,4),(0,4)))', { x: 3, y: 2 }, { x: 3, y: 2 }],
     ['IsOn(P,Region((0,0),(4,0),(4,4),(0,4)))', { x: 5, y: 2 }, { x: 4, y: 2 }],
+    ['LiesOn(P,Polygon((0,0),(4,0),(4,4),(0,4)))', { x: 3, y: 2 }, { x: 4, y: 2 }],
+    ['LiesOn(P,Region((0,0),(4,0),(4,4),(0,4)))', { x: 5, y: 2 }, { x: 4, y: 2 }],
     ['IsContained(P,Segment((0,0),(4,0)))', { x: 5, y: 2 }, { x: 4, y: 0 }],
   ]) {
     const document = createDocument(`P=Point()\nRestrict(P,${condition})\nflag=${condition}`)

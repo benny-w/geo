@@ -49,6 +49,7 @@ const builtins = new Map<string, BuiltinFunction>(Object.entries({
   Dist: geometryFunctions.Distance,
   ...transformationFunctions,
   ...conditionFunctions,
+  LiesOn: conditionFunctions.IsOn,
   ...trigonometryFunctions,
   Trace: {
     arities: [1], argumentError: errors.traceArguments,

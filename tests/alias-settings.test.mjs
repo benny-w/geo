@@ -73,6 +73,28 @@ test('only question marks provide function help while alias fields remain editab
  assert.match(f.field('Distance').parentElement.querySelector('.settings-help').dataset.tooltip, /Calculate the shortest distance/)
 })
 
+test('LiesOn defaults to IsOn with matching signatures and can be disabled and restored', t => {
+ const f = fixture(t)
+ assert.equal(f.field('IsOn').value, 'LiesOn')
+ assert.equal(f.field('LiesOn'), null)
+ assert.deepEqual(functionSignatures('LiesOn'), functionSignatures('IsOn').map(signature => signature.replace('IsOn', 'LiesOn')))
+ assert.ok(functionSuggestions('Lies', 4).names.includes('LiesOn'))
+ const source = 'p=Polygon((0,0),(4,0),(0,4))\na=LiesOn((1,1),p)\nb=LiesOn((1,1),p[3])\nc=LiesOn((0,0),p)'
+ const result = runProgram(source)
+ assert.deepEqual(result.errors, [])
+ const canonical = runProgram(source.replaceAll('LiesOn', 'IsOn'))
+ assert.deepEqual(['a', 'b', 'c'].map(name => result.variables.get(name)),
+   ['a', 'b', 'c'].map(name => canonical.variables.get(name)))
+ f.field('IsOn').value = ''; emit(f.field('IsOn'), 'input')
+ assert.deepEqual(getSettings().disabledBuiltinAliases, ['LiesOn'])
+ assert.deepEqual(runProgram(source).errors.map(error => error.row), [2, 3, 4])
+ assert.deepEqual(runProgram(source.replaceAll('LiesOn', 'IsOn')).errors, [])
+ assert.deepEqual(functionSignatures('LiesOn'), [])
+ assert.equal(functionSuggestions('Lies', 4), undefined)
+ updateSettings(defaultSettings())
+ assert.deepEqual(runProgram(source).errors, [])
+})
+
 test('default alias removal survives saving and restoration; reset restores the default names', t => {
  const f = fixture(t)
  f.field('Distance').value = 'MetricDistance'; emit(f.field('Distance'), 'input')
