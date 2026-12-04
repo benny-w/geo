@@ -427,8 +427,32 @@ test('removing the restriction panel stays removed in newly saved settings', t =
  updateSettings(next)
  let saved
  saveSettings({ setItem: (_, value) => { saved = value } })
- assert.equal(JSON.parse(saved).version, 4)
+ assert.equal(JSON.parse(saved).version, 5)
  updateSettings(defaultSettings())
  loadSettings({ getItem: () => saved })
  assert.deepEqual(getSettings().toolbar, next.toolbar)
+})
+
+
+test('previous defaults gain the external bisector directly below the internal bisector, preserving custom layouts', t => {
+ preferences(t)
+ for (const version of [1,2,3,4]) {
+  const previous = defaultSettings()
+  previous.toolbar.forEach(section => { section.buttons = section.buttons.filter(id => id !== 'externalAngleBisector') })
+  const restore = () => loadSettings({ getItem: () => JSON.stringify({ version, settings: previous }) })
+  restore()
+  const buttons = getSettings().toolbar.find(section => section.name === 'Related lines').buttons
+  assert.equal(buttons[buttons.indexOf('angleBisector') + 1], 'externalAngleBisector')
+  previous.toolbar[0].name = 'Custom tools'; restore()
+  assert.deepEqual(getSettings().toolbar, previous.toolbar)
+ }
+ const custom = defaultSettings(); custom.toolbar.pop()
+ custom.toolbar.forEach(section => { section.buttons = section.buttons.filter(id => id !== 'externalAngleBisector') })
+ loadSettings({ getItem: () => JSON.stringify({ version: 4, settings: custom }) })
+ assert.deepEqual(getSettings().toolbar, custom.toolbar)
+ updateSettings(custom)
+ let saved
+ saveSettings({ setItem: (_, value) => { saved = value } })
+ updateSettings(defaultSettings()); loadSettings({ getItem: () => saved })
+ assert.deepEqual(getSettings().toolbar, custom.toolbar)
 })

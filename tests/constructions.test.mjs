@@ -128,7 +128,7 @@ test('construction argument and degeneracy errors are row-local with dependent f
     for (const args of ['', '(0,0)', '(0,0),Graph("x=0"),1', '1,Graph("x=0")',
       '(0,0),(1,1)', '(0,0),Circle((0,0),1)', 'Graph("x=0"),(0,0)']) cases.push([`${name}(${args})`, message])
   }
-  for (const [name, count] of [['PerpendicularBisector', 'two'], ['AngleBisector', 'three']]) {
+  for (const [name, count] of [['PerpendicularBisector', 'two'], ['AngleBisector', 'three'], ['ExternalAngleBisector', 'three']]) {
     for (const args of ['', '(0,0)', '(0,0),1', '(0,0),(1,1),1', '(0,0),(1,1),(2,2),(3,3)']) {
       cases.push([`${name}(${args})`, `${name}() expects ${count} point arguments.`])
     }
@@ -140,7 +140,7 @@ test('construction argument and degeneracy errors are row-local with dependent f
     assert.equal(result.errors[0].message, message, call)
     assert.deepEqual(result.graphs.map(graph => graph.row), [3])
   }
-  for (const name of ['PerpendicularLine', 'ParallelLine', 'Foot', 'PerpendicularBisector', 'AngleBisector']) {
+  for (const name of ['PerpendicularLine', 'ParallelLine', 'Foot', 'PerpendicularBisector', 'AngleBisector', 'ExternalAngleBisector']) {
     assert.equal(runProgram(`${name}=1`).errors[0].kind, 'syntax')
   }
   for (const name of ['constructor', '__proto__', 'toString', 'parallelLine']) {
@@ -175,4 +175,42 @@ test('prepared constructions follow point moves, recover from degeneracy, and ke
   near(document.result.variables.get('F').point.x, 1.5)
   movement.cancel()
   near(document.result.variables.get('F').point.x, 4)
+})
+
+test('external angle bisectors use normalized arms, include the vertex, and stay perpendicular to internal bisectors', () => {
+  for (const [a, b, c, direction] of [
+    [[8,0], [0,0], [0,1], [-1,1]],
+    [[2,8], [2,3], [7,3], [-1,1]],
+    [[1,0], [0,0], [-3,4], [-2,1]],
+    [[1,0], [0,0], [-1,0], [1,0]],
+    [[1,0], [0,0], [2,0], [0,1]],
+    [[1,0], [0,0], [-1,1e-20], [1,-5e-21]],
+    [[1e308,1e308], [0,0], [-1e308,1e308], [1,0]],
+    [[1e-100,0], [0,0], [0,1e-100], [-1,1]],
+  ]) for (const [first, third] of [[a,c], [c,a]]) {
+    const args = `(${first}),(${b}),(${third})`
+    const external = value(`ExternalAngleBisector(${args})`), internal = value(`AngleBisector(${args})`)
+    onLine(external.equation.line, { x: b[0], y: b[1] })
+    near(external.equation.line.a * direction[0] + external.equation.line.b * direction[1], 0)
+    const u = external.parameterization.direction, v = internal.parameterization.direction
+    near(u.x * v.x + u.y * v.y, 0)
+    near(Math.hypot(u.x, u.y), 1)
+    assert.deepEqual(external.parameterization.origin, { x: b[0], y: b[1] })
+  }
+})
+
+test('external bisectors retain vertex incidence through aliases and recover after a degenerate drag', () => {
+  const document = createDocument('A=(2,0)\nB=(0,0)\nC=(0,2)\ng=ExternalAngleBisector(A,B,C)\nh=g\nP=Point(h)\nIntersectList(h,Line(B,A))')
+  assert.deepEqual(document.result.errors, [])
+  assert.deepEqual(document.result.lineValues.get(7).items.map(item => item.point), [{ x: 0, y: 0 }])
+  const incident = runProgram('A=(2,0)\nB=(0,0)\nC=(0,2)\ng=ExternalAngleBisector(A,B,C)\nh=g\nk=Line(B,A)')
+  assert.equal(incident.intersections(incident.variables.get('h'), incident.variables.get('k')).trivialCount, 1)
+  const initial = document.result.variables.get('g').parameterization.direction
+  document.beginPointMove(1).move({ x: 0, y: 0 })
+  assert.deepEqual(document.result.errors.map(error => error.row), [4,5,6,7])
+  assert.equal(document.result.errors[0].message, 'ExternalAngleBisector() requires A and C to differ from B.')
+  document.beginPointMove(1).move({ x: -2, y: 0 })
+  assert.deepEqual(document.result.errors, [])
+  const next = document.result.variables.get('g').parameterization.direction
+  near(initial.x * next.x + initial.y * next.y, 0)
 })

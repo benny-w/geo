@@ -8,6 +8,7 @@ import type { ViewState } from './canvas/view'
 import { trimHistory, type HistoryState } from './document/history'
 import { namedReference } from './language/names'
 import { validColor } from './presentation/recent-colors'
+import { validCanvasComment } from './document/comments'
 import { validCanvasImage } from './document/images'
 import { attributeKeys } from './presentation/attributes'
 
@@ -122,6 +123,9 @@ function readSnapshot(state: unknown, legacy = false, fallbackAppearance?: Appea
     throw new Error('Invalid project preset')
   }
   const document = state.document
+  const comments = document.comments
+  if (comments !== undefined && (!Array.isArray(comments) || !comments.every(validCanvasComment) ||
+    new Set(comments.map(comment => comment.id)).size !== comments.length)) throw new Error('Invalid workspace comments')
   const images = document.images
   if (images !== undefined && (!Array.isArray(images) || !images.every(validCanvasImage) ||
     new Set(images.map(image => image.id)).size !== images.length)) throw new Error('Invalid workspace images')
@@ -130,6 +134,7 @@ function readSnapshot(state: unknown, legacy = false, fallbackAppearance?: Appea
     document: {
       source: document.source as string,
       ...(Array.isArray(images) && images.length ? { images } : {}),
+      ...(Array.isArray(comments) && comments.length ? { comments } : {}),
       named: readMap(document.named, text, pointInput),
       byLine: readMap(document.byLine, positiveInteger, pointInput),
       namedSliders: readMap(document.namedSliders, text, sliderInput),
@@ -151,6 +156,7 @@ function writeSnapshot(state: WorkspaceSnapshot) {
     document: {
       source: document.source,
       ...(document.images?.length ? { images: document.images } : {}),
+      ...(document.comments?.length ? { comments: document.comments } : {}),
       named: [...document.named], byLine: [...document.byLine],
       namedSliders: [...document.namedSliders], lineSliders: [...document.lineSliders],
       intersections: [...document.intersections.pairs],

@@ -40,6 +40,7 @@ import { appearancePresets, validateAppearance, type AppearanceSettings } from '
 import { appearanceAttributes } from './settings/appearance'
 import { createIdlePreparation } from './idle-preparation'
 import { bindImageImport } from './ui/images/index'
+import { createCanvasComments } from './ui/comments/index'
 
 import { createInversionWizard } from './ui/inversion/index'
 import { chooseInversionRadius, prepareInvertedDocument, invertedPointLabel, inversionPositions, invertedLineDisplay, invertedAttributes } from './presentation/inversion'
@@ -88,6 +89,8 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
   let selectedRows = new Set<number>()
   let selectedImage: string | undefined
   let imageBefore: DocumentSnapshot | undefined
+  let commentBefore: DocumentSnapshot | undefined
+  let comments: ReturnType<typeof createCanvasComments> | undefined
   // Automatically selected construction outputs must allow the next construction.
   let constructionSelection: ReadonlySet<number> | undefined
   const constructionBlocked = () => !!inversionState || selectedRows.size > 1 && selectedRows !== constructionSelection
@@ -198,7 +201,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
       drag = undefined
       present()
     },
-  }, () => sliders.isDragging, (includeUnlabeled = false) => [
+  }, () => sliders.isDragging || !!commentBefore, (includeUnlabeled = false) => [
     ...sliders.getLabels().map(label => ({ ...label, placement: label.row === undefined ? undefined : rowAttributes(label.row).labelPlacements?.[''] })),
     ...distanceLabels(includeUnlabeled),
   ], {
@@ -217,6 +220,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     cancel: construction.cancel,
     create: construction.place,
   }, { get labels() { return { fontSize: appearance.labelSize, outline: appearance.labelOutline } }, initialView: saved?.view, onViewChange: () => storage.schedule(),
+    onRender: view => comments?.render(document.comments, view, !inversionState),
     images: () => document.images,
     selectedImage: () => selectedImage,
     selectImage(id) {
@@ -382,6 +386,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
   }
 
   function cancelDrags() {
+    comments?.cancelDrag()
     sliders.cancelDrag()
     viewport.cancelDrag()
     inverseViewport?.cancelDrag()
@@ -470,6 +475,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
   }, stepHistory, openAttributes, selectEditorRow)
 
   function stepHistory(direction: -1 | 1, keepConstruction = false) {
+    const commentFocused = comments?.contains(panel.ownerDocument.activeElement)
     cancelDrags()
     if (!keepConstruction && construction.cancel()) return
     const state = history.step(direction)
@@ -486,6 +492,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     selectedImage = undefined
     present()
     if (keepConstruction) construction.restart()
+    if (commentFocused) canvas.focus({ preventScroll: true })
   }
 
   const popup = createAttributes(root.querySelector<HTMLElement>('.object-attributes')!, updateAttributeChanges, recentColors)
@@ -503,6 +510,47 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     present()
     history.record(snapshot())
   }, client => viewport.worldPoint(client))
+  comments = createCanvasComments(root.querySelector<HTMLElement>('.canvas-comments'), root.querySelector<HTMLButtonElement>('.comment-insert'), {
+    insert() {
+      if (inversionState) return
+      cancelDrags(); construction.reset(); popup.close()
+      history.replaceCurrent(snapshot())
+      const center = viewport.view.center
+      const id = document.insertComment({ x: center.x - 130 / 60, y: center.y + 80 / 60 })
+      selectedRows = new Set(); selectedImage = undefined
+      present(); history.record(snapshot())
+      return id
+    },
+    change(id, change, group) {
+      if (inversionState) return
+      cancelDrags(); construction.reset()
+      history.replaceCurrent(snapshot())
+      if (!document.updateComment(id, change)) return
+      present(); history.record(snapshot(), group)
+    },
+    remove(id) {
+      if (inversionState) return
+      cancelDrags(); construction.reset()
+      history.replaceCurrent(snapshot())
+      if (!document.deleteComment(id)) return
+      present(); history.record(snapshot())
+    },
+    startDrag() {
+      cancelDrags(); construction.reset(); popup.close()
+      selectedRows = new Set(); selectedImage = undefined; editor.selectRows([])
+      commentBefore = document.snapshot(); history.replaceCurrent(snapshot())
+    },
+    move(id, position) { document.updateComment(id, { position }); viewport.invalidate() },
+    finishDrag(cancelled) {
+      if (!commentBefore) return
+      if (cancelled) document.restore(commentBefore)
+      else history.record(snapshot())
+      commentBefore = undefined
+      present()
+    },
+    worldPoint: client => viewport.worldPoint(client),
+    focusCanvas: () => canvas.focus({ preventScroll: true }),
+  })
   const clipboard = createCanvasClipboard(canvas, {
     capture() {
       cancelDrags()
@@ -936,7 +984,8 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
       return
     }
     const focused = panel.ownerDocument.activeElement
-    const canvasFocused = focused === canvas || !!inversionUI && focused === inversionUI.canvas
+    const canvasFocused = focused === canvas || !!inversionUI && focused === inversionUI.canvas ||
+      !!comments?.contains(focused) && !isTextInput(focused)
     if (!event.defaultPrevented && !event.isComposing && !event.ctrlKey && !event.metaKey && !event.altKey &&
       event.key === 'Escape' && construction.active &&
       (focused === canvas || focused === panel.querySelector('textarea') ||
@@ -1120,6 +1169,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     inversionUI?.dispose()
     cancelDrags()
     construction.cancel()
+    comments?.dispose()
     storage.dispose()
     toolbar.dispose()
     commandDialog?.dispose()

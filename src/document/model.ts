@@ -37,11 +37,13 @@ import type { ConfigurationSearchOptions } from '../geometry/configuration-searc
 import { conditionsHold } from '../geometry/conditions'
 import { uncommented } from '../language/comments'
 import { restrictionContinuation } from './restriction-continuation'
+import { validCanvasComment, type CanvasComment, type CommentChange } from './comments'
 import { validCanvasImage, validImagePlacement, type CanvasImage, type ImagePlacement } from './images'
 
 export interface SliderInput { id: number; value: number }
 
 export interface DocumentSnapshot {
+  comments?: readonly CanvasComment[]
   images?: readonly CanvasImage[]
   intersections: IntersectionHistory
   source: string
@@ -64,6 +66,7 @@ export interface TranslationMove { move(delta: Point): boolean; cancel(): void }
 export interface DocumentPreferences { deletedNames: boolean; lineHistory: boolean; renameReferences: boolean }
 
 export function createDocument(source = '', preferences: () => DocumentPreferences = () => ({ deletedNames: true, lineHistory: true, renameReferences: true })) {
+  let comments: readonly CanvasComment[] = []
   let images: readonly CanvasImage[] = []
   const renamer = createDefinitionRenamer()
   let sourceLines = source.split('\n')
@@ -135,12 +138,14 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
     return {
       intersections,
       ...(images.length ? { images } : {}),
+      ...(comments.length ? { comments } : {}),
       source: sourceLines.join('\n'), named: new Map(namedPoints), byLine: new Map(linePoints),
       namedSliders: new Map(namedSliders), lineSliders: new Map(lineSliders),
     }
   }
 
   function restoreInputs(state: DocumentSnapshot) {
+    comments = state.comments ?? []
     images = state.images ?? []
     renamer.reset()
     intersections = state.intersections
@@ -739,6 +744,31 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
   }
 
   return {
+    get comments() { return comments },
+    insertComment(position: Point): string | undefined {
+      let index = 1
+      while (comments.some(comment => comment.id === `comment-${index}`)) index++
+      const comment: CanvasComment = { id: `comment-${index}`, text: '', position: { ...position }, minimized: false }
+      if (!validCanvasComment(comment)) return
+      comments = [...comments, comment]
+      return comment.id
+    },
+    updateComment(id: string, change: CommentChange): boolean {
+      const current = comments.find(comment => comment.id === id)
+      if (!current) return false
+      const next = { ...current, ...change, position: { ...change.position ?? current.position } }
+      if (!validCanvasComment(next)) return false
+      if (next.text === current.text && next.minimized === current.minimized &&
+        next.position.x === current.position.x && next.position.y === current.position.y) return false
+      comments = comments.map(comment => comment.id === id ? next : comment)
+      return true
+    },
+    deleteComment(id: string): boolean {
+      const remaining = comments.filter(comment => comment.id !== id)
+      if (remaining.length === comments.length) return false
+      comments = remaining
+      return true
+    },
     get images() { return images },
     insertImage(source: string, name: string, placement: ImagePlacement): string | undefined {
       let index = 1

@@ -90,6 +90,8 @@ export function pointApp(t, source, storage, persistence) {
   const toolSearch = toolSearchFixture(fixture.toolbar)
   canvas.ownerDocument = fixture.panel.ownerDocument
   const sliderLayer = fixture.panel.ownerDocument.createElement('div')
+  const commentLayer = fixture.panel.ownerDocument.createElement('div')
+  const commentInsert = fixture.panel.ownerDocument.createElement('button')
   canvas.focus = () => { fixture.panel.ownerDocument.activeElement = canvas }
   const ctx = canvas.getContext()
   let arc
@@ -97,10 +99,10 @@ export function pointApp(t, source, storage, persistence) {
   ctx.isPointInPath = (x, y) => Math.hypot(x - arc[0], y - arc[1]) <= arc[2]
   ctx.isPointInStroke = () => false
   ctx.stroke = () => calls.push(['stroke', ctx.strokeStyle, ctx.lineWidth])
-  dispose = startApp({ querySelector: selector => selector === 'canvas' ? canvas : selector === '.command-dialog' ? fixture.commandDialog : selector === '.canvas-menu' ? fixture.canvasMenu : selector === '.canvas-sliders' ? sliderLayer : selector === '.object-attributes' ? fixture.popup : selector === '.toolbar' ? fixture.toolbar : selector === '.number-input' ? fixture.numberInput : selector === '.axes-toggle' ? fixture.axesToggle : selector === '.configuration-wizard' ? fixture.wizard : selector === '.configuration-open' ? fixture.wizardToggle : selector === '.asymptote-wizard' ? fixture.asymptote : selector === '.asymptote-open' ? fixture.asymptoteToggle : selector === '.asymptote-preview-badge' ? fixture.asymptoteBadge : fixture.panel }, persistence)
+  dispose = startApp({ querySelector: selector => selector === '.canvas-comments' ? commentLayer : selector === '.comment-insert' ? commentInsert : selector === 'canvas' ? canvas : selector === '.command-dialog' ? fixture.commandDialog : selector === '.canvas-menu' ? fixture.canvasMenu : selector === '.canvas-sliders' ? sliderLayer : selector === '.object-attributes' ? fixture.popup : selector === '.toolbar' ? fixture.toolbar : selector === '.number-input' ? fixture.numberInput : selector === '.axes-toggle' ? fixture.axesToggle : selector === '.configuration-wizard' ? fixture.wizard : selector === '.configuration-open' ? fixture.wizardToggle : selector === '.asymptote-wizard' ? fixture.asymptote : selector === '.asymptote-open' ? fixture.asymptoteToggle : selector === '.asymptote-preview-badge' ? fixture.asymptoteBadge : fixture.panel }, persistence)
   const pointer = (type, x, y = 320, id = 1) => emit(canvas, type, { button: 0, pointerId: id, clientX: x, clientY: y })
   return {
-    ...fixture, browser, canvas, calls, captured, classes, pointer, sliderLayer, toolSearch,
+    ...fixture, browser, canvas, calls, captured, classes, pointer, sliderLayer, commentLayer, commentInsert, toolSearch,
     dispose() { dispose?.(); dispose = undefined },
     flush() { dispose?.flush() },
     setAppearance(value, presetId, allObjects) { return dispose?.setAppearance(value, presetId, allObjects) },

@@ -84,6 +84,12 @@ export function angleBisector(first: Point, vertex: Point, third: Point): LineCu
   }
 }
 
+// The external bisector is perpendicular to the internal bisector at the vertex.
+export function externalAngleBisector(first: Point, vertex: Point, third: Point): LineCurve | null {
+  const internal = angleBisector(first, vertex, third)
+  return internal ? perpendicularLine(vertex, internal) : null
+}
+
 // Clip an infinite parametric line to a world-space rectangle.
 export function clipLine(line: Line, bounds: Bounds): [Point, Point] | null {
   if (bounds.left > bounds.right || bounds.bottom > bounds.top) return null

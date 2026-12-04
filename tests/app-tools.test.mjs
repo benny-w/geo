@@ -65,6 +65,7 @@ for (const [mode, points, command] of [
   ['segment', [[0,0],[2,1]], 'Segment'], ['ray', [[0,0],[2,1]], 'Ray'],
   ['center', [[0,0],[2,2]], 'Center'], ['perpendicularBisector', [[0,0],[2,2]], 'PerpendicularBisector'],
   ['angleBisector', [[0,0],[2,0],[2,2]], 'AngleBisector'],
+  ['externalAngleBisector', [[0,0],[2,0],[2,2]], 'ExternalAngleBisector'],
   ['circle', [[0,0],[2,1]], 'Circle'], ['circleThree', [[0,0],[2,0],[1,1]], 'Circle'],
   ['angle', [[0,0],[2,0],[2,2]], 'Angle'],
   ['conic', [[2,0],[0,2],[-2,0],[0,-2],[1.2,1.6]], 'Conic'],

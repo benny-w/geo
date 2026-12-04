@@ -596,6 +596,13 @@ direction equal to `B-A` rotated by 90 degrees. Angle bisectors anchor at `B` wi
 a unit direction along the internal bisector (the perpendicular to the first arm
 at a straight angle).
 
+`ExternalAngleBisector(A, B, C)` returns the infinite external angle bisector
+through `B`, perpendicular to `AngleBisector(A, B, C)`. Its parameterization
+anchors at `B` with the internal bisector's unit direction rotated 90 degrees.
+For straight angles it returns the arms' containing line; for coincident rays it
+returns their perpendicular through `B`. An arm endpoint equal to `B` reports
+`ExternalAngleBisector() requires A and C to differ from B.`
+
 ## Triangle centers
 
 `Incircle(A, B, C)` and `Incircle(t)` construct a triangle's inscribed circle,

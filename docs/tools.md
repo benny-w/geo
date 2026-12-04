@@ -47,7 +47,8 @@ Details: [Points](language.md#points), [Lines](language.md#lines),
 | `PerpendicularLine(P,g)` | Line through P perpendicular to g. |
 | `ParallelLine(P,g)` | Line through P parallel to g. |
 | `PerpendicularBisector(A,B)` | Perpendicular through the midpoint; also accepts one segment. |
-| `AngleBisector(A,B,C)` | Bisects the angle with vertex B. |
+| `AngleBisector(A,B,C)` | Bisects the internal angle with vertex B. |
+| `ExternalAngleBisector(A,B,C)` | Bisects the external angle with vertex B. |
 | `Foot(P,g)` | Perpendicular projection onto the supporting line. |
 | **Intersect** / `Intersect` | Click a crossing for one intersection, or select two curves for all intersections. Typed `Intersect(a,b)` chooses the first nontrivial point; an optional one-based index selects a branch. |
 | **Tangents** / `Tangent` | Point and conic → tangents through the point; two conics → common tangents. The tool creates all results; a typed call selects one, optionally by one-based index. |

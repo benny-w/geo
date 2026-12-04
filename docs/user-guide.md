@@ -163,8 +163,8 @@ Open **Projects** to:
 - Search project names across folders, or use the pencil buttons to rename items.
 - **Export** a project as a `.geometry` file, or **Import** one as a new project.
 
-Project files preserve the editable construction and embedded images. Browser
-storage is local to this site and browser; there is no automatic device sync.
+Project files preserve the editable construction, embedded images, and canvas
+comments. Browser storage is local to this site and browser; there is no automatic device sync.
 Clearing site data removes local projects. Keep exported files as independent
 backups, and use Export/Import to transfer drawings between browsers or devices.
 
@@ -183,8 +183,8 @@ Render the downloaded source with an Asymptote installation, for example:
 asy -f pdf diagram.asy
 ```
 
-Image overlays and patterned fills are omitted from Asymptote output. Temporary
-export appearance and label edits stay separate from the drawing; geometry edits
+Image overlays, canvas comments, and patterned fills are omitted from Asymptote
+output. Temporary export appearance and label edits stay separate from the drawing; geometry edits
 made in the wizard persist after closing it.
 
 ## Add an image
@@ -196,6 +196,21 @@ JPEG, WebP, GIF, AVIF, and BMP, up to 5 MB per image.
 Images sit behind the geometry and follow pan and zoom. Select one to drag it;
 drag its bottom-right handle to resize it proportionally. Delete or Backspace
 removes the selected image. Images are included in project files and undo/redo.
+
+## Add a canvas comment
+
+Click **Insert comment** between Insert image and Wizards. Type the note and click
+**Done** to display it; **Edit** reopens its text. Notes look like sticky notes
+above the figures and follow pan and zoom. Drag the header to move a note. The
+header also supports arrow keys (Shift for larger steps).
+
+Use **−** to minimize a note and **+** to open it again. **×** deletes it. Note
+creation, text edits, movement, minimization, and deletion support undo/redo and
+are saved in project files.
+
+Write inline formulas with `$…$` or `\(…\)`, and display formulas with `$$…$$`
+or `\[…\]`. KaTeX renders the math when you finish editing. Use `\$` for a literal
+dollar sign. Unsupported or malformed formulas remain visible for correction.
 
 ## Use restrictions and wizards
 

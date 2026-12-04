@@ -86,7 +86,8 @@
             <button type="button" role="menuitemradio" aria-checked="false" data-choice="perpendicular"><img src="/icons/perpendicular.gif" alt="" width="32" height="32" draggable="false" /><span>Perpendicular line</span></button>
             <button type="button" role="menuitemradio" aria-checked="false" data-choice="parallel"><img src="/icons/parallel.gif" alt="" width="32" height="32" draggable="false" /><span>Parallel line</span></button>
             <button type="button" role="menuitemradio" aria-checked="false" data-choice="perpendicularBisector"><img src="/icons/line-bisector.gif" alt="" width="32" height="32" draggable="false" /><span>Perpendicular bisector</span></button>
-            <button type="button" role="menuitemradio" aria-checked="false" data-choice="angleBisector"><img src="/icons/angle-bisector.gif" alt="" width="32" height="32" draggable="false" /><span>Angle bisector</span></button>
+            <button type="button" role="menuitemradio" aria-checked="false" data-choice="angleBisector"><img src="/icons/angle-bisector.gif" alt="" width="32" height="32" draggable="false" /><span>Internal angle bisector</span></button>
+            <button type="button" role="menuitemradio" aria-checked="false" data-choice="externalAngleBisector"><img src="/icons/angle-bisector.gif" alt="" width="32" height="32" draggable="false" /><span>External angle bisector</span></button>
             <button type="button" role="menuitemradio" aria-checked="false" data-choice="tangent"><img src="/icons/tangent.gif" alt="" width="32" height="32" draggable="false" /><span>Tangents</span></button>
             <button type="button" role="menuitemradio" aria-checked="false" data-choice="polar"><img src="/icons/polar.gif" alt="" width="32" height="32" draggable="false" /><span>Polar or pole</span></button>
           </div>
@@ -178,6 +179,7 @@
         </div>
         <span class="toolbar-divider" role="separator" aria-orientation="vertical"></span>
         <button class="image-insert" type="button" aria-label="Insert image" title="Insert image"><img src="/icons/lucide/image-plus.svg" alt="" width="22" height="22" /></button>
+        <button class="comment-insert" type="button" aria-label="Insert comment" title="Insert comment"><svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-9M18 3v6m-3-3h6M7 9h5M7 13h10M7 17h7" /></svg></button>
         <div class="wizard-menu">
           <button type="button" class="wizard-menu-toggle" aria-haspopup="menu" aria-controls="wizard-menu-popup" aria-expanded="false"><img src="/icons/lucide/wand-sparkles.svg" alt="" width="22" height="22" /><span>Wizards</span><span aria-hidden="true">▾</span></button>
           <div id="wizard-menu-popup" class="wizard-menu-popup tool-menu" role="menu" aria-label="Wizards" hidden>
@@ -242,6 +244,7 @@
         <main class="canvas-panel">
           <canvas aria-label="Coordinate plane" tabindex="0"></canvas>
           <div class="asymptote-preview-badge" role="status" hidden>Asymptote preview · Temporary appearance</div>
+          <div class="canvas-comments" role="group" aria-label="Diagram comments"></div>
           <div class="canvas-sliders" role="group" aria-label="Sliders"></div>
           <button class="axes-toggle" type="button" aria-label="Coordinate axes" aria-pressed="false" title="Show coordinate axes">Axes</button>
           <input class="image-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif,image/bmp" hidden />

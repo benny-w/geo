@@ -1,6 +1,6 @@
 /* Line constructions and supporting-line argument validation. */
 import { errors } from '../../errors'
-import { angleBisector, lineRange, lineThroughPoints, parallelLine, perpendicularBisector, perpendicularLine } from '../../geometry/lines'
+import { angleBisector, externalAngleBisector, lineRange, lineThroughPoints, parallelLine, perpendicularBisector, perpendicularLine } from '../../geometry/lines'
 import { closestPoint } from '../../geometry/projection'
 import { segmentMidpoint } from '../../geometry/points'
 import type { CoordinateRange, CurveParameterization, LineCurve, Point } from '../../geometry/types'
@@ -49,6 +49,20 @@ function pointLineFunction(name: string, construct: (point: Point, line: LineCur
   }
 }
 
+function angleBisectorFunction(name: string, construct: typeof angleBisector): BuiltinFunction {
+  return {
+    arities: [3], argumentError: () => errors.bisectorArguments(name, 'three'),
+    evaluate([first, vertex, third]) {
+      if (first.kind !== 'point' || vertex.kind !== 'point' || third.kind !== 'point') {
+        throw errors.bisectorArguments(name, 'three')
+      }
+      const line = construct(first.point, vertex.point, third.point)
+      if (!line) throw errors.angleArms(name)
+      return curveValue(line)
+    },
+  }
+}
+
 export const lineFunctions: Record<string, BuiltinFunction> = {
   Line: { arities: [2], argumentError: errors.lineArguments, evaluate: args => evaluateLine(args, 'line') },
   Segment: { arities: [2], argumentError: errors.segmentArguments, evaluate: args => evaluateLine(args, 'segment') },
@@ -75,15 +89,6 @@ export const lineFunctions: Record<string, BuiltinFunction> = {
       return curveValue(line)
     },
   },
-  AngleBisector: {
-    arities: [3], argumentError: () => errors.bisectorArguments('AngleBisector', 'three'),
-    evaluate([first, vertex, third]) {
-      if (first.kind !== 'point' || vertex.kind !== 'point' || third.kind !== 'point') {
-        throw errors.bisectorArguments('AngleBisector', 'three')
-      }
-      const line = angleBisector(first.point, vertex.point, third.point)
-      if (!line) throw errors.angleArms()
-      return curveValue(line)
-    },
-  },
+  AngleBisector: angleBisectorFunction('AngleBisector', angleBisector),
+  ExternalAngleBisector: angleBisectorFunction('ExternalAngleBisector', externalAngleBisector),
 }

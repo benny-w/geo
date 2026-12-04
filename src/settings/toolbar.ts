@@ -49,7 +49,7 @@ export function defaultToolbar(): ToolbarSection[] {
     { name: 'Move', buttons: ['pointer'] },
     { name: 'Points', buttons: ['point', 'intersect', 'center'] },
     { name: 'Lines', buttons: ['line', 'segment', 'segmentLength', 'ray'] },
-    { name: 'Related lines', buttons: ['perpendicular', 'parallel', 'perpendicularBisector', 'angleBisector', 'tangent', 'polar'] },
+    { name: 'Related lines', buttons: ['perpendicular', 'parallel', 'perpendicularBisector', 'angleBisector', 'externalAngleBisector', 'tangent', 'polar'] },
     { name: 'Transformations', buttons: ['reflect', 'foot'] },
     { name: 'Polygons', buttons: ['polygon', 'command:RegularPolygon', 'command:RegularPolygonByCenter'] },
     { name: 'Circles', buttons: ['circle', 'circleRadius', 'circleThree'] },
@@ -60,12 +60,17 @@ export function defaultToolbar(): ToolbarSection[] {
   ]
 }
 
-export function upgradeDefaultToolbar(sections: ToolbarSection[], includeExcenter = true): ToolbarSection[] {
+export function upgradeDefaultToolbar(sections: ToolbarSection[], includeExcenter = true, includeRestrictions = true): ToolbarSection[] {
   const defaults = defaultToolbar()
   const previous = defaults.slice(0, -1)
-  const older = previous.map(section => ({ ...section, buttons: section.buttons.filter(id => id !== 'command:Excenter') }))
-  const withRestrictions = includeExcenter ? defaults.map(section => ({ ...section, buttons: section.buttons.filter(id => id !== 'command:Excenter') })) : []
-  return [previous, ...(includeExcenter ? [older, withRestrictions] : [])].some(layout => JSON.stringify(sections) === JSON.stringify(layout)) ? defaults : sections
+  const layouts = [defaults, ...(includeRestrictions ? [previous] : [])]
+  if (includeExcenter) layouts.push(...[previous, defaults].map(layout => layout.map(section => ({
+    ...section, buttons: section.buttons.filter(id => id !== 'command:Excenter'),
+  }))))
+  const candidates = layouts.flatMap(layout => [layout, layout.map(section => ({
+    ...section, buttons: section.buttons.filter(id => id !== 'externalAngleBisector'),
+  }))])
+  return candidates.some(layout => JSON.stringify(sections) === JSON.stringify(layout)) ? defaults : sections
 }
 
 export function validateToolbar(value: unknown): ToolbarSection[] | undefined {

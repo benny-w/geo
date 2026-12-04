@@ -147,7 +147,7 @@ export class Constructions {
     if (value.kind === 'curve') {
       let through: readonly Value[] = []
       if (['Line', 'Segment', 'Ray', 'Conic'].includes(name)) through = args.filter(arg => arg.kind === 'point')
-      if (['ParallelLine', 'PerpendicularLine', 'AngleBisector'].includes(name)) through = [args[name === 'AngleBisector' ? 1 : 0]]
+      if (['ParallelLine', 'PerpendicularLine', 'AngleBisector', 'ExternalAngleBisector'].includes(name)) through = [args[name.endsWith('AngleBisector') ? 1 : 0]]
       if (name === 'Ellipse' || name === 'Hyperbola') through = [args[2]]
       if (name === 'Circle') through = args.length === 3 ? args : args[1]?.kind === 'point' ? [args[1]] : []
       if (['Arc', 'ComplementArc', 'MinorArc', 'MajorArc'].includes(name) && value.equation.kind === 'conic') {

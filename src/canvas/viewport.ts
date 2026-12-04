@@ -54,6 +54,7 @@ export interface PointConstruction {
 
 export type SelectionMode = 'replace' | 'toggle' | 'add'
 interface ViewportOptions {
+  onRender?(view: View | undefined): void
   images?(): readonly CanvasImage[]
   selectedImage?(): string | undefined
   selectImage?(id?: string): void
@@ -203,6 +204,7 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
     if (canvas.width !== width) canvas.width = width
     if (canvas.height !== height) canvas.height = height
     const graphs = getGraphs()
+    options.onRender?.(exportPreview ? undefined : view)
     if (exportPreview) {
       const { view: frameView, settings } = exportPreview
       const appearance = (objects: readonly DiagramObject[]) => asymptoteObjects(objects, settings, frameView.scale)

@@ -1,0 +1,176 @@
+/* Sticky-note persistence, editing, positioning, math, and cancellation regressions. */
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { moduleUrl } from './helpers/load-source.mjs'
+import { emit, pointApp } from './helpers/app-fixture.mjs'
+const { createDocument } = await import(moduleUrl('src/document/model.ts'))
+const { emptyWorkspace } = await import(moduleUrl('src/project-storage.ts'))
+const { encodeWorkspace, decodeWorkspace } = await import(moduleUrl('src/workspace-storage.ts'))
+const { commentMarkup } = await import(moduleUrl('src/ui/comments/math.ts'))
+
+function workspace() {
+  const document = createDocument('A=(0,0)')
+  document.insertComment({ x: 1, y: 2 })
+  document.updateComment('comment-1', { text: 'Area: $a^2$' })
+  return { ...emptyWorkspace(), document: document.snapshot() }
+}
+
+test('comments retain independent source, immutable snapshots, and saved history', () => {
+  const state = workspace(), document = createDocument()
+  document.restore(state.document)
+  const position = { x: 5, y: 6 }
+  document.updateComment('comment-1', { position, text: '$$\\frac{1}{2}$$', minimized: true })
+  position.x = 99
+  assert.deepEqual(document.comments[0].position, { x: 5, y: 6 })
+  assert.deepEqual(state.document.comments[0].position, { x: 1, y: 2 })
+  document.updateSource('B=(4,3)')
+  assert.equal(document.comments[0].minimized, true)
+  const current = { ...state, document: document.snapshot() }
+  const restored = decodeWorkspace(encodeWorkspace({ ...current, history: { entries: [state, current], index: 1 } }))
+  assert.deepEqual(restored.document.comments, document.comments)
+  assert.deepEqual(restored.history.entries[0].document.comments, state.document.comments)
+  for (const change of [{ position: { x: Infinity, y: 0 } }, { text: 'x'.repeat(10001) }, { minimized: 'yes' }]) {
+    assert.equal(document.updateComment('comment-1', change), false)
+  }
+  assert.equal(document.insertComment({ x: NaN, y: 0 }), undefined)
+  assert.equal(document.updateComment('missing', { text: 'no' }), false)
+  assert.equal(document.deleteComment('comment-1'), true)
+  assert.equal(document.deleteComment('comment-1'), false)
+  document.restore(state.document)
+  assert.equal(document.comments.length, 1)
+})
+
+test('invalid note data is rejected and old projects without notes still load', () => {
+  const state = workspace()
+  for (const change of [{ position: { x: 'bad', y: 0 } }, { text: 5 }, { id: '' }, { minimized: 1 }]) {
+    const raw = JSON.parse(encodeWorkspace(state))
+    Object.assign(raw.document.comments[0], change)
+    assert.throws(() => decodeWorkspace(JSON.stringify(raw)), /comments/)
+  }
+  const raw = JSON.parse(encodeWorkspace(state))
+  raw.document.comments.push(raw.document.comments[0])
+  assert.throws(() => decodeWorkspace(JSON.stringify(raw)), /comments/)
+  delete raw.document.comments
+  assert.equal(decodeWorkspace(JSON.stringify(raw)).document.comments, undefined)
+})
+
+test('comment math renders inline and display TeX while preserving literal text and malformed formulas', () => {
+  const markup = commentMarkup('Area <script>alert(1)</script>: $\\frac{a^2}{2}$\n$$x+y=z$$')
+  assert.match(markup, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/)
+  assert.doesNotMatch(markup, /<script/)
+  assert.match(markup, /class="katex"/)
+  assert.match(markup, /class="katex-display"/)
+  assert.match(markup, /<mfrac>/)
+  assert.match(commentMarkup('\\(x^2\\) and \\[y^2\\]'), /katex-display/)
+  assert.equal(commentMarkup('Costs \\$5; unfinished $x'), 'Costs $5; unfinished $x')
+  assert.match(commentMarkup('$\\frac{bad$'), /katex-error/)
+  assert.doesNotMatch(commentMarkup('$\\href{javascript:alert(1)}{click}$'), /href="javascript:/)
+  assert.doesNotMatch(commentMarkup('$\\includegraphics{https://example.com/a.png}$'), /<img/)
+})
+
+function noteApp(t, initial = workspace()) {
+  let saved
+  const app = pointApp(t, '', undefined, { initial, save(state) { saved = state } })
+  app.browser.flush()
+  const current = () => { app.flush(); return saved.document.comments?.[0] }
+  const note = () => app.commentLayer.children[0]
+  const field = name => note().querySelector(`.comment-${name}`)
+  const click = name => { emit(field(name), 'click'); app.browser.flush() }
+  return { ...app, current, note, field, click }
+}
+
+test('new notes open for editing, render formulas, minimize, delete, and undo as independent edits', t => {
+  const app = noteApp(t, emptyWorkspace())
+  emit(app.commentInsert, 'click'); app.browser.flush()
+  assert.equal(app.input.value.trim(), '')
+  assert.equal(app.field('input').hidden, false)
+  assert.equal(app.field('input').ownerDocument.activeElement, app.field('input'))
+  for (const text of ['Area', 'Area: $a^2$']) {
+    app.field('input').value = text
+    emit(app.field('input'), 'input'); app.browser.flush()
+  }
+  app.click('edit')
+  assert.equal(app.field('input').hidden, true)
+  assert.match(app.field('preview').innerHTML, /class="katex"/)
+  app.undo(); app.browser.flush()
+  assert.equal(app.current().text, '')
+  app.undo(true); app.browser.flush()
+  assert.equal(app.current().text, 'Area: $a^2$')
+  app.click('toggle')
+  assert.equal(app.current().minimized, true)
+  assert.equal(app.field('body').hidden, true)
+  assert.equal(app.field('toggle').getAttribute('aria-expanded'), 'false')
+  app.undo(); app.browser.flush()
+  assert.equal(app.field('body').hidden, false)
+  app.click('delete')
+  assert.equal(app.current(), undefined)
+  app.undo(); app.browser.flush()
+  assert.equal(app.current().text, 'Area: $a^2$')
+})
+
+test('notes drag in world coordinates, suppress held zoom, and roll back on capture loss and disposal', t => {
+  const app = noteApp(t)
+  const original = { ...app.current().position }
+  const handle = app.field('handle')
+  const pointer = (type, x, y = 200, id = 7) => emit(handle, type, { button: 0, pointerId: id, clientX: x, clientY: y })
+  pointer('pointerdown', 500)
+  pointer('pointermove', 560, 260)
+  emit(app.canvas, 'wheel', { clientX: 500, clientY: 320, deltaY: -120, deltaMode: 0 })
+  pointer('pointerup', 560, 260)
+  app.browser.flush()
+  assert.deepEqual(app.current().position, { x: original.x + 1, y: original.y - 1 })
+  assert.equal(handle.hasPointerCapture(7), false)
+  app.flush(); assert.equal(app.current().position.x, original.x + 1)
+  app.undo(); app.browser.flush()
+  assert.deepEqual(app.current().position, original)
+  app.undo(true); app.browser.flush()
+  const beforeCancel = { ...app.current().position }
+  for (const type of ['pointercancel', 'lostpointercapture']) {
+    pointer('pointerdown', 500); pointer('pointermove', 620); pointer(type, 620)
+    assert.deepEqual(app.current().position, beforeCancel)
+    assert.equal(handle.hasPointerCapture(7), false)
+  }
+  pointer('pointerdown', 500); pointer('pointermove', 620)
+  emit(handle, 'keydown', { key: 'Escape' })
+  assert.deepEqual(app.current().position, beforeCancel)
+  assert.equal(handle.hasPointerCapture(7), false)
+  pointer('pointerdown', 500); pointer('pointermove', 620)
+  app.dispose()
+  assert.equal(handle.hasPointerCapture(7), false)
+  assert.equal(app.commentLayer.children.length, 0)
+  emit(app.commentInsert, 'click'); assert.equal(app.commentLayer.children.length, 0)
+})
+
+test('notes follow viewport pan, zoom, resize, and support keyboard movement', t => {
+  const app = noteApp(t)
+  assert.equal(app.note().style.left, '460px')
+  assert.equal(app.note().style.top, '180px')
+  assert.equal(app.note().style.transform, 'scale(1)')
+  app.pointer('pointerdown', 800, 500); app.pointer('pointermove', 860, 530); app.pointer('pointerup', 860, 530)
+  app.browser.flush()
+  assert.equal(app.note().style.left, '520px')
+  assert.equal(app.note().style.top, '210px')
+  const before = app.current().position
+  emit(app.field('handle'), 'keydown', { key: 'ArrowRight', shiftKey: true }); app.browser.flush()
+  assert.equal(app.current().position.x, before.x + 1)
+  const position = { ...app.current().position }
+  emit(app.canvas, 'wheel', { clientX: 500, clientY: 320, deltaY: -120, deltaMode: 0 }); app.browser.flush()
+  assert.notEqual(app.note().style.transform, 'scale(1)')
+  assert.deepEqual(app.current().position, position)
+  const left = parseFloat(app.note().style.left)
+  app.canvas.rect.width += 200; app.browser.observers[0].callback(); app.browser.flush()
+  assert.equal(parseFloat(app.note().style.left), left + 100)
+})
+
+
+test('project undo from note controls restores canvas focus, keeping redo available', t => {
+  const app = noteApp(t)
+  app.field('handle').focus()
+  emit(app.field('handle'), 'keydown', { key: 'ArrowRight' }); app.browser.flush()
+  const doc = app.input.ownerDocument
+  emit(doc, 'keydown', { key: 'z', ctrlKey: true }); app.browser.flush()
+  assert.equal(app.current().position.x, 1)
+  assert.equal(doc.activeElement, app.canvas)
+  emit(doc, 'keydown', { key: 'z', ctrlKey: true, shiftKey: true }); app.browser.flush()
+  assert.equal(app.current().position.x, 1.1)
+})

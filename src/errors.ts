@@ -183,7 +183,7 @@ export const errors = {
   reflectionArguments: () => createError('Reflect() expects a point or curve and a point, line, ray, or segment.'),
   pointLineArguments: (name: string) => createError(`${name}() expects a point and a line, ray, or segment.`),
   bisectorArguments: (name: string, count: string) => createError(`${name}() expects ${count} point arguments.`),
-  angleArms: () => createError('AngleBisector() requires A and C to differ from B.'),
+  angleArms: (name = 'AngleBisector') => createError(`${name}() requires A and C to differ from B.`),
   angleArguments: (name = 'Angle') => createError(`${name}() expects two lines, rays, or segments, or three points.`),
   anglePoints: (name = 'Angle') => createError(`${name}() requires A and C to differ from B and finite arms.`),
   angleVertex: (name = 'Angle') => createError(`${name}() requires supporting lines with a finite common vertex.`),

@@ -11,7 +11,7 @@
   border-radius: 0 3px 3px 0; background: white; font-size: 11px !important; align-self: stretch; }
 .tool-toggle[aria-expanded="true"], .toolbar button:hover { background: #e9eef6; }
 .toolbar button:focus-visible { outline: 2px solid #527ec4; outline-offset: -2px; }
-.image-insert { flex-shrink: 0; height: 38px; padding: 0 10px; border: 1px solid #bbb; border-radius: 3px; background: white; }
+.image-insert, .comment-insert { flex-shrink: 0; height: 38px; padding: 0 10px; border: 1px solid #bbb; border-radius: 3px; background: white; }
 .tool-search { flex: 0 0 230px; }
 .tool-search-field { display: flex; align-items: center; gap: 6px; height: 38px; padding: 0 8px;
   border: 1px solid #bbb; border-radius: 3px; background: white; }
@@ -62,3 +62,5 @@ canvas.construction-mode.hovering { cursor: pointer; }
 .toolbar .wizard-menu-toggle img, .toolbar .image-insert img { width: 22px; height: 22px; display: block; }
 
 .command-fields input.code-input { font: 14px/1.5 var(--code-font); }
+
+.comment-insert svg { display: block; }

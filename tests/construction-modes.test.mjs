@@ -15,7 +15,7 @@ const source = 'A=(0,0)\nB=(4,0)\nC=(1,3)\nD=(-2,1)\nE=(2,-2)\ng=Line(A,B)\nh=Li
 const inputs = {
  intersect: ['g','h'], center: ['A','B'], line: ['A','B'], segment: ['A','B'],
  segmentLength: ['A'], ray: ['A','B'], perpendicular: ['C','g'], parallel: ['C','g'],
- perpendicularBisector: ['A','B'], angleBisector: ['A','B','C'], tangent: ['C','c'], polar: ['C','c'],
+ perpendicularBisector: ['A','B'], angleBisector: ['A','B','C'], externalAngleBisector: ['A','B','C'], tangent: ['C','c'], polar: ['C','c'],
  polygon: ['A','B','C','A'], circle: ['A','B'], circleRadius: ['A'], circleThree: ['A','B','C'],
  conic: ['A','B','C','D','E'], ellipse: ['A','B','C'], hyperbola: ['A','B','C'], parabola: ['C','g'],
  angle: ['A','B','C'], distance: ['A','B'], reflect: ['C','g'], foot: ['C','g'],

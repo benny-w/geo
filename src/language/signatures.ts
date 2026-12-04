@@ -29,6 +29,7 @@ const signatures: Record<string, Overloads> = {
   Center: [[point, point], ['Segment'], ['Conic'], ['Region'], ['Polygon']],
   PerpendicularBisector: [[point, point], ['Segment']],
   AngleBisector: [[point, point, point]],
+  ExternalAngleBisector: [[point, point, point]],
   PerpendicularLine: [[point, line]],
   ParallelLine: [[point, line]],
   Foot: [[point, line]],

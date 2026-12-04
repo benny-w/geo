@@ -103,6 +103,7 @@ src/
     input-history.ts      Shared per-line history reconciliation across text edits
     history.ts            Snapshot ordering, undo/redo branches, and bounded persistence
     images.ts             Embedded image data and world-space placement validation
+    comments.ts           Sticky-note text, minimized state, and world-space anchor validation
   canvas/
     view.ts               World/CSS-pixel coordinate conversion
     interaction.ts        Clicks, dragging, and scroll zoom
@@ -165,6 +166,7 @@ src/
     index.ts              Project browser, compact controls, and project naming
     projects.css          Project bar and thumbnail grid styles
   ui/images/index.ts      Uploaded, pasted, and dropped image imports and reader cleanup
+  ui/comments/            Sticky-note DOM overlays, editing, dragging, and KaTeX previews
   utils/
     format-number.ts      Compact and scientific notation formatting
     rounding.ts           Textbox rounding policies for tags and dragged coordinates
@@ -205,6 +207,12 @@ Startup validates saved data before restoring it; unavailable storage or invalid
 does not prevent editing. Restoration reevaluates source with its saved inputs and
 branch history. Up to 20 recent undo/redo steps are restored with the current
 snapshot; selection remains session-only.
+
+Canvas comments store immutable note text, minimization state, and world-space
+anchors in `src/document/comments.ts` and document snapshots. The comments UI
+owns its DOM layer above the canvas, editing, drag capture, and KaTeX previews;
+viewport render callbacks keep anchors aligned with pan, zoom, and resizing.
+KaTeX and its fonts are bundled locally.
 
 Keep geometry independent of language parsing, the DOM, and Canvas. Rendering
 and picking consume the same world-space paths from `geometry/curves.ts` for

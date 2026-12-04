@@ -25,7 +25,8 @@ const definitions = {
   perpendicular: { label: 'Perpendicular line', icon: 'perpendicular', command: 'PerpendicularLine' },
   parallel: { label: 'Parallel line', icon: 'parallel', command: 'ParallelLine' },
   perpendicularBisector: { label: 'Perpendicular bisector', icon: 'line-bisector', command: 'PerpendicularBisector' },
-  angleBisector: { label: 'Angle bisector', icon: 'angle-bisector', command: 'AngleBisector' },
+  angleBisector: { label: 'Internal angle bisector', icon: 'angle-bisector', command: 'AngleBisector' },
+  externalAngleBisector: { label: 'External angle bisector', icon: 'angle-bisector', command: 'ExternalAngleBisector' },
   tangent: { label: 'Tangents', icon: 'tangent', command: 'Tangent' },
   polar: { label: 'Polar or pole', icon: 'polar', command: 'Polar' },
   polygon: { label: 'Polygon', icon: 'polygon', command: 'Polygon', reusePoints: true, closesAtFirst: true },
@@ -82,7 +83,7 @@ export function toolInputCount(mode: ToolMode, first: Geometry): number {
     case 'center': case 'perpendicularBisector': return first.kind === 'point' ? 2 : 1
     case 'circleRadius': case 'segmentLength': return 1
     case 'angle': return first.kind === 'point' ? 3 : 2
-    case 'circleThree': case 'angleBisector': case 'ellipse': case 'hyperbola': return 3
+    case 'circleThree': case 'angleBisector': case 'externalAngleBisector': case 'ellipse': case 'hyperbola': return 3
     case 'conic': return 5
     case 'polygon': return Infinity
     default: return 2
@@ -113,6 +114,7 @@ export const toolInstructions: Readonly<Record<ToolMode, string>> = {
   parallel: 'Draw a line through a point parallel to another line.\nSelect a line, then a point on the parallel line (either order).',
   perpendicularBisector: 'Draw the perpendicular line through a segment’s midpoint.\nSelect two endpoints, or select a segment.',
   angleBisector: 'Draw the line bisecting the angle at the middle point.\nSelect a point on one arm, the vertex, then a point on the other arm.',
+  externalAngleBisector: 'Draw the line bisecting the external angle at the middle point.\nSelect a point on one arm, the vertex, then a point on the other arm.',
   tangent: 'Construct all tangents from a point to a conic, or all common tangents of two conics.\nSelect a point and a conic, or two conics.',
   polar: 'Construct a point’s polar line or a line’s pole with respect to a conic.\nSelect a point or line, then a conic.',
   polygon: 'Draw a polygon and its interior from an ordered set of vertices.\nSelect vertices in order. Select the first vertex again to close the polygon.',
@@ -176,7 +178,7 @@ export function toolStep({ mode, inputs, number }: ToolInputState): string {
     case 'foot': return count ? 'Select the line' : 'Select the point to project'
     case 'polygon': return count >= 3 ? 'Select another vertex, or click the first to finish' : `Select vertex ${count + 1}`
     case 'angle': return !count ? 'Select the first arm point or line' : first.kind === 'line' ? 'Select the other line' : count === 1 ? 'Select the vertex' : 'Select the other arm point'
-    case 'angleBisector': return ['Select the first arm point', 'Select the vertex', 'Select the other arm point'][count]
+    case 'angleBisector': case 'externalAngleBisector': return ['Select the first arm point', 'Select the vertex', 'Select the other arm point'][count]
     case 'ellipse': case 'hyperbola': return count < 2 ? `Select focus ${count + 1}` : 'Select a point on the curve'
     case 'distance': return count ? first.kind === 'point' ? 'Select the other object' : 'Select a point or parallel line' : 'Select a point or line'
     case 'line': case 'segment': case 'ray': return count ? 'Select the second point' : 'Select the first point'

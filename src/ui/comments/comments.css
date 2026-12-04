@@ -1,0 +1,18 @@
+/* Sticky notes occupy a transparent layer above the diagram. */
+@import 'katex/dist/katex.min.css';
+
+.canvas-comments { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 1; }
+.canvas-comment { position: absolute; width: 260px; transform-origin: top left; pointer-events: auto;
+  background: #fff3ab; border: 1px solid #dfcc76; border-radius: 3px; box-shadow: 1px 3px 7px #0002; font-size: 13px; }
+.comment-header { display: flex; align-items: center; gap: 3px; padding: 4px; background: #f4e38b; }
+.comment-header button { border: 0; border-radius: 3px; background: transparent; padding: 3px 5px; color: #514822; font: inherit; cursor: pointer; }
+.comment-header button:hover { background: #0001; }
+.comment-header .comment-handle { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  cursor: move; touch-action: none; user-select: none; }
+.comment-toggle, .comment-delete { min-width: 24px; }
+.comment-body { padding: 10px; }
+.comment-preview { min-height: 70px; max-height: 320px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.comment-preview .katex-display { overflow-x: auto; overflow-y: hidden; white-space: normal; margin: 0.6em 0; }
+.comment-input { display: block; width: 100%; min-height: 120px; max-height: 320px; resize: vertical; padding: 5px;
+  border: 1px solid #c4b367; border-radius: 2px; background: #fff9d5; color: #222; font: 13px/1.5 var(--code-font); }
+.canvas-comment :focus-visible { outline: 2px solid #80701e; outline-offset: 1px; }
