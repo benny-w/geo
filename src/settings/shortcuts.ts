@@ -22,6 +22,7 @@ export const defaultShortcuts: readonly Shortcut[] = [
   ['g', 'polygon'], ['Shift+c', 'circle'], ['2', 'circleRadius'], ['3', 'circleThree'],
   ['q', 'conic'], ['e', 'ellipse'], ['Shift+h', 'hyperbola'], ['4', 'parabola'],
   ['a', 'angle'], ['d', 'distance'], ['f', 'reflect'], ['Shift+f', 'foot'],
+  ['r', 'command:Restrict'],
 ].map(([keys, tool]) => ({ keys: `Mod+Alt+${keys}`, tool }))
 
 function parseShortcut(text: string): string | undefined {

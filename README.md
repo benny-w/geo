@@ -4,6 +4,28 @@ A 2D dynamic geometry app built with vanilla TypeScript, Vite, and Canvas 2D.
 Write constructions in the editor or create geometry with the grouped canvas tools.
 Geometry and dependent values update as points and sliders move.
 
+## Getting started
+
+[Open the app](https://benny-w.github.io/geo/) in your browser; no installation is needed.
+
+1. Choose **Point** in the top toolbar, then click the canvas to place points.
+2. Choose a construction such as **Segment** or **Circle** and follow the steps
+   in the bar below the toolbar. Open a tool's arrow menu for related tools,
+   or use **Search tools** (Ctrl+K / ⌘K). Hover or focus a result's **?** to
+   see its instructions and assigned keyboard shortcuts.
+3. Choose **Move** to drag free points and watch dependent objects update.
+   Drag empty space to pan and scroll to zoom.
+4. You can also type constructions in the editor, one per line. For example:
+   `A = (0, 0)`, `B = (3, 0)`, then `s = Segment(A, B)` on separate lines.
+5. Name your project in the top bar. Projects save in this browser automatically;
+   open **Projects** to switch drawings or export a backup. Use **Settings**
+   to customize tools, shortcuts, and appearance.
+
+The **User guide** button beside Settings opens this README in a new tab.
+See [Supported features](#supported-features) for canvas tools and interaction,
+[Settings and shortcuts](#settings-and-shortcuts) for customization, and
+[Reference](#reference) for the construction syntax.
+
 ## Development
 
 Use Node.js 20.19+ in the 20.x series, or 22.12+ (the supported Vite ranges).
@@ -123,7 +145,8 @@ Icons, fonts, and the bundled demo projects are included in the published files.
   A divider separates search from image insertion. Ctrl+K or ⌘K focuses
   search from the editor or canvas. Click a result or press Enter
   to use it; arrow keys navigate results and Escape closes the popup.
-  Hover or focus the question mark beside a result to see its tool tip.
+  Hover or focus the question mark beside a result to see its instructions and
+  current keyboard shortcuts, including custom bindings.
   Tools chosen through search run once and return to Select, even when also present
   in the construction bar. Construction bar tools stay active for repeated use unless
   **Return to Select after construction** is enabled. Shortcuts follow the bar behavior
@@ -702,7 +725,8 @@ The gear in the top-right project bar opens global settings:
 
 Defaults use **Ctrl/Command+Alt**, with optional Shift: `P` creates points,
 `Shift+L` draws lines, `S` draws segments, `Shift+C` draws circles,
-`Shift+I` finds intersections, and `N` creates perpendiculars. `V` selects/moves.
+`Shift+I` finds intersections, `N` creates perpendiculars, and `R` starts Restrict.
+`V` selects/moves. Untouched earlier defaults gain the Restrict shortcut automatically.
 Hover over a tool or filter Shortcuts to see its complete binding. Restore shortcuts
 resets only bindings; explicit custom bindings remain intact during upgrades.
 Tooltips and shortcut fields automatically show ⌘ on macOS and Ctrl on Windows

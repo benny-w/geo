@@ -1,5 +1,6 @@
 /* Searches the full tool catalog and delegates selection to the toolbar. */
 import { toolbarButtons, type ToolbarButton } from '../../settings/toolbar'
+import { getSettings, subscribeSettings } from '../../settings/model'
 import { isOtherTextInput, isShortcutDialog } from '../../settings/shortcuts'
 import { placePopup } from '../popup'
 import { ariaShortcut, formatShortcut } from '../shortcut-labels'
@@ -42,11 +43,16 @@ export function createToolSearch(element: HTMLElement,
     resultEvents.abort(); resultEvents = new AbortController()
     const query = input.value.trim().toLowerCase()
     matches = catalog.filter(tool => `${tool.label} ${tool.command ?? ''}`.toLowerCase().includes(query))
+    const shortcuts = getSettings().shortcuts
     const rows = matches.map((tool, index) => {
       const row = doc.createElement('div'); row.className = 'tool-search-result'
       const item = doc.createElement('button'); item.type = 'button'
       item.className = 'tool-search-choice'
       item.dataset.tool = tool.id
+      const bindings = shortcuts.filter(binding => binding.tool === tool.id)
+      const keys = bindings.map(binding => formatShortcut(binding.keys)).join(', ')
+      const description = `${tool.label}${keys ? ` (${keys})` : ''}\n${tool.description}`
+      item.setAttribute('aria-keyshortcuts', bindings.map(binding => ariaShortcut(binding.keys)).join(' '))
       const icon = doc.createElement('img'); icon.src = tool.icon; icon.alt = ''; icon.draggable = false
       const label = doc.createElement('span'); label.textContent = tool.label
       item.append(icon, label)
@@ -64,7 +70,7 @@ export function createToolSearch(element: HTMLElement,
         else return
         event.preventDefault(); items[next].focus()
       }, opts)
-      row.append(item, createHelpButton(doc, tool.label, tool.description))
+      row.append(item, createHelpButton(doc, tool.label, description))
       return row
     })
     items = rows.map(row => row.querySelector<HTMLButtonElement>('.tool-search-choice')!)
@@ -116,6 +122,9 @@ export function createToolSearch(element: HTMLElement,
     event.preventDefault(); close(); focusInput()
   }, options)
 
+  const unsubscribe = subscribeSettings((next, previous) => {
+    if (!popup.hidden && JSON.stringify(next.shortcuts) !== JSON.stringify(previous.shortcuts)) render()
+  })
   close()
-  return { close, dispose() { events.abort(); resultEvents.abort(); close() } }
+  return { close, dispose() { unsubscribe(); events.abort(); resultEvents.abort(); close() } }
 }

@@ -58,6 +58,43 @@ test('untouched old defaults migrate, customized bindings persist, and function 
  assert.equal(validateSettings({ ...next, shortcuts: [{ keys:'Ctrl+Alt+o',tool:'command:Unknown' }] }), undefined)
 })
 
+test('saved defaults gain Restrict while custom bindings and deliberate removals survive reload', t => {
+ const next = preferences(t)
+ next.shortcuts = next.shortcuts.filter(binding => binding.tool !== 'command:Restrict')
+ const restore = settings => loadSettings({ getItem: () => JSON.stringify({ version: 3, settings }) })
+ restore(next)
+ assert.deepEqual(getSettings().shortcuts, defaultShortcuts)
+ next.shortcuts.push({ keys: 'Mod+Alt+r', tool: 'command:Rotate' })
+ restore(next)
+ assert.deepEqual(getSettings().shortcuts, next.shortcuts)
+ next.shortcuts = next.shortcuts.filter(binding => binding.tool !== 'command:Rotate')
+ assert.equal(updateSettings(next), true)
+ let saved
+ saveSettings({ setItem: (_, value) => { saved = value } })
+ updateSettings(defaultSettings())
+ loadSettings({ getItem: () => saved })
+ assert.deepEqual(getSettings().shortcuts, next.shortcuts)
+})
+
+test('the default Restrict shortcut starts picking from the editor and canvas with either modifier', t => {
+ browserFixture(t); preferences(t)
+ const f = editorFixture('A=(1,2)'), commands = []
+ const toolbar = createToolbar(f.toolbar, () => {}, (command, anchor, persistent) => commands.push({ command, persistent }))
+ t.after(() => toolbar.dispose())
+ const doc = f.input.ownerDocument
+ for (const origin of [f.input, doc.createElement('canvas')]) {
+  doc.activeElement = origin
+  for (const modifier of ['ctrlKey', 'metaKey']) {
+   const event = Object.assign(new Event('keydown', { cancelable: true }),
+    { key: 'r', code: 'KeyR', altKey: true, [modifier]: true })
+   doc.dispatchEvent(event)
+   assert.equal(event.defaultPrevented, true)
+  }
+ }
+ assert.deepEqual(commands, Array.from({ length: 4 }, () => ({ command: 'Restrict', persistent: true })))
+ assert.equal(f.input.value, 'A=(1,2)')
+})
+
 function settingsFixture(t) {
  preferences(t)
  const doc = editorFixture().panel.ownerDocument, root = doc.createElement('div')

@@ -138,6 +138,34 @@ for (const inBar of [false, true]) test(`shortcuts repeat only construction bar 
 })
 
 for (const [platform, modifier, aria] of [['MacIntel', '⌘', 'Meta'], ['Win32', 'Ctrl', 'Control']]) {
+ test(`search help shows current default and custom shortcuts on ${platform}`, t => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { platform } })
+  t.after(() => previous ? Object.defineProperty(globalThis, 'navigator', previous) : delete globalThis.navigator)
+  const f = setup(t, [])
+  const alt = platform === 'MacIntel' ? 'Option' : 'Alt'
+  f.query('Restrict')
+  const help = () => f.results.firstElementChild.querySelector('.settings-help')
+  assert.ok(help().dataset.tooltip.startsWith(`Restrict (${modifier}+${alt}+r)\n`))
+  assert.equal(f.items[0].attributes['aria-keyshortcuts'], `${aria}+Alt+r`)
+  f.settings.shortcuts = [{ keys: 'Mod+Shift+r', tool: 'command:Restrict' }, { keys: 'f2', tool: 'command:Restrict' }]
+  updateSettings(f.settings)
+  assert.equal(f.popup.hidden, false)
+  assert.equal(f.input.value, 'Restrict')
+  assert.ok(help().dataset.tooltip.startsWith(`Restrict (${modifier}+Shift+r, f2)\n`))
+  assert.equal(help().attributes['aria-description'], help().dataset.tooltip)
+  assert.equal(f.items[0].attributes['aria-keyshortcuts'], `${aria}+Shift+r f2`)
+  f.settings.shortcuts = []
+  updateSettings(f.settings)
+  assert.ok(help().dataset.tooltip.startsWith('Restrict\n'))
+  assert.equal(f.items[0].attributes['aria-keyshortcuts'], '')
+  f.toolbar.dispose()
+  const row = f.results.firstElementChild
+  f.settings.shortcuts = [{ keys: 'f3', tool: 'command:Restrict' }]
+  updateSettings(f.settings)
+  assert.equal(f.results.firstElementChild, row)
+ })
+
  test(`search shortcut opens and focuses search from the editor and canvas on ${platform}`, t => {
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
   Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { platform } })

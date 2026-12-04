@@ -1,11 +1,12 @@
 /* Compact project navigation and a scrollable thumbnail library. */
 .project-bar { display: flex; align-items: center; gap: 8px; height: 36px; flex-shrink: 0;
   padding: 4px 8px; border-bottom: 1px solid #ccc; background: #fff; }
-.project-bar button, .projects-dialog button { color: inherit; font: inherit; font-size: 13px;
+.project-bar button, .project-bar .user-guide, .projects-dialog button { color: inherit; font: inherit; font-size: 13px;
   padding: 4px 8px; border: 1px solid #bbb; border-radius: 3px; background: #fff; cursor: pointer; }
-.project-bar button { flex-shrink: 0; }
-.project-bar button:hover, .projects-dialog button:hover { background: #edf0f3; }
-.project-bar button:focus-visible, .projects-dialog button:focus-visible,
+.project-bar button, .project-bar .user-guide { flex-shrink: 0; }
+.project-bar .user-guide { text-decoration: none; }
+.project-bar button:hover, .project-bar .user-guide:hover, .projects-dialog button:hover { background: #edf0f3; }
+.project-bar button:focus-visible, .project-bar .user-guide:focus-visible, .projects-dialog button:focus-visible,
 .project-name:focus-visible, .projects-search:focus-visible { outline: 2px solid #527ec4; outline-offset: 1px; }
 .project-name { width: auto; field-sizing: content; min-width: 140px; max-width: 100%; flex: 0 1 auto; padding: 3px 5px; border: 1px solid transparent;
   border-radius: 3px; color: inherit; background: transparent; font: inherit; font-size: 14px; }
