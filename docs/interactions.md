@@ -1,6 +1,16 @@
 # Interaction reference
 
-[Back to README](../README.md) · [Language reference](language.md) · [Architecture](architecture.md)
+[README](../README.md) · [User guide](user-guide.md) · [Tool catalog](tools.md) · [Language reference](language.md)
+
+For everyday controls and workflows, start with the [user guide](user-guide.md).
+This reference describes detailed behavior.
+
+- [Editor and construction tools](#editor-and-construction-tools)
+- [Configuration wizard](#configuration-wizard)
+- [Appearance and labels](#appearance-and-labels)
+- [Asymptote wizard](#asymptote-wizard)
+- [Object dragging](#object-dragging)
+- [Inversion wizard](#inversion-wizard)
 
 ## Editor and construction tools
 
@@ -537,6 +547,52 @@ available if the surviving definition returns to a compatible object type. The
 editor circle matches the object's color, including its outline when hidden. Attribute edits, including visibility toggles, are undo/redo steps
 alongside source edits and drags; snapshots restore both appearance caches.
 
+## Asymptote wizard
+
+**Wizards → Asymptote wizard** opens a right sidebar to export the current drawing as
+self-contained `.asy` source. Set `unitsize` in centimeters per world unit,
+all label sizes in points, or individual label sizes. The initial unit size
+matches the normal canvas label proportions at `fontsize(10.5)`.
+Choose automatic label placement or retain current placements. The marked
+canvas preview is temporary; closing the sidebar restores normal appearance
+without changing saved attributes. Dragging preview points updates the main
+construction and persists after closing. While open, Ctrl/Command+Z and redo
+use a separate history for point drags and document edits, stopping at the
+opening state. Closing forgets that history and groups its retained document
+changes into one main-editor undo step.
+Choose **Temporary appearance** to immediately override custom object styling
+for this preview and export, retaining dotted and dashed line styles;
+closing restores project styling.
+**Dot sizes (%)** and **Curve widths (%)** scale export-only dimensions.
+Dot diameters and curve widths use fixed physical sizes (0.75pt per CSS pixel),
+independent of canvas zoom and `unitsize`; the preview uses the same conversion.
+Drag any preview label directly to adjust its export position. These label edits
+stay separate from the normal drawing and are remembered for surviving objects
+when the wizard reopens during the session, including with automatic placement on.
+Resize the clipping box by dragging its sides or corners, or set its four world
+coordinates in the sidebar. The dimmed area is excluded from the export.
+Source uses named `pair` variables, native `dot`, `draw`, `circle`, `arc`, and
+compact `dot("$A$", A, …*dir(…), pen)` calls combining point markers and labels.
+Direction and spacing approximate the preview, including dragged labels;
+hollow dots use `Fill(white)` and blended markers retain their labels.
+The most common point fill is set once with `dotfilltype`; exceptions specify it locally.
+Colors are named at the start, coordinates use five significant digits, and
+paths are inline except for angle markers. Adjacent fills and strokes use `filldraw()` when drawing order
+permits. General conics use compact analytic paths, with short
+parametric functions for hyperbola branches. Points retain world coordinates,
+shapes reuse their named vertices, and drawing order is preserved. The exported
+figure clips geometry and labels to the chosen box without exporting its border
+or a background rectangle. Solid fills, colors, line styles, axes, and trace samples are included.
+Solid, hollow, and blended point markers retain their canvas styles and sizes
+in native output, including hollow white centers and retained traces.
+**White label outlines** is on by default and uses the LaTeX `contour` package;
+turn it off for plain TeX labels. **Hide shaded backgrounds** temporarily removes
+all region, conic, angle, and retained-trace fills from the preview and export.
+Striped, dotted, and crosshatched fills are omitted in both the preview and
+export for now. Native TeX typography can differ slightly from canvas labels;
+glyph outlines and pixel masks are not exported.
+Render a downloaded file with `asy -f pdf diagram.asy`.
+
 ## Object dragging
 
 Free points can be dragged anywhere. They are defined by `Point()` or a coordinate
@@ -681,8 +737,8 @@ Restoring an older workspace starts a fresh history. If the saved history is dam
 the current workspace still restores; storage quota failures retry with fewer snapshots.
 History includes text edits and internal point positions. Selection and visibility are preserved during dragging.
 
-Transformations other than reflection about a point or line are not implemented yet.
-Future work and intended behavior are recorded in [AGENTS.md](../AGENTS.md).
+Rotation, translation, and inversion are described in the
+[tool catalog](tools.md#transformations-vectors-and-ratios) and language reference.
 
 ## Inversion wizard
 
@@ -708,5 +764,6 @@ point, with its original name. Superscript stars affect point labels only.
 **Draw segments/rays as complete circles** switches their inverse outlines between
 arcs and full supporting circles. It does not change point constraints or region
 interiors and is preserved in created projects.
-**Create inverted project** creates an independent, editable project with dynamic
-preimage definitions, appearance, stored inputs and intersection history preserved.
+**Create inverted project** creates an independent, editable project with native
+inverse point definitions and helper constructions for other dependencies, preserving
+appearance, stored inputs, restrictions, and intersection history.

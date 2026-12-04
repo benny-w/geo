@@ -1,6 +1,6 @@
 # Architecture
 
-[Back to README](../README.md) · [Language reference](language.md) · [Interaction reference](interactions.md)
+[README](../README.md) · [Developer guide](development.md) · [Language reference](language.md) · [Interaction reference](interactions.md)
 
 ## Project structure
 

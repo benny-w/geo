@@ -1,6 +1,32 @@
 # Language reference
 
-[Back to README](../README.md) · [Architecture](architecture.md) · [Interaction reference](interactions.md)
+[README](../README.md) · [User guide](user-guide.md) · [Tool catalog](tools.md) · [Interaction reference](interactions.md)
+
+- [Program syntax](#program-syntax)
+- [Traces](#traces)
+- [Lists and indexing](#lists-and-indexing)
+- [Sliders](#sliders)
+- [Points](#points)
+- [Restrictions and conditions](#restrictions-and-conditions)
+- [Point/vector arithmetic](#pointvector-arithmetic)
+- [Rotation and translation](#rotation-and-translation)
+- [Lines](#lines)
+- [Regions and polygons](#regions-and-polygons)
+- [Point and line constructions](#point-and-line-constructions)
+- [Triangle centers](#triangle-centers)
+- [Radii](#radii)
+- [Isogonal conjugates](#isogonal-conjugates)
+- [Angles](#angles)
+- [Segments](#segments)
+- [Rays](#rays)
+- [Circles and conics](#circles-and-conics)
+- [Intersections](#intersections)
+- [Tangents](#tangents)
+- [Polarity](#polarity)
+- [Absolute values](#absolute-values)
+- [Trigonometric and hyperbolic functions](#trigonometric-and-hyperbolic-functions)
+- [Arithmetic and graph equations](#arithmetic-and-graph-equations)
+- [Circle inversion](#circle-inversion)
 
 ## Program syntax
 
@@ -43,19 +69,12 @@ Values are finite real numbers, conditions, points, curves, angles, regions, pol
 representing a line or conic. A curve is displayed when it is the result of a standalone
 expression or assigned to a variable, including a curve alias such as `h=g`. Nested
 intermediate curves are not displayed. Strings are only accepted as the quoted argument to
-`Graph` or the condition argument to `Restrict`, not as variable values. Built-in functions are `Graph`, `Point`, `Trace`, `Restrict`, `IsCoincident`, `IsIntersecting`, `abs`, `IsCollinear`, `IsCyclic`, `IsDistinct`, `IsOn`, `IsConcurrent`, `IsParallel`, `IsTangent`, `Radius`, `Inradius`, `Circumradius`, `Line`, `Ray`, `Segment`,
-`Circle`, `Arc`, `ComplementArc`, `MinorArc`, `MajorArc`, `Ellipse`, `Hyperbola`, `Parabola`, `Exsimilicenter`, `Insimilicenter`, `Incircle`, `RadicalAxis`, `RadicalCenter`, `Conic`, `Angle`, `DirectedAngle`, `MeasuredAngle`, `Region`, `Polygon`, `Area`, `IsConvex`, `IsContained`, `Slider`, `IntersectList`, `Intersect`, `TangentList`, `Tangent`, `PerpendicularLine`, `ParallelLine`, `Foot`, `Distance`, `Dist`,
-`Polar`, `PerpendicularBisector`, `AngleBisector`, `Midpoint`, `Center`, `Reflect`, `Rotate`, `Translate`, `TriangleCenter`,
-`Incenter`, `Excenter`, `Excircle`, `Centroid`, `Circumcenter`, `Orthocenter`, `NinePointCenter`, `SymmedianPoint`,
-`GergonnePoint`, `NagelPoint`, `FermatPoint`, `sqrt`, and the
-[trigonometric and hyperbolic functions](#trigonometric-and-hyperbolic-functions).
-Circle tangent subsets use `ExternalTangentList`, `ExternalTangent`,
-`InternalTangentList`, and `InternalTangent`.
-Conic foci use `FocusList` and `Focus`.
+`Graph` or the condition argument to `Restrict`, not as variable values.
 
-Regular polygon constructors, cross/affine ratios, harmonic conjugates, vector
-products and directions, boundary queries, and additional measurements are listed
-with their complete argument conventions in the [command table](../README.md#supported-features).
+Find the full list of constructions, measurements, conditions, and numeric
+functions in the [tool catalog](tools.md). The sections below describe language
+semantics, argument conventions, and undefined cases.
+
 `RegularPolygon(A,B,n[,direction])` uses consecutive vertices;
 `RegularPolygonByCenter(O,A,n[,direction])` uses a center and first vertex.
 Both return the ordinary polygon value described below, with fixed generated vertices.
