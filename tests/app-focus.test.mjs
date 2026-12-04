@@ -66,3 +66,26 @@ test('canvas select-all still works while a numeric construction is waiting for 
  assertEditorSource(app.input, 'A=(0,0)')
  assert.equal(key(doc, { key: 'a', ctrlKey: true, shiftKey: true }).defaultPrevented, false)
 })
+
+test('Step 1 Escape respects unrelated fields, search, composition, and handled or modified keys', t => {
+ const app = pointApp(t, ''), doc = app.input.ownerDocument
+ emit(app.tools.line, 'click')
+ for (const focused of [doc.createElement('input'), doc.createElement('textarea'), doc.createElement('select'), app.toolSearch.input]) {
+  doc.activeElement = focused
+  assert.equal(key(doc, { key: 'Escape' }).defaultPrevented, false)
+  assert.equal(app.commandDialog.hidden, false)
+  assert.equal(doc.activeElement, focused)
+ }
+ app.canvas.focus()
+ for (const properties of [{ isComposing: true }, { ctrlKey: true }, { metaKey: true }, { altKey: true }]) {
+  assert.equal(key(doc, { key: 'Escape', ...properties }).defaultPrevented, false)
+  assert.equal(app.commandDialog.hidden, false)
+ }
+ const handled = new Event('keydown', { cancelable: true }); handled.key = 'Escape'; handled.preventDefault()
+ doc.dispatchEvent(handled)
+ assert.equal(app.commandDialog.hidden, false)
+ doc.activeElement = app.input
+ assert.equal(key(doc, { key: 'Escape' }).defaultPrevented, true)
+ assert.equal(app.commandDialog.hidden, true)
+ assert.equal(app.tools.pointer.attributes['aria-pressed'], 'true')
+})

@@ -34,6 +34,7 @@ import { createCanvasClipboard } from './ui/canvas-clipboard'
 import { createCanvasMenu } from './ui/canvas-menu/index'
 import { createAsymptoteWizard } from './ui/asymptote/index'
 import { getSettings, subscribeSettings } from './settings/model'
+import { isTextInput } from './settings/shortcuts'
 import { sameAppearance } from './settings/presets'
 import { appearancePresets, validateAppearance, type AppearanceSettings } from './presentation/appearance-defaults'
 import { appearanceAttributes } from './settings/appearance'
@@ -908,6 +909,18 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     }
     const focused = panel.ownerDocument.activeElement
     const canvasFocused = focused === canvas || !!inversionUI && focused === inversionUI.canvas
+    if (!event.defaultPrevented && !event.isComposing && !event.ctrlKey && !event.metaKey && !event.altKey &&
+      event.key === 'Escape' && construction.active && construction.atFirstStep &&
+      (focused === canvas || focused === panel.querySelector('textarea') ||
+        root.querySelector<HTMLElement>('.toolbar')!.contains(focused) && !isTextInput(focused))) {
+      event.preventDefault()
+      cancelDrags()
+      construction.cancel()
+      construction.setMode('pointer')
+      viewport.invalidate()
+      canvas.focus({ preventScroll: true })
+      return
+    }
     if (!event.defaultPrevented && !event.isComposing && !event.ctrlKey && !event.metaKey && !event.altKey &&
       canvasFocused && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key) &&
       selectedRows.size === 1 && !construction.active) {

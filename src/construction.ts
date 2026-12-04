@@ -375,6 +375,7 @@ export function createConstructionController<T extends ConstructionSnapshot>(doc
     get mode() { return mode },
     get pending() { return constructionReferences.length > 0 || !!commandState },
     get active() { return mode !== 'pointer' || !!commandState },
+    get atFirstStep() { return !constructionReferences.length && !confirmed.size },
     get firstPoint() { return document.getPoint(constructionReferences[0]) },
     get reusePoints() { return !choosingDirection() && (!!commandState || !!constructionTools[mode].reusePoints) },
     get rawPointer() { return choosingDirection() },

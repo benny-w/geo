@@ -10,6 +10,55 @@ const { defaultSettings, getSettings, updateSettings } = await import(moduleUrl(
 const click = (app, x, y = 320) => { app.pointer('pointerdown', x, y); app.pointer('pointerup', x, y) }
 
 for (const mode of Object.keys(constructionTools).filter(mode => mode !== 'pointer')) {
+ test(`Escape exits ${mode} at Step 1 from its toolbar button`, t => {
+  const app = pointApp(t, 'A=(0,0)')
+  emit(app.tools[mode], 'click'); app.tools[mode].focus()
+  emit(app.input.ownerDocument, 'keydown', { key: 'Escape' })
+  assert.equal(app.commandDialog.hidden, true)
+  assert.equal(app.tools.pointer.attributes['aria-pressed'], 'true')
+  assert.equal(app.classes.has('construction-mode'), false)
+  assert.equal(app.input.ownerDocument.activeElement, app.canvas)
+  assertEditorSource(app.input, 'A=(0,0)')
+ })
+}
+
+test('Escape cancels unfinished inputs first, then exits a default tool from Step 1', t => {
+ const app = pointApp(t, '')
+ emit(app.tools.line, 'click'); click(app, 500)
+ emit(app.input.ownerDocument, 'keydown', { key: 'Escape' })
+ assertEditorSource(app.input, '')
+ assert.equal(app.commandDialog.hidden, false)
+ assert.equal(app.commandFields.step.textContent, 'Step 1')
+ emit(app.input.ownerDocument, 'keydown', { key: 'Escape' })
+ assert.equal(app.commandDialog.hidden, true)
+ assert.equal(app.tools.pointer.attributes['aria-pressed'], 'true')
+})
+
+test('Escape exits Step 1 after a completed construction without undoing its output', t => {
+ const app = pointApp(t, '')
+ emit(app.tools.point, 'click'); click(app, 500)
+ const completed = app.input.value
+ emit(app.input.ownerDocument, 'keydown', { key: 'Escape' })
+ assert.equal(app.commandDialog.hidden, true)
+ assert.equal(app.constructionFeedback.textContent, '')
+ assert.equal(app.tools.pointer.attributes['aria-pressed'], 'true')
+ assert.equal(app.input.value, completed)
+ app.undo(); assertEditorSource(app.input, '')
+})
+
+test('Escape at Step 1 immediately clears a point placement preview', t => {
+ const app = pointApp(t, '')
+ emit(app.tools.point, 'click'); app.pointer('pointermove', 500)
+ app.calls.length = 0; app.browser.flush()
+ assert.ok(app.calls.some(([name,,,radius]) => name === 'arc' && radius === 3))
+ app.canvas.focus()
+ emit(app.input.ownerDocument, 'keydown', { key: 'Escape' })
+ app.calls.length = 0; app.browser.flush()
+ assert.ok(app.calls.some(([name]) => name === 'clearRect'), 'exiting schedules a canvas redraw')
+ assert.equal(app.calls.some(([name,,,radius]) => name === 'arc' && radius === 3), false)
+})
+
+for (const mode of Object.keys(constructionTools).filter(mode => mode !== 'pointer')) {
  test(`${mode} shows a next step and permits panning without constructing or moving objects`, t => {
   const app = pointApp(t, 'A=(0,0)')
   emit(app.tools[mode], 'click')
@@ -122,6 +171,16 @@ function catalogApp(t, command, source = '') {
  emit(app.toolbar.querySelector('.tool-primary'), 'click')
  return app
 }
+
+for (const command of ['Restrict', 'Orthocenter', 'Graph', 'Slider']) test(`Escape exits ${command} at Step 1 from the canvas`, t => {
+ const app = catalogApp(t, command, 'A=(0,0)')
+ assert.equal(app.commandFields.step.textContent, 'Step 1')
+ app.canvas.focus()
+ emit(app.input.ownerDocument, 'keydown', { key: 'Escape' })
+ assert.equal(app.commandDialog.hidden, true)
+ assert.equal(app.classes.has('construction-mode'), false)
+ assertEditorSource(app.input, 'A=(0,0)')
+})
 
 test('catalog step numbers follow selection order when a numeric argument comes before an object', t => {
  const app = catalogApp(t, 'Rotate', 'A=(0,0)\nB=(2,0)')
