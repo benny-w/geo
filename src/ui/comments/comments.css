@@ -1,7 +1,8 @@
 /* Sticky notes occupy a transparent layer above the diagram. */
 .canvas-comments { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 1; }
-.canvas-comment { position: absolute; width: 260px; transform-origin: top left; pointer-events: auto;
+.canvas-comment { position: absolute; width: 260px; pointer-events: auto;
   background: #fff3ab; border: 1px solid #dfcc76; border-radius: 3px; box-shadow: 1px 3px 7px #0002; font-size: 13px; }
+.canvas-comment.minimized { width: 160px; }
 .comment-header { display: flex; align-items: center; gap: 3px; padding: 4px; background: #f4e38b; }
 .comment-header button { border: 0; border-radius: 3px; background: transparent; padding: 3px 5px; color: #514822; font: inherit; cursor: pointer; }
 .comment-header button:hover { background: #0001; }

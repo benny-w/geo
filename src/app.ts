@@ -515,8 +515,8 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
       if (inversionState) return
       cancelDrags(); construction.reset(); popup.close()
       history.replaceCurrent(snapshot())
-      const center = viewport.view.center
-      const id = document.insertComment({ x: center.x - 130 / 60, y: center.y + 80 / 60 })
+      const { center, scale } = viewport.view
+      const id = document.insertComment({ x: center.x - 130 / scale, y: center.y + 80 / scale })
       selectedRows = new Set(); selectedImage = undefined
       present(); history.record(snapshot())
       return id

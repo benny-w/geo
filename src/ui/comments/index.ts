@@ -47,6 +47,7 @@ export function createCanvasComments(layer: HTMLElement | null, insert: HTMLButt
       current = next
       for (const control of [handle, toggle, edit, remove, input]) control.disabled = !enabled
       if (next.minimized) { editing = false; group = undefined }
+      element.classList.toggle('minimized', next.minimized)
       body.hidden = next.minimized
       input.hidden = !editing; preview.hidden = editing
       if (input.value !== next.text) input.value = next.text
@@ -142,7 +143,7 @@ export function createCanvasComments(layer: HTMLElement | null, insert: HTMLButt
         if (!note) { note = createNote(comment); notes.set(comment.id, note) }
         note.update(comment)
         const position = toScreen(comment.position, view)
-        Object.assign(note.element.style, { left: `${position.x}px`, top: `${position.y}px`, transform: `scale(${view.scale / 60})` })
+        Object.assign(note.element.style, { left: `${position.x}px`, top: `${position.y}px` })
         if (pendingEdit === comment.id) { note.startEditing(); pendingEdit = undefined }
       }
     },

@@ -201,12 +201,13 @@ removes the selected image. Images are included in project files and undo/redo.
 
 Click **Insert comment** between Insert image and Wizards. Type the note and click
 **Done** to display it; **Edit** reopens its text. Notes look like sticky notes
-above the figures and follow pan and zoom. Drag the header to move a note. The
-header also supports arrow keys (Shift for larger steps).
+above the figures. Their anchors follow pan and zoom, while notes keep the same
+screen size. Drag the header to move a note. The header also supports arrow keys
+(Shift for larger steps).
 
-Use **−** to minimize a note and **+** to open it again. **×** deletes it. Note
-creation, text edits, movement, minimization, and deletion support undo/redo and
-are saved in project files.
+Use **−** to minimize a note to a narrower header and **+** to open it again.
+**×** deletes it. Note creation, text edits, movement, minimization, and deletion
+support undo/redo and are saved in project files.
 
 Write inline formulas with `$…$` or `\(…\)`, and display formulas with `$$…$$`
 or `\[…\]`. KaTeX renders the math when you finish editing. Use `\$` for a literal

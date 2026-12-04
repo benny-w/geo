@@ -98,10 +98,12 @@ test('new notes open for editing, render formulas, minimize, delete, and undo as
   assert.equal(app.current().text, 'Area: $a^2$')
   app.click('toggle')
   assert.equal(app.current().minimized, true)
+  assert.equal(app.note().classList.contains('minimized'), true)
   assert.equal(app.field('body').hidden, true)
   assert.equal(app.field('toggle').getAttribute('aria-expanded'), 'false')
   app.undo(); app.browser.flush()
   assert.equal(app.field('body').hidden, false)
+  assert.equal(app.note().classList.contains('minimized'), false)
   app.click('delete')
   assert.equal(app.current(), undefined)
   app.undo(); app.browser.flush()
@@ -141,11 +143,12 @@ test('notes drag in world coordinates, suppress held zoom, and roll back on capt
   emit(app.commentInsert, 'click'); assert.equal(app.commentLayer.children.length, 0)
 })
 
-test('notes follow viewport pan, zoom, resize, and support keyboard movement', t => {
+test('notes keep screen sizing while their anchors follow pan, zoom, resize, and keyboard movement', t => {
   const app = noteApp(t)
   assert.equal(app.note().style.left, '460px')
   assert.equal(app.note().style.top, '180px')
-  assert.equal(app.note().style.transform, 'scale(1)')
+  const sizing = () => [app.note().style.transform, app.note().style.width, app.note().style.fontSize]
+  const initialSizing = sizing()
   app.pointer('pointerdown', 800, 500); app.pointer('pointermove', 860, 530); app.pointer('pointerup', 860, 530)
   app.browser.flush()
   assert.equal(app.note().style.left, '520px')
@@ -155,7 +158,12 @@ test('notes follow viewport pan, zoom, resize, and support keyboard movement', t
   assert.equal(app.current().position.x, before.x + 1)
   const position = { ...app.current().position }
   emit(app.canvas, 'wheel', { clientX: 500, clientY: 320, deltaY: -120, deltaMode: 0 }); app.browser.flush()
-  assert.notEqual(app.note().style.transform, 'scale(1)')
+  assert.deepEqual(sizing(), initialSizing)
+  assert.deepEqual(app.current().position, position)
+  app.click('toggle')
+  emit(app.canvas, 'wheel', { clientX: 500, clientY: 320, deltaY: 240, deltaMode: 0 }); app.browser.flush()
+  assert.equal(app.note().classList.contains('minimized'), true)
+  assert.deepEqual(sizing(), initialSizing)
   assert.deepEqual(app.current().position, position)
   const left = parseFloat(app.note().style.left)
   app.canvas.rect.width += 200; app.browser.observers[0].callback(); app.browser.flush()
@@ -173,4 +181,12 @@ test('project undo from note controls restores canvas focus, keeping redo availa
   assert.equal(doc.activeElement, app.canvas)
   emit(doc, 'keydown', { key: 'z', ctrlKey: true, shiftKey: true }); app.browser.flush()
   assert.equal(app.current().position.x, 1.1)
+})
+
+for (const scale of [30, 120]) test(`new fixed-size notes are centered at zoom scale ${scale}`, t => {
+  const initial = { ...emptyWorkspace(), view: { center: { x: 3, y: 4 }, scale } }
+  const app = noteApp(t, initial)
+  emit(app.commentInsert, 'click'); app.browser.flush()
+  assert.ok(Math.abs(parseFloat(app.note().style.left) - 270) < 1e-9)
+  assert.ok(Math.abs(parseFloat(app.note().style.top) - 220) < 1e-9)
 })
