@@ -60,6 +60,7 @@ export function createConstructionController<T extends ConstructionSnapshot>(doc
   let restrictionTarget: ConstructionStep | undefined
   let backSteps: ConstructionStep[] = []
   let selection: number[] = []
+  let completedSnapshot: T | undefined
 
   function select(rows: number[]) { selection = rows; host.select(rows) }
 
@@ -129,6 +130,7 @@ export function createConstructionController<T extends ConstructionSnapshot>(doc
   function notifyTool() { host.toolInput?.({ mode, inputs: constructionGeometry, number: host.isNumberInputOpen(), canBack: !!backSteps.length }) }
 
   function resetConstruction() {
+    completedSnapshot = undefined
     commandState = undefined
     commandChoice = undefined
     commandPicks = []
@@ -148,6 +150,7 @@ export function createConstructionController<T extends ConstructionSnapshot>(doc
   }
 
   function cancelConstruction() {
+    completedSnapshot = undefined
     if (!constructionReferences.length && !commandState) return false
     const removePoints = createdPointRows.length > 0 || !!commandState && !!constructionStart && document.source !== constructionStart.document.source
     if (removePoints && constructionStart) {
@@ -162,8 +165,10 @@ export function createConstructionController<T extends ConstructionSnapshot>(doc
   }
 
   function restart() {
+    completedSnapshot = undefined
     const command = commandChoice
-    cancelConstruction()
+    if (!constructionReferences.length && !commandState) resetConstruction()
+    else cancelConstruction()
     if (command) initializeCommand(command.command, command.plan)
   }
 
@@ -197,8 +202,10 @@ export function createConstructionController<T extends ConstructionSnapshot>(doc
     if (!repeat) mode = 'pointer'
     resetConstruction()
     host.present()
-    host.history().record(host.snapshot())
+    const completed = host.snapshot()
+    host.history().record(completed)
     if (repeat && command) initializeCommand(command.command, command.plan)
+    if (repeat) completedSnapshot = completed
     if (document.result.lineValues.has(row) || command?.command === 'Restrict') host.completed?.(row, command?.command)
   }
 
@@ -273,6 +280,7 @@ export function createConstructionController<T extends ConstructionSnapshot>(doc
     if (geometry.kind !== 'point' && constructionReferences.includes(reference)) return
     constructionReferences.push(reference)
     constructionGeometry.push(geometry)
+    completedSnapshot = undefined
     backSteps.push(previousStep)
     const count = toolInputCount(mode, constructionGeometry[0])
     if (constructionReferences.length === count && !constructionTools[mode].numberInput) {
@@ -379,6 +387,7 @@ export function createConstructionController<T extends ConstructionSnapshot>(doc
     if (previous === state.plan) state.plans[state.plan].fields.forEach((field, i) => { if (field.kind !== 'object') values[i] = state.values[i] })
     state.values = values
     constructionReferences.push(reference)
+    completedSnapshot = undefined
     backSteps.push(previousStep)
     select([row])
     if (source !== document.source) host.history().replaceCurrent(before)
@@ -450,12 +459,16 @@ export function createConstructionController<T extends ConstructionSnapshot>(doc
     get active() { return mode !== 'pointer' || !!commandState },
     get atFirstStep() { return !backSteps.length },
     get canBack() { return !!backSteps.length },
+    get canUndoCompleted() {
+      const current = host.history().snapshot()
+      return !backSteps.length && !!completedSnapshot && current.entries[current.index] === completedSnapshot
+    },
     back,
     restart,
     get firstPoint() { return document.getPoint(constructionReferences[0]) },
     get reusePoints() { return !choosingDirection() && (!!commandState || !!constructionTools[mode].reusePoints) },
     get rawPointer() { return choosingDirection() },
-    setMode(next: ToolMode, repeat = true) { mode = next; persistent = repeat; notifyTool() },
+    setMode(next: ToolMode, repeat = true) { completedSnapshot = undefined; mode = next; persistent = repeat; notifyTool() },
     accepts(geometry: Geometry) {
       if (choosingDirection()) return false
       if (commandState?.restriction?.choosing && commandPicks.length) return false
@@ -502,6 +515,7 @@ export function createConstructionController<T extends ConstructionSnapshot>(doc
       host.focusCanvas()
     },
     setCommandValue(index: number, value: string) {
+      completedSnapshot = undefined
       if (commandState) commandState.values[index] = value ? [value] : []
     },
     clearCommandField(index: number) {

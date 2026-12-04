@@ -569,6 +569,23 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
       }
     }
     const expression = `${command}(${inputs.join(', ')})`
+    if (['Tangent', 'InternalTangent', 'ExternalTangent'].includes(command)) {
+      let count = 0
+      try {
+        const call = parseStatement(expression).expression
+        if (call.kind === 'call' && call.arguments.length === 2) {
+          const value = evaluateInProgram({ ...call, name: `${command}List` }, result, 'construction-tangents')
+          if (value.kind === 'list') count = value.items.length
+        }
+      } catch { /* Invalid constructions retain their row-local diagnostic below. */ }
+      if (count) {
+        let row = 0
+        for (let index = 0; index < count; index++) {
+          row = appendDefinition(constructionName('line'), `${command}(${inputs.join(', ')}, ${index + 1})`)
+        }
+        return row
+      }
+    }
     let kind: 'point' | 'line' = 'line'
     try {
       const value = evaluateInProgram(parseStatement(expression).expression, result, 'construction-name')

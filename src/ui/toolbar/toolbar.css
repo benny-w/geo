@@ -39,6 +39,7 @@ canvas.construction-mode.hovering { cursor: pointer; }
 .construction-bar { display: flex; align-items: center; gap: 10px; min-height: 36px; flex-shrink: 0;
   padding: 4px 8px; border-bottom: 1px solid #ccc; background: #fafafa; font-size: 13px; flex-wrap: wrap; }
 .command-heading { font-size: inherit; font-weight: 600; }
+.command-divider { height: 20px; border-left: 1px solid #ccc; flex-shrink: 0; }
 .command-step { font-weight: 600; }
 .command-status { color: #59636d; }
 .command-status:empty, .command-error:empty { display: none; }

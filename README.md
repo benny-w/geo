@@ -125,15 +125,15 @@ Icons, fonts, and the bundled demo projects are included in the published files.
 - **Settings → Construction menu** customizes section names, count, and order,
   button order within each section, and which commands are included. Move buttons
   between sections or remove them to return them to the searchable available list.
-  Every supported language command is available. Tools select objects by clicking
+  Tools select objects by clicking
   the canvas and let you enter numeric values or a Graph equation;
   point names and command arguments never need to be typed. A compact, full-width
   bar below the toolbar shows the next numbered step for every construction tool,
   restarting at step 1 after completion. **Back** returns to the previous step.
   Escape from a later step restarts at step 1; Escape at step 1 returns to Select.
-  During construction, Ctrl+Z / ⌘Z restarts its inputs without undoing earlier
-  project actions. Intermediate points and names are rolled back; completed
-  constructions remain. Switch to Select to undo a completed construction.
+  During intermediate steps, Ctrl+Z / ⌘Z restarts its inputs without undoing earlier
+  project actions. At step 1 immediately after completion, it undoes that construction
+  and keeps the tool active; at a fresh step 1, it exits to Select without undoing.
   A brief confirmation appears in the bar
   before the next instruction, including the name when a point is created.
   Input methods are inferred from selections, such as vertices versus a triangle;
@@ -147,6 +147,8 @@ Icons, fonts, and the bundled demo projects are included in the published files.
   applications leave the inputs editable. Intersect chooses the branch near a clicked crossing.
   GUI intersection points use one-based `Intersect(a,b,index)` calls; selecting
   two curves creates a separate definition for each intersection.
+  Tangent tools similarly create separate indexed `Tangent`, `InternalTangent`, or
+  `ExternalTangent` calls. The tangent list functions are omitted from tool menus and search.
   All tools have related icons; tools in the same family can share an icon.
   Changes apply immediately, are saved across projects, and travel with settings
   export/import. Empty sections stay editable and do not occupy toolbar space.

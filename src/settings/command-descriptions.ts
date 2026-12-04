@@ -86,6 +86,7 @@ export const commandDescriptions: Readonly<Record<string, string>> = {
   Intersect: 'Construct the first nontrivial intersection of two curves, or choose an intersection by its one-based index and optional condition.',
   IntersectList: 'Return all intersection points of two curves in an immutable list.',
   Tangent: 'Construct a tangent from a point to a conic, or a common tangent of two conics. An optional one-based index selects the tangent.',
+  TangentList: 'Return all tangents from a point to a conic, or all common tangents of two conics, as a list.',
   ExternalTangent: 'Construct a common tangent of two circles whose centers lie on the same side of the line. An optional one-based index selects it.',
   InternalTangent: 'Construct a common tangent of two circles whose centers lie on opposite sides of the line. An optional one-based index selects it.',
   ExternalTangentList: 'Return all common tangents of two circles whose centers lie on the same side of each tangent.',

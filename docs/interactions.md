@@ -19,11 +19,14 @@ construction when enabled; it is off by default.
 **Back** appears from step 2 onward and returns to the previous input, removing only
 that input's provisional point or name. Earlier inputs and the current view remain.
 Escape from a later step resets the same tool to step 1; Escape at step 1 returns
-to Select. Ctrl/Command+Z during construction resets its inputs to step 1 without
-navigating project history, including when no new points were needed. Resetting
-removes intermediate points and names, while retaining completed constructions.
-Switch to Select for ordinary project undo. Construction value fields use this
-same reset shortcut; unrelated text fields retain their native undo behavior.
+to Select. Ctrl/Command+Z during intermediate steps resets its inputs to step 1
+without navigating project history, including when no new points were needed.
+At step 1 immediately after completing a construction, Ctrl/Command+Z undoes that
+construction while keeping the same tool active. At a fresh step 1, it exits the
+tool without undoing a project action. Resetting removes intermediate points and
+names. Construction value fields use the same rules; unrelated text fields retain
+their native undo behavior. Back sits after the instructions, with dividers after
+the tool name and before Back.
 The inline **Search tools** field opens matching results below it; Ctrl/Command+K
 focuses the field. A vertical divider separates it from image insertion. Selecting
 a search result runs that tool once. Escape closes results and retains the query.
@@ -126,6 +129,10 @@ disappear and recover as the pointer or value changes. Evaluation is isolated fr
 source, saved inputs, selection, undo history, and intersection/tangent branch tracking.
 List-producing tools add named extractions so every result
 is displayed. Completed constructions and newly created inputs share one undo step.
+Tangent tools instead create separate one-based `Tangent(a,b,i)` calls for every
+result, including common tangents. Internal and external circle tangents use their
+corresponding indexed selectors. Tangent List, Internal Tangent List, and External
+Tangent List do not appear in tool menus or search.
 
 Distance labels use the same outlined 14px text as angle labels, centered just above
 the measured gap's midpoint. They show two decimal places for ordinary distances

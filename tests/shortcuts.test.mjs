@@ -13,9 +13,12 @@ const { ariaShortcut, formatShortcut, usesCommandModifier } = await import(modul
 function preferences(t) { updateSettings(defaultSettings()); t.after(() => updateSettings(defaultSettings())); return defaultSettings() }
 const key = (letter, extra = {}) => ({ key: letter, code: `Key${letter.toUpperCase()}`, ctrlKey: true, altKey: true, ...extra })
 
- test('all functions are bindable and defaults use unique, valid portable command combinations', () => {
+ test('GUI commands are bindable and defaults use unique, valid portable command combinations', () => {
  const commands = new Set(shortcutTargets.map(target => target.command))
- for (const name of canonicalFunctionNames) assert.ok(commands.has(name), name)
+ for (const name of canonicalFunctionNames) {
+  if (['TangentList', 'InternalTangentList', 'ExternalTangentList'].includes(name)) assert.equal(commands.has(name), false)
+  else assert.ok(commands.has(name), name)
+ }
  assert.equal(shortcutTargets.some(target => target.command === 'Dist'), false)
  assert.equal(new Set(defaultShortcuts.map(binding => binding.keys)).size, defaultShortcuts.length)
  for (const binding of defaultShortcuts) {

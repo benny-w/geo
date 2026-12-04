@@ -188,8 +188,8 @@
       </div>
       <div class="command-dialog construction-bar" role="group" aria-label="Construction" hidden>
         <strong class="command-heading"></strong>
+        <span class="command-divider command-name-divider" role="separator" aria-orientation="vertical" hidden></span>
         <output class="construction-feedback" role="status" aria-live="polite" aria-atomic="true"></output>
-        <button class="command-back" type="button" aria-label="Previous construction step" hidden>Back</button>
         <span class="command-step"></span>
         <span class="command-status" role="status" aria-live="polite"></span>
         <form class="command-form" novalidate hidden>
@@ -206,6 +206,8 @@
           </form>
         </div>
         <output class="command-error" role="status"></output>
+        <span class="command-divider command-back-divider" role="separator" aria-orientation="vertical" hidden></span>
+        <button class="command-back" type="button" aria-label="Previous construction step" hidden>Back</button>
         <button class="command-cancel" type="button" aria-label="Cancel construction">×</button>
       </div>
       <div class="workspace">

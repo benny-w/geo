@@ -392,6 +392,22 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     viewport.invalidate()
   }
 
+  function exitConstruction() {
+    cancelDrags()
+    construction.cancel()
+    construction.setMode('pointer')
+    viewport.invalidate()
+    canvas.focus({ preventScroll: true })
+  }
+
+  function undoConstruction() {
+    cancelDrags()
+    if (!construction.atFirstStep) { restartConstruction(); return }
+    if (!construction.canUndoCompleted) { exitConstruction(); return }
+    canvas.focus({ preventScroll: true })
+    stepHistory(-1, true)
+  }
+
   const numberInput = createNumberInput(root.querySelector<HTMLElement>('.number-input')!, value => {
     construction.setNumber(value)
     viewport.invalidate()
@@ -403,17 +419,12 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
   commandDialog = createCommandDialog(root, {
     back() { cancelDrags(); construction.back(); viewport.invalidate() },
     restart: restartConstruction,
+    undo: undoConstruction,
     restriction: construction.setRestrictionOptions,
     method: index => construction.changeCommandPlan(index),
     value(index, value) { construction.setCommandValue(index, value); viewport.invalidate() },
     submit: construction.advanceCommand,
-    cancel() {
-      construction.cancel()
-      construction.setMode('pointer')
-      toolbar.select('pointer')
-      canvas.classList.remove('construction-mode')
-      canvas.focus({ preventScroll: true })
-    },
+    cancel: exitConstruction,
   })
   const toolbar = createToolbar(root.querySelector<HTMLElement>('.toolbar')!, (next, keyboard, persistent) => {
     cancelDrags()
@@ -456,9 +467,9 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     updateAttributes(row, { hidden: !current.hidden })
   }, stepHistory, openAttributes, selectEditorRow)
 
-  function stepHistory(direction: -1 | 1) {
+  function stepHistory(direction: -1 | 1, keepConstruction = false) {
     cancelDrags()
-    if (construction.cancel()) return
+    if (!keepConstruction && construction.cancel()) return
     const state = history.step(direction)
     if (!state) return
     document.restore(state.document)
@@ -472,6 +483,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     selectedRows = new Set()
     selectedImage = undefined
     present()
+    if (keepConstruction) construction.restart()
   }
 
   const popup = createAttributes(root.querySelector<HTMLElement>('.object-attributes')!, updateAttributeChanges, recentColors)
@@ -924,18 +936,14 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
         root.querySelector<HTMLElement>('.toolbar')!.contains(focused) && !isTextInput(focused))) {
       event.preventDefault()
       if (!construction.atFirstStep) { restartConstruction(); return }
-      cancelDrags()
-      construction.cancel()
-      construction.setMode('pointer')
-      viewport.invalidate()
-      canvas.focus({ preventScroll: true })
+      exitConstruction()
       return
     }
     if (!event.defaultPrevented && !event.isComposing && !event.altKey && !event.shiftKey &&
       (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z' && construction.active &&
       (focused === canvas || root.querySelector<HTMLElement>('.toolbar')!.contains(focused) && !isTextInput(focused))) {
       event.preventDefault()
-      restartConstruction()
+      undoConstruction()
       return
     }
     if (!event.defaultPrevented && !event.isComposing && !event.ctrlKey && !event.metaKey && !event.altKey &&

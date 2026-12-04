@@ -12,6 +12,7 @@ interface CommandActions {
   restriction(comparison: string, negated: boolean): void
   back(): void
   restart(): void
+  undo(): void
 }
 
 export function createCommandDialog(root: HTMLElement, actions: CommandActions) {
@@ -22,6 +23,8 @@ export function createCommandDialog(root: HTMLElement, actions: CommandActions) 
   const step = bar.querySelector<HTMLElement>('.command-step')!
   const feedback = bar.querySelector<HTMLElement>('.construction-feedback')!
   const back = bar.querySelector<HTMLButtonElement>('.command-back')!
+  const nameDivider = bar.querySelector<HTMLElement>('.command-name-divider')!
+  const backDivider = bar.querySelector<HTMLElement>('.command-back-divider')!
   const status = bar.querySelector<HTMLElement>('.command-status')!
   const fields = bar.querySelector<HTMLElement>('.command-fields')!
   const method = bar.querySelector<HTMLSelectElement>('.command-method')!
@@ -38,6 +41,8 @@ export function createCommandDialog(root: HTMLElement, actions: CommandActions) 
     bar.hidden = !active && !feedback.textContent
     heading.hidden = step.hidden = status.hidden = !active
     back.hidden = !active || !canBack
+    nameDivider.hidden = !active
+    backDivider.hidden = back.hidden
   }
   function clearFeedback() {
     clearTimeout(feedbackTimer)
@@ -58,7 +63,7 @@ export function createCommandDialog(root: HTMLElement, actions: CommandActions) 
     }
     if (active && !event.isComposing && !event.altKey && !event.shiftKey &&
       (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
-      event.preventDefault(); actions.restart()
+      event.preventDefault(); actions.undo()
     }
     event.stopPropagation()
   }, options)

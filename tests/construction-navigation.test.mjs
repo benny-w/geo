@@ -218,14 +218,16 @@ test('Ctrl+Z in a construction value field resets inputs while unrelated fields 
  app.undo(); assertEditorSource(app.input, 'P=(0,0)')
 })
 
-test('Ctrl+Z at Step 1 after a completed point keeps that point until project undo in Select', t => {
+test('Ctrl+Z at Step 1 undoes a completed point and stays in the tool', t => {
  const app = pointApp(t, '')
  emit(app.tools.point, 'click'); click(app, 500)
  const completed = app.input.value
  key(app, { key: 'z', ctrlKey: true })
- assert.equal(app.input.value, completed)
+ assertEditorSource(app.input, '')
  assert.equal(app.commandFields.step.textContent, 'Step 1')
- app.undo(); assertEditorSource(app.input, '')
+ assert.equal(app.commandDialog.hidden, false)
+ assert.equal(app.tools.point.attributes['aria-pressed'], 'true')
+ assert.equal(app.constructionFeedback.textContent, '')
  app.undo(true); assert.equal(app.input.value, completed)
 })
 
@@ -235,4 +237,99 @@ test('failed scalar submissions do not create a spurious Back step', t => {
  assert.ok(app.commandFields.error.textContent)
  assert.equal(app.commandFields.step.textContent, 'Step 1')
  assert.equal(app.commandFields.back.hidden, true)
+})
+
+for (const modifier of ['ctrlKey', 'metaKey']) test(`${modifier}+Z exits a fresh Step 1 without undoing an earlier edit`, t => {
+ const app = pointApp(t, 'P=(0,0)')
+ app.edit('P=(0,0)\nn=7')
+ emit(app.tools.line, 'click')
+ key(app, { key: 'z', [modifier]: true })
+ assert.equal(app.commandDialog.hidden, true)
+ assert.equal(app.tools.pointer.attributes['aria-pressed'], 'true')
+ assertEditorSource(app.input, 'P=(0,0)\nn=7')
+ app.undo(); assertEditorSource(app.input, 'P=(0,0)')
+})
+
+test('undoing a completed line removes its generated points as one step and leaves Line active', t => {
+ const app = pointApp(t, 'n=1')
+ app.edit('n=2')
+ emit(app.tools.line, 'click'); click(app, 500); click(app, 620)
+ assert.match(app.input.value, /Line\(A, B\)/)
+ key(app, { key: 'z', ctrlKey: true })
+ assertEditorSource(app.input, 'n=2')
+ assert.equal(app.tools.line.attributes['aria-pressed'], 'true')
+ assert.equal(app.commandDialog.hidden, false)
+ assert.equal(app.commandFields.step.textContent, 'Step 1')
+ assert.deepEqual(app.dots(), [])
+ key(app, { key: 'z', ctrlKey: true })
+ assert.equal(app.commandDialog.hidden, true)
+ assertEditorSource(app.input, 'n=2')
+ app.undo(); assertEditorSource(app.input, 'n=1')
+})
+
+test('Ctrl+Z in a catalog value field undoes a completed construction while retaining that tool', t => {
+ const app = commandApp(t, 'Graph', 'P=(0,0)')
+ value(app, 0, 'y=1'); emit(app.commandForm, 'submit')
+ emit(app.commandDialog, 'keydown', { key: 'z', ctrlKey: true })
+ assertEditorSource(app.input, 'P=(0,0)')
+ assert.equal(app.commandDialog.hidden, false)
+ assert.equal(app.commandFields.heading.textContent, 'Graph')
+ assert.equal(app.commandFields.step.textContent, 'Step 1')
+ assert.equal(app.commandFields.fields.querySelector('input').value, '')
+ assert.equal(app.classes.has('construction-mode'), true)
+ emit(app.commandDialog, 'keydown', { key: 'z', ctrlKey: true })
+ assert.equal(app.commandDialog.hidden, true)
+ assertEditorSource(app.input, 'P=(0,0)')
+})
+
+test('Ctrl+Z undoes a completed restriction and restores its Point() input while keeping Restrict active', t => {
+ const app = commandApp(t, 'Restrict', 'P=Point()')
+ click(app, 500); chooseRestriction(app, 'Y coordinate'); value(app, 1, '2'); emit(app.commandForm, 'submit')
+ assert.match(app.input.value, /Restrict\(/)
+ key(app, { key: 'z', ctrlKey: true })
+ assertEditorSource(app.input, 'P=Point()')
+ assert.deepEqual(app.dots(), [[400,300]])
+ assert.equal(app.commandFields.heading.textContent, 'Restrict')
+ assert.equal(app.commandFields.step.textContent, 'Step 1')
+ assert.equal(app.classes.has('construction-mode'), true)
+})
+
+test('returning to Step 1 with Back starts a fresh construction rather than undoing the previous output', t => {
+ const app = pointApp(t, '')
+ emit(app.tools.line, 'click'); click(app, 500); click(app, 620)
+ const completed = app.input.value
+ click(app, 500); back(app)
+ key(app, { key: 'z', ctrlKey: true })
+ assert.equal(app.input.value, completed)
+ assert.equal(app.commandDialog.hidden, true)
+})
+
+test('Ctrl+Z after a post-construction pan exits without undoing the pan as if it were the construction', t => {
+ const app = pointApp(t, '')
+ emit(app.tools.point, 'click'); click(app, 500)
+ const completed = app.input.value
+ app.drag(700, 760)
+ key(app, { key: 'z', ctrlKey: true })
+ assert.equal(app.input.value, completed)
+ assert.equal(app.commandDialog.hidden, true)
+ assert.deepEqual(app.dots(), [[460,300]])
+ app.undo(); assert.deepEqual(app.dots(), [[400,300]])
+ app.undo(); assertEditorSource(app.input, '')
+})
+
+test('Back and its divider appear after all instruction controls and hide together at Step 1', t => {
+ const app = commandApp(t, 'RegularPolygon', 'A=(0,0)\nB=(2,0)')
+ assert.equal(app.commandFields['name-divider'].hidden, false)
+ assert.equal(app.commandFields['back-divider'].hidden, true)
+ click(app, 500); click(app, 620)
+ const children = app.commandDialog.children
+ assert.ok(children.indexOf(app.commandFields['name-divider']) < children.indexOf(app.commandFields.step))
+ assert.ok(children.indexOf(app.commandForm) < children.indexOf(app.commandFields['back-divider']))
+ assert.ok(children.indexOf(app.commandFields['back-divider']) < children.indexOf(app.commandFields.back))
+ assert.equal(app.commandFields['back-divider'].hidden, false)
+ key(app)
+ assert.equal(app.commandFields.back.hidden, true)
+ assert.equal(app.commandFields['back-divider'].hidden, true)
+ key(app)
+ assert.equal(app.commandFields['name-divider'].hidden, true)
 })

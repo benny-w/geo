@@ -164,8 +164,8 @@ test('intersect supports a crossing click and successive objects, displaying eve
 })
 
 for (const [mode, clicks, command] of [
-  ['tangent', [[0,0],[3,1]], 'TangentList(P, c)'],
-  ['tangent', [[3,1],[0,0]], 'TangentList(P, c)'],
+  ['tangent', [[0,0],[3,1]], 'Tangent(P, c, 1)'],
+  ['tangent', [[3,1],[0,0]], 'Tangent(P, c, 1)'],
   ['polar', [[0,0],[3,1]], 'Polar(P, c)'],
   ['foot', [[0,0],[3,-1]], 'Foot(P, g)'],
   ['reflect', [[0,0],[3,-1]], 'Reflect(P, g)'],
@@ -177,7 +177,10 @@ for (const [mode, clicks, command] of [
   for (const point of clicks) click(app,...point)
   assert.ok(app.input.value.includes(command), app.input.value)
   assert.equal(app.errors.textContent,'')
-  if (mode === 'tangent') assert.match(app.input.value,/b = a\[0\]\nd = a\[1\]/)
+  if (mode === 'tangent') {
+    assert.match(app.input.value,/a = Tangent\(P, c, 1\)\nb = Tangent\(P, c, 2\)/)
+    assert.doesNotMatch(app.input.value, /TangentList|\[\d\]/)
+  }
 })
 
 for (const mode of ['circleRadius','segmentLength']) {
@@ -241,8 +244,8 @@ test('two conics produce all common tangents and a line/conic selection produces
   const app=pointApp(t,source)
   curvePicking(app)
   choose(app,'tangent'); click(app,0,1); click(app,4,1)
-  assert.match(app.input.value,/TangentList\(c, d\)/)
-  assert.equal(app.input.value.split('\n').filter(row=>/= a\[\d\]/.test(row)).length,4)
+  assert.equal((app.input.value.match(/Tangent\(c, d, [1-4]\)/g) ?? []).length,4)
+  assert.doesNotMatch(app.input.value, /TangentList|\[\d\]/)
   assert.equal(app.errors.textContent,'')
   app.undo()
   choose(app,'polar'); click(app,2,2); click(app,0,1)

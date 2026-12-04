@@ -52,7 +52,12 @@ test('default polygon and triangle center buttons dispatch their construction co
 
 test('catalog exposes every built-in command and assigns related icons to every command', () => {
  const commands = new Set(toolbarButtons.map(button => button.command))
- for (const name of functionNames) assert.ok(commands.has(canonicalBuiltinFunction(name)), name)
+ for (const name of functionNames) {
+  const canonical = canonicalBuiltinFunction(name)
+  if (['TangentList', 'InternalTangentList', 'ExternalTangentList'].includes(canonical)) {
+   assert.equal(commands.has(canonical), false)
+  } else assert.ok(commands.has(canonical), name)
+ }
  assert.match(toolbarButton('command:Orthocenter').icon, /lucide\/triangle.svg$/)
  assert.equal(toolbarButton('line').icon, './icons/line.gif')
  assert.equal(new Set(toolbarButtons.map(button => button.id)).size, toolbarButtons.length)

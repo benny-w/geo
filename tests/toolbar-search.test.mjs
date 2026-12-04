@@ -115,6 +115,18 @@ test('intersection search lists one Intersect tool and a distinct list command',
  assert.deepEqual(f.modes, [{ mode: 'intersect', keyboard: false, persistent: false }])
 })
 
+test('tangent search offers selector tools and omits tangent list commands', t => {
+ const f = setup(t)
+ for (const query of ['TangentList', 'InternalTangentList', 'ExternalTangentList']) {
+  f.query(query)
+  assert.equal(f.items.length, 0, query)
+ }
+ f.query('Tangent')
+ const ids = f.items.map(item => item.dataset.tool)
+ for (const id of ['tangent', 'command:InternalTangent', 'command:ExternalTangent']) assert.ok(ids.includes(id), id)
+ assert.equal(ids.some(id => id.endsWith('TangentList')), false)
+})
+
 for (const inBar of [false, true]) test(`shortcuts repeat only construction bar tools with bar membership ${inBar}`, t => {
  const f = setup(t, [{ name: 'Tools', buttons: inBar ? ['point', 'command:Graph'] : ['pointer'] }])
  f.settings.shortcuts = [{ keys: 'Mod+Alt+p', tool: 'point' }, { keys: 'Mod+Alt+g', tool: 'command:Graph' }]

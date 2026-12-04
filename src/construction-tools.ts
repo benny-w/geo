@@ -26,7 +26,7 @@ const definitions = {
   parallel: { label: 'Parallel line', icon: 'parallel', command: 'ParallelLine' },
   perpendicularBisector: { label: 'Perpendicular bisector', icon: 'line-bisector', command: 'PerpendicularBisector' },
   angleBisector: { label: 'Angle bisector', icon: 'angle-bisector', command: 'AngleBisector' },
-  tangent: { label: 'Tangents', icon: 'tangent', command: 'TangentList' },
+  tangent: { label: 'Tangents', icon: 'tangent', command: 'Tangent' },
   polar: { label: 'Polar or pole', icon: 'polar', command: 'Polar' },
   polygon: { label: 'Polygon', icon: 'polygon', command: 'Polygon', reusePoints: true, closesAtFirst: true },
   circle: { label: 'Circle: center through point', icon: 'circle', command: 'Circle' },

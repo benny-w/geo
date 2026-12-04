@@ -17,13 +17,16 @@ export interface ToolbarButton {
 export interface ToolbarSection { name: string; buttons: string[] }
 
 const represented = new Set(['Point', ...Object.values(constructionTools).flatMap(tool => 'command' in tool ? [tool.command] : [])])
+const tangentSelectors: Readonly<Record<string, string>> = {
+  TangentList: 'Tangent', InternalTangentList: 'InternalTangent', ExternalTangentList: 'ExternalTangent',
+}
 export const toolbarButtons: readonly ToolbarButton[] = [
   ...Object.entries(constructionTools).map(([mode, tool]) => ({
     id: mode, label: tool.label, icon: `./icons/${tool.icon}.gif`,
     command: 'command' in tool ? tool.command : mode === 'point' ? 'Point' : undefined,
     mode: mode as ToolMode, description: toolInstructions[mode as ToolMode],
   })),
-  ...canonicalFunctionNames.filter(name => !represented.has(name)).map(command => ({
+  ...canonicalFunctionNames.filter(name => !represented.has(name) && !tangentSelectors[name]).map(command => ({
     id: `command:${command}`, label: commandName(command), command,
     icon: commandIcon(command), description: `${commandDescriptions[command]}\n${commandInstructions(command)}`,
   })),
@@ -31,13 +34,14 @@ export const toolbarButtons: readonly ToolbarButton[] = [
 const catalog = new Map(toolbarButtons.map(button => [button.id, button]))
 function canonicalButtonId(id: string): string {
   if (!id.startsWith('command:')) return id
-  const name = id.slice('command:'.length), canonical = canonicalBuiltinFunction(name)
+  const name = id.slice('command:'.length), builtin = canonicalBuiltinFunction(name)
+  const canonical = tangentSelectors[builtin] ?? builtin
   if (catalog.has(id) && name === canonical) return id
   return toolbarButtons.find(button => button.command === canonical)?.id ?? id
 }
 export function toolbarButton(id: string): ToolbarButton | undefined { return catalog.get(canonicalButtonId(id)) }
 export function functionTooltip(name: string): string {
-  return toolbarButtons.filter(button => button.command === name).map(button => button.description).join('\n\n')
+  return toolbarButtons.filter(button => button.command === name).map(button => button.description).join('\n\n') || commandDescriptions[name] || ''
 }
 
 export function defaultToolbar(): ToolbarSection[] {
