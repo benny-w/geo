@@ -12,14 +12,15 @@
 .tool-toggle[aria-expanded="true"], .toolbar button:hover { background: #e9eef6; }
 .toolbar button:focus-visible { outline: 2px solid #527ec4; outline-offset: -2px; }
 .image-insert { flex-shrink: 0; height: 38px; padding: 0 10px; border: 1px solid #bbb; border-radius: 3px; background: white; }
-.tool-search { flex: 0 0 180px; }
+.tool-search { flex: 0 0 230px; }
 .tool-search-field { display: flex; align-items: center; gap: 6px; height: 38px; padding: 0 8px;
   border: 1px solid #bbb; border-radius: 3px; background: white; }
+.tool-search-field:focus-within { border-color: #777; }
 .toolbar .tool-search-field img { width: 18px; height: 18px; }
 .toolbar-divider { align-self: center; height: 28px; border-left: 1px solid #bbb; flex-shrink: 0; margin: 0 3px; }
 .tool-search-popup { position: fixed; z-index: 20; width: min(280px, calc(100vw - 8px)); max-height: calc(100dvh - 8px);
   padding: 6px; border: 1px solid #bbb; border-radius: 3px; background: white; box-shadow: 0 4px 12px #0003; }
-.tool-search-input { width: 100%; min-width: 0; padding: 5px 0; font: inherit; border: 0; background: transparent; }
+.tool-search-input { width: 100%; min-width: 0; padding: 5px 0; font: inherit; border: 0; outline: none; background: transparent; }
 .tool-search-results { max-height: min(280px, calc(100dvh - 110px)); overflow-y: auto; margin-top: 4px; }
 .tool-search-result { display: flex; align-items: center; gap: 6px; padding-right: 6px; }
 .tool-search-choice { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; padding: 4px 6px;

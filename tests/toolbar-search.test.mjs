@@ -133,6 +133,7 @@ for (const [platform, modifier, aria] of [['MacIntel', '⌘', 'Meta'], ['Win32',
   const f = setup(t, [])
   const keys = platform === 'MacIntel' ? { ctrlKey: false, metaKey: true } : {}
   assert.equal(f.toggle.title, `Search construction tools (${modifier}+K)`)
+  assert.equal(f.input.placeholder, `Search tools (${modifier}+K)`)
   assert.equal(f.toggle.attributes['aria-keyshortcuts'], `${aria}+K`)
   const editor = f.panel.querySelector('textarea'), canvas = f.doc.createElement('canvas')
   editor.value = 'A=(1,2)'; editor.tag = 'textarea'
