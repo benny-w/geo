@@ -54,7 +54,8 @@ Icons, fonts, and the bundled demo projects are included in the published files.
 - Points, lines, rays, segments, circles, circular arcs, focal ellipses/hyperbolas/parabolas,
   general quadratic curves, and labeled angles.
 - `Trace(object)` leaves a trail as an object moves, with trails following pan and zoom.
-  Right-click a point or curve and choose **Trace** to add its definition. Traces
+  Right-click a point or curve and choose **Trace** to toggle tracing on or off;
+  turning it off deletes the rows tracing that object. Traces
   follow the object's color, with thin solid strokes, small solid point marks, and
   no labels. Other trace attributes stay independent of project style presets;
   traces of inline expressions start dark gray.

@@ -796,6 +796,22 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
     },
     ensurePointName,
     getPoint,
+    traceRows(row: number): Set<number> {
+      const object = result.lineValues.get(row)
+      if (!object || object.kind !== 'point' && object.kind !== 'curve') return new Set()
+      const line = lines.find(line => line.row === row)
+      // Unnamed curves are referenced by their expression when adding a trace.
+      const inline = object.kind === 'curve' && !line?.name && line?.statement ?
+        expressionSource(line.statement.expression) : undefined
+      const inlineObjects = new Set(lines.flatMap(line => {
+        const expression = line.statement?.expression
+        const value = result.lineValues.get(line.row)
+        return inline && expression?.kind === 'call' && expression.name === 'Trace' && expression.arguments.length === 1 &&
+          expressionSource(expression.arguments[0]!) === inline && value?.kind === 'trace' ? [value.object] : []
+      }))
+      return new Set([...result.lineValues].flatMap(([row, value]) =>
+        value.kind === 'trace' && (value.object === object || inlineObjects.has(value.object)) ? [row] : []))
+    },
     previewLine,
     appendLine,
     appendPolygon,

@@ -26,6 +26,7 @@ export function createCanvasMenu(menu: HTMLElement, canvas: HTMLCanvasElement, r
   const expand = menu.querySelector<HTMLButtonElement>('.canvas-menu-expand')!
   const appearance = menu.querySelector<HTMLElement>('.canvas-menu-appearance')!
   const visible = menu.querySelector<HTMLInputElement>('.canvas-menu-visible')!
+  const visibleText = menu.querySelector<HTMLElement>('.canvas-menu-visible-text')!
   const labels = menu.querySelector<HTMLInputElement>('.canvas-menu-labels')!
   const status = menu.querySelector<HTMLElement>('.canvas-menu-status')!
   let attributes: ObjectAttributes | undefined
@@ -125,13 +126,15 @@ export function createCanvasMenu(menu: HTMLElement, canvas: HTMLCanvasElement, r
   menu.addEventListener('toggle', () => { if (!menu.hidden) place() }, { ...options, capture: true })
   return { close, error,
     ownsClipboardFocus: () => !menu.hidden && !main.hidden && [paste, copy, cut, rename, trace, expand].includes(doc.activeElement as HTMLButtonElement),
-    open(point: { x: number; y: number }, value?: ObjectAttributes, target?: { name: string; label: string }, capabilities: { trace?: boolean; label?: boolean } = {}) {
+    open(point: { x: number; y: number }, value?: ObjectAttributes, target?: { name: string; label: string }, capabilities: { trace?: boolean; tracing?: boolean; label?: boolean; objectCount?: number } = {}) {
     close()
     position = point
     attributes = value
     renameTarget = target
     rename.hidden = !target
     trace.hidden = !capabilities.trace
+    trace.setAttribute('aria-pressed', String(!!capabilities.tracing))
+    visibleText.textContent = (capabilities.objectCount ?? 1) > 1 ? 'Show objects' : 'Show object'
     labels.parentElement!.hidden = capabilities.label === false
     for (const element of [copy, cut, expand, appearance]) element.hidden = !value
     status.hidden = true

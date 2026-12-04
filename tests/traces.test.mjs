@@ -10,6 +10,20 @@ const { createTraceLayer } = await import(moduleUrl('src/canvas/rendering/traces
 const { createViewport } = await import(moduleUrl('src/canvas/viewport.ts'))
 const { defaultAttributes, defaultTraceAttributes } = await import(moduleUrl('src/presentation/attributes.ts'))
 
+test('trace lookup follows fixed point aliases and list outputs without matching coincident points', () => {
+  const document = createDocument('A=(1+0,0)\nB=A\nT=Trace(B)\ncopy=T\nitems=[Trace(A)]\nitems[0]\nQ=(1,0)\nTrace(Q)')
+  assert.deepEqual([...document.traceRows(1)], [3, 4, 6])
+  assert.deepEqual([...document.traceRows(2)], [3, 4, 6])
+  assert.deepEqual([...document.traceRows(7)], [8])
+  assert.deepEqual([...document.traceRows(3)], [])
+})
+
+test('trace lookup recognizes inline unnamed curves and their trace aliases', () => {
+  const document = createDocument('Circle((0,0), 2)\nT=Trace(Circle((0,0),2))\ncopy=T\nc=Circle((0,0),2)\nTrace(c)')
+  assert.deepEqual([...document.traceRows(1)], [2, 3])
+  assert.deepEqual([...document.traceRows(4)], [5])
+})
+
 test('Trace displays one geometric object, including polygon outputs, without exposing nested intermediates', () => {
   for (const object of ['(1,2)', 'Line((0,0),(1,2))', 'Segment((0,0),(1,2))',
     'Ray((0,0),(1,2))', 'Circle((0,0),2)', 'Graph("y=x^2")',

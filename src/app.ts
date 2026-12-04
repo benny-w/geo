@@ -242,6 +242,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
       canvasMenu?.open(point, value, renameObjectRow === undefined || !object ? undefined : {
         name: object.name ?? '', label: rowAttributes(object.row).label ?? object.defaultLabel,
       }, { trace: !inversionState && !!object && ['point', 'curve'].includes(document.result.lineValues.get(object.row)?.kind ?? ''),
+        tracing: target !== undefined && document.traceRows(target).size > 0, objectCount: objects.length,
         label: objects.some(row => !document.result.traces.has(row)) })
     },
     labelDragging: {
@@ -519,13 +520,23 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
         const graph = document.result.graphs.find(graph => graph.row === row)
         if (row === undefined || !graph || inversionState || document.result.traces.has(row)) return
         const before = snapshot()
-        const reference = document.objectReference(row, graph.equation, graph.name)
-        if (!reference) return
-        attributes.reconcile(before.document.source, document.source)
-        if (!graph.name) attributes.nameRow(row, reference)
-        const source = document.source
-        document.appendConstruction('Trace', [reference])
-        attributes.reconcile(source, document.source)
+        const traces = document.traceRows(row)
+        if (traces.size) {
+          const removed = document.deleteRows(traces)
+          attributes.deleteRows(removed, before.document.source)
+          asymptoteAttributes.deleteRows(removed, before.document.source)
+          asymptoteAttributesSource = document.source
+          selectedRows = new Set([...selectedRows].filter(row => !removed.has(row))
+            .map(row => row - [...removed].filter(before => before < row).length))
+        } else {
+          const reference = document.objectReference(row, graph.equation, graph.name)
+          if (!reference) return
+          attributes.reconcile(before.document.source, document.source)
+          if (!graph.name) attributes.nameRow(row, reference)
+          const source = document.source
+          document.appendConstruction('Trace', [reference])
+          attributes.reconcile(source, document.source)
+        }
         history.replaceCurrent(before)
         present()
         history.record(snapshot())
@@ -730,7 +741,9 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
           cancelDrags(); popup.close()
           if (rows.length && !rows.some(row => selectedRows.has(row))) selectObjects([...rows])
           const row = [...selectedRows].find(row => attributes.rows.has(row))
-          if (row !== undefined) canvasMenu?.open(point, rowAttributes(row), undefined, { label: !document.result.traces.has(row) })
+          if (row !== undefined) canvasMenu?.open(point, rowAttributes(row), undefined, {
+            label: !document.result.traces.has(row), objectCount: [...selectedRows].filter(row => attributes.rows.has(row)).length,
+          })
         },
         labelDragging: {
           start() { popup.close(); inverseLabelBefore = attributes.snapshot(); history.replaceCurrent(snapshot()) },
