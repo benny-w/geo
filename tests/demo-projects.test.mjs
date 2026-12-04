@@ -9,7 +9,7 @@ const { loadDemoProjects } = await import(moduleUrl('src/demo-projects.ts'))
 const { openProjectStorage, emptyWorkspace } = await import(moduleUrl('src/project-storage.ts'))
 const { decodeWorkspace, encodeWorkspace } = await import(moduleUrl('src/workspace-storage.ts'))
 const { createDocument } = await import(moduleUrl('src/document/model.ts'))
-const names = ['2026 IMO P2', '2010 ISL G7', '2025 ISL G8']
+const names = ['2026 IMO P2', '2025 ISL G8']
 const demos = () => names.map(name => ({ name, state: decodeWorkspace(readFileSync(`public/demos/${name}.geometry`, 'utf8')) }))
 
 test('bundled demos load under root and subdirectory hosting and restore complete, error-free diagrams', async t => {
@@ -45,23 +45,23 @@ test('editing, renaming, and deleting installed demos survive reloads without do
   try {
     await store.installDemos(async () => demos())
     const projects = await store.list()
-    assert.equal(projects.length, 3)
+    assert.equal(projects.length, 2)
     for (const project of projects) {
       assert.deepEqual(await store.load(project.id), demos().find(demo => demo.name === project.name).state)
     }
-    const [edited, renamed, removed] = projects
+    const [edited, removed] = projects
     const state = await store.load(edited.id)
     state.document.source = 'A=(123,456)'
     await store.save(edited.id, state, '')
-    await store.rename(renamed.id, 'My version')
+    await store.rename(edited.id, 'My version')
     await store.remove(removed.id)
     await store.activate(edited.id)
     store.close()
     store = await openProjectStorage(factory)
     await store.installDemos(() => { assert.fail('Installed demos must not download again') })
-    assert.equal((await store.list()).length, 2)
+    assert.equal((await store.list()).length, 1)
     assert.deepEqual(await store.load(edited.id), state)
-    assert.equal((await store.list()).find(project => project.id === renamed.id).name, 'My version')
+    assert.equal((await store.list()).find(project => project.id === edited.id).name, 'My version')
     assert.equal(await store.activeId(), edited.id)
     for (const project of await store.list()) await store.remove(project.id)
     await store.installDemos(() => { assert.fail('Deleting all projects must not resurrect demos') })
@@ -78,7 +78,7 @@ test('demos preserve existing projects with matching names, folders, and the act
     const existing = await store.create(names[0], state, '', folder.id)
     await store.activate(existing.id)
     await store.installDemos(async () => demos())
-    assert.equal((await store.list()).length, 4)
+    assert.equal((await store.list()).length, 3)
     assert.deepEqual((await store.list()).find(project => project.id === existing.id), existing)
     assert.deepEqual(await store.load(existing.id), state)
     assert.equal(await store.activeId(), existing.id)
@@ -94,7 +94,7 @@ test('legacy workspace migration happens before demo installation and keeps its 
   try {
     const active = await store.activeId()
     await store.installDemos(async () => demos())
-    assert.equal((await store.list()).length, 4)
+    assert.equal((await store.list()).length, 3)
     assert.equal(await store.activeId(), active)
     assert.deepEqual(await store.load(active), state)
   } finally { store.close() }
@@ -111,7 +111,7 @@ test('simultaneous first visits in separate tabs install only one set of demos',
     const load = async () => { if (++count === 2) release(); await ready; return demos() }
     await Promise.all([first.installDemos(load), second.installDemos(load)])
     assert.equal(count, 2)
-    assert.equal((await first.list()).length, 3)
+    assert.equal((await first.list()).length, 2)
     assert.deepEqual(await first.list(), await second.list())
   } finally { first.close(); second.close() }
 })
@@ -120,7 +120,7 @@ test('failed downloads and invalid demo files leave no partial installation and 
   const store = await openProjectStorage(new IDBFactory())
   let failure = 'http'
   t.mock.method(globalThis, 'fetch', async url => {
-    if (url.includes('2010')) return failure === 'http' ? new Response('Unavailable', { status: 503 }) : new Response('{}')
+    if (url.includes('2025')) return failure === 'http' ? new Response('Unavailable', { status: 503 }) : new Response('{}')
     return new Response(readFileSync(`public${decodeURIComponent(url)}`, 'utf8'))
   })
   try {
@@ -129,6 +129,6 @@ test('failed downloads and invalid demo files leave no partial installation and 
       assert.deepEqual(await store.list(), [])
     }
     await store.installDemos(async () => demos())
-    assert.equal((await store.list()).length, 3)
+    assert.equal((await store.list()).length, 2)
   } finally { store.close() }
 })

@@ -2,7 +2,7 @@
 import type { DemoProject } from './project-storage'
 import { decodeWorkspace } from './workspace-storage'
 
-const names = ['2026 IMO P2', '2010 ISL G7', '2025 ISL G8'] as const
+const names = ['2026 IMO P2', '2025 ISL G8'] as const
 
 export async function loadDemoProjects(base: string, signal?: AbortSignal): Promise<DemoProject[]> {
   return Promise.all(names.map(async name => {
