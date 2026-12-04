@@ -9,7 +9,8 @@ export function unaryValue(operator: string, value: Value): Value {
   if (operator === '!') {
     if (value.kind !== 'condition') throw errors.conditionNegation()
     const holds = value.residuals.every(residual => residual.satisfied ?? conditionsHold([residual]))
-    return { kind: 'condition', residuals: [{ value: holds ? 1 : 0, relation: 'equal' }] }
+    return { kind: 'condition', residuals: [{ value: holds ? 1 : 0, relation: 'equal', discrete: true,
+      ...(value.residuals.some(row => row.strict) ? { strict: true as const } : {}) }] }
   }
   value = numberValue(value) ?? value
   const sign = operator === '-' ? -1 : 1

@@ -19,7 +19,7 @@ test('comments retain independent source, immutable snapshots, and saved history
   const state = workspace(), document = createDocument()
   document.restore(state.document)
   const position = { x: 5, y: 6 }
-  document.updateComment('comment-1', { position, text: '$$\\frac{1}{2}$$', minimized: true })
+  document.updateComment('comment-1', { position, title: 'Area', width: 480, text: '$$\\frac{1}{2}$$', minimized: true })
   position.x = 99
   assert.deepEqual(document.comments[0].position, { x: 5, y: 6 })
   assert.deepEqual(state.document.comments[0].position, { x: 1, y: 2 })
@@ -29,7 +29,8 @@ test('comments retain independent source, immutable snapshots, and saved history
   const restored = decodeWorkspace(encodeWorkspace({ ...current, history: { entries: [state, current], index: 1 } }))
   assert.deepEqual(restored.document.comments, document.comments)
   assert.deepEqual(restored.history.entries[0].document.comments, state.document.comments)
-  for (const change of [{ position: { x: Infinity, y: 0 } }, { text: 'x'.repeat(10001) }, { minimized: 'yes' }]) {
+  for (const change of [{ position: { x: Infinity, y: 0 } }, { text: 'x'.repeat(10001) }, { minimized: 'yes' },
+    { title: 'x'.repeat(161) }, { width: Infinity }, { width: 179 }, { width: 1201 }]) {
     assert.equal(document.updateComment('comment-1', change), false)
   }
   assert.equal(document.insertComment({ x: NaN, y: 0 }), undefined)
@@ -42,7 +43,8 @@ test('comments retain independent source, immutable snapshots, and saved history
 
 test('invalid note data is rejected and old projects without notes still load', () => {
   const state = workspace()
-  for (const change of [{ position: { x: 'bad', y: 0 } }, { text: 5 }, { id: '' }, { minimized: 1 }]) {
+  for (const change of [{ position: { x: 'bad', y: 0 } }, { text: 5 }, { id: '' }, { minimized: 1 },
+    { title: 5 }, { title: 'x'.repeat(161) }, { width: '480' }, { width: -1 }]) {
     const raw = JSON.parse(encodeWorkspace(state))
     Object.assign(raw.document.comments[0], change)
     assert.throws(() => decodeWorkspace(JSON.stringify(raw)), /comments/)
@@ -168,6 +170,60 @@ test('notes keep screen sizing while their anchors follow pan, zoom, resize, and
   const left = parseFloat(app.note().style.left)
   app.canvas.rect.width += 200; app.browser.observers[0].callback(); app.browser.flush()
   assert.equal(parseFloat(app.note().style.left), left + 100)
+})
+
+test('note titles edit with the body, stay visible when minimized, and share undo and saved state', t => {
+  const app = noteApp(t)
+  app.click('edit')
+  app.field('title').value = 'Hexagon'; emit(app.field('title'), 'input'); app.browser.flush()
+  app.field('input').value = 'Opposite sides'; emit(app.field('input'), 'input'); app.browser.flush()
+  app.click('edit')
+  assert.equal(app.field('handle').textContent, 'Hexagon')
+  assert.equal(app.field('title').hidden, true)
+  assert.equal(app.current().title, 'Hexagon')
+  app.undo(); app.browser.flush()
+  assert.equal(app.current().title, undefined)
+  assert.equal(app.current().text, 'Area: $a^2$')
+  app.undo(true); app.browser.flush()
+  assert.equal(app.current().title, 'Hexagon')
+  app.click('toggle')
+  assert.equal(app.field('handle').textContent, 'Hexagon')
+})
+
+test('horizontal note resizing uses screen pixels, one undo step, persistent width, and capture rollback', t => {
+  const app = noteApp(t), original = app.current().position
+  const pointer = (type, x, id = 8) => emit(app.field('resize'), type,
+    { button: 0, pointerId: id, clientX: x, clientY: 200 })
+  pointer('pointerdown', 500); pointer('pointermove', 540); pointer('pointermove', 660); pointer('pointerup', 660)
+  app.browser.flush()
+  assert.equal(app.current().width, 420)
+  assert.equal(app.note().style.width, '420px')
+  assert.deepEqual(app.current().position, original)
+  app.undo(); app.browser.flush()
+  assert.equal(app.current().width, undefined)
+  app.undo(true); app.browser.flush()
+  assert.equal(app.current().width, 420)
+  emit(app.canvas, 'wheel', { clientX: 500, clientY: 320, deltaY: -120, deltaMode: 0 }); app.browser.flush()
+  assert.equal(app.note().style.width, '420px')
+  for (const type of ['pointercancel', 'lostpointercapture', 'escape']) {
+    pointer('pointerdown', 500); pointer('pointermove', 620)
+    if (type === 'escape') emit(app.field('resize'), 'keydown', { key: 'Escape' })
+    else pointer(type, 620)
+    assert.equal(app.current().width, 420)
+    assert.equal(app.field('resize').hasPointerCapture(8), false)
+  }
+  emit(app.field('resize'), 'keydown', { key: 'ArrowRight' }); app.browser.flush()
+  assert.equal(app.current().width, 440)
+  app.click('toggle'); assert.equal(app.field('resize').hidden, true)
+  app.click('toggle'); assert.equal(app.note().style.width, '440px')
+  pointer('pointerdown', 500); pointer('pointermove', 10000); pointer('pointerup', 10000)
+  assert.equal(app.current().width, 1200)
+  pointer('pointerdown', 500); pointer('pointermove', -10000); pointer('pointerup', -10000)
+  assert.equal(app.current().width, 180)
+  pointer('pointerdown', 500); pointer('pointermove', 620)
+  const resize = app.field('resize')
+  app.dispose()
+  assert.equal(resize.hasPointerCapture(8), false)
 })
 
 

@@ -10,6 +10,12 @@
   cursor: move; touch-action: none; user-select: none; }
 .comment-toggle, .comment-delete { min-width: 24px; }
 .comment-body { padding: 10px; }
+.comment-title { width: 100%; margin-bottom: 8px; border: 1px solid #c4b367; border-radius: 2px;
+  padding: 5px; background: #fff9d5; color: #222; font: inherit; }
+.comment-resize { position: absolute; right: 0; bottom: 0; width: 14px; height: 20px; padding: 0;
+  border: 0; background: transparent; cursor: ew-resize; touch-action: none; }
+.comment-resize::after { content: ''; position: absolute; right: 4px; bottom: 5px; height: 9px;
+  border-right: 3px double #a18d39; }
 .comment-preview { min-height: 70px; max-height: 320px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .comment-preview .katex-display { overflow-x: auto; overflow-y: hidden; white-space: normal; margin: 0.6em 0; }
 .comment-input { display: block; width: 100%; min-height: 120px; max-height: 320px; resize: vertical; padding: 5px;

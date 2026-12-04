@@ -169,3 +169,13 @@ test('independent failed groups receive retries even when the whole document exc
   assert.ok(Math.abs(document.result.variables.get('P_0').point.x-100)<1e-6)
   for(let i=1;i<9;i++)assert.ok(Math.abs(document.result.variables.get(`P_${i}`).point.x-i)<1e-10)
 })
+
+test('idle recovery explores explicit targets before releasing unmentioned free inputs', () => {
+  const document = createDocument('A=(7,8)\nP=Point()\nRestrict(P,(P.x-A.x-100)^2==0)')
+  assert.ok(document.result.errors.length)
+  finish(document.prepareRestrictions())
+  assert.deepEqual(document.result.errors, [])
+  assert.deepEqual(document.result.variables.get('A').point, { x: 7, y: 8 })
+  assert.ok(Math.abs(document.result.variables.get('P').point.x - 107) < 1e-6)
+  assert.equal(document.result.restrictedPoints.has(1), false)
+})

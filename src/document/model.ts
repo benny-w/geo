@@ -80,7 +80,7 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
   let intersections = emptyIntersectionHistory()
   let result = evaluate()
 
-  function evaluate(pointMove?: { row: number; point: Point }, heldRow = pointMove?.row) {
+  function evaluate(pointMove?: { row: number; point: Point }, heldRow = pointMove?.row, broadRestrictionSearch = false) {
     const inputs = new Map<number, PointInput>()
     const sliderInputs = new Map<number, number>()
     for (const line of lines) {
@@ -102,7 +102,7 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
         }
       }
     }
-    const evaluated = evaluateProgram(lines, inputs, dependencies, pointMove, sliderInputs, intersections, undefined, heldRow)
+    const evaluated = evaluateProgram(lines, inputs, dependencies, pointMove, sliderInputs, intersections, undefined, heldRow, broadRestrictionSearch)
     intersections = evaluated.intersectionHistory
     const sliderOwners = new Map(evaluated.sliders.flatMap(slider => {
       const input = lineSliders.get(slider.row)
@@ -199,13 +199,15 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
     const restricted = result.restrictedPoints.has(line.row)
     const continuation = restricted ? restrictionContinuation(result, line.row,
       lines.filter(line => line.statement && isRestriction(line.statement.expression)).map(line => line.row)) : undefined
+    let moves = 0
     const restoreLiterals = retainLiterals()
+    const restart = () => { restoreInputs(before); restoreLiterals(); result = previousResult }
     return {
       constrained: restricted || expression.kind === 'call' && expression.arguments.length === 1,
       move(point) {
         if (lines !== preparedLines || !Number.isFinite(point.x) || !Number.isFinite(point.y)) return false
         if (isStoredPoint(expression) || restricted) {
-          return restricted ? moveRestrictedPoint(line, point, continuation!) : moveStoredPoint(line.row, point)
+          return restricted ? moveRestrictedPoint(line, point, continuation!, moves++ % 8 === 0 ? restart : undefined) : moveStoredPoint(line.row, point)
         } else {
           const apply = preparePointPosition(line, point)
           if (!apply) return false
@@ -233,15 +235,16 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
   // A restricted drag changes several groups in sequence. Commit the whole trial
   // only when it preserves previously working restrictions; otherwise continue
   // from the last feasible state with a shorter pointer step.
-  function moveRestrictedPoint(line: ProgramLine, target: Point, continuation: ReturnType<typeof restrictionContinuation>): boolean {
+  function moveRestrictedPoint(line: ProgramLine, target: Point, continuation: ReturnType<typeof restrictionContinuation>, restart?: () => void): boolean {
     const before = snapshot(), previous = result, restoreLiterals = retainLiterals()
+    if (restart && !continuation.needsRecovery(previous)) restart = undefined
     const start = previous.pointInputs.get(line.row) ?? literalPoint(line.statement!.expression)
     const working = new Set(lines.filter(line => line.statement && isRestriction(line.statement.expression) &&
       !previous.errors.some(error => error.row === line.row)).map(line => line.row))
     const rollback = () => { restoreInputs(before); restoreLiterals(); result = previous }
     const length = start ? Math.hypot(target.x - start.x, target.y - start.y) : 0
     const fraction = Math.min(0.5, continuation.step(previous, line.row) / (length || 1))
-    let fallback: { snapshot: DocumentSnapshot; result: typeof previous; restoreLiterals: () => void } | undefined
+    let fallback: { snapshot: DocumentSnapshot; result: typeof previous; restoreLiterals: () => void; distance: number } | undefined
     for (const stride of [1, fraction, fraction / 2, fraction / 4]) {
       if (stride !== 1) rollback()
       const point = start ? { x: start.x + stride * (target.x - start.x), y: start.y + stride * (target.y - start.y) } : target
@@ -251,16 +254,31 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
       // Retry a smaller pointer step instead of treating that fallback as progress.
       const advances = input && (!continuation.coupled || !start || length < 1e-10 ||
         Math.hypot(input.x - target.x, input.y - target.y) < length - 1e-10 * Math.max(1, length))
-      if (input && !next.errors.some(error => working.has(error.row)) && continuation.accepts(next)) {
-        if (advances) {
+      if (input && !next.errors.some(error => working.has(error.row))) {
+        const distance = Math.hypot(input.x - target.x, input.y - target.y)
+        if (advances && (!restart || !continuation.coupled || length - distance >= 0.01 * Math.min(length, continuation.step(previous, line.row)))) {
           result = next
           return true
         }
-        fallback ??= { snapshot: snapshot(), result: next, restoreLiterals: retainLiterals() }
+        if (!fallback || distance < fallback.distance) fallback = { snapshot: snapshot(), result: next, restoreLiterals: retainLiterals(), distance }
       }
       if (!start) break
     }
     rollback()
+    // Near a singularity, a valid retained state can defeat every tiny local
+    // correction. Occasionally restart from the gesture's saved feasible state;
+    // keep the local result if that bounded solve cannot improve pointer fitting.
+    if (fallback && restart && continuation.coupled) {
+      restart()
+      const next = evaluate({ row: line.row, point: target }, line.row, true)
+      const input = next.pointInputs.get(line.row)
+      if (input && !next.errors.some(error => working.has(error.row)) &&
+        Math.hypot(input.x - target.x, input.y - target.y) < fallback.distance - 1e-10 * Math.max(1, length)) {
+        result = next
+        return true
+      }
+      rollback()
+    }
     if (fallback) {
       restoreInputs(fallback.snapshot)
       fallback.restoreLiterals()
@@ -758,7 +776,7 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
       if (!current) return false
       const next = { ...current, ...change, position: { ...change.position ?? current.position } }
       if (!validCanvasComment(next)) return false
-      if (next.text === current.text && next.minimized === current.minimized &&
+      if (next.text === current.text && next.title === current.title && next.width === current.width && next.minimized === current.minimized &&
         next.position.x === current.position.x && next.position.y === current.position.y) return false
       comments = comments.map(comment => comment.id === id ? next : comment)
       return true

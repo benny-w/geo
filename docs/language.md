@@ -302,7 +302,11 @@ around `1e-12` while accepting residuals up to `2e-8` to avoid rejecting small
 floating-point discrepancies. Discrete `IsDistinct` exclusions retain a tighter
 `1e-10` companion-equation check so search error cannot create separated roots.
 Frozen differentiation scales guide the search without tightening the acceptance
-threshold. Satisfaction is `100 * max(0, 1 - worstError / tolerance)`; inequalities
+threshold. Coupled corrections balance equations by their local sensitivity so
+angle and distance equations can share a solve. Boolean exclusions filter roots
+without contributing discontinuous numerical derivatives; an excluded root ends
+that local attempt so other starts can be explored.
+Satisfaction is `100 * max(0, 1 - worstError / tolerance)`; inequalities
 contribute only their positive violations. The percentage measures residual
 accuracy, not a probability or a proof of mathematical equality. Bounded, damped Gauss-Newton
 corrections track nearby solutions without a full scan. Candidate steps must improve
@@ -327,7 +331,7 @@ cost of its dependent construction.
 Each mutually dependent group supports at most eight editable points and 64
 condition residuals (each comparison or predicate can contribute one or more).
 Its damped simultaneous correction shares a hard budget of 256 condition trials
-across finite differences, mouse-target fitting, backtracking, and up to eight
+across finite differences, mouse-target fitting, backtracking, and up to four
 fallback seeds. The solver reuses invariant expressions and retains no grid or
 growing trial history. Curve parameters follow their current family and degenerate
 component during a solve; components are not exhaustively enumerated. Segment and
@@ -341,7 +345,10 @@ After 250 ms without interaction, the app can prepare finite-difference derivati
 at the current solution for up to four coupled groups. Preparation yields between
 condition trials and stops when interaction resumes or the tab becomes hidden.
 Failed restrictions receive priority: up to 512 additional trials explore
-deterministic starts with a yield before every trial. A recovered solution is
+deterministic starts with a yield before every trial. Retries first vary explicitly
+restricted inputs, then share the remaining search budget with fallback inputs.
+Rejected damped steps reuse their derivatives until the trial position changes.
+A recovered solution is
 validated through normal document evaluation and applied atomically only when it
 reduces errors without breaking previously working rows. It joins the current undo
 step and is saved normally. No intermediate trial updates the document.

@@ -128,7 +128,7 @@ export function solveRestrictionSystem(origins: readonly ProgramLine[], result: 
 }
 
 export function* retryRestrictionSystem(origins: readonly ProgramLine[], result: ProgramResult,
-  inputs: ReadonlyMap<number, PointInput>, test: Test): Generator<void, Map<number, PointInput> | undefined> {
+  inputs: ReadonlyMap<number, PointInput>, test: Test, allowance?: number): Generator<void, Map<number, PointInput> | undefined> {
   const system = restrictionSystem(origins, result, inputs, inputs, undefined, test)
-  return yield* idleProjection(system.dimensions, system.evaluate, system.bounds)
+  return yield* idleProjection(system.dimensions, system.evaluate, system.bounds, allowance)
 }

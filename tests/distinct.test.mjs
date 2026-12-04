@@ -76,7 +76,10 @@ test('independent restrictions converging to the same root are not distinct', ()
 
 test('a restriction cannot accept rounding noise as a distinct solution', () => {
   for (const predicate of ['IsDistinct(P,Q)', 'IsDistinct(P,Q,0.5)']) {
-    const source = triangleRestrictions.replace('CQ+AB==AQ+BC)', `CQ+AB==AQ+BC && ${predicate})`) + '\n42'
+    // Fix the triangle explicitly: recovery may otherwise move its free vertices
+    // and find genuinely distinct roots in a different triangle.
+    const source = triangleRestrictions.replace('A = (', 'A = (0+').replace('B = (', 'B = (0+').replace('C = (', 'C = (0+')
+      .replace('CQ+AB==AQ+BC)', `CQ+AB==AQ+BC && ${predicate})`) + '\n42'
     for (const result of [runProgram(source), createDocument(source).result]) {
       assert.deepEqual(result.errors.map(error => error.row), [8, 9])
       assert.equal(result.errors[0].message, 'Restrict() could not find a valid point.')

@@ -11,6 +11,7 @@ export interface ConditionResidual {
   power?: 1 | 2 | 4
   satisfied?: boolean // Exact predicate truth for display; searches use the continuous signed value.
   strict?: true // Discrete exclusions require precise companion equations, not tolerance-created roots.
+  discrete?: true // Accept/reject filter; a Boolean jump has no numerical derivative.
 }
 export type Triangle = readonly [Point, Point, Point]
 export interface DistanceMeasurement { value: number; anchor: Point }

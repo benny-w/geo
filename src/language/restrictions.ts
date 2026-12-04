@@ -21,6 +21,7 @@ import { prepareRestrictionSystem, retryRestrictionSystem, solveRestrictionSyste
 import { clampArcAngle } from '../geometry/arcs'
 import { conditionSatisfaction } from '../geometry/conditions'
 import { jointDimensionLimit } from '../geometry/joint-projection'
+import { idleEvaluationLimit } from '../geometry/idle-projection'
 
 type Call = Extract<Expression, { kind: 'call' }>
 interface Restriction { line: ProgramLine; call: Call; condition: Expression }
@@ -51,7 +52,7 @@ export interface RestrictionFailures {
 }
 type Reevaluate = (inputs: ReadonlyMap<number, PointInput>, failures: RestrictionFailures) => ProgramResult
 const prepared = new WeakMap<ProgramLine[], Prepared>()
-interface Recovery { group: Group; baseline: ProgramResult; inputs: ReadonlyMap<number, PointInput> }
+interface Recovery { group: Group; baseline: ProgramResult; inputs: ReadonlyMap<number, PointInput>; allowance?: number }
 const recovery = new WeakMap<ProgramResult, Recovery[]>()
 
 export function isRestriction(expression: Expression): expression is Call & { name: 'Restrict' } {
@@ -430,7 +431,7 @@ export function* prepareRestrictionCaches(lines: ProgramLine[], result: ProgramR
   for (const failed of retries ?? []) {
     const evaluator = candidateEvaluator(failed.group, failed.baseline, failed.inputs, result.sliderInputs,
       excluded => fork(failed.baseline, excluded))
-    const task = retryRestrictionSystem(failed.group.origins, failed.baseline, failed.inputs, evaluator.testInputs)
+    const task = retryRestrictionSystem(failed.group.origins, failed.baseline, failed.inputs, evaluator.testInputs, failed.allowance)
     try {
       while (isCurrent()) {
         const step = task.next()
@@ -467,10 +468,11 @@ export function* prepareRestrictionCaches(lines: ProgramLine[], result: ProgramR
 
 export function applyRestrictions(lines: ProgramLine[], initial: ProgramResult, stored: ReadonlyMap<number, PointInput>,
   pointMove: { row: number; point: Point } | undefined, sliders: ReadonlyMap<number, number>, reevaluate: Reevaluate,
-  fork: (result: ProgramResult, excluded: ReadonlySet<Value>) => Constructions, heldRow = pointMove?.row): ProgramResult {
+  fork: (result: ProgramResult, excluded: ReadonlySet<Value>) => Constructions, heldRow = pointMove?.row,
+  broadSearch = false): ProgramResult {
   const plan = prepare(lines)
   const groups = plan.groups ?? prepareGroups(lines, initial, plan)
-  const continuation = !!pointMove && groups.some(group => group.origins.some(origin => origin.row === pointMove.row))
+  const continuation = !broadSearch && !!pointMove && groups.some(group => group.origins.some(origin => origin.row === pointMove.row))
   const failures = new Map(plan.errors)
   const blocked = new Set<number>()
   const literalPoints = new Map<number, PointInput>()
@@ -541,11 +543,16 @@ export function applyRestrictions(lines: ProgramLine[], initial: ProgramResult, 
     groups.some(group => group.tracked) ? fork(final, new Set()) : undefined)
   if (baseline && failures.size) {
     const reserved = new Set(groups.flatMap(group => group.origins.map(origin => origin.row)))
-    const retryGroups = combined ? [combined] : groups.filter(group =>
-      group.restrictions.some(item => failures.has(item.line.row))).map(group =>
-      recoveryGroup([group], baseline!, heldRow, reserved) ?? group)
+    const failedGroups = groups.filter(group => group.restrictions.some(item => failures.has(item.line.row)))
+    // Broader starts on explicit targets come before releasing unrelated inputs.
+    // A shared budget keeps the additional recovery stage interruptible and bounded.
+    const retryGroups = [...failedGroups, ...(combined ? [combined] : failedGroups.flatMap(group => {
+      const expanded = recoveryGroup([group], baseline!, heldRow, reserved)
+      return expanded && expanded.origins.length > group.origins.length ? [expanded] : []
+    }))].filter((group, i, all) => !all.slice(0, i).some(previous =>
+      previous.origins.length === group.origins.length && previous.origins.every((origin, j) => origin === group.origins[j])))
     recovery.set(final, retryGroups.filter(group => group.origins.length <= jointDimensionLimit / 2)
-      .map(group => ({ group, baseline: baseline!, inputs })))
+      .map(group => ({ group, baseline: baseline!, inputs, allowance: Math.floor(idleEvaluationLimit / retryGroups.length) })))
   }
   return final
 }

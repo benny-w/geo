@@ -2,7 +2,8 @@
 import type { Point } from '../../geometry/types'
 import type { View } from '../../canvas/view'
 import { toScreen } from '../../canvas/view'
-import { maxCommentLength, type CanvasComment, type CommentChange } from '../../document/comments'
+import { defaultCommentWidth, minCommentWidth, maxCommentWidth, maxCommentLength, maxCommentTitleLength,
+  type CanvasComment, type CommentChange } from '../../document/comments'
 import { commentMarkup } from './math'
 
 interface CommentActions {
@@ -10,7 +11,7 @@ interface CommentActions {
   change(id: string, change: CommentChange, group?: object): void
   remove(id: string): void
   startDrag(): void
-  move(id: string, position: Point): void
+  updateDrag(id: string, change: CommentChange): void
   finishDrag(cancelled: boolean): void
   worldPoint(client: Point): Point
   focusCanvas(): void
@@ -36,20 +37,29 @@ export function createCanvasComments(layer: HTMLElement | null, insert: HTMLButt
     toggle.className = 'comment-toggle'; edit.className = 'comment-edit'; remove.className = 'comment-delete'
     remove.textContent = '×'; remove.setAttribute('aria-label', 'Delete comment'); remove.title = 'Delete comment'
     const body = doc.createElement('div'), preview = doc.createElement('div'), input = doc.createElement('textarea')
+    const title = doc.createElement('input'), resize = doc.createElement('button')
+    title.className = 'comment-title'; title.type = 'text'; title.maxLength = maxCommentTitleLength
+    title.setAttribute('aria-label', 'Comment title'); title.placeholder = 'Title'
+    resize.type = 'button'; resize.className = 'comment-resize'
+    resize.setAttribute('aria-label', 'Resize comment horizontally'); resize.title = 'Drag to resize; arrow keys to adjust width'
     body.className = 'comment-body'; preview.className = 'comment-preview'; input.className = 'comment-input'
     input.setAttribute('aria-label', 'Comment text'); input.setAttribute('placeholder', 'Comment… ($…$ for LaTeX)')
     input.maxLength = maxCommentLength; input.spellcheck = false
-    header.append(handle, edit, toggle, remove); body.append(preview, input); element.append(header, body)
+    header.append(handle, edit, toggle, remove); body.append(title, preview, input); element.append(header, body, resize)
     let current = comment, editing = false, group: object | undefined, rendered: string | undefined
     const on = (target: HTMLElement, type: string, listener: EventListener) => target.addEventListener(type, listener, { signal: noteEvents.signal })
 
     function update(next: CanvasComment) {
       current = next
-      for (const control of [handle, toggle, edit, remove, input]) control.disabled = !enabled
+      for (const control of [handle, toggle, edit, remove, input, title, resize]) control.disabled = !enabled
       if (next.minimized) { editing = false; group = undefined }
       element.classList.toggle('minimized', next.minimized)
       body.hidden = next.minimized
+      resize.hidden = next.minimized
+      element.style.width = next.minimized || next.width === undefined ? '' : `${next.width}px`
       input.hidden = !editing; preview.hidden = editing
+      title.hidden = !editing
+      if (title.value !== (next.title ?? '')) title.value = next.title ?? ''
       if (input.value !== next.text) input.value = next.text
       if (rendered !== next.text) {
         preview.innerHTML = commentMarkup(next.text)
@@ -61,7 +71,7 @@ export function createCanvasComments(layer: HTMLElement | null, insert: HTMLButt
       toggle.title = next.minimized ? 'Open comment' : 'Minimize comment'
       edit.hidden = next.minimized; edit.textContent = editing ? 'Done' : 'Edit'
       edit.setAttribute('aria-label', editing ? 'Finish editing comment' : 'Edit comment')
-      handle.textContent = next.minimized ? next.text.split('\n')[0].trim() || 'Comment' : 'Comment'
+      handle.textContent = next.title?.trim() || (next.minimized ? next.text.split('\n')[0].trim() : '') || 'Comment'
     }
     function startEditing() {
       if (!enabled || current.minimized) return
@@ -75,12 +85,14 @@ export function createCanvasComments(layer: HTMLElement | null, insert: HTMLButt
     on(toggle, 'click', () => { cancelDrag?.(); actions.change(current.id, { minimized: !current.minimized }) })
     on(remove, 'click', () => { cancelDrag?.(); actions.remove(current.id); actions.focusCanvas() })
     on(input, 'input', () => actions.change(current.id, { text: input.value }, group))
-    on(input, 'keydown', event => {
+    on(title, 'input', () => actions.change(current.id, { title: title.value }, group))
+    const editKey = (event: Event) => {
       const key = event as KeyboardEvent
       if (key.key === 'Escape' || (key.ctrlKey || key.metaKey) && key.key === 'Enter') {
         key.preventDefault(); key.stopPropagation(); finishEditing()
       }
-    })
+    }
+    on(input, 'keydown', editKey); on(title, 'keydown', editKey)
     on(handle, 'keydown', event => {
       const key = event as KeyboardEvent
       if (key.key === 'Escape' && cancelDrag) { key.preventDefault(); key.stopPropagation(); cancelDrag(); return }
@@ -90,33 +102,54 @@ export function createCanvasComments(layer: HTMLElement | null, insert: HTMLButt
       const step = key.shiftKey ? 1 : 0.1
       actions.change(current.id, { position: { x: current.position.x + delta[0] * step, y: current.position.y + delta[1] * step } })
     })
-    on(handle, 'pointerdown', event => {
-      const pointer = event as PointerEvent
+    const clampWidth = (width: number) => Math.max(minCommentWidth, Math.min(maxCommentWidth, width))
+    on(resize, 'keydown', event => {
+      const key = event as KeyboardEvent
+      if (key.key === 'Escape' && cancelDrag) { key.preventDefault(); key.stopPropagation(); cancelDrag(); return }
+      if (!enabled || !['ArrowLeft', 'ArrowRight'].includes(key.key) || key.altKey || key.ctrlKey || key.metaKey) return
+      key.preventDefault(); key.stopPropagation()
+      actions.change(current.id, { width: clampWidth((current.width ?? defaultCommentWidth) +
+        (key.key === 'ArrowLeft' ? -1 : 1) * (key.shiftKey ? 100 : 20)) })
+    })
+    function beginDrag(control: HTMLButtonElement, pointer: PointerEvent, update: (event: PointerEvent) => boolean) {
       if (!enabled || pointer.button !== 0 || cancelDrag) return
       pointer.preventDefault(); pointer.stopPropagation()
-      const start = actions.worldPoint({ x: pointer.clientX, y: pointer.clientY }), origin = { ...current.position }
       const id = pointer.pointerId
       let moved = false
-      actions.startDrag(); handle.focus()
+      actions.startDrag(); control.focus()
       const dragEvents = new AbortController()
       const finish = (cancelled: boolean) => {
         if (!cancelDrag) return
         cancelDrag = undefined
         dragEvents.abort()
-        if (handle.hasPointerCapture(id)) handle.releasePointerCapture(id)
+        if (control.hasPointerCapture(id)) control.releasePointerCapture(id)
         actions.finishDrag(cancelled || !moved)
       }
       cancelDrag = () => finish(true)
-      handle.addEventListener('pointermove', event => {
+      control.addEventListener('pointermove', event => {
         if (event.pointerId !== id) return
-        const point = actions.worldPoint({ x: event.clientX, y: event.clientY })
-        moved ||= point.x !== start.x || point.y !== start.y
-        if (moved) actions.move(current.id, { x: origin.x + point.x - start.x, y: origin.y + point.y - start.y })
+        moved = update(event) || moved
       }, { signal: dragEvents.signal })
-      for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) handle.addEventListener(type, event => {
+      for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) control.addEventListener(type, event => {
         if ((event as PointerEvent).pointerId === id) finish(type !== 'pointerup')
       }, { signal: dragEvents.signal })
-      handle.setPointerCapture(id)
+      control.setPointerCapture(id)
+    }
+    on(handle, 'pointerdown', event => {
+      const pointer = event as PointerEvent
+      const start = actions.worldPoint({ x: pointer.clientX, y: pointer.clientY }), origin = { ...current.position }
+      beginDrag(handle, pointer, event => {
+        const point = actions.worldPoint({ x: event.clientX, y: event.clientY })
+        actions.updateDrag(current.id, { position: { x: origin.x + point.x - start.x, y: origin.y + point.y - start.y } })
+        return point.x !== start.x || point.y !== start.y
+      })
+    })
+    on(resize, 'pointerdown', event => {
+      const pointer = event as PointerEvent, width = current.width ?? defaultCommentWidth
+      beginDrag(resize, pointer, event => {
+        actions.updateDrag(current.id, { width: clampWidth(width + event.clientX - pointer.clientX) })
+        return event.clientX !== pointer.clientX
+      })
     })
     // Wheel gestures over a note must not move the underlying diagram.
     on(element, 'wheel', event => event.stopPropagation())

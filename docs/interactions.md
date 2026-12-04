@@ -670,14 +670,16 @@ a local neighborhood; a broader search is used when that correction fails.
 The restriction and all dependent geometry update in the same frame.
 Restriction-driven parameter changes use the existing undo, cancellation, and
 workspace caches. Restricted-point dragging retries shorter pointer steps when
-a trial breaks previously working restrictions. Connected restrictions on several
-inputs also preserve a small numerical clearance between previously distinct
-inputs and for positive-radius circles. If no step succeeds, dragging retains the
-last valid configuration. Single-point restriction snaps to vertices remain
+a trial breaks previously working restrictions. Coincidence and zero-radius circles
+are permitted when the written restrictions and their constructions allow them;
+there is no additional minimum separation or radius imposed by dragging.
+If no step succeeds, dragging retains the last valid configuration. Single-point restriction snaps to vertices remain
 available. Source edits and other input moves can still produce restriction errors
 and hide the point until a valid position is found. Live coupled corrections
-follow the current configuration within a small trial budget instead of restarting from distant seeds. Inputs that already coincide
-remain allowed. See the
+follow the current configuration within a small trial budget. When coupled motion
+stalls, an occasional bounded restart from the gesture's saved valid configuration
+can recover movement away from a nearly singular position. The local solution is
+retained if the restart cannot improve the fit to the pointer. See the
 [condition reference](language.md#restrictions-and-conditions) for supported tests
 and numerical limitations.
 

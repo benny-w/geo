@@ -68,7 +68,7 @@ export const conditionFunctions: Record<string, BuiltinFunction> = {
         if (value.kind !== 'point') throw distinctArgumentError()
         return value.point
       })
-      return { kind: 'condition', residuals: [{ value: distinctPoints(points, sensitivity) ? 0 : 1, relation: 'equal', strict: true }] }
+      return { kind: 'condition', residuals: [{ value: distinctPoints(points, sensitivity) ? 0 : 1, relation: 'equal', strict: true, discrete: true }] }
     },
   },
   IsContained: membershipCondition('IsContained'),

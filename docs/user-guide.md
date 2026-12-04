@@ -200,13 +200,15 @@ removes the selected image. Images are included in project files and undo/redo.
 ## Add a canvas comment
 
 Click **Insert comment** between Insert image and Wizards. Type the note and click
-**Done** to display it; **Edit** reopens its text. Notes look like sticky notes
+**Done** to display it; **Edit** reopens its title and text. An optional title stays
+in the header, including when minimized. Notes look like sticky notes
 above the figures. Their anchors follow pan and zoom, while notes keep the same
 screen size. Drag the header to move a note. The header also supports arrow keys
-(Shift for larger steps).
+(Shift for larger steps). Drag the bottom-right handle horizontally to change a
+note's width, or focus that handle and use the left/right arrow keys.
 
 Use **−** to minimize a note to a narrower header and **+** to open it again.
-**×** deletes it. Note creation, text edits, movement, minimization, and deletion
+**×** deletes it. Note creation, title/text edits, resizing, movement, minimization, and deletion
 support undo/redo and are saved in project files.
 
 Write inline formulas with `$…$` or `\(…\)`, and display formulas with `$$…$$`
