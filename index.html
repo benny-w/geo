@@ -177,6 +177,7 @@
       </div>
       <div class="command-dialog construction-bar" role="group" aria-label="Construction" hidden>
         <strong class="command-heading"></strong>
+        <span class="command-step"></span>
         <span class="command-status" role="status" aria-live="polite"></span>
         <form class="command-form" novalidate hidden>
           <select class="command-method" aria-label="Constraint" hidden></select>
@@ -224,6 +225,7 @@
         </aside>
         <main class="canvas-panel">
           <canvas aria-label="Coordinate plane" tabindex="0"></canvas>
+          <output class="construction-feedback" role="status" aria-live="polite" aria-atomic="true"></output>
           <div class="asymptote-preview-badge" role="status" hidden>Asymptote preview · Temporary appearance</div>
           <div class="canvas-sliders" role="group" aria-label="Sliders"></div>
           <button class="axes-toggle" type="button" aria-label="Coordinate axes" aria-pressed="false" title="Show coordinate axes">Axes</button>

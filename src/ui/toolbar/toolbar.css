@@ -34,6 +34,7 @@ canvas.construction-mode.hovering { cursor: pointer; }
 .construction-bar { display: flex; align-items: center; gap: 10px; min-height: 36px; flex-shrink: 0;
   padding: 4px 8px; border-bottom: 1px solid #ccc; background: #fafafa; font-size: 13px; flex-wrap: wrap; }
 .command-heading { font-size: inherit; font-weight: 600; }
+.command-step { font-weight: 600; }
 .command-status { color: #59636d; }
 .command-status:empty, .command-error:empty { display: none; }
 .command-form, .command-fields, .command-fields label { display: flex; align-items: center; gap: 6px; min-width: 0; }
@@ -44,6 +45,10 @@ canvas.construction-mode.hovering { cursor: pointer; }
 .construction-bar :focus-visible { outline: 2px solid #527ec4; outline-offset: -2px; }
 .command-error { color: #a32c2c; }
 .command-cancel { margin-left: auto; }
+.construction-feedback { position: absolute; top: 8px; left: 50%; transform: translateX(-50%);
+  max-width: calc(100% - 24px); padding: 6px 10px; border: 1px solid #bdd3c2; border-radius: 3px;
+  background: #f0f8f1; color: #235a30; font-size: 13px; pointer-events: none; }
+.construction-feedback:empty { display: none; }
 
 .wizard-menu { flex-shrink: 0; }
 .toolbar .wizard-menu-toggle { display: flex; align-items: center; gap: 6px; height: 38px; padding: 0 8px;

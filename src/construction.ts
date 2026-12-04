@@ -24,6 +24,7 @@ interface ConstructionHost<T extends ConstructionSnapshot> {
   commandInput?(state: CommandInputState | undefined): void
   commandError?(message: string): void
   toolInput?(state: ToolInputState): void
+  completed?(row: number): void
 }
 
 export function createConstructionController<T extends ConstructionSnapshot>(document: ReturnType<typeof createDocument>, attributes: ReturnType<typeof createAttributeStore>, host: ConstructionHost<T>) {
@@ -131,6 +132,7 @@ export function createConstructionController<T extends ConstructionSnapshot>(doc
     host.present()
     host.history().record(host.snapshot())
     if (repeat && command) initializeCommand(command.command, command.plan, command.restrictionGroup)
+    if (document.result.lineValues.has(row)) host.completed?.(row)
   }
 
   // Reconcile each source operation separately so naming a point and appending a

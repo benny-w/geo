@@ -15,6 +15,8 @@ export function createCommandDialog(root: HTMLElement, actions: CommandActions) 
   const form = bar?.querySelector<HTMLFormElement>('.command-form')
   if (!bar || !form) return
   const heading = bar.querySelector<HTMLElement>('.command-heading')!
+  const step = bar.querySelector<HTMLElement>('.command-step')!
+  const feedback = root.querySelector<HTMLElement>('.construction-feedback')!
   const status = bar.querySelector<HTMLElement>('.command-status')!
   const fields = bar.querySelector<HTMLElement>('.command-fields')!
   const method = bar.querySelector<HTMLSelectElement>('.command-method')!
@@ -24,6 +26,12 @@ export function createCommandDialog(root: HTMLElement, actions: CommandActions) 
   let fieldEvents = new AbortController()
   let anchor: HTMLElement | undefined
   let restoreSelection: (() => void) | undefined
+  let feedbackTimer: ReturnType<typeof setTimeout> | undefined
+  function clearFeedback() {
+    clearTimeout(feedbackTimer)
+    feedbackTimer = undefined
+    feedback.textContent = ''
+  }
   function cancel() { actions.cancel(); anchor?.focus(); restoreSelection?.() }
   form.addEventListener('submit', event => { event.preventDefault(); actions.submit() }, options)
   method.addEventListener('change', () => actions.method(Number(method.value)), options)
@@ -44,6 +52,7 @@ export function createCommandDialog(root: HTMLElement, actions: CommandActions) 
       bar.hidden = state.mode === 'pointer'
       form.hidden = true
       heading.textContent = constructionTools[state.mode].label
+      step.textContent = state.mode === 'pointer' ? '' : `Step ${state.inputs.length + 1}`
       status.textContent = toolStep(state)
       error.textContent = ''
     },
@@ -65,6 +74,10 @@ export function createCommandDialog(root: HTMLElement, actions: CommandActions) 
         method.value = String(state.plans.findIndex(plan => plan.label.split(':')[0] === specLabel(state)))
       }
       const spec = state.plans[state.plan], current = spec.fields[state.active]
+      const objects = spec.fields.reduce((count, field, i) => count + (field.kind === 'object' ? state.values[i].length : 0), 0)
+      // Object selections precede value entry, even when signature arguments interleave them.
+      const values = current?.kind === 'object' ? 0 : spec.fields.slice(0, Math.max(0, state.active)).filter(field => field.kind !== 'object').length
+      step.textContent = `Step ${objects + values + 1}`
       submit.hidden = true
       if (current?.kind === 'side') {
         status.textContent = state.command === 'RegularPolygonByCenter' ? 'Click the side for the next vertex' : 'Click the side for the polygon'
@@ -111,7 +124,12 @@ export function createCommandDialog(root: HTMLElement, actions: CommandActions) 
       }
     },
     error(message: string) { error.textContent = message },
-    dispose() { events.abort(); fieldEvents.abort(); bar.hidden = true; anchor = undefined; restoreSelection = undefined },
+    confirm(message: string) {
+      clearFeedback()
+      feedback.textContent = message
+      feedbackTimer = setTimeout(clearFeedback, 3000)
+    },
+    dispose() { clearFeedback(); events.abort(); fieldEvents.abort(); bar.hidden = true; anchor = undefined; restoreSelection = undefined },
   }
 }
 

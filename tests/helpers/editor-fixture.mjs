@@ -238,12 +238,13 @@ export function editorFixture(source = '') {
   const toolbar = doc.createElement('div')
   const commandDialog = doc.createElement('div'); commandDialog.hidden = true
   const commandForm = doc.createElement('form'); commandForm.className = 'command-form'
-  const commandFields = Object.fromEntries(['heading', 'method-row', 'method', 'fields', 'status', 'error', 'submit', 'cancel'].map(key => {
+  const commandFields = Object.fromEntries(['heading', 'step', 'method-row', 'method', 'fields', 'status', 'error', 'submit', 'cancel'].map(key => {
     const field = doc.createElement(key === 'method' ? 'select' : ['cancel', 'submit'].includes(key) ? 'button' : 'div')
     field.className = `command-${key}`; commandForm.append(field)
     return [key, field]
   }))
   commandDialog.append(commandForm)
+  const constructionFeedback = doc.createElement('output')
   const tools = {}, toggles = [], menus = [], choices = []
   toolPanels.forEach((entries, i) => {
     const group = doc.createElement('div')
@@ -323,7 +324,7 @@ export function editorFixture(source = '') {
   panel.toolbar = toolbar
   panel.numberInput = numberInput
   return { panel, input, axesToggle, numberInput, numberForm, numberField, numberError, numberCancel, toggles, menus, choices, popup, popupElements, toolbar, tools,
-    commandDialog, commandForm, commandFields,
+    commandDialog, commandForm, commandFields, constructionFeedback,
     canvasMenu, menuElements,
     wizard, wizardToggle, wizardForm, wizardInput, wizardSubmit, wizardClose, wizardStatus, wizardProgress, wizardResults, wizardSymmetries,
     asymptote, asymptoteToggle, asymptoteBadge, asymptoteNodes,

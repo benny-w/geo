@@ -138,6 +138,11 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
       canvas.classList.toggle('construction-mode', construction.active)
     },
     commandError(message) { commandDialog?.error(message) },
+    completed(row) {
+      const graph = document.result.graphs.find(graph => graph.row === row)
+      const message = graph?.equation.kind === 'point' ? graph.name ? `Point ${graph.name} created` : 'Point created' : 'Construction complete'
+      commandDialog?.confirm(message)
+    },
     toolInput(state) {
       commandDialog?.renderTool(state)
       toolbar.select(state.mode)

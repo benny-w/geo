@@ -5,6 +5,7 @@ import { moduleUrl } from './helpers/load-source.mjs'
 import { pointApp, emit } from './helpers/app-fixture.mjs'
 import { assertEditorSource } from './helpers/editor-fixture.mjs'
 const { constructionTools } = await import(moduleUrl('src/construction-tools.ts'))
+const { defaultSettings, getSettings, updateSettings } = await import(moduleUrl('src/settings/model.ts'))
 
 const click = (app, x, y = 320) => { app.pointer('pointerdown', x, y); app.pointer('pointerup', x, y) }
 
@@ -14,6 +15,7 @@ for (const mode of Object.keys(constructionTools).filter(mode => mode !== 'point
   emit(app.tools[mode], 'click')
   assert.equal(app.commandDialog.hidden, false)
   assert.ok(app.commandFields.status.textContent)
+  assert.equal(app.commandFields.step.textContent, 'Step 1')
   assert.equal(app.commandForm.hidden, true)
   app.drag(700, 760)
   assertEditorSource(app.input, 'A=(0,0)')
@@ -28,21 +30,117 @@ test('the bar follows line, circle, and numeric construction steps and resets fo
  const app = pointApp(t, 'A=(0,0)\nB=(2,0)')
  emit(app.tools.line, 'click')
  assert.match(app.commandFields.status.textContent, /first point/)
+ assert.equal(app.commandFields.step.textContent, 'Step 1')
  click(app, 500)
  assert.match(app.commandFields.status.textContent, /second point/)
+ assert.equal(app.commandFields.step.textContent, 'Step 2')
+ assert.equal(app.constructionFeedback.textContent, '')
  click(app, 620)
  assert.match(app.commandFields.status.textContent, /first point/)
+ assert.equal(app.commandFields.step.textContent, 'Step 1')
+ assert.equal(app.constructionFeedback.textContent, 'Construction complete')
  emit(app.tools.circleRadius, 'click')
  assert.match(app.commandFields.status.textContent, /center/)
  click(app, 500)
  assert.equal(app.commandFields.status.textContent, '')
  assert.equal(app.numberInput.hidden, false)
+ assert.equal(app.commandFields.step.textContent, 'Step 2')
  app.numberField.value = '2'; emit(app.numberField, 'input'); emit(app.numberForm, 'submit')
  assert.equal(app.numberInput.hidden, true)
  assert.match(app.commandFields.status.textContent, /center/)
+ assert.equal(app.commandFields.step.textContent, 'Step 1')
  emit(app.commandFields.cancel, 'click')
  assert.equal(app.commandDialog.hidden, true)
  assert.equal(app.tools.pointer.attributes['aria-pressed'], 'true')
+})
+
+for (const returnToSelect of [false, true]) test(`point creation confirms its name with return to Select ${returnToSelect}`, t => {
+ t.mock.timers.enable({ apis: ['setTimeout'] })
+ const settings = defaultSettings(); settings.canvas.returnToSelect = returnToSelect
+ const previous = getSettings()
+ updateSettings(settings); t.after(() => updateSettings(previous))
+ const app = pointApp(t, 'P=')
+ emit(app.tools.point, 'click'); click(app, 500)
+ assert.match(app.input.value, /P=\(0, 0\)/)
+ assert.equal(app.commandDialog.hidden, returnToSelect)
+ assert.equal(app.constructionFeedback.textContent, 'Point P created')
+ t.mock.timers.tick(2000)
+ emit(app.tools.point, 'click'); click(app, 620)
+ assert.equal(app.constructionFeedback.textContent, 'Point A created')
+ t.mock.timers.tick(1000)
+ assert.equal(app.constructionFeedback.textContent, 'Point A created', 'a new confirmation gets its own duration')
+ t.mock.timers.tick(2000)
+ assert.equal(app.constructionFeedback.textContent, '')
+ emit(app.tools.point, 'click'); click(app, 740)
+ assert.equal(app.constructionFeedback.textContent, 'Point B created')
+ app.dispose()
+ assert.equal(app.constructionFeedback.textContent, '')
+ t.mock.timers.tick(3000)
+ assert.equal(app.constructionFeedback.textContent, '')
+})
+
+function catalogApp(t, command, source = '') {
+ const settings = defaultSettings(); settings.toolbar = [{ name: 'Construction', buttons: [`command:${command}`] }]
+ const previous = getSettings()
+ updateSettings(settings); t.after(() => updateSettings(previous))
+ const app = pointApp(t, source)
+ emit(app.toolbar.querySelector('.tool-primary'), 'click')
+ return app
+}
+
+test('catalog step numbers follow selection order when a numeric argument comes before an object', t => {
+ const app = catalogApp(t, 'Rotate', 'A=(0,0)\nB=(2,0)')
+ assert.equal(app.commandFields.step.textContent, 'Step 1')
+ click(app, 500)
+ assert.equal(app.commandFields.step.textContent, 'Step 2')
+ click(app, 620)
+ assert.equal(app.commandFields.step.textContent, 'Step 3')
+ const input = app.commandFields.fields.querySelector('input')
+ input.value = '90'; emit(input, 'input'); emit(app.commandForm, 'submit')
+ assert.match(app.input.value, /Rotate\(A, 90, B\)/)
+ assert.equal(app.commandFields.step.textContent, 'Step 1')
+ assert.match(app.constructionFeedback.textContent, /^Point .+ created$/)
+})
+
+for (const command of ['Polygon', 'Region']) test(`${command} vertex steps keep counting until completion and restart`, t => {
+ const app = catalogApp(t, command)
+ for (const [index, [x, y]] of [[500,320], [740,320], [740,140], [500,140]].entries()) {
+  assert.equal(app.commandFields.step.textContent, `Step ${index + 1}`)
+  click(app, x, y)
+ }
+ assert.equal(app.commandFields.step.textContent, 'Step 5')
+ if (command === 'Polygon') click(app, 500, 320)
+ else {
+  assert.equal(app.commandFields.submit.textContent, 'Finish')
+  emit(app.commandForm, 'submit')
+ }
+ assert.equal(app.commandFields.step.textContent, 'Step 1')
+ assert.equal(app.constructionFeedback.textContent, 'Construction complete')
+})
+
+test('value entry and direction selection each advance a step, while invalid inputs stay put', t => {
+ const app = catalogApp(t, 'RegularPolygon', 'A=(0,0)\nB=(2,0)')
+ click(app, 500); click(app, 620)
+ assert.equal(app.commandFields.step.textContent, 'Step 3')
+ const input = app.commandFields.fields.querySelector('input')
+ input.value = '2'; emit(input, 'input'); emit(app.commandForm, 'submit')
+ assert.equal(app.commandFields.step.textContent, 'Step 3')
+ assert.equal(app.constructionFeedback.textContent, '')
+ input.value = '4'; emit(input, 'input'); emit(app.commandForm, 'submit')
+ assert.equal(app.commandFields.step.textContent, 'Step 4')
+ click(app, 560, 200)
+ assert.equal(app.errors.textContent, '')
+ assert.equal(app.commandFields.step.textContent, 'Step 1')
+ assert.equal(app.constructionFeedback.textContent, 'Construction complete')
+})
+
+test('failed constructions do not show a creation confirmation', t => {
+ const app = catalogApp(t, 'Graph')
+ const input = app.commandFields.fields.querySelector('input')
+ input.value = 'invalid'; emit(input, 'input'); emit(app.commandForm, 'submit')
+ assert.equal(app.commandFields.step.textContent, 'Step 1')
+ assert.ok(app.commandFields.error.textContent)
+ assert.equal(app.constructionFeedback.textContent, '')
 })
 
 test('panning and cancelled pans preserve an unfinished construction, its undo group, and preview', t => {
