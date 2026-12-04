@@ -1,6 +1,4 @@
 /* Sticky notes occupy a transparent layer above the diagram. */
-@import 'katex/dist/katex.min.css';
-
 .canvas-comments { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 1; }
 .canvas-comment { position: absolute; width: 260px; transform-origin: top left; pointer-events: auto;
   background: #fff3ab; border: 1px solid #dfcc76; border-radius: 3px; box-shadow: 1px 3px 7px #0002; font-size: 13px; }

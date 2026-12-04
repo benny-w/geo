@@ -3,6 +3,8 @@
  * Loads preferences and starts projects, settings, and shared tooltips with hot reload cleanup.
  */
 import './style.css'
+import 'katex/dist/katex.min.css'
+import './ui/comments/comments.css'
 import { loadSettings } from './settings/model'
 import { createSettingsUI } from './ui/settings'
 import { bindTooltips } from './ui/tooltip'
