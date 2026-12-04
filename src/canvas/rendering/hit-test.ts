@@ -1,8 +1,8 @@
 /*
  * Picks geometry using the paths used for drawing and CSS-pixel tolerance.
  * hitTestEquations() returns at most one hit: point, then curve, then region,
- * with later definitions winning within each layer. Point padding yields to angles;
- * hitTestPoints() picks the last defined point within tolerance, including aliases.
+ * with draggable points first, then later definitions within each layer. Point padding yields to angles;
+ * hitTestPoints() prefers draggable points, then later definitions, including aliases.
  * hitTestRectangle() returns every point center, curve path, or filled region
  * overlapping a selection rectangle clipped to the viewport.
  * Click and point tests restore the Canvas context after testing.
@@ -39,12 +39,12 @@ export function hitTestRectangle(view: View, equations: Geometry[], rectangle: S
 }
 
 // Test the same paths we draw, with at least six CSS pixels of curve tolerance.
-export function hitTestEquations(ctx: CanvasRenderingContext2D, view: View, equations: Geometry[], point: ScreenPoint, attributes: (index: number) => ObjectAttributes | undefined = () => undefined, includeUnfilledRegions = false): number[] {
+export function hitTestEquations(ctx: CanvasRenderingContext2D, view: View, equations: Geometry[], point: ScreenPoint, attributes: (index: number) => ObjectAttributes | undefined = () => undefined, includeUnfilledRegions = false, isPointDraggable: (index: number) => boolean = () => false): number[] {
   ctx.save()
   try {
     // Paths and query coordinates use CSS pixels, independent of DPR.
     ctx.setTransform(1, 0, 0, 1, 0, 0)
-    const pointHit = hitTestPoints(ctx, view, equations, point, attributes)
+    const pointHit = hitTestPoints(ctx, view, equations, point, attributes, isPointDraggable)
     if (pointHit !== undefined) return [pointHit]
     let bands: CurveStrokeRun[] | undefined
     const objects = equations.map((equation, index) => ({ equation, attributes: attributes(index) }))
@@ -103,25 +103,32 @@ function hitTestCurve(ctx: CanvasRenderingContext2D, view: View, equation: Geome
   })
 }
 
-// Later definitions are drawn on top and take priority, including aliases.
-export function hitTestPoints(ctx: CanvasRenderingContext2D, view: View, equations: Geometry[], point: ScreenPoint, attributes: (index: number) => ObjectAttributes | undefined = () => undefined): number | undefined {
+// Draggable points win; later definitions break ties within each editability group.
+export function hitTestPoints(ctx: CanvasRenderingContext2D, view: View, equations: Geometry[], point: ScreenPoint, attributes: (index: number) => ObjectAttributes | undefined = () => undefined, isPointDraggable: (index: number) => boolean = () => false): number | undefined {
   ctx.save()
   try {
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     let angleHit: boolean | undefined
+    let fixedHit: number | undefined
     for (let index = equations.length - 1; index >= 0; index--) {
       const geometry = equations[index]
       if (geometry.kind !== 'point') continue
+      const draggable = isPointDraggable(index)
+      if (fixedHit !== undefined && !draggable) continue
       const size = (attributes(index) ?? defaultAttributes).size
       tracePoint(ctx, view, geometry.point, Math.max(16, size / 2 + 10))
       if (!ctx.isPointInPath(point.x, point.y)) continue
       // Keep the point itself easy to grab without swallowing nearby angle markers.
       const center = toScreen(geometry.point, view)
-      if (Math.hypot(point.x - center.x, point.y - center.y) <= Math.max(6, size / 2 + 2)) return index
-      angleHit ??= equations.some((equation, index) => equation.kind === 'angle' &&
-        hitTestCurve(ctx, view, equation, point, attributes(index)))
-      if (!angleHit) return index
+      if (Math.hypot(point.x - center.x, point.y - center.y) > Math.max(6, size / 2 + 2)) {
+        angleHit ??= equations.some((equation, index) => equation.kind === 'angle' &&
+          hitTestCurve(ctx, view, equation, point, attributes(index)))
+        if (angleHit) continue
+      }
+      if (draggable) return index
+      fixedHit ??= index
     }
+    return fixedHit
   } finally {
     ctx.restore()
   }

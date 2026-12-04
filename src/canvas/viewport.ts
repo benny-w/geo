@@ -33,6 +33,7 @@ import { createImageRenderer, pickImage } from './rendering/images'
 
 export interface ObjectDragging {
   targets(): ReadonlyMap<number, readonly number[]>
+  isPointDraggable(row: number): boolean
   // Translation receives a world-space delta; point modes receive a world position.
   start(rows: readonly number[], pointRow?: number): 'translation' | 'point' | 'constrained' | undefined
   move(point: Point): void
@@ -86,6 +87,7 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
   const images = createImageRenderer(canvas.ownerDocument, invalidate)
   // Trace ink is a visual output; it must not cover the original drag handles.
   const interactiveGraphs = () => (exportPreview ? asymptoteObjects(getGraphs(), exportPreview.settings, previewView.scale) : getGraphs()).filter(graph => !graph.trace)
+  const pointPriority = (graphs: readonly DisplayedGraph[]) => (index: number) => objectDragging?.isPointDraggable(graphs[index].row) ?? false
   const view: View = { center: { ...options.initialView?.center ?? { x: 0, y: 0 } }, scale: options.initialView?.scale ?? 60, width: 0, height: 0 }
   let frame = 0
   let pixelRatioQuery: MediaQueryList
@@ -176,7 +178,7 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
     if (construction?.rawPointer?.()) return { point: toWorld(pointer, view) }
     if (construction?.acceptObject) {
       const eligible = graphs.filter(graph => construction.acceptObject!(graph.sourceEquation ?? graph.equation))
-      const [index] = hitTestEquations(context, view, eligible.map(graph => graph.equation), pointer, index => eligible[index].attributes, true)
+      const [index] = hitTestEquations(context, view, eligible.map(graph => graph.equation), pointer, index => eligible[index].attributes, true, pointPriority(eligible))
       const object = index === undefined ? undefined : eligible[index]
       if (object) {
         const placement = object.equation.kind === 'point' ? undefined : pointPlacement(pointer, view, construction.curves())
@@ -185,7 +187,7 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
       }
     }
     if (construction?.reusePoints?.()) {
-      const index = hitTestPoints(context, view, graphs.map(graph => graph.equation), pointer, index => graphs[index].attributes)
+      const index = hitTestPoints(context, view, graphs.map(graph => graph.equation), pointer, index => graphs[index].attributes, pointPriority(graphs))
       const graph = index === undefined ? undefined : graphs[index]
       if (graph?.equation.kind === 'point') return { point: graph.equation.point, existing: { row: graph.row } }
     }
@@ -223,7 +225,7 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
       const pickable = interactiveGraphs()
       cropHover(previewHover)
       canvas.classList.toggle('hovering', !!previewHover && !cropSides(settings.clipBounds!, previewView, previewHover).length && (!!previewLabelAt(previewHover) || hitTestPoints(context, previewView, pickable.map(graph => graph.equation),
-        previewHover, index => pickable[index].attributes) !== undefined))
+        previewHover, index => pickable[index].attributes, pointPriority(pickable)) !== undefined))
       return
     }
     const pickable = graphs.filter(graph => !graph.trace)
@@ -247,7 +249,7 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
     const hovering = !!placement?.object || !!placement?.existing || !!constraint || !construction?.isActive() && hoverPoint && hoverPoint.x >= 0 && hoverPoint.y >= 0 &&
       hoverPoint.x < view.width && hoverPoint.y < view.height &&
       (!!labelAt(hoverPoint) || hitTestEquations(context, view, pickable.map(graph => graph.equation), hoverPoint,
-        index => pickable[index].attributes).length > 0)
+        index => pickable[index].attributes, false, pointPriority(pickable)).length > 0)
     if (hovering) canvas.classList.add('hovering')
     else canvas.classList.remove('hovering')
   }
@@ -289,11 +291,11 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
     if (!objectDragging) return
     const graphs = interactiveGraphs()
     const targets = objectDragging.targets()
-    const pointHit = hitTestPoints(context!, dragView, graphs.map(graph => graph.equation), pointer, index => graphs[index].attributes)
+    const pointHit = hitTestPoints(context!, dragView, graphs.map(graph => graph.equation), pointer, index => graphs[index].attributes, pointPriority(graphs))
     if (pointOnly && pointHit === undefined) return
     if (pointHit === undefined && !graphs.some(graph => graph.equation.kind !== 'point' && targets.has(graph.row))) return
     const hits = pointHit !== undefined ? [pointHit] :
-      hitTestEquations(context!, dragView, graphs.map(graph => graph.equation), pointer, index => graphs[index].attributes)
+      hitTestEquations(context!, dragView, graphs.map(graph => graph.equation), pointer, index => graphs[index].attributes, false, pointPriority(graphs))
     if (!hits.length) return
     const graph = graphs[hits[0]]
     const point = graph.equation.kind === 'point' ? graph.equation.point : undefined
@@ -341,7 +343,7 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
       return
     }
     const graphs = interactiveGraphs()
-    const hits = hitTestEquations(context, view, graphs.map(graph => graph.equation), point, index => graphs[index].attributes)
+    const hits = hitTestEquations(context, view, graphs.map(graph => graph.equation), point, index => graphs[index].attributes, false, pointPriority(graphs))
     const image = !hits.length && pickImage(options.images?.() ?? [], view, point, options.selectedImage?.())
     options.selectImage?.(image ? image.image.id : undefined)
     if (image) return
@@ -383,7 +385,7 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
     const imageObjects = options.images?.() ?? []
     if (!imageObjects.length) return
     const graphs = interactiveGraphs()
-    if (hitTestEquations(context, view, graphs.map(graph => graph.equation), pointer, index => graphs[index].attributes).length) return
+    if (hitTestEquations(context, view, graphs.map(graph => graph.equation), pointer, index => graphs[index].attributes, false, pointPriority(graphs)).length) return
     const hit = pickImage(imageObjects, view, pointer, options.selectedImage?.())
     if (!hit || !options.imageDragging) return
     const { image, corner } = hit, dragging = options.imageDragging
@@ -418,7 +420,7 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
     const graphs = interactiveGraphs()
     const label = labelAt(point)
     const rows = label?.row !== undefined ? [label.row] : hitTestEquations(context, view,
-      graphs.map(graph => graph.equation), point, index => graphs[index].attributes).map(index => graphs[index].row)
+      graphs.map(graph => graph.equation), point, index => graphs[index].attributes, false, pointPriority(graphs)).map(index => graphs[index].row)
     const rect = canvas.getBoundingClientRect()
     options.onContextMenu?.({ x: point.x + rect.left, y: point.y + rect.top }, rows)
   }, () => true, () => !!construction?.isActive())
@@ -427,7 +429,7 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
     const label = previewLabelAt(point)
     if (label?.row !== undefined) { onSelect?.([label.row], additive ? 'toggle' : 'replace'); return }
     const graphs = interactiveGraphs()
-    const hit = hitTestPoints(context, previewView, graphs.map(graph => graph.equation), point, index => graphs[index].attributes)
+    const hit = hitTestPoints(context, previewView, graphs.map(graph => graph.equation), point, index => graphs[index].attributes, pointPriority(graphs))
     onSelect?.(hit === undefined ? [] : [graphs[hit].row], additive ? 'toggle' : 'replace')
   }, point => {
     if (!exportPreview) return

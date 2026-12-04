@@ -13,6 +13,46 @@ function right(app, type, x, y, modifiers = {}) {
   emit(app.canvas, type, { button: 2, pointerId: 2, clientX: x, clientY: y, ...modifiers })
 }
 
+for (const definition of ['P=(0,0)', 'P=Point()', 'P=Point(Line((-2,0),(2,0)))',
+  'P=(0,0)\nQ=P', 'P=Point(Line((-2,0),(2,0)))\nQ=P']) {
+  test(`draggable points beat later fixed points for clicks and drags: ${definition}`, t => {
+    const source = `${definition}\nF=(0+0,0)\nG=F`
+    const app = pointApp(t, source)
+    const row = definition.split('\n').length
+    for (const x of [500, 515]) {
+      click(app, x)
+      assert.deepEqual(selected(app), [row], 'the later draggable alias wins even within point padding')
+      click(app, x, 320, { shiftKey: true })
+      assert.deepEqual(selected(app), [], 'modifier clicks toggle the same winning point')
+    }
+    app.drag(500, 560)
+    assert.deepEqual(selected(app), [row], 'drag starts use the same priority as clicks')
+    assert.deepEqual(app.dots(), [
+      ...Array.from({ length: row }, () => [460, 300]), [400, 300], [400, 300],
+    ], 'the original editable definition moves while fixed points stay put')
+    app.undo()
+    assertEditorSource(app.input, source)
+    assert.deepEqual(app.dots(), Array.from({ length: row + 2 }, () => [400, 300]))
+  })
+}
+
+test('draggable point padding beats a fixed point center, within tolerance', t => {
+  const app = pointApp(t, 'P=(0.2,0)\nF=(0+0,0)')
+  click(app, 500)
+  assert.deepEqual(selected(app), [1])
+  click(app, 495)
+  assert.deepEqual(selected(app), [2], 'fixed points win when the draggable point is out of reach')
+})
+
+test('fixed points stay selectable when a coincident draggable point is hidden', t => {
+  const app = attributeApp(t, 'P=(0,0)\nF=(0+0,0)\nG=F')
+  emit(app.button(1), 'click')
+  click(app, 500)
+  assert.deepEqual(selected(app), [3], 'later fixed definitions still break ties')
+  app.drag(500, 560)
+  assert.deepEqual(app.dots(), [[400, 300], [400, 300]], 'fixed-point drags do not pan')
+})
+
 for (const definition of ['(0,0)', 'Point()', 'Point(Line((0,0),(1,0)))']) {
   for (const finish of ['pointerup', 'pointercancel']) {
     test(`dragging a selected ${definition} preserves editor scrolling through ${finish}`, t => {

@@ -171,6 +171,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
       })
   }, selectObjects, () => selectedRows, {
     targets: () => document.translationTargets,
+    isPointDraggable: row => document.result.editablePoints.has(row) || !!document.result.inversionHandles?.has(row),
     start(rows, pointRow) {
       idlePreparation?.cancel()
       drag = document.beginTranslation(rows)
@@ -728,6 +729,11 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
         inverseCanvas.focus({ preventScroll: true })
       }, () => selectedRows, {
         targets: () => inversionState?.session.translationTargets() ?? new Map(),
+        isPointDraggable(row) {
+          const session = inversionState?.session
+          const pointRow = session?.pointRow(row)
+          return pointRow !== undefined && !!session?.document.result.editablePoints.has(pointRow)
+        },
         start(rows, pointRow) {
           if (!inversionState) return undefined
           idlePreparation?.cancel()

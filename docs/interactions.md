@@ -244,8 +244,9 @@ program or its graphs. Canvas resizing follows the panel size automatically.
 
 Click near a graph on the canvas to highlight its source line in the editor.
 Each click picks at most one visible object. Points take priority over curves,
-and curves take priority over polygonal regions. Within each layer, the last defined
-object within tolerance wins, including aliases. A curve inside a filled polygon
+and curves take priority over polygonal regions. Draggable points take priority over
+fixed points. Otherwise, the last defined object within tolerance wins within each
+layer, including aliases. A curve inside a filled polygon
 therefore captures the click; clicking the surrounding interior selects the polygon.
 In Move mode, hollow polygon interiors pass clicks through, while their perimeters
 remain selectable. Construction tools that accept polygons can select their interiors

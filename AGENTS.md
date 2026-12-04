@@ -98,7 +98,8 @@ describe conventions, not a replacement for the current source.
   reuses those structures and reevaluates values, coefficients, and value errors.
   Static polynomial subtrees are cached. Preserve row-local error recovery.
 - Picking selects one visible object: points before curves before polygonal regions,
-  then later definitions first within each layer, including aliases. Clicks and drag
+  with draggable points before fixed points, then later definitions first within each
+  priority group, including aliases. Clicks and drag
   starts share this priority; modifier clicks toggle only the winning object.
   Dragging fixed points does not pan; empty-space/immovable-curve dragging does.
 - Lines/segments defined by two free points and polygons/regions defined entirely

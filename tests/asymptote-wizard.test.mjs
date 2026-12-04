@@ -101,7 +101,7 @@ test('preview keeps its original framing across sidebar resizing, blocks empty-s
   const graphs = [{ row: 1, name: 'A', equation: { kind: 'point', point: { x: 1, y: 2 } } }]
   let gestures = 0
   const viewport = createViewport(main.canvas, () => graphs, undefined, undefined, {
-    targets: () => new Map(), start() { gestures++ }, move() {}, finish() {},
+    targets: () => new Map(), isPointDraggable: () => true, start() { gestures++ }, move() {}, finish() {},
   })
   browser.flush()
   const before = structuredClone(viewport.view)

@@ -39,6 +39,9 @@ test('point picking stays in CSS pixels across zoom and DPR and restores the con
     assert.ok(!calls.includes('curve'))
     assert.deepEqual(calls[1], [1, 0, 0, 1, 0, 0])
     assert.equal(calls.at(-1), 'restore')
+    assert.deepEqual(hitTestEquations(ctx, view, equations, { x: screen.x + 15.9, y: screen.y },
+      undefined, false, index => index === 1), [1], 'draggable priority uses the same CSS-pixel tolerance')
+    assert.equal(calls.at(-1), 'restore')
     assert.deepEqual(hitTestEquations(ctx, view, equations, { x: screen.x + 16.1, y: screen.y }), [0])
     assert.equal(calls.at(-1), 'restore')
     ctx.isPointInStroke = () => false

@@ -38,7 +38,7 @@ export function pointPlacement(pointer: ScreenPoint, view: View, curves: readonl
     }
   }
   if (intersection) return intersection
-  // Later visible definitions win ties, matching point picking.
+  // Later visible curve definitions win ties.
   const closest = nearby.reduce<(typeof nearby)[number] | undefined>((best, candidate) =>
     !best || candidate.distance <= best.distance ? candidate : best, undefined)
   return closest && settings.snapCurves ? { point: closest.point, constraint: { kind: 'curve', curve: closest.curve } } : {
