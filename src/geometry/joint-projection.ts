@@ -41,7 +41,7 @@ export function jointProjection<T>(dimensions: number, test: (x: readonly number
     if (trial.residuals.length !== references.length) return undefined
     // Freeze scales for this solve so a changing denominator cannot fake progress.
     const signed = trial.residuals.map((r, i) => ({ ...r,
-      value: r.discrete ? 0 : r.value * (r.normalization || 1) / references![i] }))
+      value: r.discrete && r.satisfied === undefined ? 0 : r.value * (r.normalization || 1) / references![i] }))
     const cost = signed.reduce((sum, r) => sum + violation(r) ** 2, 0)
     const found = Number.isFinite(cost) ? { ...trial, x: [...x], signed, cost } : undefined
     samples.set(key, found)
@@ -88,7 +88,7 @@ export function jointProjection<T>(dimensions: number, test: (x: readonly number
     let borrowed = !!columns
     for (let iteration = 0; iteration < 32 && remaining > stop; iteration++) {
       if (valid(current, restrictionPrecision)) return current
-      if (current.residuals.some(row => row.discrete) &&
+      if (current.residuals.some(row => row.discrete && row.satisfied === undefined) &&
         conditionsHold(current.residuals.filter(row => !row.discrete), restrictionPrecision)) break
       if (remaining - stop < axes.length + 2 || !axes.length) break
       columns ??= differences(current, axes)

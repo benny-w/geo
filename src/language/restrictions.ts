@@ -19,7 +19,7 @@ import { restrictionHints } from './restriction-hints'
 import { distanceNamePairs } from './distance-shorthand'
 import { prepareRestrictionSystem, retryRestrictionSystem, solveRestrictionSystem, type RestrictionSystemCache } from './restriction-system'
 import { clampArcAngle } from '../geometry/arcs'
-import { conditionSatisfaction } from '../geometry/conditions'
+import { conditionSatisfaction, conditionsHold } from '../geometry/conditions'
 import { jointDimensionLimit } from '../geometry/joint-projection'
 import { idleEvaluationLimit } from '../geometry/idle-projection'
 
@@ -202,10 +202,10 @@ function recoveryGroup(groups: readonly Group[], result: ProgramResult, heldRow?
     pending.push(...result.dependencyGraph.dependencies.get(row) ?? [])
   }
   const explicit = new Set(groups.flatMap(group => group.origins.map(origin => origin.row)))
-  const origins = first.lines.filter(line => explicit.has(line.row) || line.row !== heldRow && !reserved?.has(line.row) && rows.has(line.row) &&
+  const origins = first.lines.filter(line => explicit.has(line.row) || !result.pointInputs.get(line.row)?.locked && line.row !== heldRow && !reserved?.has(line.row) && rows.has(line.row) &&
     line.statement && (literalPoint(line.statement.expression) ||
       line.statement.expression.kind === 'call' && line.statement.expression.name === 'Point' && !line.statement.expression.arguments.length))
-  if (origins.length > jointDimensionLimit / 2) return
+  if (origins.filter(origin => !result.pointInputs.get(origin.row)?.locked).length > jointDimensionLimit / 2) return
   const group: Group = { lines: first.lines, origin: origins[0], origins, restrictions, definitions: first.definitions,
     affected: getDependentRows(result.dependencyGraph, origins.map(origin => origin.row)),
     dynamic: new Set(), independent: new Set(), relevant: new Set(), tracked: false }
@@ -397,6 +397,12 @@ function solveSingleRestriction(group: Group, result: ProgramResult, inputs: Rea
     ] }
   }
   if (!projected) throw errors.restrictionUndefined()
+  if (input.locked) {
+    const evaluator = candidateEvaluator(group, result, inputs, sliders, excluded => fork(result, excluded))
+    const residuals = evaluator.test(projected)
+    return { chosen: residuals && conditionsHold(residuals) ? new Map([[group.origin.row, input]]) : undefined,
+      failures: evaluator.failures, evaluated: evaluator.evaluated, error: errors.restrictionLocusUndefined() }
+  }
   const target = pointMove?.row === group.origin.row ? pointMove.point : projected
   const key = JSON.stringify([curve ?? 'plane', [...group.independent].map(name => [name, result.variables.get(name)]),
     [...group.relevant].filter(row => row !== group.origin.row).map(row => [row, inputs.get(row)?.parameters, sliders.get(row)])])
@@ -491,7 +497,7 @@ export function applyRestrictions(lines: ProgramLine[], initial: ProgramResult, 
         for (const restriction of group.restrictions) failures.set(restriction.line.row,
           !solution.evaluated.has(restriction.line.row) && solution.failures.has(restriction.line.row)
             ? solution.failures.get(restriction.line.row)! : errorDiagnostic(solution.error))
-        for (const origin of group.origins) blocked.add(origin.row)
+        for (const origin of group.origins) if (!inputs.get(origin.row)?.locked) blocked.add(origin.row)
       } else for (const origin of group.origins) {
         const chosen = solution.chosen.get(origin.row)!
         inputs.set(origin.row, chosen)
@@ -499,7 +505,7 @@ export function applyRestrictions(lines: ProgramLine[], initial: ProgramResult, 
       }
     } catch (error) {
       for (const restriction of group.restrictions) failures.set(restriction.line.row, errorDiagnostic(error))
-      for (const origin of group.origins) blocked.add(origin.row)
+      for (const origin of group.origins) if (!inputs.get(origin.row)?.locked) blocked.add(origin.row)
     }
     // Independent groups can share a single document pass. Only publish an
     // intermediate pass when a later group's inputs depend on this correction.
@@ -551,7 +557,7 @@ export function applyRestrictions(lines: ProgramLine[], initial: ProgramResult, 
       return expanded && expanded.origins.length > group.origins.length ? [expanded] : []
     }))].filter((group, i, all) => !all.slice(0, i).some(previous =>
       previous.origins.length === group.origins.length && previous.origins.every((origin, j) => origin === group.origins[j])))
-    recovery.set(final, retryGroups.filter(group => group.origins.length <= jointDimensionLimit / 2)
+    recovery.set(final, retryGroups.filter(group => group.origins.filter(origin => !baseline!.pointInputs.get(origin.row)?.locked).length <= jointDimensionLimit / 2)
       .map(group => ({ group, baseline: baseline!, inputs, allowance: Math.floor(idleEvaluationLimit / retryGroups.length) })))
   }
   return final

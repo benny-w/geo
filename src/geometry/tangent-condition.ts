@@ -8,7 +8,45 @@ import { components } from './intersections'
 import { withinRange } from './lines'
 import { polePoint } from './polarity'
 import { polarPoint } from './polar-conics'
-import type { Curve, Equation, Point, PolarConic } from './types'
+import type { ConditionResidual, Conic, Curve, Equation, Point, PolarConic } from './types'
+import { conditionTolerance } from './conditions'
+
+function conicContactDefect(first: Conic, second: Conic): number {
+  const matrix = (q: Conic) => {
+    const scale = Math.max(Math.abs(q.a), Math.abs(q.b), Math.abs(q.c)) || 1
+    return [[q.a / scale, q.b / scale / 2, q.d / scale / 2],
+      [q.b / scale / 2, q.c / scale, q.e / scale / 2], [q.d / scale / 2, q.e / scale / 2, q.f / scale]]
+  }
+  const a = matrix(first), b = matrix(second)
+  const determinant = (t: number) => {
+    const q = a.map((row, i) => row.map((v, j) => v + t * b[i][j]))
+    return q[0][0] * (q[1][1] * q[2][2] - q[1][2] * q[2][1]) -
+      q[0][1] * (q[1][0] * q[2][2] - q[1][2] * q[2][0]) +
+      q[0][2] * (q[1][0] * q[2][1] - q[1][1] * q[2][0])
+  }
+  const d = determinant(0), plus = determinant(1), minus = determinant(-1)
+  const leading = b[0][0] * (b[1][1] * b[2][2] - b[1][2] * b[2][1]) -
+    b[0][1] * (b[1][0] * b[2][2] - b[1][2] * b[2][0]) + b[0][2] * (b[1][0] * b[2][1] - b[1][1] * b[2][0])
+  const c = (plus - minus) / 2 - leading, quadratic = (plus + minus) / 2 - d
+  const [x, y, z, w] = [leading, quadratic, c, d]
+  // Repeated roots of det(Q1+t Q2) give a continuous contact defect even when
+  // there are no real common tangents yet. Exact finite-contact testing remains
+  // the acceptance gate, rejecting coincidences and contacts at infinity.
+  const defect = 18 * x * y * z * w - 4 * y ** 3 * w + y * y * z * z - 4 * x * z ** 3 - 27 * x * x * w * w
+  return Number.isFinite(defect) ? defect : 1
+}
+
+export function tangentCondition(first: Curve, second: Curve): ConditionResidual {
+  const value = tangentResidual(first, second)
+  if (first.equation.kind !== 'conic' || second.equation.kind !== 'conic' ||
+    first.parameterization.kind !== 'conic' || second.parameterization.kind !== 'conic' ||
+    circleFrame(first) && circleFrame(second)) return { value, relation: 'equal' }
+  const defect = conicContactDefect(first.equation.conic, second.equation.conic)
+  // Near real contact, the contact separation squared resolves corrections that
+  // polynomial-discriminant cancellation can otherwise round to zero too early.
+  return { value: value < 0.1 ? Math.sign(defect || 1) * value * value : defect, relation: 'equal',
+    discrete: true, satisfied: Math.abs(value) <= conditionTolerance }
+}
 
 function inBounds(curve: Curve, point: Point): boolean {
   return curve.equation.kind === 'line' ? withinRange(point, curve.equation.inequality) : withinArc(point, curve.equation.arc)

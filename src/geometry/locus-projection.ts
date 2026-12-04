@@ -100,7 +100,7 @@ export function locusProjection(test: Test, hints: LocusHints = {}): Restriction
         const residuals = found.map((row, i) => {
           if (!row.normalization || !Number.isFinite(row.normalization)) return row
           const reference = references[i] ??= Math.max(scale ** (row.power ?? 1), row.power ? 0 : row.normalization * 1e-6, Number.MIN_VALUE)
-          return { value: row.value * (row.normalization / reference), relation: row.relation }
+          return { ...row, value: row.value * (row.normalization / reference) }
         })
         if (residuals.some(row => !Number.isFinite(row.value))) return undefined
         const loss = residuals.reduce((sum, row) => sum + violation(row) ** 2, 0)

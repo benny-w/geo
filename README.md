@@ -43,6 +43,7 @@ c = Circle(O, A)
 ```
 
 Choose **Move** and drag `A`, `B`, or `C` to explore the diagram.
+Lock a free point from its attributes or right-click menu to keep it anchored.
 See [Using the editor](docs/user-guide.md#using-the-editor) for the basics and
 [Language reference](docs/language.md) for command syntax and equations.
 

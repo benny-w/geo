@@ -282,10 +282,14 @@ display; cancellation, undo/redo, and workspace saving retain the entire group.
 | `IsIntersecting(s,t)` | Closed segments intersect, including shared endpoints and collinear overlap. |
 | `IsDistinct(A,B,...)` / `IsDistinct(A,B,...,s)` | Two or more points are pairwise separated beyond numerical tolerance, with optional real coincidence sensitivity `s`. |
 | `IsCollinear(A,B,C)` | The three points lie on one line; repeated points are allowed. |
-| `IsCyclic(A,B,C,D)` | The four points lie on a finite circle determined by a noncollinear triple; otherwise undefined. |
+| `IsCyclic(A,B,C,D)` | Four distinct points lie on one finite circle. Repeated or wholly collinear points return false. |
+| `IsConvex(polygon)` / `IsConvex(A,B,C,...)` | The ordered boundary is convex, with distinct vertices and positive area; collinear boundary vertices are allowed. |
 | `IsOn(P,curve)` | The point lies on the curve, respecting segment endpoints and ray bounds. |
+| `IsContained(P,object)` | The point lies inside or on a curve, polygon, or region, respecting finite bounds. |
+| `IsSeparated(A,B,curve)` | The points lie in different connected components of the curve's complement. |
 | `IsConcurrent(g,h,k)` | Three supporting lines have a common finite point; coincident lines are allowed, distinct parallel lines do not concur. |
 | `IsParallel(g,h)` | Two supporting lines have parallel directions, including coincident lines and reversed directions. Segments and rays use their supporting lines. |
+| `IsPerpendicular(g,h)` | Two supporting lines have perpendicular directions. |
 | `IsTangent(a,b)` | Two curves have a finite contact with the same tangent direction, respecting segment, ray, and arc bounds. |
 
 `IsTangent` accepts lines and conics in either order, including internally and
@@ -293,19 +297,32 @@ externally tangent circles and general conics. It returns false for coincident o
 overlapping curves, asymptotes, empty curves, and singleton points. Real line
 components of degenerate conics can be tangent to proper conics. A contact may
 coexist with transverse intersections elsewhere. Line–conic and circle–circle
-tests retain continuous residuals for solving; other conics compare finite contacts
-of common tangent lines, so searches can miss branches without nearby real common
-tangents.
+tests retain continuous residuals for solving. General conics also use the
+discriminant of their conic pencil to guide searches before real contacts exist;
+finite common-tangent contacts still determine acceptance. Complex contacts,
+coincidences, and contacts at infinity cannot satisfy the predicate. Searches can
+still miss difficult branches within their finite trial budgets.
+
+`IsCyclic` removes repeated-point factors from its circle equation so convergence
+to a triangle vertex cannot masquerade as a cyclic quadrilateral. Pair separation
+must exceed `2e-8` of the local point scale, and a noncollinear triple must exist.
+This relative check also supports very small circles. These exclusions apply to
+the four predicate inputs; ordinary points can still coincide elsewhere.
 
 Solving uses floating-point, scale-normalized tests. Corrections aim for residuals
 around `1e-12` while accepting residuals up to `2e-8` to avoid rejecting small
-floating-point discrepancies. Discrete `IsDistinct` exclusions retain a tighter
+floating-point discrepancies. `IsDistinct` and cyclicity exclusions retain a tighter
 `1e-10` companion-equation check so search error cannot create separated roots.
 Frozen differentiation scales guide the search without tightening the acceptance
 threshold. Coupled corrections balance equations by their local sensitivity so
-angle and distance equations can share a solve. Boolean exclusions filter roots
-without contributing discontinuous numerical derivatives; an excluded root ends
-that local attempt so other starts can be explored.
+angle and distance equations can share a solve. All geometric predicates retain
+numerical feedback: coordinate/angle equations, signed containment and separation
+distances, convex supporting half-planes, or contact defects. `IsDistinct`,
+`IsConvex`, and nondegenerate cyclicity keep explicit truth checks separate from
+their continuous search guides. Negation and `!=` retain guides toward the
+complement of a condition, including negated conjunctions. A guide never permits
+a point configuration that fails its Boolean check. Singular constructions can
+still require alternate starts; a continuous guide does not guarantee convergence.
 Satisfaction is `100 * max(0, 1 - worstError / tolerance)`; inequalities
 contribute only their positive violations. The percentage measures residual
 accuracy, not a probability or a proof of mathematical equality. Bounded, damped Gauss-Newton

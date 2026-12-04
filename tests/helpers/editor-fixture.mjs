@@ -137,6 +137,7 @@ export function editorFixture(source = '') {
     '.attributes-color-hue', '.attributes-color-saturation', '.attributes-color-brightness', '.attributes-color-preview', '.attributes-color-add',
     '.attributes-fill-settings', '.attributes-color-none', '.attributes-color-boundary']
   popupSelectors.push('.attributes-marker-controls', '.attributes-marker-style', '.attributes-marker-count', '.attributes-marker-size', '.attributes-marker-arcs', '.attributes-marker-count-row', '.attributes-marker-size-row')
+  popupSelectors.push('.attributes-lock-row', '.attributes-locked')
   const popupElements = Object.fromEntries(popupSelectors.map(selector => [selector, doc.createElement('div')]))
   for (const [selector, element] of Object.entries(popupElements)) element.className = selector.slice(1)
   popup.querySelector = selector => popupElements[selector]
@@ -207,7 +208,7 @@ export function editorFixture(source = '') {
   canvasMenu.offsetHeight = 360
   const menuMain = doc.createElement('div'); menuMain.className = 'canvas-menu-main'
   canvasMenu.append(menuMain)
-  const menuElements = Object.fromEntries(['paste', 'cut', 'copy', 'rename', 'trace', 'expand', 'appearance', 'visible', 'visible-text', 'labels', 'status'].map(name => {
+  const menuElements = Object.fromEntries(['paste', 'cut', 'copy', 'rename', 'trace', 'expand', 'appearance', 'visible', 'visible-text', 'labels', 'locked', 'status'].map(name => {
     const element = doc.createElement(['paste', 'cut', 'copy', 'rename', 'trace', 'expand'].includes(name) ? 'button' : 'div')
     element.className = `canvas-menu-${name}`
     element.focus = () => { doc.activeElement = element }
@@ -218,6 +219,8 @@ export function editorFixture(source = '') {
   menuElements.labels.remove()
   menuLabels.append(menuElements.labels)
   menuMain.append(menuLabels)
+  const menuLock = doc.createElement('label')
+  menuElements.locked.remove(); menuLock.append(menuElements.locked); menuMain.append(menuLock)
   const renameForm = doc.createElement('form'); renameForm.className = 'object-rename'; renameForm.hidden = true
   for (const name of ['name', 'label', 'error', 'cancel']) {
     const field = doc.createElement(['name', 'label'].includes(name) ? 'input' : name === 'cancel' ? 'button' : 'div')

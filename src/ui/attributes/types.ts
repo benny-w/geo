@@ -4,5 +4,6 @@ import type { AttributeObject } from '../../presentation/objects'
 export type { AttributeObject } from '../../presentation/objects'
 
 export interface AttributeEntry { object: AttributeObject; attributes: ObjectAttributes }
-export interface AttributeChange { row: number; patch: Partial<ObjectAttributes> }
-export type AttributePatch = Partial<ObjectAttributes> | ((entry: AttributeEntry) => Partial<ObjectAttributes>)
+export type AttributeValues = Partial<ObjectAttributes> & { locked?: boolean }
+export interface AttributeChange { row: number; patch: AttributeValues }
+export type AttributePatch = AttributeValues | ((entry: AttributeEntry) => AttributeValues)

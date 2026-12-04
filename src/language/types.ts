@@ -9,7 +9,7 @@ import type { IntersectionHistory } from '../geometry/intersection-tracking'
 import type { OrderedIntersections } from './constructions'
 
 export type Value =
-  | { kind: 'condition'; residuals: readonly ConditionResidual[] }
+  | { kind: 'condition'; residuals: readonly ConditionResidual[]; negated?: readonly ConditionResidual[] }
   | { kind: 'number'; value: number; measurement?: DistanceMeasurement }
   | ({ kind: 'curve'; distanceFallback?: number } & Curve) // Point-name shorthand also supports numeric contexts.
   | { kind: 'point'; point: Point }

@@ -1,9 +1,9 @@
 /* Predicate argument validation; geometry retains signed residuals for solving. */
 import { separatedByCurve } from '../../geometry/separation'
 import { errors } from '../../errors'
-import { coincidentPoints, collinear, concurrent, containedByCurve, cyclic, distinctPoints, intersectingSegments, liesOn, parallel } from '../../geometry/conditions'
+import { coincidentPoints, collinear, concurrent, containedByCurve, cyclic, distinctResiduals, intersectingSegments, liesOn, parallel } from '../../geometry/conditions'
 import { regionContainment } from '../../geometry/regions'
-import { tangentResidual } from '../../geometry/tangent-condition'
+import { tangentCondition } from '../../geometry/tangent-condition'
 import { dot, unitVector } from '../../geometry/vectors'
 import { lineCurve } from './lines'
 import type { Point } from '../../geometry/types'
@@ -54,7 +54,7 @@ export const conditionFunctions: Record<string, BuiltinFunction> = {
     arities: [2], argumentError: () => errors.conditionArguments('IsTangent', 'two curves'),
     evaluate([first, second]) {
       if (first.kind !== 'curve' || second.kind !== 'curve') throw errors.conditionArguments('IsTangent', 'two curves')
-      return { kind: 'condition', residuals: [{ value: tangentResidual(first, second), relation: 'equal' }] }
+      return { kind: 'condition', residuals: [tangentCondition(first, second)] }
     },
   },
   IsDistinct: {
@@ -68,7 +68,7 @@ export const conditionFunctions: Record<string, BuiltinFunction> = {
         if (value.kind !== 'point') throw distinctArgumentError()
         return value.point
       })
-      return { kind: 'condition', residuals: [{ value: distinctPoints(points, sensitivity) ? 0 : 1, relation: 'equal', strict: true, discrete: true }] }
+      return { kind: 'condition', residuals: distinctResiduals(points, sensitivity) }
     },
   },
   IsContained: membershipCondition('IsContained'),
@@ -85,7 +85,16 @@ export const conditionFunctions: Record<string, BuiltinFunction> = {
     },
   },
   IsCollinear: pointCondition('IsCollinear', 3, points => collinear(points[0], points[1], points[2])),
-  IsCyclic: pointCondition('IsCyclic', 4, cyclic),
+  IsCyclic: {
+    arities: [4], argumentError: () => errors.conditionArguments('IsCyclic', 'four points'),
+    evaluate(args) {
+      const points = args.map(value => {
+        if (value.kind !== 'point') throw errors.conditionArguments('IsCyclic', 'four points')
+        return value.point
+      })
+      return { kind: 'condition', residuals: cyclic(points) }
+    },
+  },
   IsOn: membershipCondition('IsOn'),
   IsConcurrent: {
     arities: [3], argumentError: () => errors.conditionArguments('IsConcurrent', 'three lines'),
@@ -94,7 +103,7 @@ export const conditionFunctions: Record<string, BuiltinFunction> = {
         if (value.kind !== 'curve' || value.equation.kind !== 'line') throw errors.conditionArguments('IsConcurrent', 'three lines')
         return value.equation.line
       })
-      return { kind: 'condition', residuals: [{ value: concurrent(lines), relation: 'equal' }] }
+      return { kind: 'condition', residuals: [concurrent(lines)] }
     },
   },
 }
@@ -134,9 +143,9 @@ function pointCondition(name: string, count: number,
       })
       const value = test(points)
       if (value === undefined || !Number.isFinite(value)) throw errors.conditionUndefined(name)
-      const origin = name === 'IsCyclic' ? points[3] : points[0]
+      const origin = points[0]
       const scale = Math.max(...points.map(point => Math.hypot(point.x - origin.x, point.y - origin.y))) || 1
-      const power = name === 'IsCyclic' ? 4 : 2
+      const power = 2
       return { kind: 'condition', residuals: [{ value, relation: 'equal', normalization: scale ** power, power }] }
     },
   }

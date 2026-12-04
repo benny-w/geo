@@ -174,7 +174,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
       })
   }, selectObjects, () => selectedRows, {
     targets: () => document.translationTargets,
-    isPointDraggable: row => document.result.editablePoints.has(row) || !!document.result.inversionHandles?.has(row),
+    isPointDraggable: row => !document.isPointLocked(row) && (document.result.editablePoints.has(row) || !!document.result.inversionHandles?.has(row)),
     start(rows, pointRow) {
       idlePreparation?.cancel()
       drag = document.beginTranslation(rows)
@@ -256,7 +256,9 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
         name: object.name ?? '', label: rowAttributes(object.row).label ?? object.defaultLabel,
       }, { trace: !inversionState && !!object && ['point', 'curve'].includes(document.result.lineValues.get(object.row)?.kind ?? ''),
         tracing: target !== undefined && document.traceRows(target).size > 0, objectCount: objects.length,
-        label: objects.some(row => !document.result.traces.has(row)) })
+        label: objects.some(row => !document.result.traces.has(row)),
+        lockable: !inversionState && objects.some(row => document.isPointLockable(row)),
+        locked: objects.filter(row => document.isPointLockable(row)).every(row => document.isPointLocked(row)) })
     },
     labelDragging: {
       start() {
@@ -596,6 +598,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
   if (menu?.querySelector('.canvas-menu-paste')) {
     canvasMenu = createCanvasMenu(menu, canvas, recentColors, {
       copy: cut => clipboard.copy(cut), paste: clipboard.paste,
+      lock(locked) { updateAttributeChanges([...selectedRows].map(row => ({ row, patch: { locked } }))) },
       trace() {
         const row = renameObjectRow
         const graph = document.result.graphs.find(graph => graph.row === row)
@@ -895,18 +898,22 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     construction.cancel()
     const before = snapshot()
     let changed = false
+    let locksChanged = false
     for (const { row: target, patch } of changes) {
+      const { locked, ...appearancePatch } = patch
+      if (locked !== undefined && document.setPointLocked(target, locked)) { changed = true; locksChanged = true }
       const current = attributes.rows.get(target)
       if (!current) continue
       const labelPlacements = patch.lineLabelPosition === 'parameter' ? {
         ...current.labelPlacements,
         '': viewport.labelPlacement(target) ?? { offset: { x: 4, y: -4 }, parameter: { kind: 'line' as const, value: 0 } },
       } : current.labelPlacements
-      if (attributes.update(target, { ...current, labelPlacements, ...patch }, Object.keys(patch) as (keyof ObjectAttributes)[])) changed = true
+      if (attributes.update(target, { ...current, labelPlacements, ...appearancePatch }, Object.keys(appearancePatch) as (keyof ObjectAttributes)[])) changed = true
     }
     if (!changed) return
     asymptote?.invalidate()
     history.replaceCurrent(before)
+    if (locksChanged) { resolveAttributes(); editor.render(document.result, attributes.rows) }
     editor.setAttributes(attributes.rows)
     editor.selectRows([...selectedRows])
     sliders.render(document.sliders.map(slider => ({ ...slider, attributes: rowAttributes(slider.row) })))

@@ -4,7 +4,7 @@ import type { DistanceMeasurement } from '../../geometry/types'
 import { measureDistanceBetweenLines, measureDistanceToObject } from '../../geometry/distance'
 import { isogonalConjugate } from '../../geometry/isogonal'
 import { conicCenter, midpoint, segmentMidpoint } from '../../geometry/points'
-import { isConvexRegion, regionArea, regionCentroid } from '../../geometry/regions'
+import { convexityCondition, regionArea, regionCentroid } from '../../geometry/regions'
 import type { BuiltinFunction } from '../builtins'
 import { finite } from '../arithmetic'
 import { pointValue } from '../values'
@@ -38,8 +38,7 @@ export const geometryFunctions: Record<string, BuiltinFunction> = {
   IsConvex: {
     minArguments: 1, argumentError: () => errors.polygonQueryArguments('IsConvex'),
     evaluate(args) {
-      const convex = isConvexRegion(polygonRegion(args, 'IsConvex'))
-      return { kind: 'condition', residuals: [{ value: convex ? 0 : 1, relation: 'equal' }] }
+      return { kind: 'condition', residuals: [convexityCondition(polygonRegion(args, 'IsConvex'))] }
     },
   },
   Distance: {

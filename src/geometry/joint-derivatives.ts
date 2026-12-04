@@ -21,7 +21,7 @@ export function* prepareJointDerivatives(dimensions: number,
   const references = base.map(r => r.normalization || 1)
   const normalized = (rows: readonly ConditionResidual[] | undefined): number[] | undefined => {
     if (!rows || rows.length !== base.length) return
-    const values = rows.map((r, i) => r.discrete ? 0 : r.value * (r.normalization || 1) / references[i])
+    const values = rows.map((r, i) => r.discrete && r.satisfied === undefined ? 0 : r.value * (r.normalization || 1) / references[i])
     return values.every(Number.isFinite) ? values : undefined
   }
   const columns: number[][] = []

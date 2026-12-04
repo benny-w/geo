@@ -16,7 +16,7 @@ export function translationTargets(lines: readonly ProgramLine[], result: Progra
     if (value.kind === 'point') {
       const origin = result.editablePoints.get(line.row)
       const definition = origin === undefined ? undefined : expressions.get(origin)
-      if (origin !== undefined && !result.restrictedPoints.has(origin) && definition && (!isStoredPoint(definition) ||
+      if (origin !== undefined && !result.pointInputs.get(origin)?.locked && !result.restrictedPoints.has(origin) && definition && (!isStoredPoint(definition) ||
         definition.kind === 'call' && definition.arguments.length === 0)) {
         origins = [origin]
         if (line.name) points.set(line.name, origin)

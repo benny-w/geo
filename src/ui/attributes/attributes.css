@@ -15,6 +15,7 @@
 }
 .attributes-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 .attributes-title { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.attributes-lock-row { display: flex; align-items: center; gap: 6px; margin-bottom: 12px; }
 .attributes-controls { min-width: 0; margin: 0; padding: 0; border: 0; }
 .attributes-controls:disabled { opacity: 0.45; }
 .attributes-colors { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }

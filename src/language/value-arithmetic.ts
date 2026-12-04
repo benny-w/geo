@@ -1,6 +1,6 @@
 /* Applies arithmetic, comparisons, and boolean operators to language values. */
 import { errors } from '../errors'
-import { coincidentPoints, conditionsHold } from '../geometry/conditions'
+import { coincidentPoints, negateResiduals } from '../geometry/conditions'
 import { arithmetic } from './arithmetic'
 import type { Value } from './types'
 import { numberValue, pointValue } from './values'
@@ -8,9 +8,8 @@ import { numberValue, pointValue } from './values'
 export function unaryValue(operator: string, value: Value): Value {
   if (operator === '!') {
     if (value.kind !== 'condition') throw errors.conditionNegation()
-    const holds = value.residuals.every(residual => residual.satisfied ?? conditionsHold([residual]))
-    return { kind: 'condition', residuals: [{ value: holds ? 1 : 0, relation: 'equal', discrete: true,
-      ...(value.residuals.some(row => row.strict) ? { strict: true as const } : {}) }] }
+    return value.negated ? { kind: 'condition', residuals: value.negated } :
+      { kind: 'condition', residuals: negateResiduals(value.residuals), negated: value.residuals }
   }
   value = numberValue(value) ?? value
   const sign = operator === '-' ? -1 : 1

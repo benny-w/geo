@@ -657,6 +657,15 @@ list-extracted points remain fixed. Projection and parameterization use
 floating-point calculations; extreme scales and nearly degenerate curves are
 subject to numerical precision limits.
 
+Literal points and `Point()` inputs can be locked in attributes or the canvas
+menu. A lock belongs to the original definition, so aliases share it. Locked
+points are picked as fixed points and do not pan the canvas when dragged. Group
+moves exclude them; a shape with a locked vertex cannot translate as a whole.
+Restrictions, idle recovery, and configuration searches keep their coordinates
+fixed. An incompatible restriction reports an error while leaving the locked
+point available to unlock. Locks survive undo/redo, renaming, row edits, and saved
+projects; manually changing the definition's coordinates still moves the anchor.
+
 `Restrict(P, condition)` keeps the original editable point and its aliases
 draggable among discovered valid positions. On a supporting curve, inequalities
 permit continuous motion inside their valid intervals; equality conditions

@@ -3,7 +3,7 @@
  */
 import type { ConditionResidual } from './types'
 
-export const projectionResidual = (row: ConditionResidual): number => row.discrete ? 0 :
+export const projectionResidual = (row: ConditionResidual): number => row.discrete && row.satisfied === undefined ? 0 :
   row.relation === 'equal' ? row.value : Math.max(0, row.value)
 
 export function projectionWeights(columns: readonly number[][]): number[] {

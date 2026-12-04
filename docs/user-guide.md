@@ -130,6 +130,13 @@ Right-click an object for quick appearance controls and access to its full
 attribute panel. You can also right-click its line number or gutter. Select
 several objects first to change shared attributes together.
 
+Free points have a **Locked** checkbox in attributes and **Lock points** in the
+right-click menu. Locking anchors the original point and its aliases during
+dragging, group moves, restriction solving, and configuration searches. Unlock
+it to move it again. Locks support undo/redo and saving; typed coordinate edits
+still take effect. Calculated and curve-constrained points keep their existing
+movement rules.
+
 Depending on the object, you can change color, point style, size, line thickness
 and dashes, fill pattern and opacity, labels, and angle or segment marks. Use the
 custom color button for hex input and color sliders. **Add to toolkit** saves a

@@ -179,7 +179,7 @@ function evaluatePass(lines: ProgramLine[], pointInputs: ReadonlyMap<number, Poi
         continue
       }
       const literalOverride = expression.kind === 'point' && isEditablePoint(expression) ?
-        pointMove?.row === line.row ? pointMove.point : restrictions?.literalPoints.get(line.row) ??
+        pointMove?.row === line.row && !pointInputs.get(line.row)?.locked ? pointMove.point : restrictions?.literalPoints.get(line.row) ??
           (pointInputs.get(line.row)?.retainPrecision ? pointInputs.get(line.row) : undefined) : undefined
       let resolvedInput: PointInput | undefined = literalOverride
       let range: SliderRange | undefined
@@ -187,7 +187,7 @@ function evaluatePass(lines: ProgramLine[], pointInputs: ReadonlyMap<number, Poi
         evaluateExpression(expression, lookup, isStoredPoint(expression) ? curve => {
         if (curve) { result.pointCurves ??= new Map(); result.pointCurves.set(line.row, curve) }
         const input = pointInputs.get(line.row) ?? { x: 0, y: 0 }
-        const target = pointMove?.row === line.row ? pointMove.point : undefined
+        const target = pointMove?.row === line.row && (!input.locked || curve) ? pointMove.point : undefined
         resolvedInput = curve ? pointOnCurve(curve, input, target) : target ?? input
         if (!resolvedInput) throw curve?.parameterization.kind === 'empty' ? errors.emptyPointCurve() : errors.pointParameterUndefined()
         return { x: finite(resolvedInput.x), y: finite(resolvedInput.y) }
@@ -199,6 +199,9 @@ function evaluatePass(lines: ProgramLine[], pointInputs: ReadonlyMap<number, Poi
       if (line.names) {
         if (value.kind !== 'polygon') throw errors.polygonAssignment()
         if (line.names.length !== value.edges.length + 1) throw errors.polygonNames(value.edges.length)
+      }
+      if (value.kind === 'point' && isEditablePoint(expression) && !result.pointCurves?.has(line.row) && pointInputs.get(line.row)?.locked) {
+        resolvedInput = { ...(resolvedInput ?? value.point), locked: true }
       }
       if (resolvedInput) result.pointInputs.set(line.row, resolvedInput)
       if (value.kind === 'point') {

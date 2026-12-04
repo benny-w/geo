@@ -90,6 +90,7 @@ function inputSlots(lines: readonly ProgramLine[], initial: ProgramResult, store
     const value = initial.lineValues.get(line.row)
     const input: PointInput = initial.pointInputs.get(line.row) ?? stored.get(line.row) ?? literalPoint(expression) ??
       (value?.kind === 'point' ? value.point : { x: 0, y: 0 })
+    if (input.locked) return []
     const constrained = isStoredPoint(expression) && expression.kind === 'call' && expression.arguments.length === 1
     let parameterStep = scale
     if (constrained && expression.kind === 'call') {
@@ -142,7 +143,7 @@ export async function findConfigurations(
   try { initialResiduals = configurationResiduals(conditions, initial) } catch (error) { conditionError = error }
   const positionScale = Math.max(1, ...points.map(p => Math.hypot(p.x - points[0].x, p.y - points[0].y)))
   const scale = Math.max(positionScale, ...(initialResiduals ?? []).map(r => r.normalization ?? 1))
-  const rigid = permitsRigidMotion([...conditions.map(condition => condition.expression),
+  const rigid = ![...stored.values()].some(input => input.locked) && permitsRigidMotion([...conditions.map(condition => condition.expression),
     ...lines.flatMap(line => relevant.has(line.row) && line.statement ? [line.statement.expression] : [])], initial)
   const { slots, dimensions } = inputSlots(lines, initial, stored, relevant, scale, rigid, options)
   const solutions: ConfigurationSolution[] = []

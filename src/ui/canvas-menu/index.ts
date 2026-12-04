@@ -12,6 +12,7 @@ export function createCanvasMenu(menu: HTMLElement, canvas: HTMLCanvasElement, r
   change(patch: Partial<ObjectAttributes>): void
   expand(anchor: AttributeAnchor): void
   trace(): void
+  lock(locked: boolean): void
   rename(name: string, updateLabel: boolean): string | undefined
 }) {
   const doc = menu.ownerDocument
@@ -28,6 +29,7 @@ export function createCanvasMenu(menu: HTMLElement, canvas: HTMLCanvasElement, r
   const visible = menu.querySelector<HTMLInputElement>('.canvas-menu-visible')!
   const visibleText = menu.querySelector<HTMLElement>('.canvas-menu-visible-text')!
   const labels = menu.querySelector<HTMLInputElement>('.canvas-menu-labels')!
+  const locked = menu.querySelector<HTMLInputElement>('.canvas-menu-locked')!
   const status = menu.querySelector<HTMLElement>('.canvas-menu-status')!
   let attributes: ObjectAttributes | undefined
   let renameTarget: { name: string; label: string } | undefined
@@ -97,6 +99,7 @@ export function createCanvasMenu(menu: HTMLElement, canvas: HTMLCanvasElement, r
   }, options)
   visible.addEventListener('change', () => change({ hidden: !visible.checked }), options)
   labels.addEventListener('change', () => change({ labelVisible: labels.checked }), options)
+  locked.addEventListener('change', () => callbacks.lock(locked.checked), options)
   expand.addEventListener('click', () => {
     const { x, y } = position
     close()
@@ -126,7 +129,7 @@ export function createCanvasMenu(menu: HTMLElement, canvas: HTMLCanvasElement, r
   menu.addEventListener('toggle', () => { if (!menu.hidden) place() }, { ...options, capture: true })
   return { close, error,
     ownsClipboardFocus: () => !menu.hidden && !main.hidden && [paste, copy, cut, rename, trace, expand].includes(doc.activeElement as HTMLButtonElement),
-    open(point: { x: number; y: number }, value?: ObjectAttributes, target?: { name: string; label: string }, capabilities: { trace?: boolean; tracing?: boolean; label?: boolean; objectCount?: number } = {}) {
+    open(point: { x: number; y: number }, value?: ObjectAttributes, target?: { name: string; label: string }, capabilities: { trace?: boolean; tracing?: boolean; label?: boolean; objectCount?: number; lockable?: boolean; locked?: boolean } = {}) {
     close()
     position = point
     attributes = value
@@ -136,6 +139,8 @@ export function createCanvasMenu(menu: HTMLElement, canvas: HTMLCanvasElement, r
     trace.setAttribute('aria-pressed', String(!!capabilities.tracing))
     visibleText.textContent = (capabilities.objectCount ?? 1) > 1 ? 'Show objects' : 'Show object'
     labels.parentElement!.hidden = capabilities.label === false
+    locked.parentElement!.hidden = !capabilities.lockable
+    locked.checked = !!capabilities.locked
     for (const element of [copy, cut, expand, appearance]) element.hidden = !value
     status.hidden = true
     sync()

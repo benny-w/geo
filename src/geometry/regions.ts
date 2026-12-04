@@ -116,8 +116,13 @@ export function regionArea(region: Region): number {
 }
 
 export function isConvexRegion(region: Region): boolean {
+  return convexityCondition(region).satisfied === true
+}
+
+export function convexityCondition(region: Region): ConditionResidual {
   const points = region.points
-  if (points.length < 3) return false
+  const degenerate = (): ConditionResidual => ({ value: 1, complement: -1, relation: 'lessEqual', discrete: true, satisfied: false })
+  if (points.length < 3) return degenerate()
   let left = Infinity, right = -Infinity, bottom = Infinity, top = -Infinity
   for (const point of points) {
     left = Math.min(left, point.x); right = Math.max(right, point.x)
@@ -125,27 +130,34 @@ export function isConvexRegion(region: Region): boolean {
   }
   const origin = { x: left / 2 + right / 2, y: bottom / 2 + top / 2 }
   const scale = Math.max(right / 2 - left / 2, top / 2 - bottom / 2)
-  if (!Number.isFinite(scale) || scale === 0) return false
+  if (!Number.isFinite(scale) || !scale) return degenerate()
   const local = points.map(p => ({ x: (p.x - origin.x) / scale, y: (p.y - origin.y) / scale }))
-  let winding = 0
-  for (let i = 0; i < points.length; i++) {
-    const a = local[i], b = local[(i + 1) % points.length]
-    for (let j = 0; j < points.length; j++) {
-      if (j > i && points[i].x === points[j].x && points[i].y === points[j].y) return false
-      const p = local[j]
+  let clockwise = -Infinity, counterclockwise = -Infinity, separation = Infinity, area = 0
+  let winding = 0, consistent = true, distinct = true
+  for (const [i, a] of local.entries()) {
+    const b = local[(i + 1) % local.length]
+    area += a.x * b.y - a.y * b.x
+    for (const [j, p] of local.entries()) {
+      if (j > i) {
+        separation = Math.min(separation, Math.hypot(p.x - a.x, p.y - a.y))
+        if (points[i].x === points[j].x && points[i].y === points[j].y) distinct = false
+      }
+      if (j === i || j === (i + 1) % local.length) continue
       const first = (b.x - a.x) * (p.y - a.y), second = (b.y - a.y) * (p.x - a.x)
-      const cross = first - second
-      // Only tolerate rounding in the determinant, rather than a fixed world distance.
-      if (Math.abs(cross) <= 8 * Number.EPSILON * (Math.abs(first) + Math.abs(second))) continue
-      const side = Math.sign(cross)
-      if (winding && side !== winding) return false
-      winding = side
+      const side = first - second
+      clockwise = Math.max(clockwise, side)
+      counterclockwise = Math.max(counterclockwise, -side)
+      // Roundoff-aware winding supplies the exact Boolean check; the signed
+      // supporting half-planes supply feedback for both windings and negation.
+      if (Math.abs(side) <= 8 * Number.EPSILON * (Math.abs(first) + Math.abs(second))) continue
+      const sign = Math.sign(side)
+      if (winding && sign !== winding) consistent = false
+      winding = sign
     }
   }
-  // Every edge must support the same convex hull with the same winding. Unlike
-  // checking consecutive turns, this rejects stars and other crossing boundaries.
-  // Distinct vertices also exclude repeated loops; no winding means zero area.
-  return winding !== 0
+  const support = Math.min(clockwise, counterclockwise)
+  return { value: Math.max(support + 2e-8, 2e-8 - separation, 1e-12 - Math.abs(area)), complement: 2e-8 - support,
+    relation: 'lessEqual', discrete: true, satisfied: consistent && distinct && winding !== 0 }
 }
 
 function crossings(points: readonly Point[], y: number): number[] {

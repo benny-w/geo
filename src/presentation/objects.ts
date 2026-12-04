@@ -24,6 +24,8 @@ export interface AttributeObject extends AttributeDimensions {
   label?: boolean
   allowEmptyLabel?: boolean
   linePoints?: readonly LinePoint[]
+  lockable?: boolean
+  locked?: boolean
 }
 
 export function rowValue(result: ProgramResult, row: number) {
@@ -67,6 +69,9 @@ export function attributeObject(result: ProgramResult, row: number): AttributeOb
       ...(geometry.kind === 'line' && !geometry.inequality ? { linePoints: pointsOnLine(result, geometry) } : {}) }
   } else return
   object.label = !result.traces.has(row)
+  const origin = result.editablePoints.get(row)
+  object.lockable = object.point && origin !== undefined && !result.pointCurves?.has(origin) && !result.traces.has(row)
+  object.locked = origin !== undefined && !!result.pointInputs.get(origin)?.locked
   return object
 }
 

@@ -12,8 +12,9 @@ const acceptanceTolerance = (residuals: readonly ConditionResidual[], tolerance:
 
 export function conditionSatisfaction(residuals: readonly ConditionResidual[]): number {
   if (!residuals.length || residuals.some(row => !Number.isFinite(row.value))) return 0
-  const error = Math.max(...residuals.map(({ value, relation }) =>
-    relation === 'equal' ? Math.abs(value) : Math.max(0, value)))
+  if (residuals.some(row => row.discrete && row.satisfied === false)) return 0
+  const error = Math.max(...residuals.map(({ value, relation, discrete, satisfied }) =>
+    discrete && satisfied ? 0 : relation === 'equal' ? Math.abs(value) : Math.max(0, value)))
   const tolerance = acceptanceTolerance(residuals, conditionTolerance)
   if (!Number.isFinite(error) || error >= tolerance) return 0
   // Reserve 100% for an exact residual, including an inequality's feasible interior.
@@ -44,8 +45,21 @@ export function intersectingSegments(a: Point, b: Point, c: Point, d: Point): Co
 
 export function conditionsHold(residuals: readonly ConditionResidual[], tolerance = conditionTolerance): boolean {
   tolerance = acceptanceTolerance(residuals, tolerance)
-  return residuals.length > 0 && residuals.every(({ value, relation }) =>
-    Number.isFinite(value) && (relation === 'equal' ? Math.abs(value) : value) <= tolerance)
+  return residuals.length > 0 && residuals.every(({ value, relation, discrete, satisfied }) =>
+    Number.isFinite(value) && (discrete && satisfied !== undefined ? satisfied :
+      (relation === 'equal' ? Math.abs(value) : value) <= tolerance))
+}
+
+export function distinctResiduals(points: readonly Point[], sensitivity = 0): ConditionResidual[] {
+  const tolerance = 2 * 10 ** (sensitivity - 8)
+  return points.flatMap((a, i) => points.slice(0, i).map(b => {
+    const roundoff = 32 * Number.EPSILON * Math.max(Math.abs(a.x), Math.abs(a.y), Math.abs(b.x), Math.abs(b.y))
+    const distance = Math.hypot(a.x - b.x, a.y - b.y), margin = tolerance + roundoff
+    const scale = Math.max(1, distance, margin)
+    return { value: Number.isFinite(margin) ? (2 * (margin / scale) - distance / scale) : 1,
+      complement: Number.isFinite(margin) ? distance / scale - 0.5 * (margin / scale) : -1,
+      relation: 'lessEqual' as const, satisfied: distance > margin, discrete: true as const, strict: true as const }
+  }))
 }
 
 export function distinctPoints(points: readonly Point[], sensitivity = 0): boolean {
@@ -71,20 +85,45 @@ export function collinear(a: Point, b: Point, c: Point): number {
   return (x / scale) * (v / scale) - (y / scale) * (u / scale)
 }
 
-// At least one noncollinear triple must determine a finite circle.
-export function cyclic(points: readonly Point[]): number | undefined {
-  const d = points[3]
+// Divide out the repeated-point and collinear factors that attract determinant
+// solves to triangle vertices. A separate truth gate excludes the singular limit.
+export function cyclic(points: readonly Point[]): ConditionResidual[] {
+  let base = 3, closest = Infinity
+  for (const [i, a] of points.entries()) for (let j = i + 1; j < points.length; j++) {
+    const distance = Math.hypot(a.x - points[j].x, a.y - points[j].y)
+    if (distance < closest) { closest = distance; base = j }
+  }
+  const d = points[base], ordered = [...points.filter((_, i) => i !== base), d]
   const scale = Math.max(...points.map(p => Math.hypot(p.x - d.x, p.y - d.y)))
-  if (!scale) return undefined
-  const local = points.map(p => ({ x: (p.x - d.x) / scale, y: (p.y - d.y) / scale }))
+  const local = ordered.map(p => ({ x: (p.x - d.x) / (scale || 1), y: (p.y - d.y) / (scale || 1) }))
   const area = (a: Point, b: Point) => a.x * b.y - a.y * b.x
   const [a, b, c] = local
-  if (Math.max(Math.abs(area(a, b)), Math.abs(area(b, c)), Math.abs(area(c, a))) < 1e-12) return undefined
-  return (a.x * a.x + a.y * a.y) * area(b, c) -
+  const spread = Math.max(Math.abs(area(a, b)), Math.abs(area(b, c)), Math.abs(area(c, a)),
+    Math.abs((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)))
+  const separation = Math.min(...local.flatMap((p, i) => local.slice(0, i).map(q => Math.hypot(p.x - q.x, p.y - q.y))))
+  const determinant = (a.x * a.x + a.y * a.y) * area(b, c) -
     (b.x * b.x + b.y * b.y) * area(a, c) + (c.x * c.x + c.y * c.y) * area(a, b)
+  const divisor = separation * spread
+  return [
+    { value: divisor ? (base % 2 ? 1 : -1) * determinant / divisor : 0,
+      relation: 'equal', normalization: scale || 1, power: 1 },
+    { value: 1e-6 - separation, complement: separation - 1e-8, relation: 'lessEqual', discrete: true, strict: true, satisfied: separation > 2e-8 },
+    { value: 1e-6 - spread, complement: spread - 5e-13, relation: 'lessEqual', discrete: true, satisfied: spread > 1e-12 },
+  ]
 }
 
-export function concurrent(lines: readonly Line[]): number {
+export function negateResiduals(rows: readonly ConditionResidual[]): ConditionResidual[] {
+  const satisfied = !rows.every(row => row.satisfied ?? conditionsHold([row]))
+  // Not(all clauses) is a union of their complements. Its nearest boundary is
+  // the minimum complement residual, preserving useful gradients on both sides.
+  const value = Math.min(...rows.map(row => row.complement ?? (row.relation === 'equal' ?
+    2 * conditionTolerance - Math.abs(row.value) : 2 * conditionTolerance - row.value)))
+  const complement = Math.max(...rows.map(row => row.relation === 'equal' ? Math.abs(row.value) : row.value))
+  return [{ value, complement, relation: 'lessEqual', discrete: true, satisfied,
+    ...(rows.some(row => row.strict) ? { strict: true as const } : {}) }]
+}
+
+export function concurrent(lines: readonly Line[]): ConditionResidual {
   const normalized = lines.map(({ a, b, c }) => {
     const length = Math.hypot(a, b)
     return { a: a / length, b: b / length, c: c / length }
@@ -97,10 +136,11 @@ export function concurrent(lines: readonly Line[]): number {
   const scale = Math.max(1, ...local.map(line => Math.abs(line.c)))
   const spread = Math.max(Math.abs(cross(a, b)), Math.abs(cross(b, c)), Math.abs(cross(c, a)))
   if (spread < 1e-12) {
-    return Math.max(...local.map(line => Math.abs(line.c))) <= 1e-12 * scale ? 0 : 1
+    return { value: Math.hypot(...local.map(line => line.c)), relation: 'equal', discrete: true,
+      satisfied: Math.max(...local.map(line => Math.abs(line.c))) <= 1e-12 * scale }
   }
-  return (a.a * (b.b * c.c - b.c * c.b) - a.b * (b.a * c.c - b.c * c.a) +
-    a.c * cross(b, c)) / scale / spread
+  return { value: (a.a * (b.b * c.c - b.c * c.b) - a.b * (b.a * c.c - b.c * c.a) +
+    a.c * cross(b, c)) / scale / spread, relation: 'equal' }
 }
 
 export function parallel(first: Line, second: Line): number | undefined {

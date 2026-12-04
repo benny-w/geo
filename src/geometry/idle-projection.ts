@@ -50,7 +50,7 @@ export function* idleProjection<T>(dimensions: number, test: (x: readonly number
     for (let iteration = 0; iteration < 40 && remaining > dimensions + 2; iteration++) {
       if (conditionsHold(current.residuals)) acceptable = current.value
       if (conditionsHold(current.residuals, restrictionPrecision)) return current.value
-      if (current.residuals.some(row => row.discrete) &&
+      if (current.residuals.some(row => row.discrete && row.satisfied === undefined) &&
         conditionsHold(current.residuals.filter(row => !row.discrete), restrictionPrecision)) break
       if (!columns) {
         columns = []

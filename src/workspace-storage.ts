@@ -43,6 +43,7 @@ function parameter(value: unknown): value is CurveParameter {
 }
 function pointInput(value: unknown): value is PointInput {
   return point(value) && (!('parameters' in value) || Array.isArray(value.parameters) && value.parameters.every(parameter)) &&
+    (!('locked' in value) || value.locked === true) &&
     (!('retainPrecision' in value) || value.retainPrecision === true)
 }
 function sliderInput(value: unknown): value is SliderInput {

@@ -57,6 +57,7 @@ export function permitsRigidMotion(expressions: readonly Expression[], result: P
 
 export function centeredConfiguration(lines: ProgramLine[], result: ProgramResult, inputs: ReadonlyMap<number, PointInput>,
   valid: (result: ProgramResult) => boolean): { result: ProgramResult; inputs: ReadonlyMap<number, PointInput> } {
+  if ([...inputs.values()].some(input => input.locked)) return { result, inputs }
   const points = [...new Set([...result.lineValues.values()].flatMap(configurationPoints))]
   const center = configurationCenter(points)
   const shifts = [{ x: -center.x, y: -center.y }, { x: -center.x, y: 0 }, { x: 0, y: -center.y }]

@@ -191,9 +191,9 @@ test('IsCollinear and IsCyclic distinguish ordinary, scaled, and degenerate conf
   check('IsCyclic((1,0),(0,1),(-1,0),(0,-1))', true)
   check('IsCyclic((1,0),(0,1),(-1,0),(0,-2))', false)
   check('IsCyclic((1e-10,0),(0,1e-10),(-1e-10,0),(0,-1e-10))', true)
-  check('IsCyclic((1,0),(0,1),(-1,0),(1,0))', true)
+  check('IsCyclic((1,0),(0,1),(-1,0),(1,0))', false)
   for (const expression of ['IsCyclic((0,0),(1,0),(2,0),(3,0))', 'IsCyclic((0,0),(0,0),(1,0),(1,0))']) {
-    assert.equal(runProgram(expression).errors.length, 1)
+    check(expression, false)
   }
 })
 

@@ -11,7 +11,8 @@ export interface ConditionResidual {
   power?: 1 | 2 | 4
   satisfied?: boolean // Exact predicate truth for display; searches use the continuous signed value.
   strict?: true // Discrete exclusions require precise companion equations, not tolerance-created roots.
-  discrete?: true // Accept/reject filter; a Boolean jump has no numerical derivative.
+  discrete?: true // Exact truth is in satisfied; value/relation can guide numerical correction.
+  complement?: number // Signed <=0 search guide for the opposite truth, used by ! and !=.
 }
 export type Triangle = readonly [Point, Point, Point]
 export interface DistanceMeasurement { value: number; anchor: Point }
@@ -74,6 +75,7 @@ export type CurveParameter =
   | { kind: 'parallel' | 'crossing'; value: number; branch: -1 | 1 }
 // Immutable input state, including parameters retained through changes of family.
 export interface PointInput extends Point {
+  locked?: true // Application-owned anchor; text edits may still replace its coordinates.
   parameters?: readonly CurveParameter[]
   retainPrecision?: true // Wizard-solved literals retain exact inputs behind compact source coordinates.
 }

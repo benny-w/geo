@@ -14,6 +14,8 @@ export function createAttributes(popup: HTMLElement, onChange: (changes: readonl
   const doc = popup.ownerDocument
   const title = popup.querySelector<HTMLElement>('.attributes-title')!
   const visible = popup.querySelector<HTMLInputElement>('.attributes-visible')!
+  const locked = popup.querySelector<HTMLInputElement>('.attributes-locked')!
+  const lockRow = popup.querySelector<HTMLElement>('.attributes-lock-row')!
   const controls = popup.querySelector<HTMLFieldSetElement>('.attributes-controls')!
   const typeControls = popup.querySelector<HTMLElement>('.attributes-type-controls')!
   const groups = popup.querySelector<HTMLElement>('.attributes-groups')!
@@ -42,6 +44,10 @@ export function createAttributes(popup: HTMLElement, onChange: (changes: readonl
     const { attributes, object, entries } = active
     title.textContent = object.name ? `${object.type} ${object.name}` : object.type
     visible.checked = !attributes.hidden
+    const lockable = entries.filter(entry => entry.object.lockable)
+    lockRow.hidden = !lockable.length
+    locked.checked = !!lockable.length && lockable.every(entry => entry.object.locked)
+    locked.indeterminate = lockable.some(entry => entry.object.locked) && !locked.checked
     controls.disabled = attributes.hidden
     palette.sync(attributes.color, attributes.hidden)
     dimensions.sync(object, attributes)
@@ -68,7 +74,7 @@ export function createAttributes(popup: HTMLElement, onChange: (changes: readonl
   }
 
   function change(patch: AttributePatch, refreshLabel = true, entries = active?.entries) {
-    if (!active || (active.attributes.hidden && (typeof patch === 'function' || patch.hidden === undefined))) return
+    if (!active || (active.attributes.hidden && (typeof patch === 'function' || patch.hidden === undefined && patch.locked === undefined))) return
     if (!entries) return
     const changes = entries.map(entry => {
       const value = { ...(typeof patch === 'function' ? patch(entry) : patch) }
@@ -77,7 +83,10 @@ export function createAttributes(popup: HTMLElement, onChange: (changes: readonl
         delete value.labelVisible
         delete value.lineLabelPosition
       }
-      entry.attributes = { ...entry.attributes, ...value }
+      if (!entry.object.lockable) delete value.locked
+      if (value.locked !== undefined) entry.object.locked = value.locked
+      const { locked: _locked, ...appearance } = value
+      entry.attributes = { ...entry.attributes, ...appearance }
       return { row: entry.object.row, patch: value }
     })
     active.attributes = { ...active.entries[0]!.attributes, hidden: active.entries.every(entry => entry.attributes.hidden) }
@@ -87,6 +96,7 @@ export function createAttributes(popup: HTMLElement, onChange: (changes: readonl
   }
 
   visible.addEventListener('change', () => change({ hidden: !visible.checked }), options)
+  locked.addEventListener('change', () => change({ locked: locked.checked }), options)
   labelVisible.addEventListener('change', () => change({ labelVisible: labelVisible.checked }), options)
   lineLabel.addEventListener('change', () => {
     if (!lineLabel.disabled && (lineLabel.value === 'screen' || lineLabel.value === 'parameter')) {

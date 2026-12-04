@@ -10,6 +10,7 @@ import { evaluateExpression } from './evaluator'
 import type { ProgramLine } from './program'
 import type { ProgramResult } from './types'
 import { idleProjection } from '../geometry/idle-projection'
+import { conditionsHold } from '../geometry/conditions'
 
 type Test = (inputs: ReadonlyMap<number, PointInput>) => {
   residuals: readonly ConditionResidual[]; value: Map<number, PointInput>
@@ -18,7 +19,6 @@ type Test = (inputs: ReadonlyMap<number, PointInput>) => {
 function restrictionSystem(origins: readonly ProgramLine[], result: ProgramResult,
   inputs: ReadonlyMap<number, PointInput>, stored: ReadonlyMap<number, PointInput>,
   pointMove: { row: number; point: Point } | undefined, test: Test) {
-  if (origins.length > jointDimensionLimit / 2) throw errors.restrictionSystemLimit()
   const initial: PointInput[] = origins.map(origin => {
     const value = result.lineValues.get(origin.row)
     const input = result.pointInputs.get(origin.row) ?? inputs.get(origin.row) ??
@@ -26,6 +26,7 @@ function restrictionSystem(origins: readonly ProgramLine[], result: ProgramResul
     if (!input) throw errors.restrictionSystemUndefined()
     return input
   })
+  if (initial.filter(input => !input.locked).length > jointDimensionLimit / 2) throw errors.restrictionSystemLimit()
   const scale = Math.max(1, ...initial.map(p => Math.hypot(p.x - initial[0].x, p.y - initial[0].y)))
   let dimensions = 0
   const retained: number[] = [], dragged: number[] = []
@@ -52,9 +53,10 @@ function restrictionSystem(origins: readonly ProgramLine[], result: ProgramResul
       ? parameter && 'branch' in parameter && parameter.branch === -1 ? frame.v : frame.u : frame.direction : undefined
     const step = direction ? scale / (Math.hypot(direction.x, direction.y) || 1) : 1
     const offset = dimensions
-    dimensions += frame ? 1 : 2
-    if (pointMove?.row === origin.row) dragged.push(...Array.from({ length: frame ? 1 : 2 }, (_, j) => offset + j))
-    if (parameter) {
+    dimensions += input.locked ? 0 : frame ? 1 : 2
+    if (!input.locked && pointMove?.row === origin.row) dragged.push(...Array.from({ length: frame ? 1 : 2 }, (_, j) => offset + j))
+    if (input.locked) { /* Locked inputs remain part of every trial, with no solve coordinates. */ }
+    else if (parameter) {
       bounds.push({ min: frame?.kind === 'line' && (frame.segment || frame.ray) ? -parameter.value / step : -Infinity,
         max: frame?.kind === 'line' && frame.segment ? (1 - parameter.value) / step : Infinity })
       const saved = previous.parameters?.find(p => p.kind === parameter.kind) ?? parameter
@@ -69,7 +71,7 @@ function restrictionSystem(origins: readonly ProgramLine[], result: ProgramResul
   const evaluate = (x: readonly number[]) => {
     const trial = new Map<number, PointInput>()
     for (const { row, input, parameter, offset, step, literal } of slots) {
-      trial.set(row, parameter ? { ...input, parameters: [{ ...parameter, value: parameter.value + x[offset] * step }] } :
+      trial.set(row, input.locked ? input : parameter ? { ...input, parameters: [{ ...parameter, value: parameter.value + x[offset] * step }] } :
         { x: input.x + x[offset] * scale, y: input.y + x[offset + 1] * scale, ...(literal ? { retainPrecision: true as const } : {}) })
     }
     const found = test(trial)
@@ -107,8 +109,9 @@ function reuseDerivatives(system: ReturnType<typeof restrictionSystem>, cache?: 
   const factors: number[] = []
   for (let i = 0; i < system.slots.length; i++) {
     const slot = system.slots[i], previous = cache.slots[i]
-    if (slot.row !== previous.row || slot.parameter?.kind !== previous.parameter?.kind ||
+    if (slot.row !== previous.row || slot.input.locked !== previous.input.locked || slot.parameter?.kind !== previous.parameter?.kind ||
       Math.hypot(slot.input.x - previous.input.x, slot.input.y - previous.input.y) > 0.25 * cache.scale) return
+    if (slot.input.locked) continue
     if (slot.parameter && previous.parameter) {
       if (Math.abs(slot.parameter.value - previous.parameter.value) > 0.25 * previous.step ||
         ('branch' in slot.parameter && 'branch' in previous.parameter && slot.parameter.branch !== previous.parameter.branch)) return
@@ -123,6 +126,10 @@ export function solveRestrictionSystem(origins: readonly ProgramLine[], result: 
   inputs: ReadonlyMap<number, PointInput>, stored: ReadonlyMap<number, PointInput>,
   pointMove: { row: number; point: Point } | undefined, test: Test, cache?: RestrictionSystemCache, continuation = false): Map<number, PointInput> | undefined {
   const system = restrictionSystem(origins, result, inputs, stored, pointMove, test)
+  if (!system.dimensions) {
+    const current = system.evaluate([])
+    return current && conditionsHold(current.residuals) ? current.value : undefined
+  }
   return jointProjection(system.dimensions, system.evaluate, system.retained, system.dragged, system.bounds,
     reuseDerivatives(system, cache), continuation)
 }

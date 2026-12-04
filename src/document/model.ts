@@ -96,7 +96,11 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
         const literal = literalPoint(expression)
         // A compact generated literal represents its exact cached solution. An
         // explicit coordinate edit takes precedence over that retained input.
-        if (literal && point && (literal.x === point.x && literal.y === point.y ||
+        if (literal && point?.locked) {
+          const retained = literal.x === point.x && literal.y === point.y ||
+            literal.x === Number(formatDraggedCoordinate(point.x)) && literal.y === Number(formatDraggedCoordinate(point.y))
+          inputs.set(line.row, { ...(retained ? point : literal), locked: true, retainPrecision: true })
+        } else if (literal && point && (literal.x === point.x && literal.y === point.y ||
           literal.x === Number(formatDraggedCoordinate(point.x)) && literal.y === Number(formatDraggedCoordinate(point.y)))) {
           inputs.set(line.row, point)
         }
@@ -190,6 +194,7 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
     const origin = result.editablePoints.get(row)
     const line = lines.find(line => line.row === origin)
     if (!line?.statement) return undefined
+    if (result.pointInputs.get(line.row)?.locked) return undefined
     const statement = line.statement
     const expression = statement.expression
     const completion = line.completion
@@ -418,11 +423,27 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
   }
 
   function applySource(nextLines: string[], edit: SourceEdit | undefined, source: string) {
+    const lockedLiterals = new Map(lines.flatMap(line => {
+      const point = line.statement && literalPoint(line.statement.expression)
+      const input = (line.name ? namedPoints.get(line.name) : undefined) ?? linePoints.get(line.row)
+      return point && input?.locked ? [[line.row, { point, name: line.name }] as const] : []
+    }))
+    const priorRows = reconcileLineInputs(sourceLines, nextLines, lockedLiterals, edit)
+    const priorNames = new Map([...lockedLiterals.values()].flatMap(value => value.name ? [[value.name, value.point] as const] : []))
     linePoints = reconcileLineInputs(sourceLines, nextLines, linePoints, edit)
     lineSliders = reconcileLineInputs(sourceLines, nextLines, lineSliders, edit)
     // Reference updates keep the same rows and definitions, including standalone aliases.
     sourceLines = source.split('\n')
     lines = parseProgram(sourceLines.join('\n'), true)
+    for (const line of lines) {
+      const point = line.statement && literalPoint(line.statement.expression)
+      const prior = priorRows.get(line.row)?.point ?? (line.name ? priorNames.get(line.name) : undefined)
+      const input = (line.name ? namedPoints.get(line.name) : undefined) ?? linePoints.get(line.row)
+      if (!point || !prior || !input?.locked || point.x === prior.x && point.y === prior.y) continue
+      const next: PointInput = { ...point, locked: true, retainPrecision: true }
+      linePoints.set(line.row, next)
+      if (line.name) namedPoints.set(line.name, next)
+    }
     prunePointMemory()
     dependencies = buildDependencyGraph(lines)
     result = evaluate()
@@ -466,6 +487,7 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
   function applyConfiguration(inputs: ReadonlyMap<number, PointInput>, history: IntersectionHistory) {
     const edits = lines.flatMap(line => {
       const input = inputs.get(line.row)
+      if (result.pointInputs.get(line.row)?.locked) return []
       return input && line.statement && (isStoredPoint(line.statement.expression) || literalPoint(line.statement.expression))
         ? [{ line, input, apply: preparePointPosition(line, input) }] : []
     })
@@ -761,7 +783,33 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
     return appendDefinition([...edges, region].join(', '), `Polygon(${vertices.join(', ')})`)
   }
 
+  function isPointLockable(row: number): boolean {
+    const origin = result.editablePoints.get(row)
+    const expression = lines.find(line => line.row === origin)?.statement?.expression
+    return !!expression && (!!literalPoint(expression) || expression.kind === 'call' && expression.name === 'Point' && !expression.arguments.length)
+  }
+
+  function isPointLocked(row: number): boolean {
+    const origin = result.editablePoints.get(row)
+    return origin !== undefined && !!result.pointInputs.get(origin)?.locked
+  }
+
   return {
+    isPointLockable,
+    isPointLocked,
+    setPointLocked(row: number, locked: boolean): boolean {
+      if (!isPointLockable(row) || isPointLocked(row) === locked) return false
+      const origin = result.editablePoints.get(row)!, line = lines.find(line => line.row === origin)!
+      const value = result.lineValues.get(origin)
+      if (value?.kind !== 'point') return false
+      const { locked: _locked, ...input } = (result.pointInputs.get(origin) ?? value.point) as PointInput
+      const next = { ...input, ...(locked ? { locked: true as const,
+        ...(literalPoint(line.statement!.expression) ? { retainPrecision: true as const } : {}) } : {}) }
+      linePoints.set(origin, next)
+      if (line.name) namedPoints.set(line.name, next)
+      result = evaluate()
+      return true
+    },
     get comments() { return comments },
     insertComment(position: Point): string | undefined {
       let index = 1
