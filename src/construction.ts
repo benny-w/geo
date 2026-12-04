@@ -5,6 +5,7 @@ import { removeEditedRows, type SourceEdit } from './document/input-history'
 import type { PointPlacement } from './document/point-placement'
 import type { Geometry, Point } from './geometry/types'
 import { polygonDirection } from './geometry/regular-polygons'
+import { restrictionArguments, restrictionComparisons } from './restriction-tools'
 import type { createAttributeStore, AttributeSnapshot } from './presentation/attribute-store'
 import { acceptsToolInput, automaticCommandPlans, commandPickValues, commandPlans, constructionTools, pointOnlyToolInput, toolArguments, toolInputCount, validCommandNumber, type CommandInputState, type ToolInputState, type ToolMode } from './construction-tools'
 
@@ -24,7 +25,7 @@ interface ConstructionHost<T extends ConstructionSnapshot> {
   commandInput?(state: CommandInputState | undefined): void
   commandError?(message: string): void
   toolInput?(state: ToolInputState): void
-  completed?(row: number): void
+  completed?(row: number, command?: string): void
 }
 
 export function createConstructionController<T extends ConstructionSnapshot>(document: ReturnType<typeof createDocument>, attributes: ReturnType<typeof createAttributeStore>, host: ConstructionHost<T>) {
@@ -37,9 +38,10 @@ export function createConstructionController<T extends ConstructionSnapshot>(doc
   let constructionStart: T | undefined
   let constructionSteps = 0
   let commandState: CommandInputState | undefined
-  let commandChoice: { command: string; plan?: number; restrictionGroup: boolean } | undefined
+  let commandChoice: { command: string; plan?: number } | undefined
   let commandPicks: { reference: string; geometry: Geometry }[] = []
   let confirmed = new Set<number>()
+  let restrictionTarget: { snapshot: T; steps: number; row: number } | undefined
 
   function choosingDirection(): boolean {
     return commandState?.plans[commandState.plan].fields[commandState.active]?.kind === 'side'
@@ -75,6 +77,7 @@ export function createConstructionController<T extends ConstructionSnapshot>(doc
     commandChoice = undefined
     commandPicks = []
     confirmed.clear()
+    restrictionTarget = undefined
     host.closeNumberInput()
     numericValue = undefined
     constructionGeometry = []
@@ -131,8 +134,8 @@ export function createConstructionController<T extends ConstructionSnapshot>(doc
     resetConstruction()
     host.present()
     host.history().record(host.snapshot())
-    if (repeat && command) initializeCommand(command.command, command.plan, command.restrictionGroup)
-    if (document.result.lineValues.has(row)) host.completed?.(row)
+    if (repeat && command) initializeCommand(command.command, command.plan)
+    if (document.result.lineValues.has(row) || command?.command === 'Restrict') host.completed?.(row, command?.command)
   }
 
   // Reconcile each source operation separately so naming a point and appending a
@@ -238,6 +241,7 @@ export function createConstructionController<T extends ConstructionSnapshot>(doc
     const next = fields.findIndex((field, index) => field.kind === 'object' &&
       (field.multiple || !commandState!.values[index].length))
     commandState.active = next >= 0 ? next : fields.findIndex((field, i) => field.kind !== 'object' && !confirmed.has(i))
+    if (commandState.restriction?.choosing && commandPicks.length) commandState.active = -1
     host.commandInput?.(commandState)
     if (choosingDirection()) host.focusCanvas()
   }
@@ -245,6 +249,7 @@ export function createConstructionController<T extends ConstructionSnapshot>(doc
   function completeCommand() {
     if (!commandState) return
     try {
+      if (commandState.restriction?.choosing) throw new Error(commandPicks.length ? 'Choose a restriction type.' : 'Select a movable point first.')
       const { command, plans, plan, values } = commandState
       const spec = plans[plan]
       const inputs = spec.fields.map((field, index) => {
@@ -258,7 +263,8 @@ export function createConstructionController<T extends ConstructionSnapshot>(doc
         return [String(number)]
       })
       constructionStart ??= host.snapshot()
-      const row = editDocument(() => document.appendCommand(command, spec.arguments(inputs).join(', ')))
+      const args = commandState.restriction ? restrictionArguments(commandState, inputs) : spec.arguments(inputs)
+      const row = editDocument(() => document.appendCommand(command, args.join(', ')))
       host.focusCanvas()
       completeConstruction(row)
     } catch (error) {
@@ -276,6 +282,14 @@ export function createConstructionController<T extends ConstructionSnapshot>(doc
 
   function placeCommandPoint(placement: PointPlacement) {
     const state = commandState!
+    if (state.restriction) {
+      if (state.restriction.choosing && commandPicks.length) return
+      const row = placement.object?.row ?? placement.existing?.row
+      if (row === undefined) { host.commandError?.('Select an existing object.'); return }
+      if (!commandPicks.length && !document.result.editablePoints.has(row)) {
+        host.commandError?.('Select a movable point.'); return
+      }
+    }
     const geometry: Geometry = placement.object?.equation ?? { kind: 'point', point: placement.point }
     const candidates = (state.candidates ?? [state.plan]).filter(index => commandPickValues(state.plans[index], [...commandPicks, { reference: '', geometry }]))
     if (!candidates.length) return
@@ -301,9 +315,10 @@ export function createConstructionController<T extends ConstructionSnapshot>(doc
     if (source !== document.source) host.history().replaceCurrent(before)
     host.present()
     if (source !== document.source) { host.history().record(host.snapshot()); constructionSteps++ }
+    if (state.restriction && commandPicks.length === 1) restrictionTarget = { snapshot: host.snapshot(), steps: constructionSteps, row }
     updateCommand()
     const fields = state.plans[state.plan].fields
-    if (fields.every((field, i) => field.kind === 'object' && !field.multiple && state.values[i].length)) completeCommand()
+    if (!state.restriction && fields.every((field, i) => field.kind === 'object' && !field.multiple && state.values[i].length)) completeCommand()
   }
 
   function previewReference(placement: PointPlacement): string | undefined {
@@ -313,6 +328,7 @@ export function createConstructionController<T extends ConstructionSnapshot>(doc
 
   function previewCommand(placement?: PointPlacement): Geometry[] {
     const state = commandState!
+    if (state.restriction) return []
     const candidates = placement ? state.candidates ?? [state.plan] : [state.plan]
     // Check all remaining overloads before considering the hovered point. A
     // cursor must not silently choose a point over an available curve/region.
@@ -342,14 +358,14 @@ export function createConstructionController<T extends ConstructionSnapshot>(doc
     return []
   }
 
-  function initializeCommand(command: string, plan?: number, restrictionGroup = false) {
+  function initializeCommand(command: string, plan?: number) {
     const plans = commandPlans(command)
-    const candidates = plan === undefined ? automaticCommandPlans(command, plans) : restrictionGroup ? plans.flatMap((entry, index) =>
-      entry.label.split(':')[0] === plans[plan]?.label.split(':')[0] ? [index] : []) : [plan]
+    const candidates = plan === undefined ? automaticCommandPlans(command, plans) : [plan]
     const selected = candidates[0]
     if (!plans[selected]) return
-    commandChoice = { command, plan, restrictionGroup }
+    commandChoice = { command, plan }
     commandState = { command, plans, plan: selected, values: plans[selected].fields.map(() => []), active: -1, candidates }
+    if (command === 'Restrict') commandState.restriction = { choosing: plan === undefined, comparison: '==', negated: false }
     updateCommand()
   }
 
@@ -365,6 +381,7 @@ export function createConstructionController<T extends ConstructionSnapshot>(doc
     setMode(next: ToolMode, repeat = true) { mode = next; persistent = repeat; notifyTool() },
     accepts(geometry: Geometry) {
       if (choosingDirection()) return false
+      if (commandState?.restriction?.choosing && commandPicks.length) return false
       return commandState ? (commandState.candidates ?? [commandState.plan]).some(index =>
         !!commandPickValues(commandState!.plans[index], [...commandPicks, { reference: '', geometry }])) : acceptsToolInput(mode, constructionGeometry, geometry)
     },
@@ -377,8 +394,32 @@ export function createConstructionController<T extends ConstructionSnapshot>(doc
     changeCommandPlan(plan: number) {
       const command = commandState?.command
       if (!command) return
+      if (commandState?.restriction) {
+        if (!restrictionTarget || !commandState.plans[plan]) return
+        for (let i = restrictionTarget.steps; i < constructionSteps; i++) host.history().discardCurrent()
+        document.restore(restrictionTarget.snapshot.document)
+        attributes.restore(restrictionTarget.snapshot.attributes)
+        constructionSteps = restrictionTarget.steps
+        commandPicks = commandPicks.slice(0, 1)
+        constructionReferences = constructionReferences.slice(0, 1)
+        confirmed.clear()
+        const label = commandState.plans[plan].label.split(':')[0]
+        commandState.candidates = commandState.plans.flatMap((entry, index) => entry.label.split(':')[0] === label ? [index] : [])
+        commandState.plan = plan
+        commandState.values = commandPickValues(commandState.plans[plan], commandPicks)!
+        commandState.restriction = { choosing: false, comparison: '==', negated: false }
+        host.select([restrictionTarget.row])
+        host.present()
+        updateCommand()
+        return
+      }
       cancelConstruction()
-      initializeCommand(command, plan, command === 'Restrict')
+      initializeCommand(command, plan)
+    },
+    setRestrictionOptions(comparison: string, negated: boolean) {
+      if (!commandState?.restriction || !restrictionComparisons.some(([operator]) => operator === comparison)) return
+      commandState.restriction.comparison = comparison
+      commandState.restriction.negated = negated
     },
     pickCommandField(index: number) {
       if (!commandState) return
@@ -396,6 +437,7 @@ export function createConstructionController<T extends ConstructionSnapshot>(doc
     },
     advanceCommand() {
       if (!commandState) return
+      if (commandState.restriction) { completeCommand(); return }
       const { active, plans, plan, values } = commandState
       const field = plans[plan].fields[active]
       if (field?.kind === 'side') { host.focusCanvas(); return }

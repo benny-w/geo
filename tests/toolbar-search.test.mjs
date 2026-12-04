@@ -1,12 +1,20 @@
 /* Tool search selects canvas modes and command forms through the shared toolbar. */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { readFileSync } from 'node:fs'
 import { moduleUrl } from './helpers/load-source.mjs'
 import { editorFixture, toolSearchFixture } from './helpers/editor-fixture.mjs'
 import { browserFixture, emit } from './helpers/app-fixture.mjs'
 const { createToolbar } = await import(moduleUrl('src/ui/toolbar/index.ts'))
 const { defaultSettings, updateSettings } = await import(moduleUrl('src/settings/model.ts'))
 const searchKey = (extra = {}) => ({ key: 'k', code: 'KeyK', ctrlKey: true, ...extra })
+
+test('the search field precedes its results dropdown and a divider separates image insertion', () => {
+ const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
+ assert.ok(html.indexOf('class="tool-search-input"') < html.indexOf('id="tool-search-popup"'))
+ assert.doesNotMatch(html, /tool-search-toggle/)
+ assert.match(html, /class="toolbar-divider"[^>]*role="separator"[\s\S]*?class="image-insert"/)
+})
 function pressSearch(doc, extra) {
  const event = Object.assign(new Event('keydown', { cancelable: true }), searchKey(extra))
  doc.dispatchEvent(event)
@@ -29,6 +37,23 @@ function setup(t, sections) {
  return { ...fixture, ...browser, doc, settings, root, toggle, popup, input, results, empty, image, modes, commands, toolbar, query,
   get items() { return results.children.map(row => row.firstElementChild) } }
 }
+
+test('focus and typing open inline search results, and Escape preserves the editable query', t => {
+ const f = setup(t)
+ assert.equal(f.root.contains(f.input), true)
+ assert.equal(f.popup.contains(f.input), false)
+ emit(f.input, 'focus')
+ assert.equal(f.popup.hidden, false)
+ f.query('orthocenter')
+ emit(f.doc, 'keydown', { key: 'Escape' })
+ assert.equal(f.popup.hidden, true)
+ assert.equal(f.input.value, 'orthocenter')
+ f.query('Incenter')
+ assert.equal(f.popup.hidden, false)
+ assert.ok(f.items.some(item => item.textContent === 'Incenter'))
+ emit(f.input, 'keydown', { key: 'Enter', isComposing: true })
+ assert.deepEqual(f.commands, [])
+})
 
 test('pointer dropdown opening keeps tooltips off tools until hovered, while keyboard opening focuses a tool', t => {
  const f = setup(t)
@@ -204,13 +229,13 @@ test('search supports keyboard navigation, Escape, outside focus/click, scroll, 
  assert.equal(f.toggle.attributes['aria-expanded'], 'false')
  for (const [target, event] of [[f.doc, 'pointerdown'], [f.doc, 'focusin'], [f.panel.toolbar, 'scroll'], [f.window, 'resize']]) {
   emit(f.toggle, 'click')
-  assert.equal(f.input.value, '')
+  assert.equal(f.input.value, 'circle')
   assert.equal(f.empty.hidden, true)
   emit(target, event)
   assert.equal(f.popup.hidden, true, event)
  }
  emit(f.toggle, 'click'); emit(f.toggle, 'click')
- assert.equal(f.popup.hidden, true)
+ assert.equal(f.popup.hidden, false, 'clicking the inline field keeps its results open')
 })
 
 test('search and construction menus close one another and survive customized layouts in order', t => {

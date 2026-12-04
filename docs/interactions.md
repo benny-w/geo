@@ -4,17 +4,21 @@
 
 ## Editor and construction tools
 
-A 50px toolbar spans the editor and canvas, with nine tool panels. Each panel's main
+A 50px toolbar spans the editor and canvas, with eleven tool panels. Each panel's main
 button activates its remembered tool; its arrow opens the available choices.
 Arrow keys, Home/End, and Escape navigate and dismiss open menus. The initial tools
 are Move, Point, Line, Perpendicular line, Polygon, Circle through point, Conic
-through five points, Angle, and Reflect. Move mode is selected initially and
+through five points, Angle, and Reflect, with triangle centers and Restrictions also
+available. Restrictions has its own panel at the right. Move mode is selected initially and
 keeps the normal selection, point dragging, and panning behavior. Every construction
-tool shows a compact, full-width next-step bar below the toolbar. Only the current
+tool shows a compact, full-width numbered next-step bar below the toolbar. Only the current
 selection prompt or value input is shown. All construction tools remain active after
 completion, clearing their inputs for the next object. **Settings → Canvas → Return
 to Select after construction** switches to the Move tool after each completed
 construction when enabled; it is off by default.
+The inline **Search tools** field opens matching results below it; Ctrl/Command+K
+focuses the field. A vertical divider separates it from image insertion. Selecting
+a search result runs that tool once. Escape closes results and retains the query.
 Clicks take effect on release; dragging
 pans the view without placing points, even with a construction tool selected or
 a numeric input open. Within six CSS pixels of a visible curve, that curve gets a thin,
@@ -73,9 +77,17 @@ Catalog tools infer their input methods from the selected objects. For example,
 triangle centers accept either three clicked vertices or an existing triangle,
 and directed angles accept points or lines. Value inputs appear one at a time
 only after the geometric inputs have been chosen. Variable-length vertex tools
-show **Finish** when enough vertices have been selected. Restrict offers a compact
-condition chooser because the intended relation cannot be inferred from points
-alone. Intersect accepts a click near a crossing and chooses the branch there,
+show **Finish** when enough vertices have been selected. Restrict first asks for an
+existing movable point (including aliases and curve-constrained points), then shows
+**Choose restriction type on P** for the selected name. Types are grouped into
+measurements, geometry, and advanced conditions. Coordinate, distance, and angle
+comparisons offer `=`, `≠`, `<`, `≤`, `>`, and `≥`, with a number or expression on
+the right. Angles use the selected point as their vertex. Geometric predicates
+offer **Must hold** and **Must not hold**; custom conditions accept the language's
+compound conditions. Every restriction requires **Apply restriction**. Type changes
+retain the target and clear other inputs. Failed applications preserve the diagram
+and keep inputs editable; successful ones confirm **Restriction applied** and form
+one undo step. Intersect accepts a click near a crossing and chooses the branch there,
 or accepts two curves for the default intersection; it never requires typing an index.
 
 The other tools create the corresponding linked source commands:

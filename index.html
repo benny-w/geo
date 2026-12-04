@@ -157,14 +157,25 @@
             <button type="button" role="menuitem" data-choice="command:TriangleCenter"><img src="/icons/lucide/triangle.svg" alt="" width="32" height="32" draggable="false" /><span>Triangle Center</span></button>
           </div>
         </div>
+        <div class="tool-panel" data-panel="10">
+          <button type="button" class="tool-primary" data-mode="command:Restrict" aria-label="Restrict" aria-pressed="false">
+            <img src="/icons/lucide/scan.svg" alt="" width="32" height="32" draggable="false" />
+          </button>
+          <button type="button" class="tool-toggle" aria-label="Restriction tools" aria-haspopup="menu" aria-expanded="false" aria-controls="tool-menu-10" hidden>▾</button>
+          <div class="tool-menu" id="tool-menu-10" role="menu" aria-label="Restriction tools" hidden>
+            <button type="button" role="menuitemradio" aria-checked="false" data-choice="command:Restrict"><img src="/icons/lucide/scan.svg" alt="" width="32" height="32" draggable="false" /><span>Restrict</span></button>
+          </div>
+        </div>
         <div class="tool-search">
-          <button class="tool-search-toggle" type="button" aria-label="Search construction tools" aria-haspopup="dialog" aria-controls="tool-search-popup" aria-expanded="false" title="Search construction tools"><img src="/icons/lucide/search.svg" alt="" width="22" height="22" /></button>
+          <label class="tool-search-field"><img src="/icons/lucide/search.svg" alt="" width="18" height="18" />
+            <input class="tool-search-input" type="search" role="combobox" aria-label="Search construction tools" aria-haspopup="dialog" aria-controls="tool-search-popup" aria-expanded="false" aria-autocomplete="list" placeholder="Search tools" autocomplete="off" spellcheck="false" />
+          </label>
           <div id="tool-search-popup" class="tool-search-popup" role="dialog" aria-label="Construction tools" hidden>
-            <input class="tool-search-input" type="search" aria-label="Search construction tools" placeholder="Search tools" autocomplete="off" spellcheck="false" />
             <div class="tool-search-results" role="group" aria-label="Matching tools"></div>
             <div class="tool-search-empty" role="status" hidden>No tools found.</div>
           </div>
         </div>
+        <span class="toolbar-divider" role="separator" aria-orientation="vertical"></span>
         <button class="image-insert" type="button" aria-label="Insert image" title="Insert image"><img src="/icons/lucide/image-plus.svg" alt="" width="22" height="22" /></button>
         <div class="wizard-menu">
           <button type="button" class="wizard-menu-toggle" aria-haspopup="menu" aria-controls="wizard-menu-popup" aria-expanded="false"><img src="/icons/lucide/wand-sparkles.svg" alt="" width="22" height="22" /><span>Wizards</span><span aria-hidden="true">▾</span></button>

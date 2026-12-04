@@ -2,12 +2,14 @@
 import { constructionTools, toolStep, type CommandInputState, type ToolInputState } from '../../construction-tools'
 import { commandName } from '../../settings/command-names'
 import { triangleCenterLabel } from '../../geometry/triangle-center-names'
+import { renderRestriction } from './restriction'
 
 interface CommandActions {
   method(index: number): void
   value(index: number, value: string): void
   submit(): void
   cancel(): void
+  restriction(comparison: string, negated: boolean): void
 }
 
 export function createCommandDialog(root: HTMLElement, actions: CommandActions) {
@@ -74,15 +76,8 @@ export function createCommandDialog(root: HTMLElement, actions: CommandActions) 
       if (!state) return
       heading.textContent = commandName(state.command)
       error.textContent = ''
-      method.hidden = state.command !== 'Restrict'
-      if (!method.hidden) {
-        method.replaceChildren(...state.plans.flatMap((plan, index) => {
-          if (state.plans.findIndex(other => other.label.split(':')[0] === plan.label.split(':')[0]) !== index) return []
-          const option = bar.ownerDocument.createElement('option'); option.value = String(index)
-          option.textContent = plan.label.split(':')[0]; return option
-        }))
-        method.value = String(state.plans.findIndex(plan => plan.label.split(':')[0] === specLabel(state)))
-      }
+      if (state.restriction) { renderRestriction(bar, state, actions, fieldEvents.signal); return }
+      method.hidden = true
       const spec = state.plans[state.plan], current = spec.fields[state.active]
       const objects = spec.fields.reduce((count, field, i) => count + (field.kind === 'object' ? state.values[i].length : 0), 0)
       // Object selections precede value entry, even when signature arguments interleave them.
@@ -143,5 +138,3 @@ export function createCommandDialog(root: HTMLElement, actions: CommandActions) 
     dispose() { clearFeedback(); events.abort(); fieldEvents.abort(); bar.hidden = true; anchor = undefined; restoreSelection = undefined },
   }
 }
-
-function specLabel(state: CommandInputState): string { return state.plans[state.plan].label.split(':')[0] }

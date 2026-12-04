@@ -138,9 +138,10 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
       canvas.classList.toggle('construction-mode', construction.active)
     },
     commandError(message) { commandDialog?.error(message) },
-    completed(row) {
+    completed(row, command) {
       const graph = document.result.graphs.find(graph => graph.row === row)
-      const message = graph?.equation.kind === 'point' ? graph.name ? `Point ${graph.name} created` : 'Point created' : 'Construction complete'
+      const message = command === 'Restrict' ? 'Restriction applied' :
+        graph?.equation.kind === 'point' ? graph.name ? `Point ${graph.name} created` : 'Point created' : 'Construction complete'
       commandDialog?.confirm(message)
     },
     toolInput(state) {
@@ -392,6 +393,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
   }, () => { construction.cancel(); canvas.focus({ preventScroll: true }) })
 
   commandDialog = createCommandDialog(root, {
+    restriction: construction.setRestrictionOptions,
     method: index => construction.changeCommandPlan(index),
     value(index, value) { construction.setCommandValue(index, value); viewport.invalidate() },
     submit: construction.advanceCommand,

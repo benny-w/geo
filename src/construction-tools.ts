@@ -2,6 +2,7 @@
 import type { Geometry } from './geometry/types'
 import { maximumPolygonSides } from './geometry/regular-polygons'
 import { functionOverloads } from './language/signatures'
+import { restrictionPlans, type RestrictionDefinition, type RestrictionInput } from './restriction-tools'
 
 interface ToolDefinition {
   label: string
@@ -141,6 +142,7 @@ export interface CommandPlan {
   label: string
   fields: readonly CommandField[]
   arguments(values: readonly (readonly string[])[]): string[]
+  restriction?: RestrictionDefinition
 }
 export interface CommandInputState {
   command: string
@@ -149,6 +151,7 @@ export interface CommandInputState {
   values: string[][]
   active: number
   candidates?: readonly number[]
+  restriction?: RestrictionInput
 }
 
 export interface ToolInputState { mode: ToolMode; inputs: readonly Geometry[]; number: boolean }
@@ -273,6 +276,7 @@ export function commandPlans(command: string): CommandPlan[] {
 }
 
 export function commandInstructions(command: string): string {
+  if (command === 'Restrict') return 'Select a movable point, choose a restriction type, select its inputs, then apply the restriction.'
   if (command === 'RegularPolygon') return 'Select two consecutive vertices, enter the number of sides, then click the side where the polygon should lie.'
   if (command === 'RegularPolygonByCenter') return 'Select the center and first vertex, enter the number of sides, then click the side for the next vertex.'
   const fields = commandPlans(command)[0]?.fields ?? []
@@ -281,37 +285,6 @@ export function commandInstructions(command: string): string {
   return [fields.some(field => field.kind === 'object') ? 'Select objects on the canvas.' : '',
     values.length ? `Enter ${values.length > 1 ? `${values.slice(0, -1).join(', ')} and ${values.at(-1)}` : `the ${values[0]}`}.` : '']
     .filter(Boolean).join(' ') || 'Click to create a free point.'
-}
-
-function restrictionPlans(): CommandPlan[] {
-  const plans: CommandPlan[] = []
-  for (const predicate of ['IsCoincident', 'IsIntersecting', 'IsOn', 'IsContained', 'IsCollinear', 'IsCyclic', 'IsDistinct', 'IsConcurrent', 'IsParallel', 'IsPerpendicular', 'IsTangent', 'IsConvex']) {
-    for (const overload of functionOverloads(predicate)) {
-      const sharedPoint = overload[0] === 'Point'
-      const types = sharedPoint ? overload : ['Point', ...overload]
-      const fields = types.map((type, i) => commandField(type, i === 0 ? 'Point to constrain' : `${type.replace('…', '')} ${i}`))
-      plans.push({ label: `${predicate.replace(/^Is/, '')}: ${overload.join(', ')}`, fields,
-        arguments: values => {
-          const args = fieldArguments(fields, values)
-          return [args[0], `${predicate}(${(sharedPoint ? args : args.slice(1)).join(', ')})`]
-        } })
-    }
-  }
-  for (const coordinate of ['x', 'y']) {
-    const fields = [commandField('Point', 'Point to constrain'), commandField('Number', `${coordinate.toUpperCase()} coordinate`)]
-    plans.push({ label: `${coordinate.toUpperCase()} coordinate`, fields,
-      arguments: values => [values[0][0], `${values[0][0]}.${coordinate} == ${values[1][0]}`] })
-  }
-  for (const measurement of ['Distance', 'Angle']) {
-    const fields = [commandField('Point', 'Point to constrain'), commandField('Point', 'Reference point'),
-      ...(measurement === 'Angle' ? [commandField('Point', 'Other arm')] : []),
-      commandField('Number', measurement === 'Angle' ? 'Angle (°)' : 'Distance')]
-    plans.push({ label: measurement, fields, arguments: values => {
-      const args = fieldArguments(fields, values)
-      return [args[0], `${measurement}(${args.slice(0, -1).join(', ')}) == ${args.at(-1)}`]
-    } })
-  }
-  return plans
 }
 
 export function validCommandNumber(field: CommandField, text: string): boolean {

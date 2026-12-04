@@ -101,8 +101,9 @@ Icons, fonts, and the bundled demo projects are included in the published files.
   with one to four marks and adjustable size. Angles also support concentric arcs.
   Marks follow the object's color and thickness, stay readable through zoom, and
   are retained by saving, clipboard actions, undo/redo, and Asymptote export.
-- Ten default tool panels for moving, points, lines, related lines, reflection/feet,
-  polygons, circles, conics, measurements, and triangle centers. Triangle centers
+- Eleven default tool panels for moving, points, lines, related lines, reflection/feet,
+  polygons, circles, conics, measurements, triangle centers, and restrictions at the right.
+  Triangle centers
   include Circumcenter, Incenter, Excenter, Orthocenter, and Triangle Center by ETC index.
   New construction outputs use capital letters for points and lowercase letters
   for curves and other values, including overloaded and transformation commands.
@@ -111,8 +112,9 @@ Icons, fonts, and the bundled demo projects are included in the published files.
   TriangleCenter index entry shows the ETC center name in the construction bar
   and editor tips. IdentifyCenter annotations show the ETC index and center name directly;
   TriangleCenter results show the center name on hover.
-- **Search** (the magnifying glass) opens a compact popup for finding tools by name,
-  including tools hidden from the construction panels. Ctrl+K or ⌘K opens and focuses
+- The inline **Search tools** field finds tools by name, including tools hidden
+  from the construction panels. Matching tools appear below the field as you type.
+  A divider separates search from image insertion. Ctrl+K or ⌘K focuses
   search from the editor or canvas. Click a result or press Enter
   to use it; arrow keys navigate results and Escape closes the popup.
   Hover or focus the question mark beside a result to see its tool tip.
@@ -131,8 +133,13 @@ Icons, fonts, and the bundled demo projects are included in the published files.
   before the next instruction, including the name when a point is created.
   Input methods are inferred from selections, such as vertices versus a triangle;
   only choices that cannot be inferred, such as a restriction condition, need a chooser.
-  Vertex lists finish with **Finish**. Restriction conditions use choices, clicked
-  objects, and numeric values; Intersect chooses the branch near a clicked crossing.
+  Vertex lists finish with **Finish**. Restrict first selects an existing movable
+  point, then asks which restriction to apply to that point. Choose a measurement
+  comparison (`=`, `≠`, `<`, `≤`, `>`, `≥`) or a geometric condition, select any
+  remaining objects, and click **Apply restriction**. Measurements accept numbers
+  or expressions; geometric conditions can be required or negated. A custom condition
+  supports compound restrictions. Changing type keeps the selected target; failed
+  applications leave the inputs editable. Intersect chooses the branch near a clicked crossing.
   GUI intersection points use one-based `Intersect(a,b,index)` calls; selecting
   two curves creates a separate definition for each intersection.
   All tools have related icons; tools in the same family can share an icon.
@@ -707,6 +714,7 @@ in the destination browser. Invalid imports leave active settings intact, and bl
 | `src/app.ts` | Component coordination and selection |
 | `src/construction.ts` | Tool sessions, provisional edits, and construction undo grouping |
 | `src/construction-tools.ts` | Tool metadata, input eligibility, counts, and argument ordering |
+| `src/restriction-tools.ts` | Restriction choices, comparisons, summaries, and condition source builders |
 | `src/workspace-storage.ts` | Versioned local workspace saving and restoration |
 | `src/project-storage.ts` | IndexedDB project/folder library, migration, and interrupted-save recovery |
 | `src/projects.ts` | Project switching, autosave coordination, and file import/export |

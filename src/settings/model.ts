@@ -115,16 +115,16 @@ export const settingsStorageKey = 'geometry-settings-v1'
 export function loadSettings(storage: Pick<Storage, 'getItem'>): void {
   try {
     const saved = JSON.parse(storage.getItem(settingsStorageKey) ?? 'null')
-    if (saved?.version === 1 || saved?.version === 2) {
+    if (saved?.version === 1 || saved?.version === 2 || saved?.version === 3) {
       const validated = validateSettings(saved.settings)
       if (validated) {
-        if (saved.version === 1) validated.toolbar = upgradeDefaultToolbar(validated.toolbar)
+        if (saved.version < 3) validated.toolbar = upgradeDefaultToolbar(validated.toolbar, saved.version === 1)
         updateSettings(validated)
       }
     }
   } catch { /* Unavailable or damaged preferences use defaults. */ }
 }
 export function saveSettings(storage: Pick<Storage, 'setItem'>): boolean {
-  try { storage.setItem(settingsStorageKey, JSON.stringify({ version: 2, settings: current })); return true }
+  try { storage.setItem(settingsStorageKey, JSON.stringify({ version: 3, settings: current })); return true }
   catch { return false }
 }

@@ -52,13 +52,16 @@ export function defaultToolbar(): ToolbarSection[] {
     { name: 'Conics', buttons: ['conic', 'ellipse', 'hyperbola', 'parabola'] },
     { name: 'Measurements', buttons: ['angle', 'distance'] },
     { name: 'Triangle centers', buttons: ['command:Circumcenter', 'command:Incenter', 'command:Excenter', 'command:Orthocenter', 'command:TriangleCenter'] },
+    { name: 'Restrictions', buttons: ['command:Restrict'] },
   ]
 }
 
-export function upgradeDefaultToolbar(sections: ToolbarSection[]): ToolbarSection[] {
+export function upgradeDefaultToolbar(sections: ToolbarSection[], includeExcenter = true): ToolbarSection[] {
   const defaults = defaultToolbar()
-  const previous = defaults.map(section => ({ ...section, buttons: section.buttons.filter(id => id !== 'command:Excenter') }))
-  return JSON.stringify(sections) === JSON.stringify(previous) ? defaults : sections
+  const previous = defaults.slice(0, -1)
+  const older = previous.map(section => ({ ...section, buttons: section.buttons.filter(id => id !== 'command:Excenter') }))
+  const withRestrictions = includeExcenter ? defaults.map(section => ({ ...section, buttons: section.buttons.filter(id => id !== 'command:Excenter') })) : []
+  return [previous, ...(includeExcenter ? [older, withRestrictions] : [])].some(layout => JSON.stringify(sections) === JSON.stringify(layout)) ? defaults : sections
 }
 
 export function validateToolbar(value: unknown): ToolbarSection[] | undefined {

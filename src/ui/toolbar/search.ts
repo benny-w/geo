@@ -9,7 +9,6 @@ export function createToolSearch(element: HTMLElement,
   onChoose: (tool: ToolbarButton, keyboard: boolean, anchor: HTMLElement) => void, beforeOpen: () => void) {
   const root = element.querySelector<HTMLElement>('.tool-search')
   if (!root) return undefined
-  const button = root.querySelector<HTMLButtonElement>('.tool-search-toggle')!
   const popup = root.querySelector<HTMLElement>('.tool-search-popup')!
   const input = root.querySelector<HTMLInputElement>('.tool-search-input')!
   const results = root.querySelector<HTMLElement>('.tool-search-results')!
@@ -17,23 +16,25 @@ export function createToolSearch(element: HTMLElement,
   const doc = element.ownerDocument
   const events = new AbortController(), options = { signal: events.signal }
   let resultEvents = new AbortController()
+  let restoringFocus = false
+  function focusInput() { restoringFocus = true; input.focus(); restoringFocus = false }
   let matches: ToolbarButton[] = []
   let items: HTMLButtonElement[] = []
   const catalog = [...toolbarButtons].sort((a, b) => a.label.localeCompare(b.label))
-  button.title = `Search construction tools (${formatShortcut('Mod+K')})`
-  button.setAttribute('aria-keyshortcuts', ariaShortcut('Mod+K'))
+  input.title = `Search construction tools (${formatShortcut('Mod+K')})`
+  input.setAttribute('aria-keyshortcuts', ariaShortcut('Mod+K'))
 
   function close() {
     popup.hidden = true
-    button.setAttribute('aria-expanded', 'false')
+    input.setAttribute('aria-expanded', 'false')
   }
 
   function choose(index: number, keyboard: boolean) {
     if (element.closest?.('.inversion-active')) return
     const tool = matches[index]
     if (!tool) return
-    close(); button.focus()
-    onChoose(tool, keyboard, button)
+    close(); input.value = ''; focusInput()
+    onChoose(tool, keyboard, input)
   }
 
   function render() {
@@ -73,19 +74,25 @@ export function createToolSearch(element: HTMLElement,
 
   function open() {
     if (element.closest?.('.inversion-active')) return
-    if (!popup.hidden) { input.focus(); return }
+    if (!popup.hidden) { focusInput(); return }
     beforeOpen()
-    input.value = ''; render()
+    render()
     popup.hidden = false
-    button.setAttribute('aria-expanded', 'true')
-    const rect = button.getBoundingClientRect()
+    input.setAttribute('aria-expanded', 'true')
+    const rect = input.getBoundingClientRect()
     placePopup(popup, rect.left, rect.bottom + 4, 4)
-    input.focus()
+    focusInput()
   }
 
-  button.addEventListener('click', () => popup.hidden ? open() : close(), options)
-  input.addEventListener('input', render, options)
+  input.addEventListener('click', open, options)
+  input.addEventListener('focus', () => { if (!restoringFocus) open() }, options)
+  input.addEventListener('input', () => popup.hidden ? open() : render(), options)
   input.addEventListener('keydown', event => {
+    if (event.isComposing) return
+    if (popup.hidden) {
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); open() }
+      return
+    }
     if (event.key === 'Enter') { event.preventDefault(); choose(0, true) }
     else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
@@ -105,7 +112,7 @@ export function createToolSearch(element: HTMLElement,
   }, options)
   doc.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || popup.hidden) return
-    event.preventDefault(); close(); button.focus()
+    event.preventDefault(); close(); focusInput()
   }, options)
 
   close()

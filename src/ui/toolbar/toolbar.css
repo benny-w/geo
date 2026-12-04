@@ -11,11 +11,15 @@
   border-radius: 0 3px 3px 0; background: white; font-size: 11px !important; align-self: stretch; }
 .tool-toggle[aria-expanded="true"], .toolbar button:hover { background: #e9eef6; }
 .toolbar button:focus-visible { outline: 2px solid #527ec4; outline-offset: -2px; }
-.image-insert, .tool-search-toggle { flex-shrink: 0; height: 38px; padding: 0 10px; border: 1px solid #bbb; border-radius: 3px; background: white; }
-.tool-search { flex-shrink: 0; }
+.image-insert { flex-shrink: 0; height: 38px; padding: 0 10px; border: 1px solid #bbb; border-radius: 3px; background: white; }
+.tool-search { flex: 0 0 180px; }
+.tool-search-field { display: flex; align-items: center; gap: 6px; height: 38px; padding: 0 8px;
+  border: 1px solid #bbb; border-radius: 3px; background: white; }
+.toolbar .tool-search-field img { width: 18px; height: 18px; }
+.toolbar-divider { align-self: center; height: 28px; border-left: 1px solid #bbb; flex-shrink: 0; margin: 0 3px; }
 .tool-search-popup { position: fixed; z-index: 20; width: min(280px, calc(100vw - 8px)); max-height: calc(100dvh - 8px);
   padding: 6px; border: 1px solid #bbb; border-radius: 3px; background: white; box-shadow: 0 4px 12px #0003; }
-.tool-search-input { width: 100%; padding: 6px; font: inherit; border: 1px solid #bbb; border-radius: 3px; }
+.tool-search-input { width: 100%; min-width: 0; padding: 5px 0; font: inherit; border: 0; background: transparent; }
 .tool-search-results { max-height: min(280px, calc(100dvh - 110px)); overflow-y: auto; margin-top: 4px; }
 .tool-search-result { display: flex; align-items: center; gap: 6px; padding-right: 6px; }
 .tool-search-choice { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; padding: 4px 6px;
@@ -38,7 +42,9 @@ canvas.construction-mode.hovering { cursor: pointer; }
 .command-status { color: #59636d; }
 .command-status:empty, .command-error:empty { display: none; }
 .command-form, .command-fields, .command-fields label { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.command-fields input, .command-method, .construction-bar button { font: inherit; border: 1px solid #bbb; border-radius: 3px; background: white; padding: 3px 7px; }
+.command-fields input, .command-fields select, .command-method, .construction-bar button { font: inherit; border: 1px solid #bbb; border-radius: 3px; background: white; padding: 3px 7px; }
+.command-form, .command-fields { flex-wrap: wrap; }
+.restriction-summary { color: #59636d; overflow-wrap: anywhere; }
 .command-fields input { width: 130px; max-width: 40vw; }
 .command-fields input[type="text"] { width: 240px; }
 .construction-bar button { cursor: pointer; }
@@ -51,4 +57,4 @@ canvas.construction-mode.hovering { cursor: pointer; }
 .wizard-menu { flex-shrink: 0; }
 .toolbar .wizard-menu-toggle { display: flex; align-items: center; gap: 6px; height: 38px; padding: 0 8px;
   border: 1px solid #bbb; border-radius: 3px; background: white; }
-.toolbar .wizard-menu-toggle img, .toolbar .image-insert img, .toolbar .tool-search-toggle img { width: 22px; height: 22px; display: block; }
+.toolbar .wizard-menu-toggle img, .toolbar .image-insert img { width: 22px; height: 22px; display: block; }

@@ -45,7 +45,7 @@ test('every catalog command has structured input methods without raw argument or
   for (const plan of plans) for (const field of plan.fields) {
    assert.ok(['object', 'number', 'equation', 'side'].includes(field.kind), `${command}: ${field.type}`)
    if (field.kind === 'side') assert.ok(['RegularPolygon', 'RegularPolygonByCenter'].includes(command))
-   if (field.kind === 'equation') assert.equal(command, 'Graph')
+   if (field.kind === 'equation') assert.ok(['Graph', 'Restrict'].includes(command))
    if (field.kind === 'object') assert.ok(field.type.split(' | ').every(type =>
     ['Point', 'Line', 'Ray', 'Segment', 'Curve', 'Conic', 'Circle', 'Region', 'Polygon', 'Angle', 'Object'].includes(type)), `${command}: ${field.type}`)
   }
@@ -53,7 +53,7 @@ test('every catalog command has structured input methods without raw argument or
 })
 
 for (const returnToSelect of [false, true]) test(`every catalog command completes with return to Select ${returnToSelect}`, () => {
- for (const tool of toolbarButtons.filter(tool => !tool.mode)) {
+ for (const tool of toolbarButtons.filter(tool => !tool.mode && tool.command !== 'Restrict')) {
   const s = session(source, returnToSelect), command = tool.command
   s.controller.startCommand(command)
   const state = s.state, plan = state.plans[0]
@@ -131,25 +131,28 @@ test('repeated vertices and point-list overloads collect clicks and finish expli
 test('restriction and intersection filters build conditions from canvas selections', () => {
  const s = session()
  s.controller.startCommand('Restrict')
+ s.pick('P')
  s.controller.changeCommandPlan(s.state.plans.findIndex(plan => plan.label === 'X coordinate'))
- s.pick('P'); s.controller.setCommandValue(1, '2'); s.controller.completeCommand()
+ s.controller.setCommandValue(1, '2'); s.controller.completeCommand()
  assert.equal(s.error, '')
- assert.match(s.document.source, /Restrict\(P, P.x == 2\)/)
+ assert.match(s.document.source, /Restrict\(P, P.x == \(2\)\)/)
  assert.ok(Math.abs(s.document.result.variables.get('P').point.x - 2) < 1e-6)
  const filtered = commandPlans('Intersect').find(plan => plan.label === 'Filtered by Curve')
  assert.deepEqual(filtered.arguments([['g'],['c'],['1'],['h']]), ['g','c','1','IsOn(self, h)'])
 })
 
-test('persistent restrictions retain the chosen condition and clear prior inputs', () => {
+test('persistent restrictions restart with point selection and clear prior inputs', () => {
  const s = session(source, false)
  s.controller.startCommand('Restrict')
+ s.pick('P')
  s.controller.changeCommandPlan(s.state.plans.findIndex(plan => plan.label === 'X coordinate'))
- s.pick('P'); s.controller.setCommandValue(1, '2'); s.controller.completeCommand()
+ s.controller.setCommandValue(1, '2'); s.controller.completeCommand()
  assert.equal(s.error, '')
  assert.equal(s.state.plans[s.state.plan].label, 'X coordinate')
+ assert.equal(s.state.restriction.choosing, true)
  assert.ok(s.state.values.every(values => !values.length))
  s.controller.cancel()
- assert.match(s.document.source, /Restrict\(P, P.x == 2\)/)
+ assert.match(s.document.source, /Restrict\(P, P.x == \(2\)\)/)
  assert.equal(s.history.step(-1).document.source, source)
 })
 
