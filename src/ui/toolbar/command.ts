@@ -154,6 +154,7 @@ export function createCommandDialog(root: HTMLElement, actions: CommandActions) 
       }
     },
     error(message: string) { error.textContent = message },
+    clearFeedback,
     confirm(message: string) {
       clearFeedback()
       feedback.textContent = message

@@ -131,6 +131,26 @@ for (const returnToSelect of [false, true]) test(`point creation confirms its na
  assert.equal(app.constructionFeedback.textContent, '')
 })
 
+for (const returnToSelect of [false, true]) {
+ for (const tool of ['line', 'pointer', 'command:Graph']) test(`switching to ${tool} clears completion feedback with return to Select ${returnToSelect}`, t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const previous = getSettings(), settings = defaultSettings()
+  settings.canvas.returnToSelect = returnToSelect
+  settings.toolbar.push({ name: 'Graph', buttons: ['command:Graph'] })
+  updateSettings(settings); t.after(() => updateSettings(previous))
+  const app = pointApp(t, '')
+  emit(app.toolbar.querySelector('[data-choice="point"]'), 'click'); click(app, 500)
+  const source = app.input.value
+  assert.equal(app.constructionFeedback.textContent, 'Point A created')
+  emit(app.toolbar.querySelector(`[data-choice="${tool}"]`), 'click')
+  assert.equal(app.constructionFeedback.textContent, '')
+  assert.equal(app.commandDialog.hidden, tool === 'pointer')
+  assert.equal(app.input.value, source)
+  t.mock.timers.tick(3000)
+  assert.equal(app.commandDialog.hidden, tool === 'pointer')
+ })
+}
+
 test('confirmation stays before the next instruction while a repeated construction advances', t => {
  t.mock.timers.enable({ apis: ['setTimeout'] })
  const app = pointApp(t, 'A=(0,0)\nB=(2,0)')

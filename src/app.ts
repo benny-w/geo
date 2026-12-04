@@ -434,6 +434,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     cancel: exitConstruction,
   })
   const toolbar = createToolbar(root.querySelector<HTMLElement>('.toolbar')!, (next, keyboard, persistent) => {
+    commandDialog?.clearFeedback()
     cancelDrags()
     construction.cancel()
     construction.setMode(next, persistent)
@@ -447,6 +448,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     if (keyboard) canvas.focus({ preventScroll: true })
   }, (command, anchor, persistent) => {
     if (inversionState) return
+    commandDialog?.clearFeedback()
     cancelDrags(); construction.cancel(); popup.close()
     if (selectedRows.size > 1) { selectedRows = new Set(); editor.selectRows([]) }
     commandDialog?.open(anchor)
@@ -540,7 +542,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
       selectedRows = new Set(); selectedImage = undefined; editor.selectRows([])
       commentBefore = document.snapshot(); history.replaceCurrent(snapshot())
     },
-    move(id, position) { document.updateComment(id, { position }); viewport.invalidate() },
+    updateDrag(id, change) { document.updateComment(id, change); viewport.invalidate() },
     finishDrag(cancelled) {
       if (!commentBefore) return
       if (cancelled) document.restore(commentBefore)
