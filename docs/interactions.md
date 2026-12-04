@@ -90,10 +90,14 @@ and directed angles accept points or lines. Value inputs appear one at a time
 only after the geometric inputs have been chosen. Variable-length vertex tools
 show **Finish** when enough vertices have been selected. Restrict first asks for an
 existing movable point (including aliases and curve-constrained points), then shows
-**Choose restriction type on P** for the selected name. Types are grouped into
+**Choose restriction type for P** for the selected name. Types are grouped into
 measurements, geometry, and advanced conditions. Coordinate, distance, and angle
 comparisons offer `=`, `≠`, `<`, `≤`, `>`, and `≥`, with a number or expression on
-the right. Angles use the selected point as their vertex. Geometric predicates
+the right. Select every object in the condition independently of the point to adjust:
+coordinates use a separately selected point, distances use two objects, and angles
+use three points (the second is the vertex) or two lines. Geometric predicates also
+ask for all their inputs. The point to adjust need not appear directly in the condition;
+the bar identifies it separately from the condition's objects. Geometric predicates
 offer **Must hold** and **Must not hold**; custom conditions accept the language's
 compound conditions. Every restriction requires **Apply restriction**. Type changes
 retain the target and clear other inputs. Failed applications preserve the diagram

@@ -19,10 +19,10 @@ export function renderRestriction(bar: HTMLElement, state: CommandInputState, ac
   method.hidden = !target
   submit.hidden = true
   if (!target) {
-    step.textContent = 'Step 1'; status.textContent = 'Select the point to restrict'
+    step.textContent = 'Step 1'; status.textContent = 'Select the point to adjust'
     return
   }
-  method.setAttribute('aria-label', `Restriction type on ${target}`)
+  method.setAttribute('aria-label', `Restriction type for ${target}`)
   const placeholder = doc.createElement('option'); placeholder.value = ''; placeholder.textContent = 'Choose restriction type…'; placeholder.disabled = true
   const groups = ['Measurements', 'Geometry', 'Advanced'].map(group => {
     const options = doc.createElement('optgroup'); options.label = group
@@ -37,7 +37,7 @@ export function renderRestriction(bar: HTMLElement, state: CommandInputState, ac
   method.replaceChildren(placeholder, ...groups)
   method.value = inputState.choosing ? '' : String(state.plans.findIndex(plan => plan.label.split(':')[0] === spec.label.split(':')[0]))
   if (inputState.choosing) {
-    step.textContent = 'Step 2'; status.textContent = `Choose restriction type on ${target}`
+    step.textContent = 'Step 2'; status.textContent = `Choose restriction type for ${target}`
     method.focus()
     return
   }
@@ -72,12 +72,12 @@ export function renderRestriction(bar: HTMLElement, state: CommandInputState, ac
       }
       return []
     }))]
-    status.textContent = `For ${target}: select ${labels.join(' or ')}`
+    status.textContent = `Adjust ${target}: select ${labels.join(' or ')}`
     const ready = spec.fields.every((field, i) => field.kind === 'object' && state.values[i].length >= (field.multiple ? field.minimum ?? 0 : 1))
     submit.hidden = !ready
-    if (ready) status.textContent = `For ${target}: select another point or apply`
+    if (ready) status.textContent = `Adjust ${target}: select another point or apply`
   } else if (current) {
-    status.textContent = `Set ${spec.label.toLowerCase()} on ${target}`
+    status.textContent = `Adjust ${target}: set ${spec.label.split(':')[0].toLowerCase()} condition`
     let firstInput: HTMLInputElement | undefined
     for (const [index, field] of spec.fields.entries()) {
       if (field.kind === 'object') continue
@@ -95,7 +95,7 @@ export function renderRestriction(bar: HTMLElement, state: CommandInputState, ac
     firstInput?.focus()
     submit.hidden = false
   } else {
-    status.textContent = `Apply restriction on ${target}`
+    status.textContent = `Apply condition by adjusting ${target}`
     submit.hidden = false
   }
   updateSummary(); fields.append(summary)

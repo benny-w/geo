@@ -277,7 +277,7 @@ export function commandPlans(command: string): CommandPlan[] {
 }
 
 export function commandInstructions(command: string): string {
-  if (command === 'Restrict') return 'Select a movable point, choose a restriction type, select its inputs, then apply the restriction.'
+  if (command === 'Restrict') return 'Select the point to adjust, choose a restriction type, then independently select every object in its condition and apply the restriction.'
   if (command === 'RegularPolygon') return 'Select two consecutive vertices, enter the number of sides, then click the side where the polygon should lie.'
   if (command === 'RegularPolygonByCenter') return 'Select the center and first vertex, enter the number of sides, then click the side for the next vertex.'
   const fields = commandPlans(command)[0]?.fields ?? []

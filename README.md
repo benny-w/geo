@@ -139,9 +139,11 @@ Icons, fonts, and the bundled demo projects are included in the published files.
   Input methods are inferred from selections, such as vertices versus a triangle;
   only choices that cannot be inferred, such as a restriction condition, need a chooser.
   Vertex lists finish with **Finish**. Restrict first selects an existing movable
-  point, then asks which restriction to apply to that point. Choose a measurement
-  comparison (`=`, `≠`, `<`, `≤`, `>`, `≥`) or a geometric condition, select any
-  remaining objects, and click **Apply restriction**. Measurements accept numbers
+  point to adjust, then asks which restriction type to use. Choose a measurement
+  comparison (`=`, `≠`, `<`, `≤`, `>`, `≥`) or a geometric condition, select its
+  objects independently, and click **Apply restriction**. The
+  adjustable point need not appear directly in the condition; angles use three
+  selected points (the second is the vertex) or two lines. Measurements accept numbers
   or expressions; geometric conditions can be required or negated. A custom condition
   supports compound restrictions. Changing type keeps the selected target; failed
   applications leave the inputs editable. Intersect chooses the branch near a clicked crossing.

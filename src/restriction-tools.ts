@@ -19,7 +19,7 @@ export interface RestrictionInput {
   negated: boolean
 }
 
-const target: CommandField = { kind: 'object', type: 'Point', label: 'Point to restrict' }
+const target: CommandField = { kind: 'object', type: 'Point', label: 'Point to adjust' }
 const object = (type: string, label: string): CommandField => ({ kind: 'object', type, label })
 const expression = (label: string): CommandField => ({ kind: 'equation', type: 'Expression', label })
 const reference = (values: readonly (readonly string[])[], index: number) => values[index]?.[0] ?? '…'
@@ -40,19 +40,26 @@ export function restrictionPlans(): CommandPlan[] {
       describe: (values, comparison) => `${left(values)} ${symbol(comparison)} ${right(values)}`,
     }))
   }
-  for (const axis of ['x', 'y']) measurement(`${axis.toUpperCase()} coordinate`, [], values => `${reference(values, 0)}.${axis}`)
-  measurement('Distance', [object('Point | Curve | Region | Polygon', 'Reference object')], values => `Distance(${reference(values, 0)}, ${reference(values, 1)})`)
-  measurement('Angle at point', [object('Point', 'First arm point'), object('Point', 'Second arm point')],
-    values => `Angle(${reference(values, 1)}, ${reference(values, 0)}, ${reference(values, 2)})`)
+  for (const axis of ['x', 'y']) measurement(`${axis.toUpperCase()} coordinate`, [object('Point', 'Coordinate point')], values => `${reference(values, 1)}.${axis}`)
+  for (const types of functionOverloads('Distance')) {
+    const fields = types.map((type, index) => object(type === 'Region' || type === 'Polygon' ? 'Region | Polygon' : type,
+      type === 'Point' || type === 'Line' ? `${index ? 'Second' : 'First'} ${type.toLowerCase()}` : type === 'Curve' ? 'Curve' : 'Polygon'))
+    measurement(`Distance: ${types.join(', ')}`, fields, values => `Distance(${reference(values, 1)}, ${reference(values, 2)})`)
+  }
+  for (const types of functionOverloads('Angle')) {
+    const labels = types.length === 3 ? ['First arm point', 'Vertex', 'Second arm point'] : ['First line', 'Second line']
+    measurement(`Angle: ${types.join(', ')}`, types.map((type, index) => object(type, labels[index])),
+      values => `Angle(${types.map((_, index) => reference(values, index + 1)).join(', ')})`)
+  }
   measurement('Compare expressions', [expression('Left expression')], values => `(${reference(values, 1)})`)
 
   const predicates: Record<string, { label: string; labels: string[] }> = {
-    IsCoincident: { label: 'Coincident points', labels: ['Other point'] },
-    IsOn: { label: 'On curve or polygon', labels: ['Curve or polygon'] },
-    IsContained: { label: 'Inside curve or polygon', labels: ['Curve or polygon'] },
-    IsCollinear: { label: 'Collinear points', labels: ['Second point', 'Third point'] },
-    IsCyclic: { label: 'Concyclic points', labels: ['Second point', 'Third point', 'Fourth point'] },
-    IsDistinct: { label: 'Distinct points', labels: ['Other point', 'Additional points', 'Sensitivity'] },
+    IsCoincident: { label: 'Coincident points', labels: ['First point', 'Second point'] },
+    IsOn: { label: 'On curve or polygon', labels: ['Point to test', 'Curve or polygon'] },
+    IsContained: { label: 'Inside curve or polygon', labels: ['Point to test', 'Curve or polygon'] },
+    IsCollinear: { label: 'Collinear points', labels: ['First point', 'Second point', 'Third point'] },
+    IsCyclic: { label: 'Concyclic points', labels: ['First point', 'Second point', 'Third point', 'Fourth point'] },
+    IsDistinct: { label: 'Distinct points', labels: ['First point', 'Second point', 'Additional points'] },
     IsIntersecting: { label: 'Intersecting segments', labels: ['First segment', 'Second segment'] },
     IsConcurrent: { label: 'Concurrent lines', labels: ['First line', 'Second line', 'Third line'] },
     IsParallel: { label: 'Parallel lines', labels: ['First line', 'Second line'] },
@@ -64,24 +71,22 @@ export function restrictionPlans(): CommandPlan[] {
     for (const overload of functionOverloads(predicate)) {
       // Optional sensitivity is available through custom conditions; keep point picking unambiguous.
       if (overload.includes('Number') || overload.includes('List<Point>')) continue
-      const sharedPoint = overload[0] === 'Point'
-      const types = sharedPoint ? overload.slice(1) : overload
-      const fields = types.map((type, i): CommandField => ({
+      const fields = overload.map((type, i): CommandField => ({
         kind: 'object', type: type.endsWith('…') ? 'Point' : type === 'Region' || type === 'Polygon' ? 'Region | Polygon' : type,
-        label: predicate === 'IsConvex' && sharedPoint ? type.endsWith('…') ? 'Next vertex' : `Vertex ${i + 2}` : metadata.labels[i] ?? 'Next point',
+        label: predicate === 'IsConvex' && overload[0] === 'Point' ? type.endsWith('…') ? 'Next vertex' : `Vertex ${i + 1}` : metadata.labels[i] ?? 'Next point',
         ...(type.endsWith('…') ? { multiple: true, minimum: 0 } : {}),
       }))
-      const args = (values: readonly (readonly string[])[]) => values.slice(sharedPoint ? 0 : 1).flat().join(', ')
+      const args = (values: readonly (readonly string[])[]) => values.slice(1).flat().join(', ')
       plans.push(plan(`${metadata.label}: ${overload.join(', ')}`, fields, {
         group: 'Geometry', kind: 'predicate',
         condition: values => `${predicate}(${args(values)})`,
-        describe: values => `${reference(values, 0)}: ${metadata.label.toLowerCase()} (${values.slice(1).flat().join(', ') || '…'})`,
+        describe: values => `${metadata.label.toLowerCase()} (${values.slice(1).flat().join(', ') || '…'})`,
       }))
     }
   }
   plans.push(plan('Custom condition', [expression('Condition')], {
     group: 'Advanced', kind: 'custom', condition: values => reference(values, 1),
-    describe: values => `${reference(values, 0)}: ${reference(values, 1)}`,
+    describe: values => reference(values, 1),
   }))
   return plans
 }
@@ -95,5 +100,5 @@ export function restrictionArguments(state: CommandInputState, values = state.va
 export function restrictionSummary(state: CommandInputState): string {
   const definition = state.plans[state.plan].restriction!, input = state.restriction!
   const text = definition.describe(state.values, input.comparison)
-  return input.negated ? `Not: ${text}` : text
+  return `Adjust ${reference(state.values, 0)}: ${input.negated ? 'Not: ' : ''}${text}`
 }
