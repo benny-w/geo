@@ -12,7 +12,7 @@ src/
   projects.ts             Project switching, autosaves, and file import/export
   project-storage.ts      IndexedDB project library, legacy migration, and recovery
   workspace-storage.ts    Versioned workspace serialization and debounced saving
-  construction.ts         Tool sessions, provisional edits, previews, and undo grouping
+  construction.ts         Tool sessions, step navigation, provisional edits, previews, and undo grouping
   construction-tools.ts   Tool identities, metadata, input rules, and argument ordering
   restriction-tools.ts    Restriction choices, comparisons, condition builders, and summaries
   errors.ts               Shared error messages, factories, and fallback formatting

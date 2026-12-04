@@ -129,7 +129,11 @@ Icons, fonts, and the bundled demo projects are included in the published files.
   the canvas and let you enter numeric values or a Graph equation;
   point names and command arguments never need to be typed. A compact, full-width
   bar below the toolbar shows the next numbered step for every construction tool,
-  restarting at step 1 after completion. Escape at step 1 returns to Select.
+  restarting at step 1 after completion. **Back** returns to the previous step.
+  Escape from a later step restarts at step 1; Escape at step 1 returns to Select.
+  During construction, Ctrl+Z / ⌘Z restarts its inputs without undoing earlier
+  project actions. Intermediate points and names are rolled back; completed
+  constructions remain. Switch to Select to undo a completed construction.
   A brief confirmation appears in the bar
   before the next instruction, including the name when a point is created.
   Input methods are inferred from selections, such as vertices versus a triangle;
@@ -714,7 +718,7 @@ in the destination browser. Invalid imports leave active settings intact, and bl
 | `src/canvas/asymptote/` | Readable Asymptote geometry, identifiers, and TeX labels |
 | `src/ui/` | Editor/completion UI, settings dialog, tooltips, sliders, toolbar, clipboard, canvas menu, attributes, and shared viewport-bounded popup placement |
 | `src/app.ts` | Component coordination and selection |
-| `src/construction.ts` | Tool sessions, provisional edits, and construction undo grouping |
+| `src/construction.ts` | Tool sessions, step navigation, provisional edits, and construction undo grouping |
 | `src/construction-tools.ts` | Tool metadata, input eligibility, counts, and argument ordering |
 | `src/restriction-tools.ts` | Restriction choices, comparisons, summaries, and condition source builders |
 | `src/workspace-storage.ts` | Versioned local workspace saving and restoration |

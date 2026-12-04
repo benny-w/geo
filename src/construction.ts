@@ -10,6 +10,22 @@ import type { createAttributeStore, AttributeSnapshot } from './presentation/att
 import { acceptsToolInput, automaticCommandPlans, commandPickValues, commandPlans, constructionTools, pointOnlyToolInput, toolArguments, toolInputCount, validCommandNumber, type CommandInputState, type ToolInputState, type ToolMode } from './construction-tools'
 
 export interface ConstructionSnapshot { document: DocumentSnapshot; attributes: AttributeSnapshot }
+interface ConstructionStep {
+  snapshot: ConstructionSnapshot
+  start?: ConstructionSnapshot
+  references: string[]
+  geometry: Geometry[]
+  createdPoints: number[]
+  picks: { reference: string; geometry: Geometry }[]
+  command?: CommandInputState
+  confirmed: number[]
+  selection: number[]
+}
+
+function copyCommand(state: CommandInputState | undefined): CommandInputState | undefined {
+  return state && { ...state, values: state.values.map(values => [...values]), candidates: state.candidates && [...state.candidates],
+    restriction: state.restriction && { ...state.restriction } }
+}
 interface ConstructionHost<T extends ConstructionSnapshot> {
   snapshot(): T
   history(): ReturnType<typeof createHistory<T>>
@@ -41,7 +57,47 @@ export function createConstructionController<T extends ConstructionSnapshot>(doc
   let commandChoice: { command: string; plan?: number } | undefined
   let commandPicks: { reference: string; geometry: Geometry }[] = []
   let confirmed = new Set<number>()
-  let restrictionTarget: { snapshot: T; steps: number; row: number } | undefined
+  let restrictionTarget: ConstructionStep | undefined
+  let backSteps: ConstructionStep[] = []
+  let selection: number[] = []
+
+  function select(rows: number[]) { selection = rows; host.select(rows) }
+
+  function captureStep(): ConstructionStep {
+    return { snapshot: host.snapshot(), start: constructionStart, references: [...constructionReferences], geometry: [...constructionGeometry],
+      createdPoints: [...createdPointRows], picks: [...commandPicks], command: copyCommand(commandState), confirmed: [...confirmed], selection: [...selection] }
+  }
+
+  function restoreStep(step: ConstructionStep) {
+    suspendHistory()
+    document.restore(step.snapshot.document)
+    attributes.restore(step.snapshot.attributes)
+    constructionStart = step.start ? { ...host.snapshot(), document: step.start.document, attributes: step.start.attributes } : undefined
+    constructionReferences = [...step.references]
+    constructionGeometry = [...step.geometry]
+    createdPointRows = [...step.createdPoints]
+    commandPicks = [...step.picks]
+    commandState = copyCommand(step.command)
+    confirmed = new Set(step.confirmed)
+    if (!constructionReferences.length) restrictionTarget = undefined
+    numericValue = undefined
+    host.closeNumberInput()
+    select([...step.selection])
+    host.present()
+    if (constructionStart && document.source !== constructionStart.document.source) {
+      host.history().record(host.snapshot())
+      constructionSteps = 1
+    }
+  }
+
+  function back() {
+    const step = backSteps.pop()
+    if (!step) return
+    restoreStep(step)
+    host.focusCanvas()
+    if (commandState) updateCommand()
+    else notifyTool()
+  }
 
   function choosingDirection(): boolean {
     return commandState?.plans[commandState.plan].fields[commandState.active]?.kind === 'side'
@@ -70,7 +126,7 @@ export function createConstructionController<T extends ConstructionSnapshot>(doc
     return [...preview, ...vertices.map(point => ({ kind: 'point' as const, point }))]
   }
 
-  function notifyTool() { host.toolInput?.({ mode, inputs: constructionGeometry, number: host.isNumberInputOpen() }) }
+  function notifyTool() { host.toolInput?.({ mode, inputs: constructionGeometry, number: host.isNumberInputOpen(), canBack: !!backSteps.length }) }
 
   function resetConstruction() {
     commandState = undefined
@@ -78,6 +134,8 @@ export function createConstructionController<T extends ConstructionSnapshot>(doc
     commandPicks = []
     confirmed.clear()
     restrictionTarget = undefined
+    backSteps = []
+    selection = []
     host.closeNumberInput()
     numericValue = undefined
     constructionGeometry = []
@@ -98,9 +156,15 @@ export function createConstructionController<T extends ConstructionSnapshot>(doc
       attributes.restore(constructionStart.attributes)
     }
     resetConstruction()
-    host.select([])
+    select([])
     host.present()
     return removePoints
+  }
+
+  function restart() {
+    const command = commandChoice
+    cancelConstruction()
+    if (command) initializeCommand(command.command, command.plan)
   }
 
   // View history uses the committed document while a construction is provisional.
@@ -126,7 +190,7 @@ export function createConstructionController<T extends ConstructionSnapshot>(doc
   function completeConstruction(row: number) {
     const repeat = persistent && !host.returnToSelect?.()
     const command = commandChoice
-    host.select([...createdPointRows, row])
+    select([...createdPointRows, row])
     // Replace provisional vertex edits with one step from before construction.
     for (let i = 0; i < constructionSteps; i++) host.history().discardCurrent()
     if (constructionStart) host.history().replaceCurrent(constructionStart)
@@ -190,6 +254,7 @@ export function createConstructionController<T extends ConstructionSnapshot>(doc
     const geometry: Geometry = object?.equation ?? { kind: 'point', point }
     if (!acceptsToolInput(mode, constructionGeometry, geometry) && !(mode === 'intersect' && constraint?.kind === 'intersection')) return
     const before = host.snapshot()
+    const previousStep = captureStep()
     const source = document.source
     if (!constructionReferences.length) constructionStart = before
     // Clicking a crossing selects that branch; successive curve selections produce all branches.
@@ -208,6 +273,7 @@ export function createConstructionController<T extends ConstructionSnapshot>(doc
     if (geometry.kind !== 'point' && constructionReferences.includes(reference)) return
     constructionReferences.push(reference)
     constructionGeometry.push(geometry)
+    backSteps.push(previousStep)
     const count = toolInputCount(mode, constructionGeometry[0])
     if (constructionReferences.length === count && !constructionTools[mode].numberInput) {
       const command = constructionTools[mode].command
@@ -217,7 +283,7 @@ export function createConstructionController<T extends ConstructionSnapshot>(doc
       completeConstruction(output)
       return
     }
-    host.select([row])
+    select([row])
     if (source !== document.source) host.history().replaceCurrent(before)
     host.present()
     if (source !== document.source) {
@@ -242,6 +308,7 @@ export function createConstructionController<T extends ConstructionSnapshot>(doc
       (field.multiple || !commandState!.values[index].length))
     commandState.active = next >= 0 ? next : fields.findIndex((field, i) => field.kind !== 'object' && !confirmed.has(i))
     if (commandState.restriction?.choosing && commandPicks.length) commandState.active = -1
+    commandState.canBack = !!backSteps.length
     host.commandInput?.(commandState)
     if (choosingDirection()) host.focusCanvas()
   }
@@ -294,6 +361,7 @@ export function createConstructionController<T extends ConstructionSnapshot>(doc
     const candidates = (state.candidates ?? [state.plan]).filter(index => commandPickValues(state.plans[index], [...commandPicks, { reference: '', geometry }]))
     if (!candidates.length) return
     host.focusCanvas(); host.cancelSliderDrag()
+    const previousStep = captureStep()
     const before = host.snapshot(), source = document.source
     constructionStart ??= before
     const row = placement.object?.row ?? placement.existing?.row ?? editDocument(() => document.appendPoint(placement.point, placement.constraint))
@@ -311,12 +379,17 @@ export function createConstructionController<T extends ConstructionSnapshot>(doc
     if (previous === state.plan) state.plans[state.plan].fields.forEach((field, i) => { if (field.kind !== 'object') values[i] = state.values[i] })
     state.values = values
     constructionReferences.push(reference)
-    host.select([row])
+    backSteps.push(previousStep)
+    select([row])
     if (source !== document.source) host.history().replaceCurrent(before)
     host.present()
     if (source !== document.source) { host.history().record(host.snapshot()); constructionSteps++ }
-    if (state.restriction && commandPicks.length === 1) restrictionTarget = { snapshot: host.snapshot(), steps: constructionSteps, row }
     updateCommand()
+    if (state.restriction && commandPicks.length === 1) {
+      restrictionTarget = captureStep()
+      restrictionTarget.command!.restriction!.choosing = true
+      restrictionTarget.command!.active = -1
+    }
     const fields = state.plans[state.plan].fields
     if (!state.restriction && fields.every((field, i) => field.kind === 'object' && !field.multiple && state.values[i].length)) completeCommand()
   }
@@ -375,7 +448,10 @@ export function createConstructionController<T extends ConstructionSnapshot>(doc
     get mode() { return mode },
     get pending() { return constructionReferences.length > 0 || !!commandState },
     get active() { return mode !== 'pointer' || !!commandState },
-    get atFirstStep() { return !constructionReferences.length && !confirmed.size },
+    get atFirstStep() { return !backSteps.length },
+    get canBack() { return !!backSteps.length },
+    back,
+    restart,
     get firstPoint() { return document.getPoint(constructionReferences[0]) },
     get reusePoints() { return !choosingDirection() && (!!commandState || !!constructionTools[mode].reusePoints) },
     get rawPointer() { return choosingDirection() },
@@ -397,19 +473,16 @@ export function createConstructionController<T extends ConstructionSnapshot>(doc
       if (!command) return
       if (commandState?.restriction) {
         if (!restrictionTarget || !commandState.plans[plan]) return
-        for (let i = restrictionTarget.steps; i < constructionSteps; i++) host.history().discardCurrent()
-        document.restore(restrictionTarget.snapshot.document)
-        attributes.restore(restrictionTarget.snapshot.attributes)
-        constructionSteps = restrictionTarget.steps
-        commandPicks = commandPicks.slice(0, 1)
-        constructionReferences = constructionReferences.slice(0, 1)
-        confirmed.clear()
-        const label = commandState.plans[plan].label.split(':')[0]
-        commandState.candidates = commandState.plans.flatMap((entry, index) => entry.label.split(':')[0] === label ? [index] : [])
-        commandState.plan = plan
-        commandState.values = commandPickValues(commandState.plans[plan], commandPicks)!
-        commandState.restriction = { choosing: false, comparison: '==', negated: false }
-        host.select([restrictionTarget.row])
+        const target = restrictionTarget
+        restoreStep(target)
+        backSteps = backSteps.slice(0, 1)
+        backSteps.push(target)
+        const state = commandState!
+        const label = state.plans[plan].label.split(':')[0]
+        state.candidates = state.plans.flatMap((entry, index) => entry.label.split(':')[0] === label ? [index] : [])
+        state.plan = plan
+        state.values = commandPickValues(state.plans[plan], commandPicks)!
+        state.restriction = { choosing: false, comparison: '==', negated: false }
         host.present()
         updateCommand()
         return
@@ -448,6 +521,9 @@ export function createConstructionController<T extends ConstructionSnapshot>(doc
           const range = field.range ? ` from ${field.range.min} to ${field.range.max}` : ''
           host.commandError?.(`Enter ${field.type === 'Integer' ? 'an integer' : 'a value'}${range} for ${field.label.toLowerCase()}.`)
           return
+        }
+        if (plans[plan].fields.some((field, index) => field.kind !== 'object' && index !== active && !confirmed.has(index))) {
+          backSteps.push(captureStep())
         }
         confirmed.add(active)
         updateCommand()

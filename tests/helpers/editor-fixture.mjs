@@ -238,16 +238,16 @@ export function editorFixture(source = '') {
   const toolbar = doc.createElement('div')
   const commandDialog = doc.createElement('div'); commandDialog.hidden = true
   const commandForm = doc.createElement('form'); commandForm.className = 'command-form'
-  const commandFields = Object.fromEntries(['heading', 'step', 'method-row', 'method', 'fields', 'status', 'error', 'submit', 'cancel'].map(key => {
-    const field = doc.createElement(key === 'method' ? 'select' : ['cancel', 'submit'].includes(key) ? 'button' : 'div')
+  const commandFields = Object.fromEntries(['heading', 'back', 'step', 'method-row', 'method', 'fields', 'status', 'error', 'submit', 'cancel'].map(key => {
+    const field = doc.createElement(key === 'method' ? 'select' : ['cancel', 'submit', 'back'].includes(key) ? 'button' : 'div')
     field.className = `command-${key}`; commandForm.append(field)
     return [key, field]
   }))
   commandDialog.append(commandForm)
   const constructionFeedback = doc.createElement('output')
   constructionFeedback.className = 'construction-feedback'
-  for (const key of ['heading', 'step', 'status']) commandDialog.insertBefore(commandFields[key], commandForm)
-  commandDialog.insertBefore(constructionFeedback, commandFields.step)
+  for (const key of ['heading', 'back', 'step', 'status']) commandDialog.insertBefore(commandFields[key], commandForm)
+  commandDialog.insertBefore(constructionFeedback, commandFields.back)
   for (const key of ['error', 'cancel']) { commandFields[key].remove(); commandDialog.append(commandFields[key]) }
   const tools = {}, toggles = [], menus = [], choices = []
   toolPanels.forEach((entries, i) => {

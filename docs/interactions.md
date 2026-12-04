@@ -16,8 +16,14 @@ selection prompt or value input is shown. All construction tools remain active a
 completion, clearing their inputs for the next object. **Settings → Canvas → Return
 to Select after construction** switches to the Move tool after each completed
 construction when enabled; it is off by default.
-Escape at step 1 exits the construction tool and returns to Select. After cancelling
-an unfinished default construction, Escape again exits its reset step 1.
+**Back** appears from step 2 onward and returns to the previous input, removing only
+that input's provisional point or name. Earlier inputs and the current view remain.
+Escape from a later step resets the same tool to step 1; Escape at step 1 returns
+to Select. Ctrl/Command+Z during construction resets its inputs to step 1 without
+navigating project history, including when no new points were needed. Resetting
+removes intermediate points and names, while retaining completed constructions.
+Switch to Select for ordinary project undo. Construction value fields use this
+same reset shortcut; unrelated text fields retain their native undo behavior.
 The inline **Search tools** field opens matching results below it; Ctrl/Command+K
 focuses the field. A vertical divider separates it from image insertion. Selecting
 a search result runs that tool once. Escape closes results and retains the query.

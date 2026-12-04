@@ -10,6 +10,8 @@ interface CommandActions {
   submit(): void
   cancel(): void
   restriction(comparison: string, negated: boolean): void
+  back(): void
+  restart(): void
 }
 
 export function createCommandDialog(root: HTMLElement, actions: CommandActions) {
@@ -19,6 +21,7 @@ export function createCommandDialog(root: HTMLElement, actions: CommandActions) 
   const heading = bar.querySelector<HTMLElement>('.command-heading')!
   const step = bar.querySelector<HTMLElement>('.command-step')!
   const feedback = bar.querySelector<HTMLElement>('.construction-feedback')!
+  const back = bar.querySelector<HTMLButtonElement>('.command-back')!
   const status = bar.querySelector<HTMLElement>('.command-status')!
   const fields = bar.querySelector<HTMLElement>('.command-fields')!
   const method = bar.querySelector<HTMLSelectElement>('.command-method')!
@@ -30,9 +33,11 @@ export function createCommandDialog(root: HTMLElement, actions: CommandActions) 
   let restoreSelection: (() => void) | undefined
   let feedbackTimer: ReturnType<typeof setTimeout> | undefined
   let active = false
+  let canBack = false
   const refreshVisibility = () => {
     bar.hidden = !active && !feedback.textContent
     heading.hidden = step.hidden = status.hidden = !active
+    back.hidden = !active || !canBack
   }
   function clearFeedback() {
     clearTimeout(feedbackTimer)
@@ -44,8 +49,17 @@ export function createCommandDialog(root: HTMLElement, actions: CommandActions) 
   form.addEventListener('submit', event => { event.preventDefault(); actions.submit() }, options)
   method.addEventListener('change', () => actions.method(Number(method.value)), options)
   bar.querySelector('.command-cancel')!.addEventListener('click', cancel, options)
+  back.addEventListener('click', actions.back, options)
   bar.addEventListener('keydown', event => {
-    if (event.key === 'Escape') { event.preventDefault(); cancel() }
+    if (!event.isComposing && !event.altKey && !event.ctrlKey && !event.metaKey && event.key === 'Escape') {
+      event.preventDefault()
+      if (canBack) actions.restart()
+      else cancel()
+    }
+    if (active && !event.isComposing && !event.altKey && !event.shiftKey &&
+      (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
+      event.preventDefault(); actions.restart()
+    }
     event.stopPropagation()
   }, options)
   return {
@@ -58,6 +72,7 @@ export function createCommandDialog(root: HTMLElement, actions: CommandActions) 
     },
     renderTool(state: ToolInputState) {
       active = state.mode !== 'pointer'
+      canBack = !!state.canBack
       if (!active) clearFeedback()
       refreshVisibility()
       form.hidden = true
@@ -70,6 +85,7 @@ export function createCommandDialog(root: HTMLElement, actions: CommandActions) 
       fieldEvents.abort(); fieldEvents = new AbortController()
       fields.replaceChildren()
       active = !!state
+      canBack = !!state?.canBack
       if (!active) clearFeedback()
       refreshVisibility()
       form.hidden = !state

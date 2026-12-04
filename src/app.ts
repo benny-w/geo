@@ -385,6 +385,13 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     inverseViewport?.cancelDrag()
   }
 
+  function restartConstruction() {
+    cancelDrags()
+    canvas.focus({ preventScroll: true })
+    construction.restart()
+    viewport.invalidate()
+  }
+
   const numberInput = createNumberInput(root.querySelector<HTMLElement>('.number-input')!, value => {
     construction.setNumber(value)
     viewport.invalidate()
@@ -394,6 +401,8 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
   }, () => { construction.cancel(); canvas.focus({ preventScroll: true }) })
 
   commandDialog = createCommandDialog(root, {
+    back() { cancelDrags(); construction.back(); viewport.invalidate() },
+    restart: restartConstruction,
     restriction: construction.setRestrictionOptions,
     method: index => construction.changeCommandPlan(index),
     value(index, value) { construction.setCommandValue(index, value); viewport.invalidate() },
@@ -910,15 +919,23 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     const focused = panel.ownerDocument.activeElement
     const canvasFocused = focused === canvas || !!inversionUI && focused === inversionUI.canvas
     if (!event.defaultPrevented && !event.isComposing && !event.ctrlKey && !event.metaKey && !event.altKey &&
-      event.key === 'Escape' && construction.active && construction.atFirstStep &&
+      event.key === 'Escape' && construction.active &&
       (focused === canvas || focused === panel.querySelector('textarea') ||
         root.querySelector<HTMLElement>('.toolbar')!.contains(focused) && !isTextInput(focused))) {
       event.preventDefault()
+      if (!construction.atFirstStep) { restartConstruction(); return }
       cancelDrags()
       construction.cancel()
       construction.setMode('pointer')
       viewport.invalidate()
       canvas.focus({ preventScroll: true })
+      return
+    }
+    if (!event.defaultPrevented && !event.isComposing && !event.altKey && !event.shiftKey &&
+      (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z' && construction.active &&
+      (focused === canvas || root.querySelector<HTMLElement>('.toolbar')!.contains(focused) && !isTextInput(focused))) {
+      event.preventDefault()
+      restartConstruction()
       return
     }
     if (!event.defaultPrevented && !event.isComposing && !event.ctrlKey && !event.metaKey && !event.altKey &&

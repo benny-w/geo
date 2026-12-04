@@ -152,9 +152,10 @@ export interface CommandInputState {
   active: number
   candidates?: readonly number[]
   restriction?: RestrictionInput
+  canBack?: boolean
 }
 
-export interface ToolInputState { mode: ToolMode; inputs: readonly Geometry[]; number: boolean }
+export interface ToolInputState { mode: ToolMode; inputs: readonly Geometry[]; number: boolean; canBack?: boolean }
 
 export function toolStep({ mode, inputs, number }: ToolInputState): string {
   if (number) return ''

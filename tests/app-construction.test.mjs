@@ -26,7 +26,7 @@ test('toolbar creates points at canvas coordinates and each click has one undo s
   app.undo(true)
   app.undo(true)
   assertEditorSource(app.input, 'A = (1, 1)\nB = (-2, -1)')
-  assert.equal(app.tools.point.attributes['aria-pressed'], 'true')
+  assert.equal(app.tools.pointer.attributes['aria-pressed'], 'true')
 })
 
 test('point mode pans without moving points or placing extras, and restores pointer mode', t => {
@@ -39,6 +39,7 @@ test('point mode pans without moving points or placing extras, and restores poin
   assertEditorSource(app.input, 'A=(0,0)')
   app.undo(); app.undo()
   assert.deepEqual(app.dots(), [[400, 300]])
+  emit(app.tools.point, 'click')
   app.pointer('pointerdown', 500)
   app.pointer('pointerup', 500)
   assertEditorSource(app.input, 'A=(0,0)\nB = (0, 0)')
@@ -525,6 +526,7 @@ test('undo cancels a pending line; both new endpoints and the completed line sha
   assert.deepEqual(previewLines(app), [])
   app.undo(true)
   assertEditorSource(app.input, '')
+  emit(app.tools.line, 'click')
   choosePoint(app, 500, 320)
   choosePoint(app, 620, 200)
   assert.ok(app.input.value.endsWith('a = Line(A, B)\n'))

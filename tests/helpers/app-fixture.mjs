@@ -124,7 +124,11 @@ export function pointApp(t, source, storage, persistence) {
       browser.flush()
       return calls.filter(([name, , , radius]) => name === 'arc' && radius === 4).map(([, x, y]) => [x, y])
     },
-    undo(redo = false) { canvas.focus(); emit(fixture.input.ownerDocument, 'keydown', { key: 'z', ctrlKey: true, shiftKey: redo }) },
+    // Project-history checks leave a reset construction first; pending tools consume undo as a restart.
+    undo(redo = false) {
+      if (fixture.commandFields.step.textContent === 'Step 1') emit(fixture.commandFields.cancel, 'click')
+      canvas.focus(); emit(fixture.input.ownerDocument, 'keydown', { key: 'z', ctrlKey: true, shiftKey: redo })
+    },
   }
 }
 
