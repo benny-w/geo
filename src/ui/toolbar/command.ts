@@ -16,7 +16,7 @@ export function createCommandDialog(root: HTMLElement, actions: CommandActions) 
   if (!bar || !form) return
   const heading = bar.querySelector<HTMLElement>('.command-heading')!
   const step = bar.querySelector<HTMLElement>('.command-step')!
-  const feedback = root.querySelector<HTMLElement>('.construction-feedback')!
+  const feedback = bar.querySelector<HTMLElement>('.construction-feedback')!
   const status = bar.querySelector<HTMLElement>('.command-status')!
   const fields = bar.querySelector<HTMLElement>('.command-fields')!
   const method = bar.querySelector<HTMLSelectElement>('.command-method')!
@@ -27,12 +27,18 @@ export function createCommandDialog(root: HTMLElement, actions: CommandActions) 
   let anchor: HTMLElement | undefined
   let restoreSelection: (() => void) | undefined
   let feedbackTimer: ReturnType<typeof setTimeout> | undefined
+  let active = false
+  const refreshVisibility = () => {
+    bar.hidden = !active && !feedback.textContent
+    heading.hidden = step.hidden = status.hidden = !active
+  }
   function clearFeedback() {
     clearTimeout(feedbackTimer)
     feedbackTimer = undefined
     feedback.textContent = ''
+    refreshVisibility()
   }
-  function cancel() { actions.cancel(); anchor?.focus(); restoreSelection?.() }
+  function cancel() { clearFeedback(); actions.cancel(); anchor?.focus(); restoreSelection?.() }
   form.addEventListener('submit', event => { event.preventDefault(); actions.submit() }, options)
   method.addEventListener('change', () => actions.method(Number(method.value)), options)
   bar.querySelector('.command-cancel')!.addEventListener('click', cancel, options)
@@ -49,7 +55,9 @@ export function createCommandDialog(root: HTMLElement, actions: CommandActions) 
         () => text.setSelectionRange(start, end, direction ?? undefined) : undefined
     },
     renderTool(state: ToolInputState) {
-      bar.hidden = state.mode === 'pointer'
+      active = state.mode !== 'pointer'
+      if (!active) clearFeedback()
+      refreshVisibility()
       form.hidden = true
       heading.textContent = constructionTools[state.mode].label
       step.textContent = state.mode === 'pointer' ? '' : `Step ${state.inputs.length + 1}`
@@ -59,10 +67,12 @@ export function createCommandDialog(root: HTMLElement, actions: CommandActions) 
     render(state: CommandInputState | undefined) {
       fieldEvents.abort(); fieldEvents = new AbortController()
       fields.replaceChildren()
-      bar.hidden = !state
+      active = !!state
+      if (!active) clearFeedback()
+      refreshVisibility()
+      form.hidden = !state
       if (!state) return
       heading.textContent = commandName(state.command)
-      form.hidden = false
       error.textContent = ''
       method.hidden = state.command !== 'Restrict'
       if (!method.hidden) {
@@ -127,6 +137,7 @@ export function createCommandDialog(root: HTMLElement, actions: CommandActions) 
     confirm(message: string) {
       clearFeedback()
       feedback.textContent = message
+      refreshVisibility()
       feedbackTimer = setTimeout(clearFeedback, 3000)
     },
     dispose() { clearFeedback(); events.abort(); fieldEvents.abort(); bar.hidden = true; anchor = undefined; restoreSelection = undefined },

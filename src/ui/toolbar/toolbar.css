@@ -45,9 +45,7 @@ canvas.construction-mode.hovering { cursor: pointer; }
 .construction-bar :focus-visible { outline: 2px solid #527ec4; outline-offset: -2px; }
 .command-error { color: #a32c2c; }
 .command-cancel { margin-left: auto; }
-.construction-feedback { position: absolute; top: 8px; left: 50%; transform: translateX(-50%);
-  max-width: calc(100% - 24px); padding: 6px 10px; border: 1px solid #bdd3c2; border-radius: 3px;
-  background: #f0f8f1; color: #235a30; font-size: 13px; pointer-events: none; }
+.construction-feedback { color: #235a30; }
 .construction-feedback:empty { display: none; }
 
 .wizard-menu { flex-shrink: 0; }

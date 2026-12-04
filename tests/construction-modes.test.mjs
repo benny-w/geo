@@ -95,7 +95,9 @@ test('equation modes reset and focus the next input; the completion preference r
  emit(app.button, 'click')
  equation().value = 'x=1'; emit(equation(), 'input'); emit(app.commandForm, 'submit')
  assert.match(app.input.value, /Graph\("x=1"\)/)
- assert.equal(app.commandDialog.hidden, true)
+ assert.equal(app.commandDialog.hidden, false)
+ assert.equal(app.commandFields.step.hidden, true)
+ assert.ok(app.constructionFeedback.textContent)
  assert.equal(app.button.attributes['aria-pressed'], 'false')
  assert.equal(app.pointerButton.attributes['aria-pressed'], 'true')
  assert.equal(app.classes.has('construction-mode'), false)
@@ -124,7 +126,9 @@ test('automatic selection updates the toolbar and canvas after a free point or n
   if (mode === 'circleRadius') {
    app.numberField.value = '2'; emit(app.numberField, 'input'); emit(app.numberForm, 'submit')
   }
-  assert.equal(app.commandDialog.hidden, true)
+  assert.equal(app.commandDialog.hidden, false)
+  assert.equal(app.commandFields.step.hidden, true)
+  assert.ok(app.constructionFeedback.textContent)
   assert.equal(app.tools.pointer.attributes['aria-pressed'], 'true')
   assert.equal(app.classes.has('construction-mode'), false)
  }
@@ -159,7 +163,9 @@ for (const inBar of [false, true]) {
    }
    const completed = app.input.value
    assert.notEqual(completed.trim(), initial)
-   assert.equal(app.commandDialog.hidden, true)
+   assert.equal(app.commandDialog.hidden, false)
+   assert.equal(app.commandFields.step.hidden, true)
+   assert.ok(app.constructionFeedback.textContent)
    assert.equal(app.classes.has('construction-mode'), false)
    assert.equal(app.toolbar.querySelector('[data-panel="0"]').querySelector('.tool-primary').attributes['aria-pressed'], 'true')
    click(app, 850, 500)

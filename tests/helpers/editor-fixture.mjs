@@ -245,6 +245,10 @@ export function editorFixture(source = '') {
   }))
   commandDialog.append(commandForm)
   const constructionFeedback = doc.createElement('output')
+  constructionFeedback.className = 'construction-feedback'
+  for (const key of ['heading', 'step', 'status']) commandDialog.insertBefore(commandFields[key], commandForm)
+  commandDialog.insertBefore(constructionFeedback, commandFields.step)
+  for (const key of ['error', 'cancel']) { commandFields[key].remove(); commandDialog.append(commandFields[key]) }
   const tools = {}, toggles = [], menus = [], choices = []
   toolPanels.forEach((entries, i) => {
     const group = doc.createElement('div')

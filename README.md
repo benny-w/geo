@@ -127,8 +127,8 @@ Icons, fonts, and the bundled demo projects are included in the published files.
   the canvas and let you enter numeric values or a Graph equation;
   point names and command arguments never need to be typed. A compact, full-width
   bar below the toolbar shows the next numbered step for every construction tool,
-  restarting at step 1 after completion. A brief confirmation appears on the canvas
-  when a construction finishes, including the name when a point is created.
+  restarting at step 1 after completion. A brief confirmation appears in the bar
+  before the next instruction, including the name when a point is created.
   Input methods are inferred from selections, such as vertices versus a triangle;
   only choices that cannot be inferred, such as a restriction condition, need a chooser.
   Vertex lists finish with **Finish**. Restriction conditions use choices, clicked
