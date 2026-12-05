@@ -295,6 +295,22 @@ test('Intersect infers a branch by clicking near the crossing without asking for
  assert.equal(app.errors.textContent, '')
 })
 
+test('Intersect closes a previewed standalone tangent before adding the selected intersection index', t => {
+ const source = 'A=(0,1)\nc=Circle((0,0),2)\nTangent(A,Circle((0,0),1)'
+ const app = appTool(t, 'Intersect', source)
+ click(app, 500 - 60 * Math.sqrt(3), 260)
+ assert.equal(app.errors.textContent, '')
+ assertEditorSource(app.input, `${source}\nB = Intersect(c, Tangent(A,Circle((0,0),1)), 2)`)
+ const dots = app.dots()
+ assert.equal(dots.length, 2)
+ assert.ok(Math.abs(dots[1][0] - (400 - 60 * Math.sqrt(3))) < 1e-7)
+ assert.equal(dots[1][1], 240)
+ const completed = app.input.value
+ app.undo(); assertEditorSource(app.input, source)
+ app.undo(true); assertEditorSource(app.input, completed)
+ assert.equal(app.errors.textContent, '')
+})
+
 test('scalar-only tools advance through one field at a time', t => {
  const app = appTool(t, 'Slider', '')
  assert.equal(app.commandFields.fields.children.length, 1)

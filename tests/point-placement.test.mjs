@@ -103,6 +103,23 @@ test('standalone curves, aliases, extracted curves, and named polygon edges reta
   near(document.result.variables.get('A').point, { x: 4, y: 0 })
 })
 
+test('placements close previewed standalone curves and polygon edges before nesting their references', () => {
+  for (const [source, point, reference] of [
+    ['Circle((0,0),1', { x: 1, y: 0 }, 'Circle((0,0),1)'],
+    ['[Circle((0,0),1)][0', { x: 1, y: 0 }, '[Circle((0,0),1)][0]'],
+    ['Polygon((0,0),(2,0),(0,2', { x: 1, y: 0 }, 'Polygon((0,0),(2,0),(0,2))[0]'],
+  ]) {
+    const document = createDocument(source)
+    const snap = place(document, point)
+    assert.equal(snap.constraint.kind, 'curve')
+    assert.equal(snap.constraint.curve.reference, reference)
+    const row = document.appendPoint(snap.point, snap.constraint)
+    assert.deepEqual(document.result.errors, [])
+    assert.ok(document.source.startsWith(`${source}\n`))
+    near(document.result.lineValues.get(row).point, point)
+  }
+})
+
 test('new constrained placements override stale name parameters, even when the old angle is a pole', () => {
   const document = createDocument('w=Circle((0,0),1)\nA=Point(w)')
   document.beginPointMove(2).move({ x: -1, y: 0 })
