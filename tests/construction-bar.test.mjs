@@ -115,14 +115,19 @@ for (const returnToSelect of [false, true]) test(`point creation confirms its na
  assert.equal(app.constructionFeedback.parentElement, app.commandDialog)
  assert.equal(app.commandFields.step.hidden, returnToSelect)
  assert.equal(app.constructionFeedback.textContent, 'Point P created')
- t.mock.timers.tick(2000)
+ t.mock.timers.tick(60000)
+ app.flush()
+ assert.equal(app.constructionFeedback.textContent, 'Point P created')
+ assert.equal(app.commandDialog.hidden, false)
+ app.drag(800, 860)
+ assert.equal(app.constructionFeedback.textContent, 'Point P created', 'panning preserves confirmation')
  emit(app.tools.point, 'click'); click(app, 620)
  assert.equal(app.constructionFeedback.textContent, 'Point A created')
  t.mock.timers.tick(1000)
- assert.equal(app.constructionFeedback.textContent, 'Point A created', 'a new confirmation gets its own duration')
- t.mock.timers.tick(2000)
- assert.equal(app.constructionFeedback.textContent, '')
- assert.equal(app.commandDialog.hidden, returnToSelect)
+ assert.equal(app.constructionFeedback.textContent, 'Point A created')
+ t.mock.timers.tick(60000)
+ assert.equal(app.constructionFeedback.textContent, 'Point A created')
+ assert.equal(app.commandDialog.hidden, false)
  emit(app.tools.point, 'click'); click(app, 740)
  assert.equal(app.constructionFeedback.textContent, 'Point B created')
  app.dispose()
@@ -151,16 +156,18 @@ for (const returnToSelect of [false, true]) {
  })
 }
 
-test('confirmation stays before the next instruction while a repeated construction advances', t => {
+test('confirmation persists until a repeated construction takes its first input', t => {
  t.mock.timers.enable({ apis: ['setTimeout'] })
  const app = pointApp(t, 'A=(0,0)\nB=(2,0)')
  emit(app.tools.line, 'click'); click(app, 500); click(app, 620)
  assert.equal(app.constructionFeedback.textContent, 'Construction complete')
  assert.ok(app.commandDialog.children.indexOf(app.constructionFeedback) < app.commandDialog.children.indexOf(app.commandFields.step))
  assert.equal(app.commandFields.step.hidden, false)
+ t.mock.timers.tick(60000)
+ assert.equal(app.constructionFeedback.textContent, 'Construction complete')
  click(app, 740)
  assert.equal(app.commandFields.step.textContent, 'Step 2')
- assert.equal(app.constructionFeedback.textContent, 'Construction complete')
+ assert.equal(app.constructionFeedback.textContent, '')
  t.mock.timers.tick(3000)
  assert.equal(app.constructionFeedback.textContent, '')
  assert.equal(app.commandDialog.hidden, false)
@@ -191,6 +198,32 @@ function catalogApp(t, command, source = '') {
  emit(app.toolbar.querySelector('.tool-primary'), 'click')
  return app
 }
+
+for (const catalog of [false, true]) test(`construction inputs share a color regardless of pick order (catalog ${catalog})`, t => {
+ const source = 'A=(0,0)\nB=(2,0)'
+ const app = catalog ? catalogApp(t, 'Orthocenter', source) : pointApp(t, source)
+ if (!catalog) emit(app.tools.circleThree, 'click')
+ const initialColor = app.commandFields.status.style.color
+ click(app, 500); click(app, 620)
+ app.calls.length = 0; app.pointer('pointermove', 950, 590); app.browser.flush()
+ const colors = app.calls.filter(([name,,width]) => name === 'stroke' && width === 1.5).map(([,color]) => color)
+ assert.equal(colors.length, 2)
+ assert.equal(colors[0], colors[1])
+ assert.equal(app.commandFields.status.style.color, initialColor)
+ assert.equal(colors[0], initialColor)
+})
+
+test('catalog confirmation clears when the repeated construction selects its first object', t => {
+ t.mock.timers.enable({ apis: ['setTimeout'] })
+ const app = catalogApp(t, 'Orthocenter', 'A=(0,0)\nB=(2,0)\nC=(1,2)')
+ click(app, 500); click(app, 620); click(app, 560, 200)
+ assert.match(app.constructionFeedback.textContent, /^Point .+ created$/)
+ t.mock.timers.tick(60000)
+ assert.ok(app.constructionFeedback.textContent)
+ click(app, 500)
+ assert.equal(app.constructionFeedback.textContent, '')
+ assert.equal(app.commandFields.step.textContent, 'Step 2')
+})
 
 for (const command of ['Restrict', 'Orthocenter', 'Graph', 'Slider']) test(`Escape exits ${command} at Step 1 from the canvas`, t => {
  const app = catalogApp(t, command, 'A=(0,0)')

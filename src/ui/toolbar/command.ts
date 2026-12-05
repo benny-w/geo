@@ -35,7 +35,6 @@ export function createCommandDialog(root: HTMLElement, actions: CommandActions) 
   let fieldEvents = new AbortController()
   let anchor: HTMLElement | undefined
   let restoreSelection: (() => void) | undefined
-  let feedbackTimer: ReturnType<typeof setTimeout> | undefined
   let active = false
   let canBack = false
   const refreshVisibility = () => {
@@ -46,8 +45,6 @@ export function createCommandDialog(root: HTMLElement, actions: CommandActions) 
     backDivider.hidden = back.hidden
   }
   function clearFeedback() {
-    clearTimeout(feedbackTimer)
-    feedbackTimer = undefined
     feedback.textContent = ''
     refreshVisibility()
   }
@@ -79,7 +76,7 @@ export function createCommandDialog(root: HTMLElement, actions: CommandActions) 
     renderTool(state: ToolInputState) {
       active = state.mode !== 'pointer'
       canBack = !!state.canBack
-      if (!active) clearFeedback()
+      if (!active || state.inputs.length) clearFeedback()
       refreshVisibility()
       form.hidden = true
       heading.textContent = constructionTools[state.mode].label
@@ -93,7 +90,7 @@ export function createCommandDialog(root: HTMLElement, actions: CommandActions) 
       fields.replaceChildren()
       active = !!state
       canBack = !!state?.canBack
-      if (!active) clearFeedback()
+      if (!active || state?.values.some(values => values.length)) clearFeedback()
       refreshVisibility()
       form.hidden = !state
       if (!state) return
@@ -159,7 +156,6 @@ export function createCommandDialog(root: HTMLElement, actions: CommandActions) 
       clearFeedback()
       feedback.textContent = message
       refreshVisibility()
-      feedbackTimer = setTimeout(clearFeedback, 3000)
     },
     dispose() { clearFeedback(); events.abort(); fieldEvents.abort(); bar.hidden = true; anchor = undefined; restoreSelection = undefined },
   }

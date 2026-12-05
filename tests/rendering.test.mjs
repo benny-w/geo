@@ -869,6 +869,26 @@ for (const curve of ['Graph("y=0")', 'Segment((-1,0),(1,0))', 'Circle((0,0),1)']
   })
 }
 
+test('construction points use small unfilled rings and split repeated picks into visible role segments', () => {
+  for (const colors of [['#647c91'], ['#a17b58', '#647c91'], ['#647c91', '#647c91']]) {
+    for (const scale of [30, 120]) {
+      const { ctx, marks } = drawing()
+      const attributes = { ...defaultAttributes, labelVisible: false }
+      draw(ctx, { center: { x: 0, y: 0 }, scale, width: 800, height: 600 },
+        [{ equation: { kind: 'point', point: { x: 0, y: 0 } }, attributes, constructionColors: colors }], new Set([0]), [], new Set(), undefined, undefined, false)
+      const rings = marks.filter(mark => mark.kind === 'stroke')
+      assert.deepEqual(rings.map(mark => mark.style), colors)
+      assert.ok(rings.every(mark => mark.width === 1.5 && mark.path[0][3] === 7))
+      assert.equal(marks.filter(mark => mark.kind === 'fill').length, 1, 'only the original dot is filled')
+      if (colors.length > 1) {
+        const [first, second] = rings.map(mark => mark.path[0])
+        assert.ok(first[5] < second[4], 'a gap separates repeated selections even in the same role')
+        assert.ok(second[5] - first[4] < 2 * Math.PI)
+      }
+    }
+  }
+})
+
 test('selected points have a filled disk under the dot with no gap', () => {
   const { ctx, marks } = drawing()
   draw(ctx, { center: { x: 0, y: 0 }, scale: 60, width: 800, height: 600 },

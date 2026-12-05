@@ -17,7 +17,7 @@ import { drawSelectionBox } from './selection'
 import { drawConicFills } from './conic-fills'
 
 export interface DiagramObject {
-  constructionColor?: string
+  constructionColors?: readonly string[]
   row?: number
   trace?: string
   equation: Geometry; name?: string; attributes?: ObjectAttributes; parameterization?: CurveParameterization; labelKey?: string
@@ -57,6 +57,6 @@ export function drawGeometry(ctx: CanvasRenderingContext2D, view: View, objects:
   drawEquations(ctx, view, curves, selectedCurves, highlightedCurves)
   for (const equation of preview ?? []) drawPreview(ctx, view, equation)
   objects.forEach((object, index) => {
-    if (object.equation.kind === 'point') drawPoint(ctx, view, object.equation.point, selected.has(index), object.attributes, highlighted.has(index), object.attributes?.pointStyle === 'adaptive' ? incidentThickness(object.equation.point, objects) : 0, object.constructionColor)
+    if (object.equation.kind === 'point') drawPoint(ctx, view, object.equation.point, selected.has(index), object.attributes, highlighted.has(index), object.attributes?.pointStyle === 'adaptive' ? incidentThickness(object.equation.point, objects) : 0, object.constructionColors)
   })
 }

@@ -471,9 +471,13 @@ export function createConstructionController<T extends ConstructionSnapshot>(doc
     },
     back,
     restart,
-    get highlights(): ReadonlyMap<number, string> {
-      const colors = new Map<number, string>()
-      inputRows.forEach((row, index) => { if (!colors.has(row)) colors.set(row, constructionInputColor(index, !!commandState?.restriction)) })
+    get highlights(): ReadonlyMap<number, readonly string[]> {
+      const colors = new Map<number, string[]>()
+      inputRows.forEach((row, index) => {
+        const picks = colors.get(row) ?? []
+        picks.push(constructionInputColor(index, !!commandState?.restriction))
+        colors.set(row, picks)
+      })
       return colors
     },
     get firstPoint() { return document.getPoint(constructionReferences[0]) },

@@ -168,7 +168,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
         const equation = value?.lineExtent && graph.equation.kind === 'line' ?
           lineDisplayGeometry(graph.equation, value.lineExtent, pointsOnLine(document.result, graph.equation)) : graph.equation
         const displayed = equation.kind === 'line' || equation.kind === 'conic' ? invertedLineDisplay(equation, value?.lineExtent, document.result) : equation
-        return { ...graph, constructionColor: constructionHighlights.get(graph.row), equation: displayed, sourceEquation: graph.equation, regionOutline: !polygon,
+        return { ...graph, constructionColors: constructionHighlights.get(graph.row), equation: displayed, sourceEquation: graph.equation, regionOutline: !polygon,
           parameterization: graph.equation.kind === 'line' || graph.equation.kind === 'conic' ? frames.get(graph.equation) : undefined,
           labelKey: edge ? `edge:${graph.name ?? ''}` : undefined, attributes: edge && value ? { ...value, label: undefined } : value }
       })

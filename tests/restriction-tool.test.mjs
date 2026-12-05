@@ -324,16 +324,32 @@ test('restriction choices appear only on their step, and advanced summaries omit
 
 test('picked inputs retain role colors through Back, saving, and cancellation', t => {
  const app=appRestriction(t,'P=(2,2)\nA=(0,0)\nB=(4,0)')
- const colors = () => { app.calls.length=0; app.pointer('pointermove',950,590); app.browser.flush(); return app.calls.filter(([name,,width])=>name==='stroke'&&width===2).map(([,color])=>color) }
+ const colors = () => { app.calls.length=0; app.pointer('pointermove',950,590); app.browser.flush(); return app.calls.filter(([name,,width])=>name==='stroke'&&width===1.5).map(([,color])=>color) }
  click(app,620,200); app.choose('Distance'); click(app,500)
- assert.deepEqual(colors(),['#c25c12','#007d86'])
+ assert.deepEqual(colors(),['#a17b58','#647c91'])
  click(app,740)
- assert.deepEqual(colors(),['#c25c12','#007d86','#007d86'])
- app.flush(); assert.deepEqual(colors(),['#c25c12','#007d86','#007d86'])
+ assert.deepEqual(colors(),['#a17b58','#647c91','#647c91'])
+ app.flush(); assert.deepEqual(colors(),['#a17b58','#647c91','#647c91'])
  emit(app.commandFields.back,'click')
- assert.deepEqual(colors(),['#c25c12','#007d86'])
+ assert.deepEqual(colors(),['#a17b58','#647c91'])
  emit(app.commandFields.cancel,'click')
  assert.deepEqual(colors(),[])
+})
+
+test('a repeated restriction point keeps each selected role through Back and type changes', () => {
+ const s = session('P=(0,0)\nA=(2,0)')
+ s.pick('P'); s.choose('Distance'); s.pick('P'); s.pick('A')
+ assert.deepEqual([...s.controller.highlights], [[1, ['#a17b58', '#647c91']], [2, ['#647c91']]])
+ s.controller.back()
+ assert.deepEqual([...s.controller.highlights], [[1, ['#a17b58', '#647c91']]])
+ s.controller.back()
+ assert.deepEqual([...s.controller.highlights], [[1, ['#a17b58']]])
+ s.pick('P'); s.choose('Y coordinate')
+ assert.deepEqual([...s.controller.highlights], [[1, ['#a17b58']]])
+ s.pick('P')
+ assert.deepEqual([...s.controller.highlights], [[1, ['#a17b58', '#647c91']]])
+ s.controller.cancel()
+ assert.deepEqual([...s.controller.highlights], [])
 })
 
 test('the reported polygon restriction preserves hidden construction lines and their styling through undo/redo', t => {

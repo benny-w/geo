@@ -45,11 +45,12 @@ export function drawRegions(ctx: CanvasRenderingContext2D, view: View, objects: 
       if (object.equation.image) strokeBoundary(ctx, view, object.equation)
       else ctx.stroke()
     }
-    if (object.constructionColor || selected.has(index)) {
+    const color = object.constructionColors?.[0]
+    if (color || selected.has(index)) {
       // Stripe filling replaces the current path; highlight only the region boundary.
       traceRegion(ctx, view, object.equation)
-      ctx.strokeStyle = object.constructionColor ? `${object.constructionColor}60` : selectionColor(attributes.color)
-      ctx.lineWidth = 10
+      ctx.strokeStyle = color ? `${color}40` : selectionColor(attributes.color)
+      ctx.lineWidth = color ? attributes.thickness + 3 : 10
       if (object.equation.image) strokeBoundary(ctx, view, object.equation)
       else ctx.stroke()
     }
