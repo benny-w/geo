@@ -256,10 +256,9 @@ Multiple restrictions on one point are enforced together. Restrictions on differ
 points solve in dependency order. Mutually dependent restrictions form a joint
 system: all their original editable points move simultaneously to satisfy all
 conditions. This includes dependencies through supporting curves and calculated
-geometry. If the explicit targets cannot solve the conditions alone, relevant
-unmentioned literal points and `Point()` inputs can move as a fallback. All
-restrictions remain enforced together; calculated points remain fixed to their
-definitions, and the point currently held by the user stays under pointer control.
+geometry. Only explicitly restricted points may move to satisfy conditions.
+Unmentioned free points and calculated points retain their definitions. If the
+explicit targets cannot satisfy a condition, its row reports an error.
 
 ```text
 P = Point(Line((0,0),(1,0)))
@@ -362,8 +361,8 @@ After 250 ms without interaction, the app can prepare finite-difference derivati
 at the current solution for up to four coupled groups. Preparation yields between
 condition trials and stops when interaction resumes or the tab becomes hidden.
 Failed restrictions receive priority: up to 512 additional trials explore
-deterministic starts with a yield before every trial. Retries first vary explicitly
-restricted inputs, then share the remaining search budget with fallback inputs.
+deterministic starts with a yield before every trial. Retries vary only explicitly
+restricted inputs.
 Rejected damped steps reuse their derivatives until the trial position changes.
 A recovered solution is
 validated through normal document evaluation and applied atomically only when it
@@ -1055,6 +1054,28 @@ usual relative order. No matches or too few matches produce the same index error
 Conditions reevaluate as their inputs move, so the selected point can change branches
 when a different candidate satisfies the filter. Containment includes the boundary;
 numeric comparisons use the same tolerance as other conditions.
+
+## Apollonius circles
+
+`ApolloniusList(a, b, c)` returns an immutable list of every finite, positive-radius
+circle tangent to three given objects. Each input may be a point, infinite line,
+or real circle; point inputs mean the result passes through that point. Both
+internal and external circle tangencies are included. Segments, rays, arcs, and
+noncircular conics are rejected. Coincident circles are not tangent to themselves.
+
+`Apollonius(a, b, c)` selects the first solution. `Apollonius(a, b, c, i)` selects
+solution `i`, using a one-based integer index. Only the selector appears in the
+tool catalog; the list command remains available in the editor. Three points
+produce their circumcircle when noncollinear; three triangle side lines produce
+the incircle and three excircles. Three circles can have up to eight solutions.
+
+Initial ordering uses increasing radius, so triangle sides select the incircle
+first. Subsequent ordering uses minimum total center/radius motion. Input permutations and aliases
+share history, including disappearance/recovery, snapshots, drag rollback, and
+workspace saving. As with intersections, indices address the currently visible
+list; missing solutions retain branch history for best-effort recovery. Empty
+solution sets return an empty list; selectors then report an index error.
+Infinitely many solutions produce a row-local value error.
 
 ## Tangents
 

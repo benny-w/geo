@@ -27,7 +27,6 @@ test('typing in the final row keeps the caret before the new empty row and group
   emit(app.input, 'input')
   assert.equal(app.input.value, 'P=Point()\nn=2\n')
   assert.equal(app.input.selectionEnd, offset + 3)
-  assert.equal(app.elements['.editor-position'].textContent, 'Ln 2, Col 4')
   assert.deepEqual(app.dots(), [[460, 300]])
   app.undo()
   assert.equal(app.input.value, 'P=Point()\n')

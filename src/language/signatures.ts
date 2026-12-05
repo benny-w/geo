@@ -8,6 +8,7 @@ import { triangleCenterInputHint } from './triangle-center-help'
 
 type Overloads = readonly (readonly string[])[]
 const point = 'Point', line = 'Line | Ray | Segment'
+const apolloniusObject = 'Point | Line | Circle'
 const objects = ['Point', 'Curve', 'Region', 'Polygon', 'Angle']
 const triangle: Overloads = [[point, point, point], ['Region'], ['Polygon']]
 const excentral: Overloads = [[point, point, point], ['Region', point], ['Polygon', point]]
@@ -100,6 +101,8 @@ const signatures: Record<string, Overloads> = {
   Angle: [[point, point, point], [line, line]],
   DirectedAngle: [[point, point, point], [line, line]],
   Distance: [[point, point], [point, 'Curve'], [point, 'Region'], [point, 'Polygon'], ['Line', 'Line']],
+  ApolloniusList: [[apolloniusObject, apolloniusObject, apolloniusObject]],
+  Apollonius: [[apolloniusObject, apolloniusObject, apolloniusObject], [apolloniusObject, apolloniusObject, apolloniusObject, 'Integer']],
   IntersectList: [['Curve', 'Curve']],
   Intersect: [['Curve', 'Curve'], ['Curve', 'Curve', 'Integer'], ['Curve', 'Curve', 'Integer', 'Condition']],
   TangentList: [[point, 'Curve'], ['Conic', 'Conic']],

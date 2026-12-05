@@ -451,8 +451,8 @@ an invalid trial position.
 
 `restrictions.ts` prepares moving dependency slices once per parsed document.
 Independent groups share a corrected document pass unless a later group depends
-on a correction. Failed groups can release relevant unmentioned free inputs in a
-joint fallback that enforces every restriction.
+on a correction. Solvers and idle retries vary only explicitly restricted inputs;
+unmentioned free inputs never become recovery targets.
 Candidate evaluations reuse unaffected values and memoize invariant expression
 subtrees. Searches use signed geometric residuals from `geometry/conditions.ts`;
 `restriction-search.ts` handles crossings, touching minima, curve components/poles,
@@ -603,3 +603,14 @@ restoring a view does not emit another gesture. Provisional construction snapsho
 are suspended/rebased around view steps and excluded from saved workspaces.
 Version 2 workspace storage validates up to 21 snapshots with the current index,
 retains version 1 compatibility, and retries with less history on quota failures.
+
+Apollonius circles use signed-distance linear elimination and a quadratic in
+`geometry/apollonius.ts`, reusing circle construction, polynomial roots, and shared
+conic reduction. `Constructions` shares identities and saved branch history with
+intersections/tangents. Matching uses bounded bitmask assignment for up to eight
+circles and includes radius as well as center motion.
+
+`canvas/rendering/latex-label.ts` measures KaTeX in temporary hidden DOM nodes,
+then copies glyphs, rules, and SVG paths into the shared Canvas label runs.
+Drawing, picking, thumbnails, and export previews consume the same measured
+layouts. Measurement caches are bounded; temporary DOM nodes are always removed.

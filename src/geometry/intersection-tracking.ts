@@ -1,10 +1,11 @@
-/* Matches up to four intersections or tangent contacts by minimum total squared motion. Missing branches
+/* Matches intersections, tangent contacts, or up to eight circle centers by minimum total squared motion. Missing branches
  * retain coordinates in a moving curve-pair frame for recovery after disappearance.
  * Records are immutable so document snapshots can share them safely. */
 import type { Curve, CurveParameterization, Point } from './types'
 
+interface TrackedPoint extends Point { radius?: number }
 interface Frame { origin: Point; axis: Point; scale: number }
-interface Branch { point: Point; local: Point; visible: boolean }
+interface Branch { point: TrackedPoint; local: TrackedPoint; visible: boolean }
 export interface IntersectionTrack {
   frame: Frame
   branches: readonly Branch[]
@@ -53,54 +54,61 @@ function pairFrame(first: Curve, second: Curve | Point, previous?: Frame): Frame
   }
 }
 
-function localPoint(point: Point, frame: Frame): Point {
+function localPoint(point: TrackedPoint, frame: Frame): TrackedPoint {
   const x = (point.x - frame.origin.x) / frame.scale, y = (point.y - frame.origin.y) / frame.scale
-  return { x: x * frame.axis.x + y * frame.axis.y, y: -x * frame.axis.y + y * frame.axis.x }
+  return { x: x * frame.axis.x + y * frame.axis.y, y: -x * frame.axis.y + y * frame.axis.x,
+    ...(point.radius === undefined ? {} : { radius: point.radius / frame.scale }) }
 }
 
-function worldPoint(point: Point, frame: Frame): Point {
+function worldPoint(point: TrackedPoint, frame: Frame): TrackedPoint {
   return {
+    ...(point.radius === undefined ? {} : { radius: point.radius * frame.scale }),
     x: frame.origin.x + frame.scale * (point.x * frame.axis.x - point.y * frame.axis.y),
     y: frame.origin.y + frame.scale * (point.x * frame.axis.y + point.y * frame.axis.x),
   }
 }
 
-// Enumerate at most 4! assignments, including partial sets. A greedy match can
-// steal another branch's nearest point and swap two indices unnecessarily.
-function assignment(previous: readonly Point[], points: readonly Point[]): Map<number, number> {
+// Match the whole set, including partial sets. Radius distinguishes concentric
+// circle solutions; ordinary intersection and tangent points omit it.
+function assignment(previous: readonly TrackedPoint[], points: readonly TrackedPoint[]): Map<number, number> {
   const result = new Map<number, number>()
   if (!previous.length || !points.length) return result
-  const scale = Math.max(...previous.concat(points).map(p => Math.hypot(p.x, p.y)), 1e-300)
+  const scale = Math.max(...previous.concat(points).map(p => Math.hypot(p.x, p.y, p.radius ?? 0)), 1e-300)
   const costs = previous.map(p => points.map(q =>
-    ((p.x - q.x) / scale) ** 2 + ((p.y - q.y) / scale) ** 2))
+    ((p.x - q.x) / scale) ** 2 + ((p.y - q.y) / scale) ** 2 + (((p.radius ?? 0) - (q.radius ?? 0)) / scale) ** 2))
   const smaller = Math.min(previous.length, points.length), larger = Math.max(previous.length, points.length)
   const oldFirst = previous.length <= points.length
-  let bestCost = Infinity, best: number[] = []
-  const chosen: number[] = []
-  function visit(cost: number) {
-    const i = chosen.length
-    if (i === smaller) {
-      if (cost < bestCost) { bestCost = cost; best = [...chosen] }
-      return
-    }
+  // Bitmask dynamic programming also handles the eight Apollonius circles.
+  const memo = new Map<number, { cost: number; choice: number }>()
+  function best(mask: number, i: number): number {
+    if (i === smaller) return 0
+    const known = memo.get(mask)
+    if (known) return known.cost
+    let cost = Infinity, choice = -1
     for (let j = 0; j < larger; j++) {
-      if (chosen.includes(j)) continue
-      chosen.push(j)
-      visit(cost + (oldFirst ? costs[i][j] : costs[j][i]))
-      chosen.pop()
+      if (mask & (1 << j)) continue
+      const next = (oldFirst ? costs[i][j] : costs[j][i]) + best(mask | (1 << j), i + 1)
+      if (next < cost) { cost = next; choice = j }
     }
+    memo.set(mask, { cost, choice })
+    return cost
   }
-  visit(0)
-  best.forEach((j, i) => result.set(oldFirst ? i : j, oldFirst ? j : i))
+  best(0, 0)
+  let mask = 0
+  for (let i = 0; i < smaller; i++) {
+    const j = memo.get(mask)!.choice
+    result.set(oldFirst ? i : j, oldFirst ? j : i)
+    mask |= 1 << j
+  }
   return result
 }
 
-export function trackIntersections(first: Curve, second: Curve | Point, points: readonly Point[],
-  previous: IntersectionTrack | undefined): { points: Point[]; track: IntersectionTrack } {
+export function trackIntersections(first: Curve, second: Curve | Point, points: readonly TrackedPoint[],
+  previous: IntersectionTrack | undefined, limit = 4): { points: Point[]; track: IntersectionTrack } {
   const frame = pairFrame(first, second, previous?.frame)
   // Numerical noise should never turn an unexpectedly oversized set into a
-  // factorial amount of work. Ordinary conics have at most four intersections.
-  const old = points.length <= 4 && (previous?.branches.length ?? 0) <= 4 ? previous?.branches ?? [] : []
+  // unbounded amount of work. Ordinary conics have at most four intersections.
+  const old = points.length <= limit && (previous?.branches.length ?? 0) <= limit ? previous?.branches ?? [] : []
   const predictions = old.map(branch => branch.visible
     ? branch.point : worldPoint(branch.local, frame))
   const matches = assignment(predictions, points)

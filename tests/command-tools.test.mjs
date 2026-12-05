@@ -39,7 +39,7 @@ function session(initial = source, returnToSelect = true) {
 
 test('every catalog command has structured input methods without raw argument or condition fields', () => {
  for (const command of canonicalFunctionNames) {
-  if (['TangentList', 'InternalTangentList', 'ExternalTangentList'].includes(command)) continue
+  if (['ApolloniusList', 'TangentList', 'InternalTangentList', 'ExternalTangentList'].includes(command)) continue
   assert.ok(toolbarButtons.some(tool => tool.command === command), command)
   const plans = commandPlans(command)
   assert.ok(plans.length, command)

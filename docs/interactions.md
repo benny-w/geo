@@ -511,7 +511,10 @@ and below each other beside the base letter. Single-character scripts can omit
 braces when followed by another script, punctuation, whitespace, or the end of
 the label, as in `A_1^2`. Use braces for longer script text. Incomplete script
 markers remain visible while editing. Formatting also applies to angle, distance,
-and slider captions, and the full formatted label can be dragged.
+and slider captions, and the full formatted label can be dragged. Custom labels
+also render LaTeX, including `$\frac{a}{b}$`, `$\sqrt{x}$`, and bare expressions
+such as `\alpha_1`. Delimited math can be mixed with plain text; invalid math
+remains visible as literal text.
 
 Infinite lines also have a compact **Extent** dropdown: **Entire screen** (default),
 **Between points**, or **Outermost points**. Between points reveals two endpoint

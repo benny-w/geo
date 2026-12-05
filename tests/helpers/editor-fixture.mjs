@@ -106,7 +106,7 @@ export function editorFixture(source = '') {
   doc.createElement = tag => new Element(doc, tag)
   doc.createDocumentFragment = () => new Element(doc, '#fragment')
   doc.body = doc.createElement('body')
-  const selectors = ['textarea', '[role="status"]', '.editor-content', '.editor-position',
+  const selectors = ['textarea', '[role="status"]', '.editor-content',
     '.editor-toggle', '.editor-resize', '.editor-line-numbers', '.editor-result-lines', '.editor-gutter',
     '.editor-results', '[role="tooltip"]', '.editor-highlight-lines', '.editor-highlights',
     '.editor-visibility', '.editor-visibility-lines', '.editor-input-scroll', '.editor-input-size', '.editor-completions']

@@ -74,13 +74,13 @@ export function isSlider(expression: Expression): boolean {
 }
 
 export function evaluateProgram(lines: ProgramLine[], pointInputs: ReadonlyMap<number, PointInput> = new Map(), dependencyGraph = buildDependencyGraph(lines), pointMove?: { row: number; point: Point }, sliderInputs: ReadonlyMap<number, number> = new Map(), intersectionHistory?: IntersectionHistory,
-  knownCenters?: ReadonlyMap<Expression, number>, heldRow = pointMove?.row, broadRestrictionSearch = false): ProgramResult {
+  knownCenters?: ReadonlyMap<Expression, number>, broadRestrictionSearch = false): ProgramResult {
   const identify = centerIdentifier(lines, pointInputs, dependencyGraph, pointMove, sliderInputs, intersectionHistory, knownCenters)
   const initial = evaluatePass(lines, pointInputs, dependencyGraph, pointMove, sliderInputs, intersectionHistory, undefined, identify)
   if (!hasRestrictions(lines)) return initial
   return applyRestrictions(lines, initial, pointInputs, pointMove, sliderInputs,
     (inputs, failures) => evaluatePass(lines, inputs, dependencyGraph, undefined, sliderInputs, intersectionHistory, failures, identify),
-    (result, excluded) => evaluationConstructions.get(result)!.fork(excluded), heldRow, broadRestrictionSearch)
+    (result, excluded) => evaluationConstructions.get(result)!.fork(excluded), broadRestrictionSearch)
 }
 
 export function prepareProgramRestrictions(lines: ProgramLine[], result: ProgramResult,

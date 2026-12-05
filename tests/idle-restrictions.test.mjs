@@ -170,7 +170,7 @@ test('independent failed groups receive retries even when the whole document exc
   for(let i=1;i<9;i++)assert.ok(Math.abs(document.result.variables.get(`P_${i}`).point.x-i)<1e-10)
 })
 
-test('idle recovery explores explicit targets before releasing unmentioned free inputs', () => {
+test('idle recovery explores only explicit targets and preserves unmentioned free inputs', () => {
   const document = createDocument('A=(7,8)\nP=Point()\nRestrict(P,(P.x-A.x-100)^2==0)')
   assert.ok(document.result.errors.length)
   finish(document.prepareRestrictions())

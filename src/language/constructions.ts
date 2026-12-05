@@ -2,6 +2,9 @@
  * Aliases and list extraction keep identity by sharing values/equations. Only
  * earlier top-level point definitions qualify as trivial intersections. Tangent
  * contacts share branch history; all tangent results remain nontrivial. */
+import { circleWithRadius } from '../geometry/circles'
+import { apolloniusCircles } from '../geometry/apollonius'
+import { apolloniusObject } from './builtins/apollonius'
 import { intersectionPoints } from '../geometry/intersections'
 import { commonTangentLines } from '../geometry/common-tangents'
 import { tangentLines } from '../geometry/tangents'
@@ -137,7 +140,7 @@ export class Constructions {
       }
     }
     // Tangent selections already carry the identity of their tracked list item.
-    if (['Tangent', 'ExternalTangent', 'InternalTangent'].includes(name)) return value
+    if (['Tangent', 'ExternalTangent', 'InternalTangent', 'Apollonius'].includes(name)) return value
     // Extracted sides retain the original edge's identity and known incidence.
     if (name === 'Side' && args[0]?.kind === 'polygon') return value
     if (name === 'Vertex' && value.kind === 'point' && args[0]?.kind === 'polygon' && args[1]?.kind === 'number') {
@@ -198,6 +201,36 @@ export class Constructions {
     const identity = this.points.get(source)
     if (identity?.key && this.definedSet.has(source)) this.define(value, `${identity.key}/inverse/${key}`)
     return value
+  }
+
+  apollonius(args: readonly Value[], callKey: string): readonly CurveValue[] | null {
+    const identified = args.map((value, i) => {
+      if (value.kind === 'point') {
+        this.point(value)
+        return { value, id: this.points.get(value)!.key ??= `${callKey}/point${i}` }
+      }
+      const curve = value as CurveValue
+      return { value, id: this.curves.get(curve.equation) ?? `${callKey}/curve${i}` }
+    }).sort((a, b) => a.id.localeCompare(b.id))
+    const key = JSON.stringify(['apollonius', ...identified.map(o => o.id)])
+    const cached = this.solvedTangents.get(key)
+    if (cached !== undefined) return cached
+    const objects = identified.map(o => apolloniusObject(o.value)!)
+    const found = apolloniusCircles(objects)
+    if (found === null) { this.solvedTangents.set(key, null); return null }
+    const frames = identified.map(o => o.value.kind === 'point' ? circleWithRadius(o.value.point, 0) : o.value as CurveValue)
+    const centers = found.map(o => ({ ...o.center, radius: o.radius }))
+    const ordered = trackIntersections(frames[0], frames[1], centers, this.previous.pairs.get(key), 8)
+    this.pairs.set(key, ordered.track)
+    const items = ordered.points.map(center => {
+      const item = found[centers.findIndex(p => p === center)]
+      const value: CurveValue = { kind: 'curve', ...item.curve }
+      const branch = ordered.track.branches.findIndex(b => b.point === center)
+      this.curve(value, `${key}/branch${branch}`, identified.flatMap(o => o.value.kind === 'point' ? [o.value] : []))
+      return value
+    })
+    this.solvedTangents.set(key, items)
+    return items
   }
 
   tangents(point: PointValue, source: CurveValue, callKey: string): readonly CurveValue[] {

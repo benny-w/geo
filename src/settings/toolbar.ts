@@ -18,7 +18,7 @@ export interface ToolbarSection { name: string; buttons: string[] }
 
 const represented = new Set(['Point', ...Object.values(constructionTools).flatMap(tool => 'command' in tool ? [tool.command] : [])])
 const tangentSelectors: Readonly<Record<string, string>> = {
-  TangentList: 'Tangent', InternalTangentList: 'InternalTangent', ExternalTangentList: 'ExternalTangent',
+  ApolloniusList: 'Apollonius', TangentList: 'Tangent', InternalTangentList: 'InternalTangent', ExternalTangentList: 'ExternalTangent',
 }
 export const toolbarButtons: readonly ToolbarButton[] = [
   ...Object.entries(constructionTools).map(([mode, tool]) => ({

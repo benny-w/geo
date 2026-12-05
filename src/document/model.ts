@@ -80,7 +80,7 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
   let intersections = emptyIntersectionHistory()
   let result = evaluate()
 
-  function evaluate(pointMove?: { row: number; point: Point }, heldRow = pointMove?.row, broadRestrictionSearch = false) {
+  function evaluate(pointMove?: { row: number; point: Point }, broadRestrictionSearch = false) {
     const inputs = new Map<number, PointInput>()
     const sliderInputs = new Map<number, number>()
     for (const line of lines) {
@@ -106,7 +106,7 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
         }
       }
     }
-    const evaluated = evaluateProgram(lines, inputs, dependencies, pointMove, sliderInputs, intersections, undefined, heldRow, broadRestrictionSearch)
+    const evaluated = evaluateProgram(lines, inputs, dependencies, pointMove, sliderInputs, intersections, undefined, broadRestrictionSearch)
     intersections = evaluated.intersectionHistory
     const sliderOwners = new Map(evaluated.sliders.flatMap(slider => {
       const input = lineSliders.get(slider.row)
@@ -218,7 +218,7 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
           if (!apply) return false
           apply()
         }
-        result = evaluate(undefined, line.row)
+        result = evaluate()
         return true
       },
       cancel() {
@@ -275,7 +275,7 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
     // keep the local result if that bounded solve cannot improve pointer fitting.
     if (fallback && restart && continuation.coupled) {
       restart()
-      const next = evaluate({ row: line.row, point: target }, line.row, true)
+      const next = evaluate({ row: line.row, point: target }, true)
       const input = next.pointInputs.get(line.row)
       if (input && !next.errors.some(error => working.has(error.row)) &&
         Math.hypot(input.x - target.x, input.y - target.y) < fallback.distance - 1e-10 * Math.max(1, length)) {

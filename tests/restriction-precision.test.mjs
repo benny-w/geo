@@ -1,4 +1,4 @@
-/* Tolerant acceptance, precise corrections, helper inputs, and actual search work. */
+/* Tolerant acceptance, precise corrections, explicit inputs, and actual search work. */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { moduleUrl } from './helpers/load-source.mjs'
@@ -47,33 +47,31 @@ test('corrections aim beyond the acceptance threshold and tiny normal matrices r
   assert.ok(Math.abs(found.x-3)<1e-8)
 })
 
-test('free helpers move only after target-only solving fails, preserving unrelated points and every restriction', () => {
+test('restrictions never release unmentioned free points, aliases, or literal inputs, including idle recovery', () => {
   for (const b of ['B=(0,0)', 'B=Point()', 'B=(0,0)\nAlias=B']) {
     const document=createDocument(`A=Point(Circle((0,0),1))\n${b}\nZ=(8,9)\nRestrict(A,B.x==2 && A.x==1)`)
-    assert.deepEqual(document.result.errors,[])
-    assert.ok(Math.abs(point(document,'B').x-2)<1e-9)
-    assert.deepEqual(point(document,'Z'),{x:8,y:9})
-    const before=document.snapshot()
-    document.updateSource(document.source+'\nn=42')
-    assert.deepEqual(point(document,'B'),before.named.get('B') && {x:before.named.get('B').x,y:before.named.get('B').y})
+    const check = () => {
+      assert.ok(document.result.errors.length)
+      assert.deepEqual(point(document,'B'),{x:0,y:0})
+      assert.deepEqual(point(document,'Z'),{x:8,y:9})
+      assert.equal(document.result.restrictedPoints.has(2),false)
+    }
+    check()
+    for(const _ of document.prepareRestrictions()) { /* Exhaust explicit-target retries. */ }
+    check()
+    document.updateSource(document.source+'\nn=42');check()
     const restored=createDocument();restored.restore(document.snapshot())
     assert.deepEqual(restored.snapshot(),document.snapshot())
   }
-  const fixed = createDocument('A=Point()\nB=(2,0)\nRestrict(A,A.x==B.x)')
-  assert.deepEqual(point(fixed,'B'),{x:2,y:0})
-  const protectedPoint=createDocument('A=Point()\nB=(0,0)\nC=Point()\nRestrict(A,B.x==2)\nRestrict(C,B.x==3)')
-  assert.ok(protectedPoint.result.errors.length)
-  const computed=createDocument('A=Point()\nB=(0+0,0)\nRestrict(A,B.x==2)')
-  assert.ok(computed.result.errors.length)
 })
 
-test('helper movements roll back with a slider gesture and remain hidden until an atomic solution exists', () => {
-  const document=createDocument('r=Slider(0,5,2)\nP=Point()\nQ=(0,0)\nRestrict(P,Q.x==r && P.y==r)')
+test('slider gestures preserve unmentioned points when their conditions become impossible', () => {
+  const document=createDocument('r=Slider(0,5)\nP=Point()\nQ=(0,0)\nRestrict(P,Q.x==r && P.y==r)')
   assert.deepEqual(document.result.errors,[])
   const before=document.snapshot(), drag=document.beginSliderMove(1)
   assert.ok(drag.move(4))
-  assert.deepEqual(document.result.errors,[])
-  assert.ok(Math.abs(point(document,'Q').x-4)<1e-9)
+  assert.ok(document.result.errors.length)
+  assert.deepEqual(point(document,'Q'),{x:0,y:0})
   drag.cancel()
   assert.deepEqual(document.snapshot(),before)
 })

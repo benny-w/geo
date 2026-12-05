@@ -173,7 +173,7 @@ function prepareDependencySlice(group: Group) {
       }
     }
     for (const child of children(expression)) if (visit(child)) dynamic = true
-    if (expression.kind === 'call' && /^(Intersect|Tangent|ExternalTangent|InternalTangent)/.test(expression.name)) group.tracked = true
+    if (expression.kind === 'call' && /^(Intersect|Tangent|ExternalTangent|InternalTangent|Apollonius)/.test(expression.name)) group.tracked = true
     if (dynamic) group.dynamic.add(expression)
     inspected.set(expression, dynamic)
     return dynamic
@@ -185,33 +185,6 @@ function prepareDependencySlice(group: Group) {
     group.dynamic.add(expression)
     if (expression.kind === 'call' && expression.arguments[0]) visit(expression.arguments[0])
   }
-}
-
-// Extra inputs are a fallback only. Keep every other restriction in the solve so
-// releasing an unmentioned free point cannot invalidate an earlier condition.
-function recoveryGroup(groups: readonly Group[], result: ProgramResult, heldRow?: number,
-  reserved?: ReadonlySet<number>): Group | undefined {
-  if (!groups.length) return
-  const first = groups[0]
-  const restrictions = groups.flatMap(group => group.restrictions)
-  const rows = new Set<number>(), pending = restrictions.map(item => item.line.row)
-  while (pending.length) {
-    const row = pending.pop()!
-    if (rows.has(row)) continue
-    rows.add(row)
-    pending.push(...result.dependencyGraph.dependencies.get(row) ?? [])
-  }
-  const explicit = new Set(groups.flatMap(group => group.origins.map(origin => origin.row)))
-  const origins = first.lines.filter(line => explicit.has(line.row) || !result.pointInputs.get(line.row)?.locked && line.row !== heldRow && !reserved?.has(line.row) && rows.has(line.row) &&
-    line.statement && (literalPoint(line.statement.expression) ||
-      line.statement.expression.kind === 'call' && line.statement.expression.name === 'Point' && !line.statement.expression.arguments.length))
-  if (origins.filter(origin => !result.pointInputs.get(origin.row)?.locked).length > jointDimensionLimit / 2) return
-  const group: Group = { lines: first.lines, origin: origins[0], origins, restrictions, definitions: first.definitions,
-    affected: getDependentRows(result.dependencyGraph, origins.map(origin => origin.row)),
-    dynamic: new Set(), independent: new Set(), relevant: new Set(), tracked: false }
-  for (const origin of origins) group.affected.add(origin.row)
-  prepareDependencySlice(group)
-  return group
 }
 
 function orderGroups(groups: ReadonlyMap<number, Group>, result: ProgramResult): Group[] {
@@ -474,8 +447,7 @@ export function* prepareRestrictionCaches(lines: ProgramLine[], result: ProgramR
 
 export function applyRestrictions(lines: ProgramLine[], initial: ProgramResult, stored: ReadonlyMap<number, PointInput>,
   pointMove: { row: number; point: Point } | undefined, sliders: ReadonlyMap<number, number>, reevaluate: Reevaluate,
-  fork: (result: ProgramResult, excluded: ReadonlySet<Value>) => Constructions, heldRow = pointMove?.row,
-  broadSearch = false): ProgramResult {
+  fork: (result: ProgramResult, excluded: ReadonlySet<Value>) => Constructions, broadSearch = false): ProgramResult {
   const plan = prepare(lines)
   const groups = plan.groups ?? prepareGroups(lines, initial, plan)
   const continuation = !broadSearch && !!pointMove && groups.some(group => group.origins.some(origin => origin.row === pointMove.row))
@@ -517,46 +489,14 @@ export function applyRestrictions(lines: ProgramLine[], initial: ProgramResult, 
       for (const [row, input] of result.pointInputs) inputs.set(row, input)
     }
   }
-  const combined = failures.size ? recoveryGroup(groups, initial, heldRow) : undefined
-  let baseline: ProgramResult | undefined
-  if (failures.size && groups.length) {
-    baseline = reevaluate(inputs, { errors: new Map(), blocked: new Set(), literalPoints })
-    // Do not pay for another live solve unless additional inputs can help.
-    if (combined && combined.origins.length > new Set(groups.flatMap(group => group.origins.map(origin => origin.row))).size) {
-      try {
-        const evaluator = candidateEvaluator(combined, baseline, inputs, sliders, excluded => fork(baseline!, excluded))
-        const chosen = solveRestrictionSystem(combined.origins, baseline, inputs, stored, pointMove, evaluator.testInputs,
-          undefined, continuation)
-        if (chosen) {
-          for (const origin of combined.origins) {
-            const input = chosen.get(origin.row)!
-            inputs.set(origin.row, input)
-            if (literalPoint(origin.statement!.expression)) literalPoints.set(origin.row, input)
-          }
-          for (const item of combined.restrictions) failures.delete(item.line.row)
-          blocked.clear()
-          result = reevaluate(inputs, { errors: failures, blocked, literalPoints })
-        }
-      } catch { /* Preserve the original row-local diagnostic on failed recovery. */ }
-    }
-  }
+  const baseline = failures.size && groups.length
+    ? reevaluate(inputs, { errors: new Map(), blocked: new Set(), literalPoints }) : undefined
   const final = groups.length && result !== initial ? result : reevaluate(inputs, { errors: failures, blocked, literalPoints })
   final.restrictedPoints = new Set(groups.flatMap(group => group.origins.map(origin => origin.row)))
-  // Helpers that actually moved need the same precision, rollback, and source
-  // synchronization as explicit targets, without becoming permanent targets.
-  for (const [row] of literalPoints) final.restrictedPoints.add(row)
   final.restrictionSatisfaction = restrictionScores(plan.restrictions, final, failures,
     groups.some(group => group.tracked) ? fork(final, new Set()) : undefined)
   if (baseline && failures.size) {
-    const reserved = new Set(groups.flatMap(group => group.origins.map(origin => origin.row)))
-    const failedGroups = groups.filter(group => group.restrictions.some(item => failures.has(item.line.row)))
-    // Broader starts on explicit targets come before releasing unrelated inputs.
-    // A shared budget keeps the additional recovery stage interruptible and bounded.
-    const retryGroups = [...failedGroups, ...(combined ? [combined] : failedGroups.flatMap(group => {
-      const expanded = recoveryGroup([group], baseline!, heldRow, reserved)
-      return expanded && expanded.origins.length > group.origins.length ? [expanded] : []
-    }))].filter((group, i, all) => !all.slice(0, i).some(previous =>
-      previous.origins.length === group.origins.length && previous.origins.every((origin, j) => origin === group.origins[j])))
+    const retryGroups = groups.filter(group => group.restrictions.some(item => failures.has(item.line.row)))
     recovery.set(final, retryGroups.filter(group => group.origins.filter(origin => !baseline!.pointInputs.get(origin.row)?.locked).length <= jointDimensionLimit / 2)
       .map(group => ({ group, baseline: baseline!, inputs, allowance: Math.floor(idleEvaluationLimit / retryGroups.length) })))
   }

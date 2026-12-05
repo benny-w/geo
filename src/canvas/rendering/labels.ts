@@ -17,6 +17,7 @@ import { toScreen, toWorld, visibleBounds, type ScreenPoint, type ScreenRect, ty
 import type { DiagramObject } from './renderer'
 import { angleMarkerOuterRadius } from './markers'
 import { labelFont, labelFontAt, measureLabelText, type LabelRun } from './label-text'
+import { drawLabelRun } from './latex-label'
 import { positionLabels } from './label-positioning'
 
 export interface LabelOptions {
@@ -233,10 +234,8 @@ export function drawLabels(ctx: CanvasRenderingContext2D, view: View, objects: D
     ctx.fillStyle = layout.color
     ctx.textBaseline = layout.baseline
     for (const run of layout.runs) {
-      ctx.font = run.font
-      ctx.textAlign = run.align
-      if (options.outline !== false) ctx.strokeText(run.text, layout.origin.x + run.x, layout.origin.y + run.y)
-      ctx.fillText(run.text, layout.origin.x + run.x, layout.origin.y + run.y)
+      ctx.textBaseline = layout.baseline
+      drawLabelRun(ctx, run, layout.origin.x, layout.origin.y, options.outline !== false)
     }
   }
   ctx.restore()

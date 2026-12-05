@@ -190,7 +190,6 @@
   background: #f0f0f0;
 }
 .editor-result:focus-visible { outline: 1px solid #888; outline-offset: 1px; }
-.editor-status { flex-shrink: 0; padding: 3px 8px; border-top: 1px solid #ddd; font-size: 11px; text-align: right; }
 .editor-toggle {
   position: absolute;
   z-index: 4;

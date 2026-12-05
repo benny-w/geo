@@ -11,7 +11,7 @@ const families: readonly [string, readonly string[]][] = [
     'Sinh', 'Cosh', 'Tanh', 'Sech', 'Csch', 'Coth', 'Arcsinh', 'Arccosh', 'Arctanh', 'Arcsech', 'Arccsch', 'Arccoth', 'Graph']],
   ['triangle', ['RegularPolygon', 'RegularPolygonByCenter', 'Region', 'Area', 'SignedArea', 'SectorArea', 'Vertex', 'Side']],
   ['radius', ['Radius', 'Diameter', 'Inradius', 'Circumradius']],
-  ['circle-dot', ['Incircle', 'Excircle', 'Exsimilicenter', 'Insimilicenter', 'Focus', 'FocusList']],
+  ['circle-dot', ['Apollonius', 'ApolloniusList', 'Incircle', 'Excircle', 'Exsimilicenter', 'Insimilicenter', 'Focus', 'FocusList']],
   ['scan-line', ['RadicalAxis', 'RadicalCenter', 'Slope']],
   ['ruler', ['Length', 'Perimeter', 'Semiperimeter', 'ArcLength']],
   ['ratio', ['CrossRatio', 'AffineRatio', 'RatioPoint', 'HarmonicConjugate']],

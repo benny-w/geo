@@ -2,6 +2,8 @@
 const trigonometry = { Sin: 'sine', Cos: 'cosine', Tan: 'tangent', Sec: 'secant', Csc: 'cosecant', Cot: 'cotangent' }
 
 export const commandDescriptions: Readonly<Record<string, string>> = {
+  Apollonius: 'Construct a circle tangent to three points, lines, or circles; an optional index selects another solution.',
+  ApolloniusList: 'Return all circles tangent to three points, lines, or circles.',
   RegularPolygon: 'Construct the vertices and perimeter of a regular polygon from two consecutive vertices.',
   RegularPolygonByCenter: 'Construct the vertices and perimeter of a regular polygon from its center and first vertex.',
   CrossRatio: 'Calculate the signed cross ratio AC·BD/(BC·AD) of four collinear points A, B, C, D.',

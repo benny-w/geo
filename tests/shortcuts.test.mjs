@@ -16,7 +16,7 @@ const key = (letter, extra = {}) => ({ key: letter, code: `Key${letter.toUpperCa
  test('GUI commands are bindable and defaults use unique, valid portable command combinations', () => {
  const commands = new Set(shortcutTargets.map(target => target.command))
  for (const name of canonicalFunctionNames) {
-  if (['TangentList', 'InternalTangentList', 'ExternalTangentList'].includes(name)) assert.equal(commands.has(name), false)
+  if (['ApolloniusList', 'TangentList', 'InternalTangentList', 'ExternalTangentList'].includes(name)) assert.equal(commands.has(name), false)
   else assert.ok(commands.has(name), name)
  }
  assert.equal(shortcutTargets.some(target => target.command === 'Dist'), false)

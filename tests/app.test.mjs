@@ -174,7 +174,6 @@ test('app connects equation input to rendering and detaches on disposal', t => {
   assert.equal(elements['.editor-result-lines'].children[0].children[0].textContent, '≈ 2')
   assert.equal(elements['.editor-result-lines'].children[2].children[0].textContent, '≈ 5')
   assert.equal(elements['.editor-result-lines'].children[3].children.length, 0)
-  assert.equal(elements['.editor-position'].textContent, 'Ln 3, Col 3')
   elements['.editor-input-scroll'].scrollTop = 48
   emit(elements['.editor-input-scroll'], 'scroll')
   assert.equal(elements['.editor-line-numbers'].style.transform, 'translateY(-48px)')

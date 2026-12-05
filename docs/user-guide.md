@@ -146,7 +146,9 @@ color for reuse.
 
 Enable or edit a label in the attribute panel. Select the object, then drag its
 label to reposition the text. Names and label text support primes, subscripts,
-and superscripts, such as `A'` and `A_{1}^2`; labels do not support full LaTeX.
+and superscripts, such as `A'` and `A_{1}^2`. Custom labels also support LaTeX:
+use `$\frac{a}{b}$` or `$\sqrt{x}$` within text, or enter a bare expression
+such as `\alpha_1`. Invalid math stays visible as literal text.
 Angle and distance attributes include a **Decimal places** field for captions.
 
 For a consistent drawing style, open **Settings → Default styles** and choose a

@@ -54,7 +54,7 @@ test('catalog exposes every built-in command and assigns related icons to every 
  const commands = new Set(toolbarButtons.map(button => button.command))
  for (const name of functionNames) {
   const canonical = canonicalBuiltinFunction(name)
-  if (['TangentList', 'InternalTangentList', 'ExternalTangentList'].includes(canonical)) {
+  if (['ApolloniusList', 'TangentList', 'InternalTangentList', 'ExternalTangentList'].includes(canonical)) {
    assert.equal(commands.has(canonical), false)
   } else assert.ok(commands.has(canonical), name)
  }

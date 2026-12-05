@@ -82,10 +82,13 @@ function attributes(value: unknown): value is SavedAttributes {
     ['size', 'thickness'].every(key => value[key] === undefined || finite(value[key]) && value[key] > 0) &&
     (value.opacity === undefined || finite(value.opacity) && value.opacity >= 0 && value.opacity <= 1)
 }
+function trackedPoint(value: unknown): value is Point & { radius?: number } {
+  return record(value) && (value.radius === undefined || finite(value.radius) && value.radius > 0) && point(value)
+}
 function track(value: unknown): value is IntersectionTrack {
   return record(value) && record(value.frame) && point(value.frame.origin) && point(value.frame.axis) &&
     finite(value.frame.scale) && value.frame.scale > 0 && Array.isArray(value.branches) &&
-    value.branches.every(branch => record(branch) && point(branch.point) && point(branch.local) && typeof branch.visible === 'boolean')
+    value.branches.every(branch => record(branch) && trackedPoint(branch.point) && trackedPoint(branch.local) && typeof branch.visible === 'boolean')
 }
 
 function readMap<K, V>(value: unknown, key: (value: unknown) => value is K, item: (value: unknown) => value is V): Map<K, V> {

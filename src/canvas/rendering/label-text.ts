@@ -1,4 +1,5 @@
 /* Measures plain text, primes, and TeX-style scripts for drawing and picking. */
+import { measureLatexLabel } from './latex-label'
 import type { ScreenRect } from '../view'
 
 export const labelFont = '14px "Geometry Labels", serif'
@@ -7,9 +8,16 @@ export function labelFontAt(size: number): string {
   return `${size}px "Geometry Labels", serif`
 }
 
-export interface LabelRun { text: string; x: number; y: number; font: string; align: CanvasTextAlign }
+export interface LabelRun {
+  text: string; x: number; y: number; font: string; align: CanvasTextAlign
+  baseline?: CanvasTextBaseline
+  rule?: { width: number; height: number }
+  path?: { data: string; matrix: number[]; clip: ScreenRect }
+}
 
 export function measureLabelText(ctx: CanvasRenderingContext2D, text: string, fontSize = 14) {
+  const latex = measureLatexLabel(ctx, text, fontSize)
+  if (latex) return latex
   const runs: LabelRun[] = []
   let width = 0
   const bounds: ScreenRect = { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity }

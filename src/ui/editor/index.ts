@@ -1,7 +1,6 @@
 /*
  * Connects text editing and presentation without evaluating source.
- * createEditor() binds source/history events and owns cleanup; updatePosition()
- * refreshes the cursor label; render() presents results and diagnostics; syncScroll()
+ * createEditor() binds source/history events and owns cleanup; render() presents results and diagnostics; syncScroll()
  * aligns annotations; updateSelection() reveals a changed caret using selectionKey();
  * toggleEditor() collapses or restores the panel; bindEditorResize() owns its adjustable edge.
  * setSource() preserves selection and scrolling, using translate() to adjust offsets;
@@ -32,7 +31,6 @@ export function createEditor(panel: HTMLElement, onSourceChange: (source: string
   const completionLayer = panel.querySelector<HTMLElement>('.editor-completions')!
   const errors = panel.querySelector<HTMLElement>('[role="status"]')!
   const content = panel.querySelector<HTMLElement>('.editor-content')!
-  const position = panel.querySelector<HTMLOutputElement>('.editor-position')!
   const toggle = panel.querySelector<HTMLButtonElement>('.editor-toggle')!
   const annotations = createAnnotations(panel, onToggleVisibility, onAttributes, onSelectRow)
   const events = new AbortController()
@@ -67,18 +65,11 @@ export function createEditor(panel: HTMLElement, onSourceChange: (source: string
   }
 
   function updateSelection(force = false) {
-    updatePosition()
     const selection = selectionKey()
     if (panel.ownerDocument.activeElement !== input || (!force && selection === lastSelection)) return
     lastSelection = selection
     revealCaret(input, scroller, size)
     syncScroll()
-  }
-
-  function updatePosition() {
-    const offset = input.selectionDirection === 'backward' ? input.selectionStart : input.selectionEnd
-    const { row, column } = cursorPosition(input.value, offset)
-    position.textContent = `Ln ${row}, Col ${column}`
   }
 
   function render(program: ProgramResult, attributes: ReadonlyMap<number, ObjectAttributes>) {
@@ -102,7 +93,6 @@ export function createEditor(panel: HTMLElement, onSourceChange: (source: string
     // Preserve a final empty row without adding anything to the editable source.
     size.textContent = `${input.value}\u200b`
     annotations.render(input.value.split('\n').length, program, attributes)
-    updatePosition()
     syncScroll()
   }
 

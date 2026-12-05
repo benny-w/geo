@@ -18,9 +18,11 @@ import { measurementFunctions } from './measurements'
 import { conicFunctions } from './conics'
 import { intersectionFunctions } from './intersections'
 import { triangleCenterFunctions } from './triangle-centers'
+import { apolloniusFunctions } from './apollonius'
 import { angleFunctions } from './angles'
 
 export const geometryFunctions: Record<string, BuiltinFunction> = {
+  ...apolloniusFunctions,
   ...lineFunctions,
   ...conicFunctions,
   ...intersectionFunctions,
