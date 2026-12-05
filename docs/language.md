@@ -781,6 +781,8 @@ At each vertex, reflect its line to `P` across the angle bisector of the two
 adjacent sides (with the vertex order wrapping around). The result exists only
 when all reflected lines concur at a unique finite point. In particular,
 quadrilaterals and larger polygons need not have a conjugate for every `P`.
+A small tolerance relative to the polygon's size accepts near-concurrency from
+numerically solved restrictions without making the conjugate disappear.
 For triangles, the centroid and symmedian point are conjugates, and the incenter
 is its own conjugate.
 

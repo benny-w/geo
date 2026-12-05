@@ -5,6 +5,10 @@ import { reflectPoint } from './points'
 import type { Line, Point } from './types'
 
 const epsilon = 128 * Number.EPSILON
+// Restriction solutions can leave tiny incidence errors even when their angle
+// conditions hold. Allow a small distance relative to the polygon's extent;
+// keep the roundoff and degeneracy thresholds separate from this tolerance.
+const concurrencyTolerance = 2e-8
 
 function concurrentPoint(lines: readonly Line[]): Point | undefined {
   const first = lines[0]
@@ -24,7 +28,7 @@ function concurrentPoint(lines: readonly Line[]): Point | undefined {
     y: (first.a * second.c - first.c * second.a) / determinant,
   }
   if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) return undefined
-  const tolerance = epsilon * (1 + Math.abs(point.x) + Math.abs(point.y))
+  const tolerance = concurrencyTolerance + epsilon * (1 + Math.abs(point.x) + Math.abs(point.y))
   return lines.every(line => Math.abs(line.a * point.x + line.b * point.y - line.c) <= tolerance) ? point : undefined
 }
 

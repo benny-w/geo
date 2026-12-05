@@ -54,6 +54,17 @@ test('quadrilaterals check all vertices and support exterior conjugates and oppo
   near(isogonalConjugate({ x: 0, y: 8 }, quadrilateral), { x: 9, y: 0 })
 })
 
+test('near-concurrent conjugates tolerate tiny relative errors across similarities but reject larger mismatches', () => {
+  for (const scale of [1e-100, 1, 1e100]) {
+    const transform = p => ({ x: scale * (3 - p.y), y: scale * (2 + p.x) })
+    const vertices = square.map(transform)
+    const result = isogonalConjugate(transform({ x: 0.25, y: 0.25 + 1e-10 }), vertices)
+    assert.ok(result)
+    near({ x: result.y / scale - 2, y: 3 - result.x / scale }, { x: -0.25, y: -0.25 }, 1e-8)
+    assert.equal(isogonalConjugate(transform({ x: 0.25, y: 0.25 + 1e-5 }), vertices), undefined)
+  }
+})
+
 test('arbitrary polygons have conjugate ellipse foci; every additional vertex is required', () => {
   // Adjacent tangents of an ellipse make isogonal lines to its two foci.
   const p = { x: Math.sqrt(5), y: 0 }, q = { x: -Math.sqrt(5), y: 0 }
@@ -139,4 +150,76 @@ test('prepared evaluation follows point and vertex drags, recovers after nonexis
   assert.deepEqual(document.result.errors.map(error => error.row), [7, 8])
   vertexMove.cancel()
   assert.deepEqual(document.snapshot(), before)
+})
+
+const restrictedSource = `A = (-3.397,1.911)
+B = (-5.022,-3.173)
+C = (3.665,-3.164)
+c, a, b, t = Polygon(A, B, C)
+Circle(A,B,C)
+P=(-1.573,-0.6373)
+Q=(-3.693,-0.9227)
+Restrict(Q,IsContained(Q,Polygon(A,P,C,B)))
+Restrict(P,IsContained(P,Polygon(A,Q,B,C)))
+
+Restrict(Q, Angle(A,Q,P)+Angle(B,Q,C)==180)
+Restrict(P,Angle(A,P,Q)+Angle(B,P,C)==180)
+Restrict(P,IsDistinct(P,Q))
+d = Segment(A, Q)
+e = Segment(Q, P)
+f = Segment(A, P)
+g = Segment(P, C)
+h = Segment(Q, B)
+i = Segment(Q, C)
+j = Segment(B, P)
+
+Angle(A,Q,B)
+Angle(C,Q,P)
+Angle(B,P,Q)
+Angle(A,P,C)
+
+Q'=IsogonalConjugate(Q,A,B,C,P)
+P'=IsogonalConjugate(P,A,Q,B,C)`
+
+function checkRestrictedConjugates(document) {
+  assert.deepEqual(document.result.errors, [])
+  const point = name => document.result.variables.get(name).point
+  for (const [name, input, names] of [["Q'", 'Q', ['A', 'B', 'C', 'P']], ["P'", 'P', ['A', 'Q', 'B', 'C']]]) {
+    const conjugate = point(name), p = point(input), vertices = names.map(point)
+    const scale = Math.max(...vertices.map(v => Math.hypot(v.x - vertices[0].x, v.y - vertices[0].y)))
+    // Independently reflect each input direction across the sum of the adjacent
+    // unit side vectors, then check distance to every reflected line.
+    for (let i = 0; i < vertices.length; i++) {
+      const v = vertices[i], before = vertices[(i + vertices.length - 1) % vertices.length], after = vertices[(i + 1) % vertices.length]
+      const a = Math.hypot(before.x - v.x, before.y - v.y), b = Math.hypot(after.x - v.x, after.y - v.y)
+      const ux = (before.x - v.x) / a + (after.x - v.x) / b
+      const uy = (before.y - v.y) / a + (after.y - v.y) / b
+      const dx = p.x - v.x, dy = p.y - v.y
+      const along = 2 * (ux * dx + uy * dy) / (ux * ux + uy * uy)
+      const rx = along * ux - dx, ry = along * uy - dy
+      const miss = Math.abs(rx * (conjugate.y - v.y) - ry * (conjugate.x - v.x)) / Math.hypot(rx, ry)
+      assert.ok(miss <= 3e-8 * scale, `${name} misses vertex ${names[i]} by ${miss}`)
+    }
+  }
+}
+
+test('the reported angle-restricted conjugates remain visible throughout point and vertex drags and reload', () => {
+  const document = createDocument(restrictedSource)
+  checkRestrictedConjugates(document)
+  const before = document.snapshot()
+  for (const [row, name] of [[1, 'A'], [2, 'B'], [3, 'C'], [6, 'P'], [7, 'Q']]) {
+    for (const step of document.prepareRestrictions()) void step
+    const start = document.result.variables.get(name).point, drag = document.beginPointMove(row)
+    for (let i = 0; i < 200; i++) {
+      assert.ok(drag.move({ x: start.x + 0.2 * Math.sin(i / 20), y: start.y + 0.15 * Math.cos(i / 23) }))
+      checkRestrictedConjugates(document)
+    }
+    const restored = createDocument()
+    restored.restore(document.snapshot())
+    checkRestrictedConjugates(restored)
+    restored.updateSource(restored.source + '\nn=42')
+    checkRestrictedConjugates(restored)
+    drag.cancel()
+    assert.deepEqual(document.snapshot(), before)
+  }
 })
