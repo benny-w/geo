@@ -245,6 +245,18 @@ test('an existing unfilled triangle can be selected directly as a construction i
  assert.equal(app.errors.textContent, '')
 })
 
+test('selecting a previewed standalone polygon creates a fully closed construction with undo and redo', t => {
+ const source = 'Polygon((0,0),(4,0),(1,3'
+ const app = appTool(t, 'Incircle', source)
+ click(app, 560, 280)
+ const completed = `${source}\na = Incircle(Polygon((0,0),(4,0),(1,3)))`
+ assertEditorSource(app.input, completed)
+ assert.equal(app.errors.textContent, '')
+ app.undo(); assertEditorSource(app.input, source)
+ app.undo(true); assertEditorSource(app.input, completed)
+ assert.equal(app.errors.textContent, '')
+})
+
 test('the Center tool accepts a hollow regular polygon alias by its interior', t => {
  const source = 'p=RegularPolygonByCenter((2,2),(4,2),5)\nq=p'
  const app = pointApp(t, source)

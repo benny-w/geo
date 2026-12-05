@@ -594,9 +594,15 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
 
   function objectReference(row: number, equation: Geometry, name?: string): string | undefined {
     if (equation.kind === 'point') return ensurePointName(row)
+    return previewReference(row, equation, name)
+  }
+
+  function previewReference(row: number, equation: Geometry, name?: string): string | undefined {
+    if (name) return name
+    if (equation.kind === 'point') return `(${equation.point.x},${equation.point.y})`
     const curve = placementCurves(sourceLines, result).find(curve => curve.row === row && curve.equation === equation)
-    if (curve) return curve.reference
-    return name ?? uncommented(sourceLines[row - 1] ?? '').trim()
+    const line = lines.find(line => line.row === row)
+    return curve?.reference ?? line?.name ?? (line?.statement && expressionSource(line.statement.expression))
   }
 
   function appendConstruction(command: string, inputs: readonly string[]): number {
@@ -893,13 +899,7 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
     previewCommand(command: string, inputs: readonly string[]) {
       return constructionPreview(command, inputs, result)
     },
-    previewReference(row: number, equation: Geometry, name?: string): string | undefined {
-      if (name) return name
-      if (equation.kind === 'point') return `(${equation.point.x},${equation.point.y})`
-      const curve = placementCurves(sourceLines, result).find(curve => curve.row === row && curve.equation === equation)
-      const line = lines.find(line => line.row === row)
-      return curve?.reference ?? line?.name ?? (line?.statement && expressionSource(line.statement.expression))
-    },
+    previewReference,
     previewConstruction(command: string, references: readonly string[], target: Point, number?: number) {
       const point = `(${target.x},${target.y})`
       const inputs = number !== undefined ? [...references, String(number)] :
