@@ -1,8 +1,0 @@
-/* SVG silhouettes keep their transparent background while their color changes. */
-.tool-icon-monochrome { display: block; flex-shrink: 0; width: 30px; height: 30px;
-  background-color: #000; mask: var(--tool-icon) center / contain no-repeat;
-  transition: background-color 140ms ease; }
-button:is(:hover, :focus-visible) > .tool-icon-monochrome { background-color: var(--theme-accent); }
-@media (prefers-reduced-motion: reduce) {
-  .tool-icon-monochrome { transition: none; }
-}

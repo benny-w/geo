@@ -7,7 +7,6 @@ import type { ToolMode } from '../../construction-tools'
 import { placePopup } from '../popup'
 import { createWizardMenu } from './wizards'
 import { createToolSearch } from './search'
-import { createToolIcon } from '../tool-icon'
 export type { ToolMode } from '../../construction-tools'
 
 interface Panel {
@@ -50,7 +49,7 @@ export function createToolbar(element: HTMLElement, onChange: (mode: ToolMode, k
       }
       entry.primary.dataset.mode = entry.current.id
       entry.primary.setAttribute('aria-label', entry.current.label)
-      entry.primary.replaceChildren(createToolIcon(doc, entry.current))
+      entry.primary.querySelector('img')!.src = entry.current.icon
       entry.primary.setAttribute('aria-pressed', String(entry.current.id === selected))
       describe(entry.primary, entry.current)
       entry.items.forEach((item, i) => {
@@ -105,12 +104,14 @@ export function createToolbar(element: HTMLElement, onChange: (mode: ToolMode, k
     const panel = doc.createElement('div'); panel.className = 'tool-panel'
     panel.setAttribute('data-panel', String(index))
     const primary = doc.createElement('button'); primary.type = 'button'; primary.className = 'tool-primary'
+    const image = doc.createElement('img'); image.alt = ''; image.draggable = false
+    primary.append(image)
     const toggle = doc.createElement('button'); toggle.type = 'button'; toggle.className = 'tool-toggle'; toggle.textContent = '▾'
     const menu = doc.createElement('div'); menu.className = 'tool-menu'; menu.id = `tool-menu-${index}`; menu.setAttribute('role', 'menu')
     for (const tool of tools) {
       const item = doc.createElement('button'); item.type = 'button'; item.setAttribute('data-choice', tool.id)
       item.setAttribute('role', 'menuitemradio')
-      const icon = createToolIcon(doc, tool)
+      const icon = doc.createElement('img'); icon.src = tool.icon; icon.alt = ''; icon.draggable = false
       const label = doc.createElement('span'); label.textContent = tool.label
       item.append(icon, label); menu.append(item)
     }

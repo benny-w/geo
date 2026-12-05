@@ -2,7 +2,6 @@
 import { getSettings, type Settings } from '../../settings/model'
 import { defaultToolbar, toolbarButton, toolbarButtons, type ToolbarButton, type ToolbarSection } from '../../settings/toolbar'
 import { createHelpButton } from '../tooltip'
-import { createToolIcon } from '../tool-icon'
 
 export function createToolbarSettings(root: HTMLElement, commit: (next: Settings) => boolean) {
   const doc = root.ownerDocument
@@ -31,7 +30,7 @@ export function createToolbarSettings(root: HTMLElement, commit: (next: Settings
     return button
   }
   function toolLabel(tool: ToolbarButton, row: HTMLElement) {
-    const image = createToolIcon(doc, tool)
+    const image = doc.createElement('img'); image.src = tool.icon; image.alt = ''; image.draggable = false
     const label = doc.createElement('span'); label.textContent = tool.label
     row.append(image, label)
   }

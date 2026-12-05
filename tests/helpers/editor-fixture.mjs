@@ -102,7 +102,6 @@ class Element extends EventTarget {
 
 export function editorFixture(source = '') {
   const doc = new EventTarget()
-  doc.baseURI = 'https://benny-w.github.io/geo/'
   doc.documentElement = { clientWidth: 1024, clientHeight: 768 }
   doc.createElement = tag => new Element(doc, tag)
   doc.createDocumentFragment = () => new Element(doc, '#fragment')
