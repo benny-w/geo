@@ -1,4 +1,4 @@
-# Geometry app
+# Interactive constructions
 
 Build and explore interactive geometry diagrams in your browser. Draw with the
 canvas tools or type constructions in the editor; dependent objects update as

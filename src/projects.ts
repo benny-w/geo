@@ -67,7 +67,7 @@ export function startProjects(root: HTMLElement): ProjectSession {
         await open(created.id)
       },
     })
-    document.title = `${project.name} — Geometry`
+    document.title = project.name
   }
 
   async function browse(folderId = currentFolderId) {
@@ -130,7 +130,7 @@ export function startProjects(root: HTMLElement): ProjectSession {
       if (active?.id === id) {
         active = (await storage().list()).find(project => project.id === id)!
         ui.setActive(active)
-        document.title = `${active.name} — Geometry`
+        document.title = active.name
       }
       if (ui.isOpen) await browse()
     },

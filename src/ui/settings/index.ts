@@ -107,7 +107,7 @@ export function createSettingsUI(root: HTMLElement, projects: ProjectAppearanceA
   dialog.querySelector('.settings-export')!.addEventListener('click', () => {
     if (download) URL.revokeObjectURL(download)
     download = URL.createObjectURL(new Blob([JSON.stringify({ version: 1, settings: getSettings() }, null, 2)], { type: 'application/json' }))
-    const link = doc.createElement('a'); link.href = download; link.download = 'geometry-settings.json'; link.click()
+    const link = doc.createElement('a'); link.href = download; link.download = 'settings.json'; link.click()
   }, options)
   return { dispose() { unsubscribe(); appearance.dispose(); toolbar.dispose(); aliases.dispose(); shortcuts.dispose(); events.abort(); dialog.close(); if (download) URL.revokeObjectURL(download) } }
 }

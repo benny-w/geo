@@ -8,6 +8,8 @@ describe conventions, not a replacement for the current source.
 
 ## Scope and style
 
+- Refer to the app generically without giving it a name. Tab titles use only
+  the current project name; use `Untitled` before a project is loaded.
 - Keep implementations small, readable, and organized by responsibility.
 - Use focused functions rather than large functions that mix unrelated tasks.
 - Implement the requested feature without adding speculative features or abstractions.
