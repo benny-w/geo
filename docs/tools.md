@@ -113,6 +113,11 @@ Most center commands accept either three vertices or an existing triangular
 polygon/region. `Excenter` uses the first of three vertices as its opposite
 vertex, or accepts a triangle and the desired opposite vertex.
 
+The tools name circumcenters `O`, `P`, `Q`, …; incenters `I`, `J`, `K`, …;
+and orthocenters `H`, `H_1`, `H_2`, …. Excenters use `I_a`, `J_a`, `K_a`, …,
+with the opposite vertex's lowercase name as the subscript. Occupied names are
+skipped; unfinished assignments keep the names you entered.
+
 | Command | Result |
 | --- | --- |
 | `Circumcenter` | Center of the circle through the vertices. |

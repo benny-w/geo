@@ -19,7 +19,7 @@ test('comments retain independent source, immutable snapshots, and saved history
   const state = workspace(), document = createDocument()
   document.restore(state.document)
   const position = { x: 5, y: 6 }
-  document.updateComment('comment-1', { position, title: 'Area', width: 480, text: '$$\\frac{1}{2}$$', minimized: true })
+  document.updateComment('comment-1', { position, width: 480, text: '$$\\frac{1}{2}$$', minimized: true })
   position.x = 99
   assert.deepEqual(document.comments[0].position, { x: 5, y: 6 })
   assert.deepEqual(state.document.comments[0].position, { x: 1, y: 2 })
@@ -30,7 +30,7 @@ test('comments retain independent source, immutable snapshots, and saved history
   assert.deepEqual(restored.document.comments, document.comments)
   assert.deepEqual(restored.history.entries[0].document.comments, state.document.comments)
   for (const change of [{ position: { x: Infinity, y: 0 } }, { text: 'x'.repeat(10001) }, { minimized: 'yes' },
-    { title: 'x'.repeat(161) }, { width: Infinity }, { width: 179 }, { width: 1201 }]) {
+    { width: Infinity }, { width: 179 }, { width: 1201 }]) {
     assert.equal(document.updateComment('comment-1', change), false)
   }
   assert.equal(document.insertComment({ x: NaN, y: 0 }), undefined)
@@ -44,7 +44,7 @@ test('comments retain independent source, immutable snapshots, and saved history
 test('invalid note data is rejected and old projects without notes still load', () => {
   const state = workspace()
   for (const change of [{ position: { x: 'bad', y: 0 } }, { text: 5 }, { id: '' }, { minimized: 1 },
-    { title: 5 }, { title: 'x'.repeat(161) }, { width: '480' }, { width: -1 }]) {
+    { width: '480' }, { width: -1 }]) {
     const raw = JSON.parse(encodeWorkspace(state))
     Object.assign(raw.document.comments[0], change)
     assert.throws(() => decodeWorkspace(JSON.stringify(raw)), /comments/)
@@ -172,22 +172,23 @@ test('notes keep screen sizing while their anchors follow pan, zoom, resize, and
   assert.equal(parseFloat(app.note().style.left), left + 100)
 })
 
-test('note titles edit with the body, stay visible when minimized, and share undo and saved state', t => {
-  const app = noteApp(t)
+test('notes omit title controls, ignore legacy titles, and minimize to their first line', t => {
+  const initial=JSON.parse(encodeWorkspace(workspace()))
+  initial.document.comments[0].title='Legacy title'
+  const app = noteApp(t,decodeWorkspace(JSON.stringify(initial)))
+  assert.equal(app.field('title'),null)
+  assert.equal(app.field('handle').textContent,'Comment')
   app.click('edit')
-  app.field('title').value = 'Hexagon'; emit(app.field('title'), 'input'); app.browser.flush()
-  app.field('input').value = 'Opposite sides'; emit(app.field('input'), 'input'); app.browser.flush()
+  assert.equal(app.field('title'),null)
+  app.field('input').value = 'Opposite sides\nSecond line'; emit(app.field('input'), 'input'); app.browser.flush()
   app.click('edit')
-  assert.equal(app.field('handle').textContent, 'Hexagon')
-  assert.equal(app.field('title').hidden, true)
-  assert.equal(app.current().title, 'Hexagon')
+  assert.equal(app.field('handle').textContent, 'Comment')
   app.undo(); app.browser.flush()
-  assert.equal(app.current().title, undefined)
   assert.equal(app.current().text, 'Area: $a^2$')
   app.undo(true); app.browser.flush()
-  assert.equal(app.current().title, 'Hexagon')
+  assert.equal(app.current().text, 'Opposite sides\nSecond line')
   app.click('toggle')
-  assert.equal(app.field('handle').textContent, 'Hexagon')
+  assert.equal(app.field('handle').textContent, 'Opposite sides')
 })
 
 test('horizontal note resizing uses screen pixels, one undo step, persistent width, and capture rollback', t => {

@@ -2,7 +2,7 @@
 import type { Point } from '../../geometry/types'
 import type { View } from '../../canvas/view'
 import { toScreen } from '../../canvas/view'
-import { defaultCommentWidth, minCommentWidth, maxCommentWidth, maxCommentLength, maxCommentTitleLength,
+import { defaultCommentWidth, minCommentWidth, maxCommentWidth, maxCommentLength,
   type CanvasComment, type CommentChange } from '../../document/comments'
 import { commentMarkup } from './math'
 
@@ -37,29 +37,25 @@ export function createCanvasComments(layer: HTMLElement | null, insert: HTMLButt
     toggle.className = 'comment-toggle'; edit.className = 'comment-edit'; remove.className = 'comment-delete'
     remove.textContent = '×'; remove.setAttribute('aria-label', 'Delete comment'); remove.title = 'Delete comment'
     const body = doc.createElement('div'), preview = doc.createElement('div'), input = doc.createElement('textarea')
-    const title = doc.createElement('input'), resize = doc.createElement('button')
-    title.className = 'comment-title'; title.type = 'text'; title.maxLength = maxCommentTitleLength
-    title.setAttribute('aria-label', 'Comment title'); title.placeholder = 'Title'
+    const resize = doc.createElement('button')
     resize.type = 'button'; resize.className = 'comment-resize'
     resize.setAttribute('aria-label', 'Resize comment horizontally'); resize.title = 'Drag to resize; arrow keys to adjust width'
     body.className = 'comment-body'; preview.className = 'comment-preview'; input.className = 'comment-input'
     input.setAttribute('aria-label', 'Comment text'); input.setAttribute('placeholder', 'Comment… ($…$ for LaTeX)')
     input.maxLength = maxCommentLength; input.spellcheck = false
-    header.append(handle, edit, toggle, remove); body.append(title, preview, input); element.append(header, body, resize)
+    header.append(handle, edit, toggle, remove); body.append(preview, input); element.append(header, body, resize)
     let current = comment, editing = false, group: object | undefined, rendered: string | undefined
     const on = (target: HTMLElement, type: string, listener: EventListener) => target.addEventListener(type, listener, { signal: noteEvents.signal })
 
     function update(next: CanvasComment) {
       current = next
-      for (const control of [handle, toggle, edit, remove, input, title, resize]) control.disabled = !enabled
+      for (const control of [handle, toggle, edit, remove, input, resize]) control.disabled = !enabled
       if (next.minimized) { editing = false; group = undefined }
       element.classList.toggle('minimized', next.minimized)
       body.hidden = next.minimized
       resize.hidden = next.minimized
       element.style.width = next.minimized || next.width === undefined ? '' : `${next.width}px`
       input.hidden = !editing; preview.hidden = editing
-      title.hidden = !editing
-      if (title.value !== (next.title ?? '')) title.value = next.title ?? ''
       if (input.value !== next.text) input.value = next.text
       if (rendered !== next.text) {
         preview.innerHTML = commentMarkup(next.text)
@@ -71,7 +67,7 @@ export function createCanvasComments(layer: HTMLElement | null, insert: HTMLButt
       toggle.title = next.minimized ? 'Open comment' : 'Minimize comment'
       edit.hidden = next.minimized; edit.textContent = editing ? 'Done' : 'Edit'
       edit.setAttribute('aria-label', editing ? 'Finish editing comment' : 'Edit comment')
-      handle.textContent = next.title?.trim() || (next.minimized ? next.text.split('\n')[0].trim() : '') || 'Comment'
+      handle.textContent = (next.minimized ? next.text.split('\n')[0].trim() : '') || 'Comment'
     }
     function startEditing() {
       if (!enabled || current.minimized) return
@@ -85,14 +81,13 @@ export function createCanvasComments(layer: HTMLElement | null, insert: HTMLButt
     on(toggle, 'click', () => { cancelDrag?.(); actions.change(current.id, { minimized: !current.minimized }) })
     on(remove, 'click', () => { cancelDrag?.(); actions.remove(current.id); actions.focusCanvas() })
     on(input, 'input', () => actions.change(current.id, { text: input.value }, group))
-    on(title, 'input', () => actions.change(current.id, { title: title.value }, group))
     const editKey = (event: Event) => {
       const key = event as KeyboardEvent
       if (key.key === 'Escape' || (key.ctrlKey || key.metaKey) && key.key === 'Enter') {
         key.preventDefault(); key.stopPropagation(); finishEditing()
       }
     }
-    on(input, 'keydown', editKey); on(title, 'keydown', editKey)
+    on(input, 'keydown', editKey)
     on(handle, 'keydown', event => {
       const key = event as KeyboardEvent
       if (key.key === 'Escape' && cancelDrag) { key.preventDefault(); key.stopPropagation(); cancelDrag(); return }

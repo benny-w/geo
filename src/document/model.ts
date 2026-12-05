@@ -28,6 +28,7 @@ import { placementCurves, type PointConstraint } from './point-placement'
 import { emptyIntersectionHistory, type IntersectionHistory } from '../geometry/intersection-tracking'
 import { translationTargets } from './translation-targets'
 import { constructionPreview } from './construction-preview'
+import { triangleCenterName } from './construction-names'
 import { isRestriction, restrictedPointOrigins } from '../language/restrictions'
 import { literalPoint } from '../language/editable-points'
 import { createDefinitionRenamer, prepareObjectRename } from './renaming'
@@ -523,9 +524,11 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
     return snapshots
   }
 
-  function nextName(kind: 'point' | 'line', used = new Set([
+  function usedNames() { return new Set([
     ...reservedNames, ...Object.keys(languagePreferences.aliases), ...lines.flatMap(line => [...definedNames(line)]),
-  ])): string {
+  ]) }
+
+  function nextName(kind: 'point' | 'line', used = usedNames()): string {
     let index = 0
     let name: string
     do {
@@ -638,18 +641,21 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
       }
     }
     let kind: 'point' | 'line' = 'line'
+    let preferredName: string | undefined
     try {
-      const value = evaluateInProgram(parseStatement(expression).expression, result, 'construction-name')
+      const call = parseStatement(expression).expression
+      const value = evaluateInProgram(call, result, 'construction-name')
       if (value.kind === 'point' || value.kind === 'trace' && value.object.kind === 'point') kind = 'point'
+      if (kind === 'point') preferredName = triangleCenterName(call, usedNames())
     } catch { /* Invalid constructions retain their row-local diagnostic below. */ }
-    const row = appendDefinition(constructionName(kind), expression)
+    const name = pendingDefinition()?.name ?? preferredName ?? nextName(kind)
+    const row = appendDefinition(name, expression)
     const value = result.lineValues.get(row)
     if (value?.kind === 'polygon' && (command === 'RegularPolygon' || command === 'RegularPolygonByCenter')) {
       appendRegularPolygonVertices(row, expression, command === 'RegularPolygonByCenter')
       return row
     }
     if (value?.kind !== 'list') return row
-    const name = lines.find(line => line.row === row)!.name!
     let last = row
     value.items.forEach((item, index) => {
       last = appendDefinition(constructionName(item.kind === 'point' ? 'point' : 'line'), `${name}[${index}]`)
@@ -830,7 +836,7 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
       if (!current) return false
       const next = { ...current, ...change, position: { ...change.position ?? current.position } }
       if (!validCanvasComment(next)) return false
-      if (next.text === current.text && next.title === current.title && next.width === current.width && next.minimized === current.minimized &&
+      if (next.text === current.text && next.width === current.width && next.minimized === current.minimized &&
         next.position.x === current.position.x && next.position.y === current.position.y) return false
       comments = comments.map(comment => comment.id === id ? next : comment)
       return true

@@ -17,7 +17,7 @@ for (const [command, inputs] of [
 ]) {
  test(`${command} uses a capital name when its result is a point`, () => {
   const document = createDocument(source), row = document.appendCommand(command, inputs)
-  assert.match(nameAt(document,row), /^[A-Z](?:_\d+)?$/)
+  assert.match(nameAt(document,row), /^[A-Z](?:_[a-z0-9]+)?$/)
   const value = document.result.lineValues.get(row)
   assert.equal(value.kind === 'trace' ? value.object.kind : value.kind, 'point')
   if (!['Point','Trace','InversionImage'].includes(command)) assert.equal(document.beginPointMove(row), undefined)
@@ -61,15 +61,50 @@ test('generated points and curves skip occupied names and retain their separate 
  assert.deepEqual(document.result.errors,[])
 })
 
-test('canvas-created triangle centers use capital names and retain single-step undo/redo', t => {
- const settings = defaultSettings(); settings.toolbar = [{name:'Center',buttons:['command:Orthocenter']}]
+for (const [command, expected] of [
+ ['Circumcenter', ['O','P','Q']], ['Incenter', ['I','J','K']],
+ ['Excenter', ['I_a','J_a','K_a']], ['Orthocenter', ['H','H_1','H_2']],
+]) test(`${command} chooses conventional names and skips occupied names of any type`, () => {
+ const triangle='A=(0,0)\nB=(4,0)\nC=(1,3)', document=createDocument(triangle)
+ for (const name of expected) {
+  const row=document.appendCommand(command,'A,B,C')
+  assert.equal(nameAt(document,row),name)
+ }
+ const occupied=createDocument(`${triangle}\n${expected[0]}=1\n${expected[1]}=Line(A,B)`)
+ assert.equal(nameAt(occupied,occupied.appendCommand(command,'A,B,C')),expected[2])
+ const pending=createDocument(`${triangle}\nChosen = `)
+ assert.equal(nameAt(pending,pending.appendCommand(command,'A,B,C')),'Chosen')
+ assert.deepEqual(document.result.errors,[])
+ assert.deepEqual(occupied.result.errors,[])
+})
+
+test('excenter names use the opposite vertex for both input forms and retain valid decorated names', () => {
+ const document=createDocument('A=(0,0)\nB=(4,0)\nC=(1,3)\nt=Polygon(A,B,C)\nD_1=A')
+ for (const [inputs, name] of [['B,C,A','I_b'],['t,C','I_c'],['D_1,B,C','I_d_1']]) {
+  assert.equal(nameAt(document,document.appendCommand('Excenter',inputs)),name)
+ }
+ assert.deepEqual(document.result.errors,[])
+})
+
+test('center naming continues with suffixes after exhausting the alphabet', () => {
+ const occupied=[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map((name,index)=>`${name}=(${index},${index*index%5})`).join('\n')
+ const document=createDocument(`${occupied}\nH_1=1\nI_a=1\nJ_a=1`)
+ assert.equal(nameAt(document,document.appendCommand('Circumcenter','A,B,C')),'A_1')
+ assert.equal(nameAt(document,document.appendCommand('Incenter','A,B,C')),'B_1')
+ assert.equal(nameAt(document,document.appendCommand('Orthocenter','A,B,C')),'H_2')
+ assert.deepEqual(document.result.errors,[])
+})
+
+for (const [command,name] of [['Circumcenter','O'],['Incenter','I'],['Excenter','I_a'],['Orthocenter','H']])
+test(`canvas-created ${command} uses its conventional name and retains single-step undo/redo`, t => {
+ const settings = defaultSettings(); settings.toolbar = [{name:'Center',buttons:[`command:${command}`]}]
  updateSettings(settings); t.after(() => updateSettings(defaultSettings()))
  const initial = 'A=(0,0)\nB=(4,0)\nC=(1,3)', app = pointApp(t, initial)
  emit(app.toolbar.querySelector('.tool-primary'),'click')
  for (const [x,y] of [[500,320],[740,320],[560,140]]) {
   app.pointer('pointerdown',x,y); app.pointer('pointerup',x,y)
  }
- assert.match(app.input.value,/D = Orthocenter\(A, B, C\)/)
+ assert.ok(app.input.value.includes(`${name} = ${command}(A, B, C)`))
  const created = app.input.value
  app.undo(); assertEditorSource(app.input, initial)
  app.undo(true); assert.equal(app.input.value,created)

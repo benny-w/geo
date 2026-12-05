@@ -19,7 +19,7 @@ No installation is needed.
 
 The **Related lines** menu includes internal and external angle bisectors.
 Use **Insert comment** between Insert image and Wizards to add a sticky note;
-notes support titles, horizontal resizing, and inline `$…$` and display `$$…$$` LaTeX math.
+notes support horizontal resizing and inline `$…$` and display `$$…$$` LaTeX math.
 
 Use **Search tools** (Ctrl+K / ⌘K) to find a construction by name. The bar below
 the toolbar tells you what to select next. Drag empty space to pan; scroll over

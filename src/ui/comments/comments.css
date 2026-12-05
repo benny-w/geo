@@ -10,8 +10,6 @@
   cursor: move; touch-action: none; user-select: none; }
 .comment-toggle, .comment-delete { min-width: 24px; }
 .comment-body { padding: 10px; }
-.comment-title { width: 100%; margin-bottom: 8px; border: 1px solid #c4b367; border-radius: 2px;
-  padding: 5px; background: #fff9d5; color: #222; font: inherit; }
 .comment-resize { position: absolute; right: 0; bottom: 0; width: 14px; height: 20px; padding: 0;
   border: 0; background: transparent; cursor: ew-resize; touch-action: none; }
 .comment-resize::after { content: ''; position: absolute; right: 4px; bottom: 5px; height: 9px;
