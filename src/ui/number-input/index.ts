@@ -1,7 +1,9 @@
 /* Inline construction value with validation, live previews, and cancellable focus. */
 
+import { bindConstructionKeys } from '../construction-keys'
+
 export function createNumberInput(element: HTMLElement, onChange: (value: number | undefined) => void,
-  onSubmit: (value: number) => void, onCancel: () => void) {
+  onSubmit: (value: number) => void, onCancel: () => void, onUndo: () => void) {
   const events = new AbortController()
   const options = { signal: events.signal }
   const form = element.querySelector<HTMLFormElement>('form')!
@@ -28,9 +30,7 @@ export function createNumberInput(element: HTMLElement, onChange: (value: number
     onSubmit(number)
   }, options)
   cancel.addEventListener('click', onCancel, options)
-  element.addEventListener('keydown', event => {
-    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); onCancel() }
-  }, options)
+  bindConstructionKeys(element, { escape: onCancel, undo: onUndo }, events.signal)
   function close() {
     element.hidden = true
   }

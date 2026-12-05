@@ -436,7 +436,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
   }, value => {
     construction.completeNumber(value)
     canvas.focus({ preventScroll: true })
-  }, () => { construction.cancel(); canvas.focus({ preventScroll: true }) })
+  }, restartConstruction, undoConstruction)
 
   commandDialog = createCommandDialog(root, {
     back() { cancelDrags(); construction.back(); viewport.invalidate() },

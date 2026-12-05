@@ -1,4 +1,5 @@
 /* Rewrites variable references, including Graph equations and quoted restrictions. */
+import { canonicalFunction } from './preferences'
 import { assignmentNames } from './parser'
 import { tokenize } from './tokens'
 import { distanceNamePairs } from './distance-shorthand'
@@ -39,7 +40,7 @@ function renameRow(source: string, replacements: ReadonlyMap<string, string>, ex
     }
     if (token.kind !== 'symbol') return
     if (token.text === '(' || token.text === '[') {
-      scopes.push({ call: token.text === '(' && before?.kind === 'name' ? before.text : undefined, argument: 0 })
+      scopes.push({ call: token.text === '(' && before?.kind === 'name' ? canonicalFunction(before.text) : undefined, argument: 0 })
     } else if (token.text === ')' || token.text === ']') scopes.pop()
     else if (token.text === ',' && scopes.length) scopes.at(-1)!.argument++
   })

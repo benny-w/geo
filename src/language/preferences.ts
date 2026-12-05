@@ -1,5 +1,6 @@
 /* Language preferences shared by parsing and reserved-name validation. */
-import { builtinFunctionAliases, configuredFunctionAliases } from './function-aliases'
+import { builtinFunctionAliases, builtinAliasName, configuredFunctionAliases, functionAlias } from './function-aliases'
+import { builtinFunctionName } from './function-catalog'
 
 export const languagePreferences = {
   bracketPreview: true,
@@ -8,8 +9,12 @@ export const languagePreferences = {
 }
 
 export function canonicalFunction(name: string): string {
-  if (!Object.hasOwn(languagePreferences.aliases, name)) return name
-  const target = languagePreferences.aliases[name]
-  // Retain constructor-specific diagnostics for the default spellings.
-  return Object.hasOwn(builtinFunctionAliases, name) && builtinFunctionAliases[name] === target ? name : target
+  const target = functionAlias(name, languagePreferences.aliases)
+  if (target) {
+    // Retain constructor-specific diagnostics for enabled default aliases.
+    const builtinAlias = builtinAliasName(name)
+    if (builtinAlias && builtinFunctionAliases[builtinAlias] === target) return builtinAlias
+    return builtinFunctionName(target) ?? target
+  }
+  return builtinFunctionName(name) ?? builtinAliasName(name) ?? name
 }

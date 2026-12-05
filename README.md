@@ -44,6 +44,9 @@ O = Circumcenter(A, B, C)
 c = Circle(O, A)
 ```
 
+Command names and aliases accept any capitalization, such as `circle`, `CIRCLE`,
+or `CiRcLe`. Variable names remain case-sensitive.
+
 Choose **Move** and drag `A`, `B`, or `C` to explore the diagram.
 `Apollonius(a, b, c, i)` selects a circle tangent to three points, infinite lines,
 or circles; the one-based index `i` is optional. `ApolloniusList(a, b, c)` returns

@@ -180,3 +180,15 @@ test('function alias settings show readable names and accept both search spellin
  }
  assert.ok(f.field('Arcsinh'))
 })
+
+
+test('alias settings reject recased duplicates and built-in names while preserving editable spelling', t => {
+ const f = fixture(t)
+ f.field('Distance').value = 'dIsT'; emit(f.field('Distance'), 'input')
+ assert.equal(runProgram('DIST((0,0),(3,4))').lineValues.get(1).value, 5)
+ f.field('Circle').value = 'DIST'; emit(f.field('Circle'), 'input')
+ assert.match(f.messages.at(-1).text, /Duplicate alias/)
+ f.field('Circle').value = 'lInE'; emit(f.field('Circle'), 'input')
+ assert.match(f.messages.at(-1).text, /reserved/)
+ assert.equal(f.field('Distance').value, 'dIsT')
+})

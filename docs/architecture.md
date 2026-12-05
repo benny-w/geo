@@ -373,6 +373,10 @@ roundoff; numerically unresolved poles and nonfinite coordinates are rejected.
 The denominator retains `1-e` separately and uses a half-angle identity near
 `t=pi` to avoid cancellation for very eccentric ellipses.
 
+`function-catalog.ts` shares command names and overload metadata between parsing,
+editor hints, and tool plans. Parsing normalizes command and alias capitalization
+while preserving variable names and source text; built-ins retain argument validation.
+
 User-defined functions are not implemented yet. Calls already retain a function
 name and argument expressions in the AST. Future support will need definition
 syntax, scoped parameter bindings, function-name resolution alongside built-ins,
@@ -438,6 +442,12 @@ Dependency collection and restriction caches include potential component names,
 and renaming expands resolved shorthand when necessary to avoid name capture.
 
 ## Prepared evaluation and dependencies
+
+`restriction-plan.ts` owns target resolution, dependency slices, and ordered strongly
+connected groups. `restriction-evaluator.ts` owns isolated candidate evaluation,
+invariant expression caches, and construction-history forks. `restrictions.ts`
+coordinates projection, corrected document passes, and idle recovery. Geometry
+modules own the numerical algorithms without language or document dependencies.
 
 Documents with `Restrict` use an initial ordinary evaluation, restriction solving,
 then corrected ordinary evaluations. Restrictions are grouped by original editable

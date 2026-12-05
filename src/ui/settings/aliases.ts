@@ -40,8 +40,10 @@ export function createAliasSettings(root: HTMLElement, commit: (next: Settings) 
   search.addEventListener('input', filter, options)
   function save() {
     const configured: Record<string, string> = {}
+    const seen = new Set<string>()
     for (const { name, input } of inputs) for (const alias of input.value.split(',').map(value => value.trim()).filter(Boolean)) {
-      if (Object.hasOwn(configured, alias)) { message(`Duplicate alias: ${alias}`, true); return }
+      if (seen.has(alias.toLowerCase())) { message(`Duplicate alias: ${alias}`, true); return }
+      seen.add(alias.toLowerCase())
       Object.defineProperty(configured, alias, { value: name, enumerable: true, configurable: true, writable: true })
     }
     const error = aliasError(configured)

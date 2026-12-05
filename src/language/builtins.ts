@@ -7,8 +7,9 @@ import { createError, errors } from '../errors'
 import { closestPoint } from '../geometry/projection'
 import { parameterizeEquation } from '../geometry/parameterization'
 import type { Point } from '../geometry/types'
+import { builtinFunctionName } from './function-catalog'
 import { languagePreferences } from './preferences'
-import { builtinFunctionAliases, canonicalBuiltinFunction } from './function-aliases'
+import { builtinFunctionAliases, canonicalBuiltinFunction, functionAlias } from './function-aliases'
 import { squareRoot } from './arithmetic'
 import { geometryFunctions } from './builtins/geometry'
 import { transformationFunctions } from './builtins/transformations'
@@ -115,12 +116,16 @@ export const canonicalFunctionNames = functionNames.filter(name => canonicalBuil
 
 export const reservedNames = new Set(['x', 'y', 'xy', 'self', ...canonicalFunctionNames])
 
+export function isReservedBuiltinName(name: string): boolean {
+  return reservedNames.has(name) || builtinFunctionName(name) !== undefined
+}
+
 export function isReservedName(name: string): boolean {
   return reservedNames.has(name) || Object.hasOwn(languagePreferences.aliases, name)
 }
 
 export function callBuiltin(call: Call, context: CallContext): Value {
-  if (Object.hasOwn(builtinFunctionAliases, call.name) && !Object.hasOwn(languagePreferences.aliases, call.name)) {
+  if (Object.hasOwn(builtinFunctionAliases, call.name) && !functionAlias(call.name, languagePreferences.aliases)) {
     throw errors.unknownFunction(call.name)
   }
   const builtin = builtins.get(call.name)

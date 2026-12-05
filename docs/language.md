@@ -38,6 +38,10 @@ b = 2a^2
 Graph("x^2+y^2=10b")
 ```
 
+Command names, including default and custom aliases, are case-insensitive:
+`Circle`, `circle`, and `CiRcLe` call the same command. Alias settings reject
+names that differ only by capitalization. Variable names remain case-sensitive.
+
 Names start with a letter or underscore and may contain letters, digits,
 underscores, and apostrophes, such as `B'`, `B''`, or `B'1`. Apostrophes also
 work beside scripts, as in `B'_{1}` and `B_{1}'`. Strings require double quotation
@@ -1177,7 +1181,7 @@ must be independent of `x` and `y`; the graph remains a line or conic.
 ## Trigonometric and hyperbolic functions
 
 Each function takes one numeric argument (including angle values) and returns a
-real number. Names are case-sensitive. Ordinary trigonometric inputs and inverse
+real number. Function names accept any capitalization. Ordinary trigonometric inputs and inverse
 trigonometric outputs use degrees, matching `Angle` and `Rotate`.
 
 | Functions | Convention |
@@ -1213,7 +1217,7 @@ and scientific notation. Powers associate to the right: `2^3^2` means `2^(3^2)`.
 Exponentiation takes precedence over unary minus: `-2^2` means `-(2^2)`.
 Implicit multiplication works for `2a`, `2(a+1)`, and `(a+1)(a-1)`. An identifier
 followed by `(` is a function call; use `a*(b+1)` for a variable times a group.
-Names are case-sensitive and may contain letters, digits, and underscores,
+Variable names are case-sensitive and may contain letters, digits, and underscores,
 with a letter or underscore first. Adjacent letters form one name: `ab` is a
 variable, not `a*b`.
 

@@ -1,7 +1,8 @@
 /* Browser-wide preferences, validation, and subscriptions; no DOM dependencies. */
-import { functionNames, reservedNames } from '../language/builtins'
+import { functionNames, isReservedBuiltinName } from '../language/builtins'
+import { builtinFunctionName } from '../language/function-catalog'
 import { languagePreferences } from '../language/preferences'
-import { builtinFunctionAliases, configuredFunctionAliases } from '../language/function-aliases'
+import { builtinFunctionAliases, canonicalBuiltinFunction, configuredFunctionAliases } from '../language/function-aliases'
 import { defaultShortcuts, legacyDefaultShortcuts, normalizeShortcut, type Shortcut } from './shortcuts'
 import { appearancePresets, validateAppearance, type AppearanceSettings } from '../presentation/appearance-defaults'
 import { listPresets, sameAppearance, validateCustomPresets, type AppearancePreset } from './presets'
@@ -33,10 +34,13 @@ export function defaultSettings(): Settings {
 
 const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
 export function aliasError(aliases: Record<string, string>): string | undefined {
+  const seen = new Set<string>()
   for (const [alias, name] of Object.entries(aliases)) {
     if (!/^[A-Za-z_][A-Za-z_0-9]*$/.test(alias)) return `Invalid alias: ${alias}`
-    if (reservedNames.has(alias)) return `${alias} is already reserved.`
-    if (!functionNames.includes(name)) return `Unknown function: ${name}`
+    if (isReservedBuiltinName(alias)) return `${alias} is already reserved.`
+    if (seen.has(alias.toLowerCase())) return `Duplicate alias: ${alias}`
+    seen.add(alias.toLowerCase())
+    if (!functionNames.includes(name) && !builtinFunctionName(canonicalBuiltinFunction(name))) return `Unknown function: ${name}`
   }
 }
 
@@ -71,7 +75,8 @@ export function validateSettings(value: unknown): Settings | undefined {
   if (!record(value.aliases) || Object.values(value.aliases).some(item => typeof item !== 'string')) return
   const aliases = Object.fromEntries(Object.entries(value.aliases)) as Record<string, string>
   if (aliasError(aliases)) return
-  next.aliases = aliases
+  next.aliases = Object.fromEntries(Object.entries(aliases).map(([alias, target]) =>
+    [alias, builtinFunctionName(canonicalBuiltinFunction(target))!]))
   const disabled = value.disabledBuiltinAliases === undefined ? [] : value.disabledBuiltinAliases
   if (!Array.isArray(disabled) || disabled.some(alias => typeof alias !== 'string' || !Object.hasOwn(builtinFunctionAliases, alias)) ||
     new Set(disabled).size !== disabled.length) return

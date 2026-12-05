@@ -333,3 +333,32 @@ test('Back and its divider appear after all instruction controls and hide togeth
  key(app)
  assert.equal(app.commandFields['name-divider'].hidden, true)
 })
+
+for (const mode of ['circleRadius', 'segmentLength']) {
+ for (const modifier of ['ctrlKey', 'metaKey']) test(`${mode} value entry shares construction undo with catalog fields (${modifier})`, t => {
+  const app = pointApp(t, 'n=1')
+  app.edit('n=2')
+  emit(app.tools[mode], 'click'); click(app, 500)
+  app.numberField.value = '3'; emit(app.numberField, 'input')
+  emit(app.numberInput, 'keydown', { key: 'z', [modifier]: true })
+  assert.equal(app.numberInput.hidden, true)
+  assert.equal(app.commandFields.step.textContent, 'Step 1')
+  assert.equal(app.commandDialog.hidden, false)
+  assertEditorSource(app.input, 'n=2')
+  app.undo(); assertEditorSource(app.input, 'n=1')
+ })
+ test(`${mode} ignores composing and modified Escape, then restarts normally`, t => {
+  const app = pointApp(t, '')
+  emit(app.tools[mode], 'click'); click(app, 500)
+  const pending = app.input.value
+  for (const properties of [{ isComposing: true }, { ctrlKey: true }, { metaKey: true }, { altKey: true }]) {
+   emit(app.numberInput, 'keydown', { key: 'Escape', ...properties })
+   assert.equal(app.numberInput.hidden, false)
+   assert.equal(app.input.value, pending)
+  }
+  emit(app.numberInput, 'keydown', { key: 'Escape' })
+  assert.equal(app.numberInput.hidden, true)
+  assert.equal(app.commandFields.step.textContent, 'Step 1')
+  assertEditorSource(app.input, '')
+ })
+}

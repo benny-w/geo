@@ -143,7 +143,10 @@ test('construction argument and degeneracy errors are row-local with dependent f
   for (const name of ['PerpendicularLine', 'ParallelLine', 'Foot', 'PerpendicularBisector', 'AngleBisector', 'ExternalAngleBisector']) {
     assert.equal(runProgram(`${name}=1`).errors[0].kind, 'syntax')
   }
-  for (const name of ['constructor', '__proto__', 'toString', 'parallelLine']) {
+  for (const name of ['parallelLine', 'PARALLELLINE', 'pArAlLeLlInE']) {
+    assert.equal(runProgram(`${name}()`).errors[0].message, 'ParallelLine() expects a point and a line, ray, or segment.')
+  }
+  for (const name of ['constructor', '__proto__', 'toString', 'unknownLine']) {
     assert.equal(runProgram(`${name}()`).errors[0].message, `Unknown function '${name}'.`)
   }
 })

@@ -3,6 +3,7 @@ import { constructionTools, constructionInputColor, toolStep, type CommandInputS
 import { commandName } from '../../settings/command-names'
 import { triangleCenterLabel } from '../../geometry/triangle-center-names'
 import { bindCodeInput } from '../code-input'
+import { bindConstructionKeys } from '../construction-keys'
 import { renderRestriction } from './restriction'
 
 interface CommandActions {
@@ -53,18 +54,8 @@ export function createCommandDialog(root: HTMLElement, actions: CommandActions) 
   method.addEventListener('change', () => actions.method(Number(method.value)), options)
   bar.querySelector('.command-cancel')!.addEventListener('click', cancel, options)
   back.addEventListener('click', actions.back, options)
-  bar.addEventListener('keydown', event => {
-    if (!event.isComposing && !event.altKey && !event.ctrlKey && !event.metaKey && event.key === 'Escape') {
-      event.preventDefault()
-      if (canBack) actions.restart()
-      else cancel()
-    }
-    if (active && !event.isComposing && !event.altKey && !event.shiftKey &&
-      (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
-      event.preventDefault(); actions.undo()
-    }
-    event.stopPropagation()
-  }, options)
+  bindConstructionKeys(bar, { escape() { if (canBack) actions.restart(); else cancel() },
+    undo() { if (active) actions.undo() } }, events.signal)
   return {
     open(button: HTMLElement) {
       anchor = button
