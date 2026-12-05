@@ -47,7 +47,9 @@ from the [benny-w/geo](https://github.com/benny-w/geo) repository.
 In the repository's **Settings → Pages**, set **Build and deployment → Source** to
 **GitHub Actions**. The [deployment workflow](../.github/workflows/deploy.yml)
 installs dependencies, tests, builds, and publishes `dist/` when changes are pushed
-to `main`. It can also run manually from the **Actions** tab.
+to `main`. Publishing runs in a separate job after the build artifact is uploaded;
+a failed deployment can be retried without rerunning tests and the build.
+The workflow can also run manually from the **Actions** tab.
 
 Vite's base path is `/geo/`, including during development and production previews.
 If the repository name or hosting path changes, update
