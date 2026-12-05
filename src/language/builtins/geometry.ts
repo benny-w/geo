@@ -1,5 +1,6 @@
 /* Combines geometry families with point, region, and measurement built-ins. */
 import { errors } from '../../errors'
+import { arcMidpoint } from '../../geometry/arcs'
 import type { DistanceMeasurement } from '../../geometry/types'
 import { measureDistanceBetweenLines, measureDistanceToObject } from '../../geometry/distance'
 import { isogonalConjugate } from '../../geometry/isogonal'
@@ -90,8 +91,12 @@ export const geometryFunctions: Record<string, BuiltinFunction> = {
     },
   },
   Midpoint: {
-    arities: [2], argumentError: errors.midpointArguments,
+    arities: [1, 2], argumentError: errors.midpointArguments,
     evaluate([first, second]) {
+      if (second === undefined) {
+        if (first.kind !== 'curve' || first.equation.kind !== 'conic' || !first.equation.arc) throw errors.midpointArguments()
+        return pointValue(arcMidpoint(first.equation.arc))
+      }
       if (first.kind !== 'point' || second.kind !== 'point') throw errors.midpointArguments()
       return pointValue(midpoint(first.point, second.point))
     },

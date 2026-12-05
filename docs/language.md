@@ -578,6 +578,7 @@ inputs produce row-local errors.
 
 `Midpoint(A, B)` returns the midpoint of two points; coincident inputs return that
 same position. Its result and aliases are fixed and update when their inputs move.
+`Midpoint(arc)` returns the point halfway along that arc, equivalent to `ArcMidpoint(arc)`.
 
 `Center(A, B)` returns the same midpoint. `Center(segment)` uses the segment's
 retained construction endpoints, including through aliases or list extraction.
@@ -885,6 +886,15 @@ the longer. When both are 180°, both selectors choose `ComplementArc(A,B,C)`.
 Every arc includes both endpoints. All four commands accept exactly three points,
 including inline point expressions, and require distinct noncollinear inputs;
 invalid geometry produces a row-local error. They are editor-only commands.
+
+`ArcMidpoint`, `ComplementArcMidpoint`, `MinorArcMidpoint`, and `MajorArcMidpoint`
+each accept one arc or three points and return a fixed point halfway along the
+selected arc. The three-point form uses exactly the corresponding arc constructor's
+rules: `ArcMidpoint(A,B,C)` equals `Midpoint(Arc(A,B,C))`, and likewise for the
+other three commands. With an arc input, `ArcMidpoint(arc)` uses that arc,
+`ComplementArcMidpoint(arc)` uses the rest of its circle, and the minor/major
+variants select the shorter/longer arc between its endpoints. For a semicircle,
+both minor/major variants choose its complement, matching the constructors.
 
 Arcs are bounded circle curves: `Point(arc)`, `Distance(P,arc)`,
 `IsOn(P,arc)`, intersections, and tangent contacts respect their bounds,

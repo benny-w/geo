@@ -30,7 +30,8 @@ lines; `c` denotes a circle or conic; `p` denotes a polygon or region.
 | **Move** | Select objects, drag movable geometry, or pan empty space. |
 | **Point** / `Point()` | Click empty space for a free point, a curve for a sliding point, or an intersection for a fixed dependent point. Typed `Point(curve)` creates a sliding point. |
 | **Midpoint or center** / `Center` | Two points or a segment → midpoint; a centered conic → center; a polygon → area centroid. |
-| `Midpoint(A,B)` | The point halfway between two points. |
+| `Midpoint(A,B)`, `Midpoint(arc)` | The point halfway between two points or along an arc. |
+| `ArcMidpoint`, `ComplementArcMidpoint`, `MinorArcMidpoint`, `MajorArcMidpoint` | Accept an arc or three points; return the midpoint along the selected arc using the corresponding arc constructor's rules. |
 | `Line(A,B)` | Infinite line through two points. `Line(P,g)` also gives a parallel through P. |
 | `Segment(A,B)` | Segment joining two endpoints. |
 | **Segment with given length** | Starting point, then length; the second endpoint can move while keeping that length. |

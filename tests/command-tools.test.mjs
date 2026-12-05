@@ -48,7 +48,7 @@ test('every catalog command has structured input methods without raw argument or
    if (field.kind === 'side') assert.ok(['RegularPolygon', 'RegularPolygonByCenter'].includes(command))
    if (field.kind === 'equation') assert.ok(['Graph', 'Restrict'].includes(command))
    if (field.kind === 'object') assert.ok(field.type.split(' | ').every(type =>
-    ['Point', 'Line', 'Ray', 'Segment', 'Curve', 'Conic', 'Circle', 'Region', 'Polygon', 'Angle', 'Object'].includes(type)), `${command}: ${field.type}`)
+    ['Point', 'Line', 'Ray', 'Segment', 'Curve', 'Conic', 'Circle', 'Arc', 'Region', 'Polygon', 'Angle', 'Object'].includes(type)), `${command}: ${field.type}`)
   }
  }
 })
@@ -78,7 +78,7 @@ for (const returnToSelect of [false, true]) test(`every catalog command complete
      s.controller.pickCommandField(index)
      const type = field.type.split(' | ')[0]
      const name = type === 'Point' ? pointNames[pointIndex++] :
-      type === 'Circle' || type === 'Conic' ? ['c','d','e'][curveIndex++] :
+      type === 'Circle' || type === 'Conic' ? ['c','d','e'][curveIndex++] : type === 'Arc' ? 'a' :
       ['ArcLength', 'SectorArea'].includes(command) ? 'a' : command === 'Tangent' && type === 'Curve' ? 'c' :
       type === 'Line' || type === 'Curve' ? ['g','h'][curveIndex++ % 2] :
       type === 'Segment' ? ['s','u'][curveIndex++ % 2] : type === 'Object' ? 'g' : 'r'
@@ -265,6 +265,25 @@ test('catalog tools infer point, curve, and triangle overloads from the selectio
  s.controller.startCommand('Invert'); s.pick('P'); s.pick('A')
  s.controller.setCommandValue(2, '2'); s.controller.advanceCommand()
  assert.equal(s.error, ''); assert.match(s.document.source, /Invert\(P, A, 2\)/)
+})
+
+test('arc midpoint tools infer arcs or three points and retain fixed outputs and undo', () => {
+ for (const command of ['ArcMidpoint', 'ComplementArcMidpoint', 'MinorArcMidpoint', 'MajorArcMidpoint', 'Midpoint']) {
+  for (const picks of command === 'Midpoint' ? [['a']] : [['a'], ['A', 'B', 'C']]) {
+   const s = session()
+   s.controller.startCommand(command)
+   assert.equal(s.controller.accepts(s.document.result.variables.get('c').equation), false)
+   for (const name of picks) s.pick(name)
+   assert.equal(s.error, '')
+   assert.equal(s.state, undefined)
+   assert.ok(s.document.source.endsWith(`${command}(${picks.join(', ')})`))
+   const row = s.document.source.split('\n').length
+   assert.equal(s.document.result.lineValues.get(row).kind, 'point')
+   assert.equal(s.document.beginPointMove(row), undefined)
+   assert.equal(s.history.step(-1).document.source, source)
+   assert.equal(s.history.step(1).document.source, s.document.source)
+  }
+ }
 })
 
 test('Intersect infers a branch by clicking near the crossing without asking for an index', t => {

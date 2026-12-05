@@ -1,6 +1,6 @@
 /* Circle and conic built-ins validate inputs and delegate geometry calculations. */
 import { errors } from '../../errors'
-import { arcThroughPoints, type ArcKind } from '../../geometry/arcs'
+import { arcMidpoint, arcThroughPoints, type ArcKind } from '../../geometry/arcs'
 import { circleFrame, circleRadius, circleThroughPoints, circleWithRadius } from '../../geometry/circles'
 import { focalConic, focusDirectrixParabola } from '../../geometry/focal-conics'
 import { conicFoci } from '../../geometry/conic-foci'
@@ -90,6 +90,29 @@ function focusFunction(list: boolean): BuiltinFunction {
   }
 }
 
+function arcMidpointFunction(kind: ArcKind): BuiltinFunction {
+  const name = `${kind}Midpoint`
+  return {
+    arities: [1, 3], argumentError: () => errors.arcMidpointArguments(name),
+    evaluate(args) {
+      let value = args[0]
+      if (args.length === 3) {
+        const points = args.map(value => {
+          if (value.kind !== 'point') throw errors.arcMidpointArguments(name)
+          return value.point
+        })
+        const curve = arcThroughPoints(points[0], points[1], points[2], 'Arc')
+        if (!curve) throw errors.arcPoints(name)
+        value = curveValue(curve)
+      }
+      if (value.kind !== 'curve' || value.equation.kind !== 'conic' || !value.equation.arc) {
+        throw errors.arcMidpointArguments(name)
+      }
+      return pointValue(arcMidpoint(value.equation.arc, kind))
+    },
+  }
+}
+
 function similitudeCenterFunction(name: 'Exsimilicenter' | 'Insimilicenter'): BuiltinFunction {
   return {
     arities: [2], argumentError: () => errors.similitudeCenterArguments(name),
@@ -123,6 +146,10 @@ export const conicFunctions: Record<string, BuiltinFunction> = {
   ComplementArc: arcFunction('ComplementArc'),
   MinorArc: arcFunction('MinorArc'),
   MajorArc: arcFunction('MajorArc'),
+  ArcMidpoint: arcMidpointFunction('Arc'),
+  ComplementArcMidpoint: arcMidpointFunction('ComplementArc'),
+  MinorArcMidpoint: arcMidpointFunction('MinorArc'),
+  MajorArcMidpoint: arcMidpointFunction('MajorArc'),
   Ellipse: focalConicFunction('Ellipse'),
   Hyperbola: focalConicFunction('Hyperbola'),
   Parabola: {

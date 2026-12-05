@@ -49,6 +49,10 @@ Lock a free point from its attributes or right-click menu to keep it anchored.
 See [Using the editor](docs/user-guide.md#using-the-editor) for the basics and
 [Language reference](docs/language.md) for command syntax and equations.
 
+`ArcMidpoint`, `ComplementArcMidpoint`, `MinorArcMidpoint`, and `MajorArcMidpoint`
+accept an arc or three points, using the corresponding arc constructor's rules.
+`Midpoint(arc)` also returns the point halfway along that arc.
+
 ## Save your work
 
 Name your drawing in the top bar. It saves automatically in this browser;

@@ -167,7 +167,8 @@ export const errors = {
   distanceUndefined: () => createError('Distance() has no finite distance for these objects.'),
   centerArguments: () => createError('Center() expects two points, one segment, one conic, or one polygon or region.'),
   centerUndefined: () => createError('Center() has no unique finite center.'),
-  midpointArguments: () => createError('Midpoint() expects two point arguments.'),
+  midpointArguments: () => createError('Midpoint() expects two points or one arc.'),
+  arcMidpointArguments: (name: string) => createError(`${name}() expects one arc or three point arguments.`),
   triangleCenterArguments: (name: string, numbered: boolean) => createError(
     `${name}() expects three points or a triangle polygon or region${numbered ? ', followed by a positive integer' : ''}.`),
   unsupportedTriangleCenter: (index: number) => createError(`Triangle center X(${index}) is not supported.`),

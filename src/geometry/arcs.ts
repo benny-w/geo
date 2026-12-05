@@ -28,6 +28,19 @@ export function arcPoint(arc: CircularArc, angle: number): Point {
   return { x: arc.center.x + arc.radius * Math.cos(angle), y: arc.center.y + arc.radius * Math.sin(angle) }
 }
 
+function selectArcRange({ start, sweep }: AngularRange, kind: ArcKind): AngularRange {
+  const semicircle = Math.abs(Math.abs(sweep) - Math.PI) <= epsilon
+  const complement = kind === 'ComplementArc' ||
+    kind === 'MinorArc' && (semicircle || Math.abs(sweep) > Math.PI) ||
+    kind === 'MajorArc' && (semicircle || Math.abs(sweep) < Math.PI)
+  return { start, sweep: complement ? sweep - Math.sign(sweep) * turn : sweep }
+}
+
+export function arcMidpoint(arc: CircularArc, kind: ArcKind = 'Arc'): Point {
+  const range = selectArcRange(arc, kind)
+  return arcPoint(arc, range.start + range.sweep / 2)
+}
+
 // The caller already knows that the point is on the supporting circle.
 export function withinArc(point: Point, arc?: CircularArc): boolean {
   return !arc || angleInArc(Math.atan2(point.y - arc.center.y, point.x - arc.center.x), arc)
@@ -70,11 +83,7 @@ export function arcThroughPoints(first: Point, middle: Point, last: Point, kind:
   const angle = (point: Point) => Math.atan2(point.y - frame.focus.y, point.x - frame.focus.x)
   const start = angle(first), end = positive(angle(last) - start)
   const sweep = positive(angle(middle) - start) < end ? end : end - turn
-  const semicircle = Math.abs(Math.abs(sweep) - Math.PI) <= epsilon
-  const complement = kind === 'ComplementArc' ||
-    kind === 'MinorArc' && (semicircle || Math.abs(sweep) > Math.PI) ||
-    kind === 'MajorArc' && (semicircle || Math.abs(sweep) < Math.PI)
-  const range = { start, sweep: complement ? sweep - Math.sign(sweep) * turn : sweep }
+  const range = selectArcRange({ start, sweep }, kind)
   return {
     equation: { ...circle.equation, arc: { ...range, center: frame.focus, radius: frame.l } },
     parameterization: { ...frame, range },

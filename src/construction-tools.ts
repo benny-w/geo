@@ -205,6 +205,8 @@ export function commandPickValues(plan: CommandPlan, picks: readonly { reference
 const commandLabels: Readonly<Record<string, readonly string[]>> = {
   Arc: ['Start', 'Through', 'End'], ComplementArc: ['Start', 'Through', 'End'],
   MinorArc: ['Start', 'Through', 'End'], MajorArc: ['Start', 'Through', 'End'],
+  ArcMidpoint: ['Start', 'Through', 'End'], ComplementArcMidpoint: ['Start', 'Through', 'End'],
+  MinorArcMidpoint: ['Start', 'Through', 'End'], MajorArcMidpoint: ['Start', 'Through', 'End'],
   Rotate: ['Object', 'Angle (°)', 'Center'], Translate: ['Object', 'Translation vector'],
   Invert: ['Object', 'Inversion circle', 'Radius'], NegativeInvert: ['Object', 'Center', 'Radius'],
   InversionImage: ['Object', 'Center', 'Radius'], Slider: ['Minimum', 'Maximum', 'Initial value'],
@@ -240,7 +242,7 @@ export function commandPlans(command: string): CommandPlan[] {
     if ((command === 'RegularPolygon' || command === 'RegularPolygonByCenter') && types.length === 3) return []
     const fields = types.map((type, index) => {
       const name = type === 'Region' || type === 'Polygon' ? 'Boundary' : type.replace('…', '').replace('List<Point>', 'Vertices')
-      let label = commandLabels[command]?.[index] ?? `${name} ${index + 1}`
+      let label = type === 'Arc' ? 'Arc' : commandLabels[command]?.[index] ?? `${name} ${index + 1}`
       if (type === 'Integer' && !commandLabels[command]?.[index]) label = command === 'TriangleCenter' ? 'Center index' : 'Index'
       if (command === 'Invert' && index === 1 && types.length === 3) label = 'Center'
       const field = commandField(type, label)
@@ -306,6 +308,7 @@ export function acceptsCommandField(field: CommandField, geometry: Geometry): bo
       case 'Line': case 'Ray': return geometry.kind === 'line'
       case 'Segment': return geometry.kind === 'line' && !!geometry.inequality && Number.isFinite(geometry.inequality.min) && Number.isFinite(geometry.inequality.max)
       case 'Conic': return geometry.kind === 'conic'
+      case 'Arc': return geometry.kind === 'conic' && !!geometry.arc
       case 'Circle': return geometry.kind === 'conic' && geometry.conic.a !== 0 && geometry.conic.b === 0 && geometry.conic.a === geometry.conic.c
       case 'Region': case 'Polygon': return geometry.kind === 'region'
       case 'Angle': return geometry.kind === 'angle'

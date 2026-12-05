@@ -69,7 +69,7 @@ test('point constructions accept aliases, list elements, and nested calls withou
 test('invalid argument counts and types fail locally and the new function names are reserved', () => {
   for (const [name, args, message] of [
     ['Midpoint', ['', '(0,0)', '(0,0),(1,1),(2,2)', '1,(0,0)', '(0,0),[1]',
-      '(0,0),Graph("x=0")'], 'Midpoint() expects two point arguments.'],
+      '(0,0),Graph("x=0")'], 'Midpoint() expects two points or one arc.'],
     ['Reflect', ['', '(0,0)', '(0,0),Graph("x=0"),1', '1,Graph("x=0")',
       '(0,0),[Graph("x=0")]'],
     'Reflect() expects a point or curve and a point, line, ray, or segment.'],
