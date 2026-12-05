@@ -5,6 +5,7 @@ import { isOtherTextInput, isShortcutDialog } from '../../settings/shortcuts'
 import { placePopup } from '../popup'
 import { ariaShortcut, formatShortcut } from '../shortcut-labels'
 import { createHelpButton } from '../tooltip'
+import { createToolIcon } from '../tool-icon'
 
 export function createToolSearch(element: HTMLElement,
   onChoose: (tool: ToolbarButton, keyboard: boolean, anchor: HTMLElement) => void, beforeOpen: () => void) {
@@ -53,7 +54,7 @@ export function createToolSearch(element: HTMLElement,
       const keys = bindings.map(binding => formatShortcut(binding.keys)).join(', ')
       const description = `${tool.label}${keys ? ` (${keys})` : ''}\n${tool.description}`
       item.setAttribute('aria-keyshortcuts', bindings.map(binding => ariaShortcut(binding.keys)).join(' '))
-      const icon = doc.createElement('img'); icon.src = tool.icon; icon.alt = ''; icon.draggable = false
+      const icon = createToolIcon(doc, tool)
       const label = doc.createElement('span'); label.textContent = tool.label
       item.append(icon, label)
       const opts = { signal: resultEvents.signal }

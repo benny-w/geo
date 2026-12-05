@@ -50,10 +50,10 @@
 .settings-toolbar-available > .settings-toolbar-button { padding: 2px 5px; flex-wrap: nowrap; }
 .settings-dialog .settings-toolbar-add { display: flex; align-items: center; gap: 7px; flex: 1; min-width: 0;
   padding: 3px 5px; border: 0; background: transparent; text-align: left; }
-.settings-dialog .settings-toolbar-add:hover { background: #eaf0f8; }
+.settings-dialog .settings-toolbar-add:not(:has(> .tool-icon-monochrome)):hover { background: #eaf0f8; }
 .settings-toolbar-add > span { overflow-wrap: anywhere; }
 .settings-toolbar-button { display: flex; gap: 7px; align-items: center; padding: 5px; border: 1px solid #e0e3e7; border-radius: 3px; flex-wrap: wrap; }
-.settings-toolbar-button img { width: 26px; height: 26px; flex-shrink: 0; }
+.settings-toolbar-button img, .settings-toolbar-button .tool-icon-monochrome { width: 26px; height: 26px; flex-shrink: 0; }
 .settings-toolbar-button > span { flex: 1; min-width: 100px; overflow-wrap: anywhere; }
 .settings-toolbar-button > .settings-toolbar-actions { width: 100%; }
 .settings-dialog button:disabled { opacity: 0.5; cursor: default; }

@@ -38,6 +38,19 @@ function setup(t, sections) {
   get items() { return results.children.map(row => row.firstElementChild) } }
 }
 
+test('Move search uses the new SVG and still activates the tool outside the toolbar', t => {
+ const f = setup(t, [])
+ f.query('Move')
+ const move = f.items.find(item => item.dataset.tool === 'pointer')
+ assert.ok(move)
+ assert.equal(move.querySelector('span').textContent, 'Move')
+ const icon = move.querySelector('.tool-icon-monochrome')
+ assert.equal(icon.attributes['aria-hidden'], 'true')
+ assert.equal(icon.style['--tool-icon'], 'url("https://benny-w.github.io/geo/icons/pointer.svg")')
+ emit(move, 'click')
+ assert.deepEqual(f.modes, [{ mode: 'pointer', keyboard: false, persistent: false }])
+})
+
 test('focus and typing open inline search results, and Escape preserves the editable query', t => {
  const f = setup(t)
  assert.equal(f.root.contains(f.input), true)

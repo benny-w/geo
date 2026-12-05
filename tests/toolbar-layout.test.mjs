@@ -50,6 +50,33 @@ test('default polygon and triangle center buttons dispatch their construction co
  assert.equal(primary(fixture.toolbar, 9).attributes['aria-label'], 'Triangle Center')
 })
 
+test('Move keeps its SVG icon and accessible label when sharing a customized panel with image tools', t => {
+ browserFixture(t); const next = preferences(t), fixture = editorFixture(), chosen = []
+ next.toolbar = [{ name: 'Tools', buttons: ['pointer', 'line'] }]
+ updateSettings(next)
+ const toolbar = createToolbar(fixture.toolbar, mode => chosen.push(mode))
+ t.after(() => toolbar.dispose())
+ const button = primary(fixture.toolbar, 0)
+ const assertMove = () => {
+  assert.equal(button.attributes['aria-label'], 'Move')
+  assert.equal(button.children.length, 1)
+  assert.equal(button.querySelector('img'), null)
+  const icon = button.querySelector('.tool-icon-monochrome')
+  assert.equal(icon.attributes['aria-hidden'], 'true')
+  assert.equal(icon.style['--tool-icon'], 'url("https://benny-w.github.io/geo/icons/pointer.svg")')
+ }
+ assertMove()
+ const move = fixture.toolbar.querySelector('[data-choice="pointer"]')
+ assert.equal(move.querySelector('span').textContent, 'Move')
+ assert.ok(move.querySelector('.tool-icon-monochrome'))
+ emit(fixture.toolbar.querySelector('[data-choice="line"]'), 'click')
+ assert.equal(button.querySelector('.tool-icon-monochrome'), null)
+ assert.equal(button.querySelector('img').src, './icons/line.gif')
+ emit(move, 'click')
+ assertMove()
+ assert.deepEqual(chosen, ['line', 'pointer'])
+})
+
 test('catalog exposes every built-in command and assigns related icons to every command', () => {
  const commands = new Set(toolbarButtons.map(button => button.command))
  for (const name of functionNames) {
