@@ -8,6 +8,7 @@ const { createHistory } = await import(moduleUrl('src/document/history.ts'))
 const { parseProgram, evaluateProgram } = await import(moduleUrl('src/language/program.ts'))
 const { jointProjection, jointEvaluationLimit, jointDimensionLimit, jointResidualLimit } =
   await import(moduleUrl('src/geometry/joint-projection.ts'))
+const { isogonalConjugate } = await import(moduleUrl('src/geometry/isogonal.ts'))
 
 function point(document, name) {
   assert.deepEqual(document.result.errors, [])
@@ -17,6 +18,50 @@ function near(actual, expected, tolerance = 1e-7) {
   assert.ok(Math.hypot(actual.x - expected.x, actual.y - expected.y) < tolerance,
     `${JSON.stringify(actual)} != ${JSON.stringify(expected)}`)
 }
+
+const isogonalSource = `A = (-5.278,4.272)
+B = (-7.604, -3.366)
+C = (1.575, -3.889)
+c, a, b, t = Polygon(A, B, C)
+P=(-4.614,0.8593)
+Q=(-5.719,-2.041)
+R=IsogonalConjugate(P,A,Q,C)
+
+Restrict(Q,IsogonalConjugate(Q,B,P,C)==R)
+
+Restrict(P,IsogonalConjugate(P,A,R,B)==Q)`
+
+function checkIsogonalDiagram(document) {
+  const [a, b, c, p, q, r] = ['A', 'B', 'C', 'P', 'Q', 'R'].map(name => point(document, name))
+  near(isogonalConjugate(p, [a, q, c]), r, 1e-9)
+  near(isogonalConjugate(q, [b, p, c]), r, 1e-9)
+  near(isogonalConjugate(p, [a, r, b]), q, 1e-9)
+}
+
+test('the reported isogonal restrictions solve immediately and retain their family through moves and reload', () => {
+  const document = createDocument(isogonalSource)
+  checkIsogonalDiagram(document)
+  near(point(document, 'P'), { x: -4.614, y: 0.8593 }, 0.1)
+  near(point(document, 'Q'), { x: -5.719, y: -2.041 }, 0.1)
+  const before = document.snapshot()
+  // Exercise both a fixed triangle input and the two restricted point handles.
+  for (const row of [1, 5, 6]) {
+    for (const step of document.prepareRestrictions()) void step
+    const input = document.result.variables.get(row === 1 ? 'A' : row === 5 ? 'P' : 'Q').point
+    const drag = document.beginPointMove(row)
+    for (let i = 1; i <= 40; i++) {
+      assert.ok(drag.move({ x: input.x + 0.2 * Math.sin(i / 10), y: input.y + 0.15 * Math.sin(i / 13) }))
+      checkIsogonalDiagram(document)
+    }
+    const after = document.snapshot(), restored = createDocument()
+    restored.restore(after)
+    checkIsogonalDiagram(restored)
+    restored.updateSource(restored.source + '\nn=42')
+    checkIsogonalDiagram(restored)
+    drag.cancel()
+    assert.deepEqual(document.snapshot(), before)
+  }
+})
 
 test('mutually restricted free points and aliases follow the dragged point together', () => {
   const document = createDocument('P=Point()\nQ=(2,0)\nR=P\nRestrict(R,P.x==Q.x)\nRestrict(Q,Q.y==P.y)\nM=Midpoint(P,Q)')

@@ -25,7 +25,12 @@ export function coincidentPoints(a: Point, b: Point): ConditionResidual[] {
   const roundoff = 32 * Number.EPSILON * Math.max(Math.abs(a.x), Math.abs(a.y), Math.abs(b.x), Math.abs(b.y))
   const scale = 1 + roundoff / conditionTolerance
   const x = (a.x - b.x) / scale, y = (a.y - b.y) / scale
-  return [x, y, Math.hypot(x, y)].map(value => ({ value, relation: 'equal', normalization: scale }))
+  // The norm preserves the radial truth tolerance, but its cusp at coincidence
+  // must not add an artificial normal to the smooth coordinate equations.
+  return [
+    ...[x, y].map(value => ({ value, relation: 'equal' as const, normalization: scale })),
+    { value: Math.hypot(x, y), relation: 'equal', normalization: scale, validationOnly: true },
+  ]
 }
 
 // Separating-axis test on two closed segments. Signed gaps remain continuous

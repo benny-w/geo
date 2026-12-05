@@ -6,7 +6,7 @@ import { solveDampedSystem } from './damped-system'
 import { configurationTangent } from './configuration-continuation'
 import type { ConditionResidual } from './types'
 import type { JointDerivatives } from './joint-derivatives'
-import { projectionImproves, projectionResidual, projectionWeights } from './projection-metric'
+import { projectionImproves, projectionResidual, projectionValue, projectionWeights } from './projection-metric'
 
 export const jointEvaluationLimit = 256
 export const jointContinuationEvaluationLimit = 80
@@ -41,7 +41,7 @@ export function jointProjection<T>(dimensions: number, test: (x: readonly number
     if (trial.residuals.length !== references.length) return undefined
     // Freeze scales for this solve so a changing denominator cannot fake progress.
     const signed = trial.residuals.map((r, i) => ({ ...r,
-      value: r.discrete && r.satisfied === undefined ? 0 : r.value * (r.normalization || 1) / references![i] }))
+      value: projectionValue(r) * (r.normalization || 1) / references![i] }))
     const cost = signed.reduce((sum, r) => sum + violation(r) ** 2, 0)
     const found = Number.isFinite(cost) ? { ...trial, x: [...x], signed, cost } : undefined
     samples.set(key, found)

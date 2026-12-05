@@ -96,7 +96,7 @@ export async function configurationSearch(
     const seed = available[attempt % available.length]
     if (seed.tangent === undefined) {
       const signed = (values: readonly ConditionResidual[]) => values.map((r, i) =>
-        r.value * (r.normalization ?? 1) / (seed.residuals[i].normalization ?? 1))
+        r.validationOnly ? 0 : r.value * (r.normalization ?? 1) / (seed.residuals[i].normalization ?? 1))
       const columns = await differences(seed.coordinates, seed.residuals, seed.restart, signed, true)
       if (!columns) return undefined
       seed.tangent = configurationTangent(seed.residuals, columns) ?? null
@@ -135,7 +135,7 @@ export async function configurationSearch(
     // merely by inflating the denominator of an unsatisfied comparison.
     const scales = raw.map(r => r.normalization ?? 1)
     const vector = (values: readonly ConditionResidual[]) => values.map((r, i) => {
-      const v = r.value * (r.normalization ?? 1) / scales[i]
+      const v = r.validationOnly ? 0 : r.value * (r.normalization ?? 1) / scales[i]
       return r.relation === 'equal' ? v : Math.max(0, v)
     })
     let r = vector(raw), cost = r.reduce((sum, v) => sum + v * v, 0), damping = 1e-3

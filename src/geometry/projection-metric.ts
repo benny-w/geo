@@ -3,8 +3,11 @@
  */
 import type { ConditionResidual } from './types'
 
-export const projectionResidual = (row: ConditionResidual): number => row.discrete && row.satisfied === undefined ? 0 :
-  row.relation === 'equal' ? row.value : Math.max(0, row.value)
+export const projectionValue = (row: ConditionResidual): number =>
+  row.validationOnly || row.discrete && row.satisfied === undefined ? 0 : row.value
+
+export const projectionResidual = (row: ConditionResidual): number =>
+  row.relation === 'equal' ? projectionValue(row) : Math.max(0, projectionValue(row))
 
 export function projectionWeights(columns: readonly number[][]): number[] {
   if (!columns.length) return []

@@ -115,7 +115,8 @@ function localDomain(curve: Curve, seed: CurveParameter): Domain {
   return { min, max, parameter: value => ({ ...seed, value }) }
 }
 
-const violation = ({ value, relation }: ConditionResidual) => relation === 'equal' ? value : Math.max(0, value)
+const violation = ({ value, relation, validationOnly }: ConditionResidual) => validationOnly ? 0 :
+  relation === 'equal' ? value : Math.max(0, value)
 const loss = (sample: Sample) => sample.residuals.reduce((sum, residual) => sum + violation(residual) ** 2, 0)
 
 // A bounded, damped Gauss-Newton correction. Undefined positions are never roots;

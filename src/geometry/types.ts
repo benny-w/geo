@@ -13,6 +13,7 @@ export interface ConditionResidual {
   strict?: true // Discrete exclusions require precise companion equations, not tolerance-created roots.
   discrete?: true // Exact truth is in satisfied; value/relation can guide numerical correction.
   complement?: number // Signed <=0 search guide for the opposite truth, used by ! and !=.
+  validationOnly?: true // Check tolerance without adding a redundant numerical equation.
 }
 export type Triangle = readonly [Point, Point, Point]
 export interface DistanceMeasurement { value: number; anchor: Point }
