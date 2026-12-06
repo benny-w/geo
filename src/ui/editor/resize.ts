@@ -5,14 +5,25 @@ export function bindEditorResize(panel: HTMLElement) {
   const options = { signal: events.signal }
   let drag: { id: number; x: number; width: number } | undefined
 
+  function container() {
+    let element = panel.parentElement
+    // A display: contents wrapper has no box; measure the surrounding workspace.
+    while (element && element.getBoundingClientRect().width === 0) element = element.parentElement
+    return element
+  }
+
   function limits() {
-    const available = panel.parentElement?.getBoundingClientRect().width ?? panel.ownerDocument.documentElement.clientWidth
-    const max = Math.max(0, available - 160)
+    const workspace = container()
+    const available = workspace?.getBoundingClientRect().width ?? panel.ownerDocument.documentElement.clientWidth
+    const sidebars = Array.from(workspace?.children ?? []).filter(child => child.tagName === 'ASIDE' && !child.contains(panel))
+    const reserved = sidebars.reduce((width, sidebar) => width + sidebar.getBoundingClientRect().width, 0)
+    const max = Math.max(0, available - reserved - 160)
     return { min: Math.min(240, max), max }
   }
 
   function sync() {
     const { min, max } = limits()
+    panel.style.setProperty('--editor-max-width', `${max}px`)
     handle.setAttribute('aria-valuemin', String(Math.round(min)))
     handle.setAttribute('aria-valuemax', String(Math.round(max)))
     handle.setAttribute('aria-valuenow', String(Math.round(panel.getBoundingClientRect().width)))
@@ -22,7 +33,7 @@ export function bindEditorResize(panel: HTMLElement) {
     const { min, max } = limits()
     const next = Math.max(min, Math.min(max, width))
     panel.style.setProperty('--editor-width', `${next}px`)
-    handle.setAttribute('aria-valuenow', String(Math.round(next)))
+    sync()
   }
 
   function finish(cancelled = false) {
@@ -58,6 +69,11 @@ export function bindEditorResize(panel: HTMLElement) {
     setWidth(event.key === 'Home' ? min : event.key === 'End' ? max : width + (event.key === 'ArrowLeft' ? -16 : 16))
   }, options)
   window.addEventListener('resize', sync, options)
+  const workspace = container(), observer = workspace ? new ResizeObserver(sync) : undefined
+  if (workspace) {
+    observer!.observe(workspace)
+    for (const child of workspace.children) observer!.observe(child)
+  }
   sync()
-  return { cancel: () => finish(true), dispose() { finish(true); events.abort() } }
+  return { cancel: () => finish(true), dispose() { finish(true); observer?.disconnect(); events.abort() } }
 }

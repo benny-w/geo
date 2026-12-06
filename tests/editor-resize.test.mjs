@@ -12,13 +12,15 @@ function fixture(t) {
   const { panel, elements } = editorFixture()
   const handle = elements['.editor-resize']
   let available = 1000
-  panel.parentElement = { getBoundingClientRect: () => ({ width: available }) }
+  const workspace = panel.ownerDocument.createElement('div')
+  workspace.getBoundingClientRect = () => ({ width: available })
+  workspace.append(panel)
   panel.getBoundingClientRect = () => ({ width: panel.classList.contains('is-collapsed') ? 0 :
-    Math.min(parseFloat(panel.style['--editor-width'] ?? '320'), available - 160) })
+    Math.min(parseFloat(panel.style['--editor-width'] ?? '320'), parseFloat(panel.style['--editor-max-width'] ?? String(available - 160))) })
   const resize = bindEditorResize(panel)
   t.after(() => resize.dispose())
   const pointer = (type, x, extra = {}) => emit(handle, type, { button: 0, pointerId: 1, clientX: x, ...extra })
-  return { panel, handle, browser, resize, pointer, width: () => panel.getBoundingClientRect().width,
+  return { panel, handle, browser, workspace, resize, pointer, width: () => panel.getBoundingClientRect().width,
     screen(width) { available = width; emit(browser.window, 'resize') } }
 }
 
@@ -87,4 +89,30 @@ test('code fade follows horizontal scrolling and viewport resizing without chang
   app.browser.observers.forEach(observer => observer.callback())
   assert.equal(scroller.style['--editor-viewport-width'], '450px')
   assertEditorSource(app.input, source)
+})
+
+
+test('editor resizing skips boxless wrappers and reserves the visible wizard width', t => {
+  const app = fixture(t), wrapper = app.panel.ownerDocument.createElement('section'), sidebar = app.panel.ownerDocument.createElement('aside')
+  wrapper.getBoundingClientRect = () => ({ width: 0 })
+  sidebar.tagName = 'ASIDE'
+  sidebar.getBoundingClientRect = () => ({ width: sidebar.hidden ? 0 : 300 })
+  app.workspace.append(wrapper, sidebar); wrapper.append(app.panel)
+  app.panel.parentElement = wrapper
+  emit(app.browser.window, 'resize')
+  assert.equal(app.handle.attributes['aria-valuemax'], '540')
+  app.pointer('pointerdown', 320); app.pointer('pointermove', 420); app.pointer('pointerup', 420)
+  assert.equal(app.width(), 420, 'the first drag expands rather than collapsing to a zero-width wrapper')
+  app.pointer('pointerdown', 420); app.pointer('pointermove', 1000); app.pointer('pointerup', 1000)
+  assert.equal(app.width(), 540, 'the wizard and canvas retain room')
+  sidebar.hidden = true
+  app.browser.observers[0].callback()
+  assert.equal(app.handle.attributes['aria-valuemax'], '840')
+  emit(app.handle, 'keydown', { key: 'End' }); assert.equal(app.width(), 840)
+  sidebar.hidden = false
+  app.browser.observers[0].callback()
+  assert.equal(app.width(), 540, 'opening a wizard constrains an already-wide editor')
+  emit(app.handle, 'keydown', { key: 'Home' }); assert.equal(app.width(), 240)
+  app.resize.dispose()
+  assert.equal(app.browser.observers[0].disconnected, true)
 })

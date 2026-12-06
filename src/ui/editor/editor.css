@@ -6,7 +6,7 @@
   --editor-line-height: 24px;
   position: relative;
   z-index: 1;
-  width: min(var(--editor-width, clamp(240px, 32vw, 400px)), max(0px, calc(100vw - 160px)));
+  width: min(var(--editor-width, clamp(240px, 32vw, 400px)), var(--editor-max-width, max(0px, calc(100vw - 160px))));
   flex-shrink: 0;
   border-right: 1px solid #ccc;
   background: #fff;
