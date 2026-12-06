@@ -10,6 +10,8 @@ import { namedReference } from './language/names'
 import { validColor } from './presentation/recent-colors'
 import { validCanvasComment } from './document/comments'
 import { validCanvasImage } from './document/images'
+import { validateAsymptoteSettings } from './presentation/asymptote-validation'
+import type { AsymptoteSettings } from './presentation/asymptote'
 import { attributeKeys } from './presentation/attributes'
 
 const storageKey = 'geometryapp.workspace'
@@ -23,6 +25,7 @@ export interface WorkspaceSnapshot {
   appearancePreset?: string
 }
 export interface WorkspaceState extends WorkspaceSnapshot {
+  asymptote?: { settings: AsymptoteSettings; attributes: AttributeSnapshot }
   recentColors?: readonly string[]
   sliderPositions: ReadonlyMap<number, Point>
   history?: HistoryState<WorkspaceSnapshot>
@@ -192,8 +195,17 @@ export function decodeWorkspace(raw: string): WorkspaceState {
       history = { entries, index: saved.index }
     } catch { /* A damaged history must not prevent restoring the current workspace. */ }
   }
+  let asymptote: WorkspaceState['asymptote']
+  if (record(state.asymptote)) {
+    try {
+      const settings = validateAsymptoteSettings(state.asymptote.settings), a = state.asymptote.attributes
+      if (settings && record(a)) asymptote = { settings, attributes: {
+        named: readMap(a.named, text, attributes), byLine: readMap(a.byLine, positiveInteger, attributes),
+      } }
+    } catch { /* Ignore damaged export preferences while retaining the drawing. */ }
+  }
   const recentColors = Array.isArray(state.recentColors) ? state.recentColors.filter(validColor).slice(0, 12) : []
-  return { ...current, ...(recentColors.length ? { recentColors } : {}), sliderPositions: readMap(state.sliderPositions, positiveInteger, point), ...(history ? { history } : {}) }
+  return { ...current, ...(asymptote ? { asymptote } : {}), ...(recentColors.length ? { recentColors } : {}), sliderPositions: readMap(state.sliderPositions, positiveInteger, point), ...(history ? { history } : {}) }
 }
 
 export function encodeWorkspace(state: WorkspaceState, limit = savedHistoryLimit): string {
@@ -208,7 +220,10 @@ export function encodeWorkspace(state: WorkspaceState, limit = savedHistoryLimit
     }
     history = trimHistory(history, limit)
   }
-  return JSON.stringify({ version: 2, ...current, recentColors: state.recentColors ?? [], sliderPositions: [...state.sliderPositions], ...(history ? { history } : {}) })
+  return JSON.stringify({ version: 2, ...current,
+    ...(state.asymptote ? { asymptote: { settings: state.asymptote.settings, attributes: {
+      named: [...state.asymptote.attributes.named], byLine: [...state.asymptote.attributes.byLine],
+    } } } : {}), recentColors: state.recentColors ?? [], sliderPositions: [...state.sliderPositions], ...(history ? { history } : {}) })
 }
 
 export interface WorkspacePersistence {

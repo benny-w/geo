@@ -555,8 +555,8 @@ alongside source edits and drags; snapshots restore both appearance caches.
 
 **Wizards → Asymptote wizard** opens a right sidebar to export the current drawing as
 self-contained `.asy` source. Set `unitsize` in centimeters per world unit,
-all label sizes in points, or individual label sizes. The initial unit size
-matches the normal canvas label proportions at `fontsize(10.5)`.
+all label sizes in points, or individual label sizes. The first opening centers
+a 14×10cm clipping frame on the page and fits the visible construction inside it.
 Choose automatic label placement or retain current placements. The marked
 canvas preview is temporary; closing the sidebar restores normal appearance
 without changing saved attributes. Dragging preview points updates the main
@@ -567,29 +567,39 @@ changes into one main-editor undo step.
 Choose **Temporary appearance** to immediately override custom object styling
 for this preview and export, retaining dotted and dashed line styles;
 closing restores project styling.
-**Dot sizes (%)** and **Curve widths (%)** scale export-only dimensions.
-Dot diameters and curve widths use fixed physical sizes (0.75pt per CSS pixel),
-independent of canvas zoom and `unitsize`; the preview uses the same conversion.
+**Dot size** and **Curve width** select export-only dimensions. Unit selectors
+support percentages of each object's current default, app pixels (0.75bp), TeX
+points (`pt`, 72.27 per inch), PostScript points (`bp`, 72 per inch), picas (`pc`),
+`mm`, `cm`, and inches. Switching units converts the current size using the chosen
+appearance's default. Absolute sizes apply uniformly; percentages preserve the
+relative sizes of customized objects. Printed dimensions remain independent of
+canvas zoom and `unitsize`; the preview uses the same conversion.
 Drag any preview label directly to adjust its export position. These label edits
 stay separate from the normal drawing and are remembered for surviving objects
-when the wizard reopens during the session, including with automatic placement on.
-The preview uses portrait 8.5×11-inch paper with faint 10pt Computer Modern text
-and sample math. Scroll inside the clipping box to change `unitsize`, scaling the
-diagram and box together while keeping printed dot, stroke, and label sizes fixed.
+when the wizard reopens, including with automatic placement on.
+The preview uses portrait 8.5×11-inch paper with faint 10pt Computer Modern
+lorem ipsum wrapped to one-inch margins. Scroll inside the clipping box to change
+`unitsize`, scaling the diagram inside a fixed frame while keeping printed dot,
+stroke, and label sizes fixed. Drag empty space inside to pan the diagram without
+moving the frame or changing construction coordinates.
 Drag or scroll outside the box to pan or zoom the whole paper without changing
 export settings. Resize the clipping box with its square handles, or expand
-**Clipping box** to edit its four world coordinates (shown to four significant
-digits). Drag other parts of its border to move the whole diagram on the paper
+**Clipping box** to edit its four paper coordinates in centimeters (shown to four
+significant digits). Resizing keeps the same diagram center at the new frame
+center. Drag other parts of its border to move the whole diagram on the paper
 without changing world coordinates. The dimmed area, paper, and sample text are
 excluded from the export. **Fit all** and view rotation controls are hidden here.
 
-Export **Axes** start off independently of the normal canvas axes. The checkbox
-and canvas **Axes** button toggle the same clipped preview. Expand **Axes options**
-to choose gridlines, tick marks and numbers, horizontal/vertical tick spacing,
-plain/dashed/arrow styles, axis labels, label point sizes, and the origin. Labels
+Export **Axes** are off on first opening and independent of the normal canvas
+axes. The checkbox and canvas **Axes** button toggle the same clipped preview. Expand **Axes options**
+to choose coordinate-system scale (100% by default), gridlines, tick marks and
+numbers, horizontal/vertical tick spacing, plain/dashed/arrow styles, axis labels, label point sizes, and the origin. Labels
 support TeX and use Computer Modern in the preview. Drag a horizontal axis up/down,
 a vertical axis left/right, or their intersection to move both; the grid follows
-the origin. Closing restores the normal canvas axes state.
+the origin. Closing restores the normal canvas axes state. Preferences, temporary
+appearance, size units, label placements, diagram/frame positions, and paper
+navigation are saved with the project and restored on reopening or refresh.
+
 Source uses named `pair` variables, native `dot`, `draw`, `circle`, `arc`, and
 compact `dot("$A$", A, …*dir(…), pen)` calls combining point markers and labels.
 Direction and spacing approximate the preview, including dragged labels;

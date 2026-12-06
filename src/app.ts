@@ -67,7 +67,8 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
   const storage = createWorkspaceStorage(() => {
     viewport.flushView()
     return { ...construction.historySnapshot(), recentColors: recentColors.values, sliderPositions: sliders.getPositions(),
-      history: savedProjectHistory() }
+      history: savedProjectHistory(),
+      ...(asymptoteState ? { asymptote: { settings: viewport.asymptoteSettings() ?? asymptoteState.settings, attributes: asymptoteAttributes.snapshot() } } : {}) }
   }, persistence && {
     load: () => persistence.initial,
     pending: persistence.pending,
@@ -78,6 +79,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     },
   })
   const saved = storage.load()
+  let asymptoteState = saved?.asymptote
   let appearance = { ...(saved ? saved.appearance ?? appearancePresets.Classic : getSettings().appearance) }
   let appearancePreset = saved?.appearancePreset
   const recentColors = createRecentColors(saved?.recentColors, () => storage.schedule(),
@@ -98,6 +100,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
   let editorSelectionSource = ''
   const attributes = createAttributeStore(target => appearanceAttributes(appearance, target))
   const asymptoteAttributes = createAttributeStore()
+  if (asymptoteState) asymptoteAttributes.restore(asymptoteState.attributes)
   let asymptoteAttributesSource = document.source
   if (saved) attributes.restore(saved.attributes)
   let drag: PointMove | TranslationMove | undefined
@@ -288,9 +291,9 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
         storage.schedule()
       },
     },
+    onAsymptoteLayoutChange: (layout, bounds) => asymptote?.setLayout(layout, bounds),
     onAsymptoteUnitChange: unit => asymptote?.setUnitSize(unit),
     onAsymptoteAxesChange: axes => asymptote?.setAxes(axes),
-    onAsymptoteCropChange: bounds => asymptote?.setClipBounds(bounds),
     asymptoteLabels: {
       placements: () => Object.fromEntries([...asymptoteAttributes.rows].flatMap(([row, attributes]) =>
         Object.entries(attributes.labelPlacements ?? {}).map(([key, placement]) => [`${row}:${key}`, placement]))),
@@ -728,7 +731,12 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
         history.replaceCurrent(initial)
         asymptoteSession = { history, initial }
         history = createHistory(initial)
+        if (settings.layout && asymptoteState?.settings.layout) {
+          settings.layout.paperScale = asymptoteState.settings.layout.paperScale
+          settings.layout.paperOffset = asymptoteState.settings.layout.paperOffset
+        }
         const frame = viewport.beginAsymptote(settings)
+        asymptoteState = { settings: viewport.asymptoteSettings()!, attributes: asymptoteAttributes.snapshot() }
         sliders.setSuspended(true)
         return frame
       },
@@ -736,6 +744,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
       preview: settings => viewport.previewAsymptote(settings),
       close() {
         cancelDrags(); construction.cancel()
+        asymptoteState = { settings: viewport.asymptoteSettings()!, attributes: asymptoteAttributes.snapshot() }
         viewport.endAsymptote(); sliders.setSuspended(false); axesToggle.setVisible(axesVisible)
         if (asymptoteSession) {
           const changed = history.snapshot().index > 0
@@ -746,6 +755,8 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
         storage.schedule()
         idlePreparation?.schedule()
       },
+      initial: asymptoteState?.settings,
+      defaultAppearance: () => appearance,
       history: stepHistory,
       labels: () => viewport.asymptoteLabels(),
       async source() {

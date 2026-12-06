@@ -9,7 +9,9 @@ const { createViewport } = await import(moduleUrl('src/canvas/viewport.ts'))
 const { createSliders } = await import(moduleUrl('src/ui/sliders/index.ts'))
 const { appearancePresets, defaultSettings, updateSettings } = await import(moduleUrl('src/settings/model.ts'))
 const classicSettings = () => ({ ...defaultSettings(), appearance: { ...appearancePresets.Classic } })
-const { decodeWorkspace } = await import(moduleUrl('src/workspace-storage.ts'))
+const { defaultAsymptoteAxes } = await import(moduleUrl('src/presentation/asymptote.ts'))
+const { emptyWorkspace } = await import(moduleUrl('src/project-storage.ts'))
+const { decodeWorkspace, encodeWorkspace } = await import(moduleUrl('src/workspace-storage.ts'))
 
 function fixture() {
   const f = editorFixture()
@@ -33,7 +35,7 @@ test('unitsize starts at the current zoom; all and individual label sizes previe
   assert.equal(f.nodes.labels.children.length, 2)
   assert.equal(f.nodes.outline.checked, true)
   assert.equal(f.nodes['hide-shading'].checked, false)
-  assert.equal(f.nodes.unitsize.value, '1.5875')
+  assert.equal(f.nodes.unitsize.value, '1.587')
   assert.equal(f.nodes.font.value, '10.5')
   f.set('unitsize', 2.5)
   assert.equal(f.previews.at(-1).unitSizeCm, 2.5)
@@ -89,7 +91,7 @@ test('invalid values block generation across other setting changes; closing igno
   f.wizard.dispose()
 })
 
-test('preview keeps its original framing across sidebar resizing, blocks empty-space panning and zoom, and restores the normal drawing', t => {
+test('preview centers the diagram and keeps paper navigation separate from the normal view', t => {
   const browser = browserFixture(t), main = canvasFixture(), previews = []
   const doc = editorFixture().panel.ownerDocument
   main.canvas.ownerDocument = doc
@@ -109,7 +111,8 @@ test('preview keeps its original framing across sidebar resizing, blocks empty-s
   const original = dots(main.calls)
   viewport.beginAsymptote({ unitSizeCm: 1.5875, fontSizePt: 24, labelSizes: {}, automatic: true })
   main.canvas.rect.width = 500; browser.observers[0].callback(); browser.flush()
-  assert.deepEqual(dots(previews[0].calls), original, 'the preview retains the captured frame, before fitting it into the sidebar layout')
+  assert.equal(dots(previews[0].calls).length, 1)
+  assert.deepEqual(viewport.asymptoteSettings().layout.center, { x: 1, y: 2 })
   emit(main.canvas, 'wheel', { deltaY: 100, deltaMode: 0, clientX: 500, clientY: 300 })
   emit(main.canvas, 'pointerdown', { button: 0, pointerId: 1, clientX: 500, clientY: 300 })
   assert.equal(gestures, 0)
@@ -142,6 +145,16 @@ test('export sidebar resizing leaves saved slider positions and canvas captions 
 })
 
 function previewApp(t, source, storage) {
+  if (!storage) { const values = new Map(); storage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) } }
+  if (!storage.getItem('geometryapp.workspace')) {
+    const state = emptyWorkspace()
+    state.document.source = `${source.trimEnd()}\n`
+    state.asymptote = { settings: { axes: defaultAsymptoteAxes(), unitSizeCm: 1.5875, fontSizePt: 10.5,
+      labelSizes: {}, automatic: false, labelOutline: true, hideShading: false, pointScale: 1, strokeScale: 1,
+      layout: { frame: { left: -800 / 120 * 1.5875, right: 800 / 120 * 1.5875, bottom: -5 * 1.5875, top: 5 * 1.5875 }, center: { x: 0, y: 0 } } },
+      attributes: { named: new Map(), byLine: new Map() } }
+    storage.setItem('geometryapp.workspace', encodeWorkspace(state))
+  }
   const app = pointApp(t, source, storage)
   const doc = app.panel.ownerDocument, create = doc.createElement, previews = []
   doc.createElement = tag => {
@@ -159,15 +172,27 @@ function previewApp(t, source, storage) {
   const screen = (x, y) => {
     app.browser.flush()
     const image = app.calls.findLast(call => call[0] === 'drawImage' && previews.some(preview => preview.canvas === call[1]))
-    return [100 + image[2] + (400 + x * 60) * image[4] / 800, 20 + image[3] + (300 - y * 60) * image[5] / 600]
+    const transform = previews.find(preview => preview.canvas === image[1]).calls.findLast(call => call[0] === 'setTransform')
+    const width = image[1].width / transform[1], height = image[1].height / transform[4]
+    return [100 + image[2] + (width / 2 + x * 60) * image[4] / width, 20 + image[3] + (height / 2 - y * 60) * image[5] / height]
   }
   const pointer = (type, x, y, id = 1) => app.pointer(type, ...screen(x, y), id)
   return { ...app, previewPointer: pointer, previewScreen: screen,
+    resizeFrame(horizontal, vertical, dxCm, dyCm) {
+      app.browser.flush()
+      const rect = app.calls.findLast(call => call[0] === 'strokeRect' && call[3] > 8 && call[4] > 8)
+      const paper = app.calls.findLast(call => call[0] === 'fillRect' && Math.abs(call[3] / call[4] - 8.5 / 11) < 1e-10)
+      const scale = paper[3] / 21.59
+      const x = 100 + rect[1] + rect[3] * horizontal, y = 20 + rect[2] + rect[4] * vertical
+      app.pointer('pointerdown', x, y); app.pointer('pointermove', x + dxCm * scale, y - dyCm * scale)
+      app.pointer('pointerup', x + dxCm * scale, y - dyCm * scale)
+    },
     wheel(x, y, deltaY) { const [clientX, clientY] = screen(x, y); emit(app.canvas, 'wheel', { clientX, clientY, deltaY, deltaMode: 0 }) },
     previewMetrics() {
       app.browser.flush()
       const image = app.calls.findLast(call => call[0] === 'drawImage' && previews.some(preview => preview.canvas === call[1]))
-      const calls = previews.find(preview => preview.canvas === image[1]).calls, ratio = image[4] / 800
+      const calls = previews.find(preview => preview.canvas === image[1]).calls
+      const transform = calls.findLast(call => call[0] === 'setTransform'), width = image[1].width / transform[1], ratio = image[4] / width
       const paper = app.calls.findLast(call => call[0] === 'fillRect' && Math.abs(call[3] / call[4] - 8.5 / 11) < 1e-10)
       return { diagram: image.slice(2, 4), diagramWidth: image[4], paper: paper.slice(1),
         dot: calls.findLast(call => call[0] === 'arc')[3] * ratio,
@@ -180,7 +205,10 @@ function previewApp(t, source, storage) {
       return previews.flatMap(preview => preview.calls.filter(call => call[0] === 'fillText').map(([, text, x, y]) => ({ text, x, y })))
     },
     labelGesture(label, dx, dy, finish = 'pointerup') {
-      const x = (label.x + 3 - 400) / 60, y = (300 - label.y + 6) / 60
+      app.browser.flush()
+      const preview = previews.at(-1), transform = preview.calls.findLast(call => call[0] === 'setTransform')
+      const width = preview.canvas.width / transform[1], height = preview.canvas.height / transform[4]
+      const x = (label.x + 3 - width / 2) / 60, y = (height / 2 - label.y + 6) / 60
       pointer('pointerdown', x, y); pointer('pointermove', x + dx / 60, y - dy / 60); pointer(finish, x + dx / 60, y - dy / 60)
     },
     reopen() {
@@ -246,9 +274,9 @@ test('appearance dropdown changes immediately affect export and preview without 
  app.close();assert.deepEqual(app.getAppearance(),profile)
  assert.deepEqual(app.dots(),[[400,300],[580,300]])
  app.reopen()
- assert.equal(nodes.preset.value,'');assert.equal(nodes['point-scale'].value,'100')
- assert.equal(nodes['stroke-scale'].value,'100');assert.equal(nodes['point-scale'].attributes['aria-invalid'],'false')
- assert.equal(await app.generate(),before)
+ assert.equal(nodes.preset.value,'custom:export');assert.equal(nodes['point-scale'].value,'150')
+ assert.equal(nodes['stroke-scale'].value,'50');assert.equal(nodes['point-scale'].attributes['aria-invalid'],'false')
+ assert.equal(await app.generate(),exported)
 })
 
 test('switching temporary appearances and returning to project appearance restores label settings', () => {
@@ -268,7 +296,7 @@ test('switching temporary appearances and returning to project appearance restor
   f.nodes.preset.value = ''; emit(f.nodes.preset, 'change')
   const { appearance, ...restored } = f.previews.at(-1)
   assert.equal(appearance, undefined)
-  assert.deepEqual(restored, before)
+  assert.deepEqual(restored, { ...before, presetId: '' })
   assert.equal(f.nodes.font.value, '18')
   assert.equal(f.nodes.labels.children[0].children[1].value, '24')
   assert.equal(f.nodes.outline.checked, false)
@@ -395,13 +423,16 @@ test('dragging a crop side and corner updates exported clipping without changing
   const app = previewApp(t, source)
   const before = await app.generate()
   assert.match(before, /clip\(currentpicture, box\(/)
-  app.move([800 / 120, 0], [3, 0])
+  app.resizeFrame(1, 0.5, 3 - 800 / 120 * 1.5875, 0)
   assert.ok(Math.abs(Number(app.asymptoteNodes['crop-right'].value) - 3) < 1e-12)
   assert.equal(app.asymptoteNodes.source.value, '')
-  app.move([-800 / 120, 5], [-4, 2])
+  app.resizeFrame(0, 0, -4 + 800 / 120 * 1.5875, 2 - 5 * 1.5875)
   assert.ok(Math.abs(Number(app.asymptoteNodes['crop-left'].value) + 4) < 1e-12)
   assert.ok(Math.abs(Number(app.asymptoteNodes['crop-top'].value) - 2) < 1e-12)
-  assert.match(await app.generate(), /clip\(currentpicture, box\(\(-4, -5\), \(3, 2\)\)\);/)
+  const exported = await app.generate()
+  const bounds = [...exported.match(/clip\(currentpicture, box\(\(([^,]+), ([^)]+)\), \(([^,]+), ([^)]+)\)\)/).slice(1)].map(Number)
+  assert.ok(Math.abs(bounds[0] + 7 / 1.5875 / 2) < 0.0001 && Math.abs(bounds[2] - 7 / 1.5875 / 2) < 0.0001)
+  assert.ok(Math.abs(bounds[1] + (2 + 5 * 1.5875) / 1.5875 / 2) < 0.0001)
   app.close()
   assertEditorSource(app.input, source)
   assert.deepEqual(app.dots(), [[400, 300], [520, 300]])
@@ -438,7 +469,7 @@ test('unselected preview labels drag independently, export their positions, and 
   app.close()
   app.calls.length = 0; app.browser.flush()
   const mainLabel = app.calls.find(call => call[0] === 'fillText' && call[1] === 'A')
-  assert.deepEqual(mainLabel.slice(2), [initial.x, initial.y])
+  assert.ok(Math.abs(mainLabel[2] - initial.x) < 1e-10 && Math.abs(mainLabel[3] - initial.y) < 1e-10)
   app.reopen()
   assert.deepEqual(app.previewLabels().find(label => label.text === 'A'), moved)
   assert.equal(await app.generate(), exported)
@@ -454,7 +485,7 @@ test('wizard label memory follows surviving points through row insertions, renam
   app.edit('n=2\nA=(1,1)\nB=(2,0)')
   app.reopen()
   let moved = app.previewLabels().find(label => label.text === 'A')
-  assert.ok(Math.abs(moved.x - (initial.x + 60 - 30)) < 1e-10)
+  assert.ok(Math.abs(moved.x - (initial.x + 60 - 30)) < 1e-10, JSON.stringify({initial,moved}))
   assert.ok(Math.abs(moved.y - (initial.y - 60 + 20)) < 1e-10)
   app.close()
   app.edit('n=2\nC=(1,1)\nB=(2,0)')
@@ -548,11 +579,12 @@ test('disposing a viewport during a crop gesture rolls back bounds and releases 
   main.canvas.ownerDocument = editorFixture().panel.ownerDocument
   const changed = []
   const viewport = createViewport(main.canvas, () => [], undefined, undefined, undefined, undefined, undefined, undefined,
-    { onAsymptoteCropChange: bounds => changed.push(bounds) })
+    { onAsymptoteLayoutChange: layout => changed.push(layout.frame) })
   const settings = { unitSizeCm: 1.5875, fontSizePt: 10.5, labelSizes: {}, automatic: false }
-  const original = viewport.beginAsymptote(settings).clipBounds
+  const worldBounds = viewport.beginAsymptote(settings).clipBounds
+  const original = structuredClone(settings.layout.frame)
   viewport.previewAsymptote({ ...settings, fontSizePt: 18 })
-  const from = viewport.screenPoint({ x: original.right, y: 0 }), to = viewport.screenPoint({ x: 3, y: 0 })
+  const from = viewport.screenPoint({ x: worldBounds.right, y: 0 }), to = viewport.screenPoint({ x: 3, y: 0 })
   for (const [type, point] of [['pointerdown', from], ['pointermove', to]]) emit(main.canvas, type,
     { button: 0, pointerId: 1, clientX: point.x, clientY: point.y })
   assert.notDeepEqual(changed.at(-1), original)
@@ -580,7 +612,7 @@ test('diagram zoom changes unitsize while paper and printed ink sizes stay fixed
   app.wheel(0, 0, -200)
   const zoomed = app.previewMetrics()
   assert.ok(Number(app.asymptoteNodes.unitsize.value) > unit)
-  assert.ok(zoomed.diagramWidth > before.diagramWidth)
+  assert.ok(Math.abs(zoomed.diagramWidth - before.diagramWidth) < 1e-10, 'diagram zoom keeps the printed frame fixed')
   assert.deepEqual(zoomed.paper, before.paper)
   assert.ok(Math.abs(zoomed.dot - before.dot) < 1e-10)
   assert.ok(Math.abs(zoomed.stroke - before.stroke) < 1e-10)
@@ -680,4 +712,78 @@ test('large unitsizes bound the preview bitmap without changing the exported siz
   const image = app.calls.findLast(call => call[0] === 'drawImage')
   assert.ok(image[1].width <= 4096 && image[1].height <= 4096)
   assert.match(await app.generate(), /unitsize\(10000cm\)/)
+})
+
+test('dimension unit selectors preserve physical sizes, presets, and concise values across closing', () => {
+  const f = fixture()
+  emit(f.toggle, 'click')
+  f.set('point-scale', 150)
+  f.nodes['point-unit'].value = 'mm'; emit(f.nodes['point-unit'], 'change')
+  assert.equal(f.nodes['point-scale'].value, '3.175')
+  assert.ok(Math.abs(f.previews.at(-1).pointSize.value - 3.175) < 1e-12)
+  f.nodes['stroke-unit'].value = 'pt'; emit(f.nodes['stroke-unit'], 'change')
+  assert.equal(f.nodes['stroke-scale'].value, '1.506')
+  f.set('axis-scale', 175)
+  emit(f.nodes.close, 'click'); emit(f.toggle, 'click')
+  assert.equal(f.nodes['point-unit'].value, 'mm')
+  assert.equal(f.nodes['stroke-unit'].value, 'pt')
+  assert.equal(f.nodes['axis-scale'].value, '175')
+  f.wizard.dispose()
+})
+
+test('empty-space dragging pans the diagram inside a fixed frame and resizing keeps its world center', t => {
+  const browser = browserFixture(t), main = canvasFixture()
+  main.canvas.ownerDocument = editorFixture().panel.ownerDocument
+  const create = main.canvas.ownerDocument.createElement
+  main.canvas.ownerDocument.createElement = tag => {
+    if (tag !== 'canvas') return create(tag)
+    const preview = canvasFixture(); preview.canvas.ownerDocument = main.canvas.ownerDocument; return preview.canvas
+  }
+  const viewport = createViewport(main.canvas, () => [{ row: 1, equation: { kind: 'point', point: { x: 0, y: 0 } } }])
+  const settings = { unitSizeCm: 1, fontSizePt: 10, labelSizes: {}, automatic: false }
+  viewport.beginAsymptote(settings); browser.flush()
+  const frame = structuredClone(viewport.asymptoteSettings().layout.frame)
+  const before = viewport.screenPoint({ x: 0, y: 0 }), empty = viewport.screenPoint({ x: 2, y: 2 })
+  const pointer = (type, p) => emit(main.canvas, type, { button: 0, pointerId: 1, clientX: p.x, clientY: p.y })
+  pointer('pointerdown', empty); pointer('pointermove', { x: empty.x + 25, y: empty.y + 15 }); pointer('pointerup', { x: empty.x + 25, y: empty.y + 15 })
+  const after = viewport.screenPoint({ x: 0, y: 0 })
+  assert.ok(Math.abs(after.x - before.x - 25) < 1e-10 && Math.abs(after.y - before.y - 15) < 1e-10)
+  assert.deepEqual(viewport.asymptoteSettings().layout.frame, frame)
+  const center = structuredClone(viewport.asymptoteSettings().layout.center), crop = viewport.asymptoteSettings().clipBounds
+  const right = viewport.screenPoint({ x: crop.right, y: center.y })
+  pointer('pointerdown', right); pointer('pointermove', { x: right.x + 40, y: right.y }); pointer('pointerup', { x: right.x + 40, y: right.y })
+  assert.deepEqual(viewport.asymptoteSettings().layout.center, center)
+  assert.ok(Math.abs(viewport.screenPoint({ x: 0, y: 0 }).x - after.x - 20) < 1e-10, 'diagram follows the resized frame center')
+  const beforeCancel = viewport.asymptoteSettings()
+  const spot = viewport.screenPoint({ x: center.x + 1, y: center.y + 1 })
+  pointer('pointerdown', spot); pointer('pointermove', { x: spot.x + 20, y: spot.y }); pointer('pointercancel', spot)
+  assert.deepEqual(viewport.asymptoteSettings(), beforeCancel)
+  viewport.dispose()
+})
+
+test('wizard preferences and label positions persist after closing, app disposal, and workspace restoration', async t => {
+  const values = new Map(), storage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) }
+  const app = previewApp(t, 'A=(0,0)\nB=(2,0)', storage), n = app.asymptoteNodes
+  app.labelGesture(app.previewLabels().find(label => label.text === 'A'), -25, 20)
+  n.preset.value = 'builtin:Sketch'; emit(n.preset, 'change')
+  n['point-unit'].value = 'mm'; emit(n['point-unit'], 'change')
+  n['stroke-unit'].value = 'pt'; emit(n['stroke-unit'], 'change')
+  n.unitsize.value = '1.25'; emit(n.unitsize, 'input')
+  n.axes.checked = true; emit(n.axes, 'change')
+  n['axis-scale'].value = '125'; emit(n['axis-scale'], 'input')
+  n.grid.checked = true; emit(n.grid, 'change')
+  const source = await app.generate()
+  app.close(); app.flush(); app.dispose()
+  const saved = decodeWorkspace(storage.getItem('geometryapp.workspace'))
+  assert.equal(saved.asymptote.settings.presetId, 'builtin:Sketch')
+  assert.ok(saved.asymptote.attributes.named.get('A').labelPlacements)
+  const restored = pointApp(t, '', storage)
+  emit(restored.asymptoteToggle, 'click')
+  assert.equal(restored.asymptoteNodes.preset.value, 'builtin:Sketch')
+  assert.equal(restored.asymptoteNodes['point-unit'].value, 'mm')
+  assert.equal(restored.asymptoteNodes['stroke-unit'].value, 'pt')
+  assert.equal(restored.asymptoteNodes['axis-scale'].value, '125')
+  emit(restored.asymptoteNodes.generate, 'click'); await new Promise(resolve => setImmediate(resolve))
+  assert.equal(restored.asymptoteNodes.source.value, source)
+  restored.dispose()
 })

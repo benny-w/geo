@@ -29,6 +29,8 @@ import type { PlacementCurve, PointPlacement } from '../document/point-placement
 import { exportLabelOptions, type AsymptoteSettings } from '../presentation/asymptote'
 import { asymptoteSource, asymptoteObjects, type NamedPoint } from './asymptote/source'
 import { cropCursor, cropSides, cropEdge, cropRectangle, drawCropBox, startCropDrag } from './asymptote/crop'
+import { diagramBounds, frameCenter, type AsymptoteLayout } from '../presentation/asymptote-layout'
+import { initialUnitSize } from '../presentation/asymptote'
 import { createPaperCamera, drawPaper, paperDiagramView, type PaperCamera } from './asymptote/paper'
 import { axisHit, drawExportAxes } from './asymptote/axes'
 import type { CanvasImage, ImagePlacement } from '../document/images'
@@ -71,9 +73,9 @@ interface ViewportOptions {
   onViewFinish?(cancelled: boolean): void
   axesVisible?(): boolean
   onContextMenu?(point: ScreenPoint, rows: readonly number[]): void
+  onAsymptoteLayoutChange?(layout: AsymptoteLayout, clipBounds: Bounds): void
   onAsymptoteUnitChange?(unit: number): void
   onAsymptoteAxesChange?(axes: NonNullable<AsymptoteSettings['axes']>): void
-  onAsymptoteCropChange?(bounds: Bounds): void
   asymptoteLabels?: {
     placements(): Readonly<Record<string, LabelPlacement>>
     move(row: number, key: string, placement: LabelPlacement | undefined): void
@@ -104,6 +106,7 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
   let paperDimensions = { width: 0, height: 0 }
   let previewCanvas: HTMLCanvasElement | undefined
   const previewView: View = { ...view, center: { ...view.center } }
+  const previewCropView: View = { ...previewView }
   let previewHover: ScreenPoint | null = null
 
   function previewFrame() {
@@ -112,7 +115,14 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
     paper.center.x += (view.width - paperDimensions.width) / 2
     paper.center.y += (view.height - paperDimensions.height) / 2
     paperDimensions = { width: view.width, height: view.height }
-    Object.assign(previewView, paperDiagramView(view, paper, exportPreview!.settings.unitSizeCm, frameView.center))
+    const settings = exportPreview!.settings, layout = settings.layout!
+    settings.clipBounds = diagramBounds(settings)
+    Object.assign(previewCropView, paperDiagramView(view, paper, 1, { x: 0, y: 0 }))
+    Object.assign(previewView, paperDiagramView(view, paper, settings.unitSizeCm, layout.center, frameCenter(layout.frame)))
+    // A stable reference scale keeps saved label offsets independent of the normal camera.
+    Object.assign(frameView, { center: { ...layout.center }, scale: 60,
+      width: (settings.clipBounds.right - settings.clipBounds.left) * 60,
+      height: (settings.clipBounds.top - settings.clipBounds.bottom) * 60 })
     const ratio = previewView.scale / frameView.scale
     const corner = toScreen(toWorld({ x: 0, y: 0 }, frameView), previewView)
     return { ratio, x: corner.x, y: corner.y }
@@ -137,16 +147,21 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
   }
 
   function cropHover(point: ScreenPoint | null) {
-    const bounds = exportPreview?.settings.clipBounds
-    const cursor = point && bounds ? cropCursor(cropSides(bounds, previewView, point)) ??
-      (cropEdge(bounds, previewView, point) || axisHit(toWorld(point, previewView), previewView, bounds, exportPreview?.settings.axes).length ? 'move' : undefined) : undefined
+    const bounds = exportPreview?.settings.layout?.frame
+    const cursor = point && bounds ? cropCursor(cropSides(bounds, previewCropView, point)) ??
+      (cropEdge(bounds, previewCropView, point) || axisHit(toWorld(point, previewView), previewView, exportPreview!.settings.clipBounds!, exportPreview?.settings.axes).length ? 'move' : undefined) : undefined
     for (const name of ['horizontal', 'vertical', 'nwse', 'nesw', 'move']) canvas.classList.toggle(`asymptote-crop-${name}`, name === cursor)
   }
 
-  function changeCrop(bounds: Bounds) {
-    exportPreview!.settings.clipBounds = { ...bounds }
-    options.onAsymptoteCropChange?.(bounds)
+  function notifyLayout() {
+    previewFrame()
+    options.onAsymptoteLayoutChange?.(structuredClone(exportPreview!.settings.layout!), { ...exportPreview!.settings.clipBounds! })
     invalidate()
+  }
+
+  function changeCrop(bounds: Bounds) {
+    exportPreview!.settings.layout!.frame = { ...bounds }
+    notifyLayout()
   }
 
   function startPreviewLabelDrag(pointer: ScreenPoint): ObjectDrag | undefined {
@@ -235,16 +250,16 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
       context.fillStyle = '#eef0f2'
       context.fillRect(0, 0, view.width, view.height)
       drawPaper(context, paper)
-      const crop = cropRectangle(settings.clipBounds!, previewView)
+      const crop = cropRectangle(settings.layout!.frame, previewCropView)
       context.save()
       context.beginPath(); context.rect(crop.left, crop.top, crop.right - crop.left, crop.bottom - crop.top); context.clip()
       context.fillStyle = '#ffffff'; context.fillRect(crop.left, crop.top, crop.right - crop.left, crop.bottom - crop.top)
       context.drawImage(previewCanvas, x, y, frameView.width * ratio, frameView.height * ratio)
       context.restore()
-      if (settings.clipBounds) drawCropBox(context, previewView, settings.clipBounds)
+      if (settings.clipBounds) drawCropBox(context, previewCropView, settings.layout!.frame)
       const pickable = interactiveGraphs()
       cropHover(previewHover)
-      canvas.classList.toggle('hovering', !!previewHover && !cropSides(settings.clipBounds!, previewView, previewHover).length && (!!previewLabelAt(previewHover) || hitTestPoints(context, previewView, pickable.map(graph => graph.equation),
+      canvas.classList.toggle('hovering', !!previewHover && !cropSides(settings.layout!.frame, previewCropView, previewHover).length && (!!previewLabelAt(previewHover) || hitTestPoints(context, previewView, pickable.map(graph => graph.equation),
         previewHover, index => pickable[index].attributes, pointPriority(pickable)) !== undefined))
       return
     }
@@ -450,12 +465,27 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
   }
 
   function paperDrag(pointer: ScreenPoint, diagram: boolean): ObjectDrag {
-    const before = { ...(diagram ? paper.diagram : paper.center) }, scale = paper.scale
+    const before = structuredClone(exportPreview!.settings.layout!), camera = { ...paper.center }, scale = paper.scale
     const move = (position: ScreenPoint) => {
-      const target = diagram ? paper.diagram : paper.center, factor = diagram ? scale : 1
-      target.x = before.x + (position.x - pointer.x) / factor
-      target.y = before.y + (position.y - pointer.y) / factor
-      previewFrame(); invalidate()
+      const dx = (position.x - pointer.x) / scale, dy = -(position.y - pointer.y) / scale
+      if (diagram) {
+        exportPreview!.settings.layout!.frame = { left: before.frame.left + dx, right: before.frame.right + dx,
+          top: before.frame.top + dy, bottom: before.frame.bottom + dy }
+        notifyLayout()
+      } else {
+        paper.center = { x: camera.x + position.x - pointer.x, y: camera.y + position.y - pointer.y }
+        previewFrame(); invalidate()
+      }
+    }
+    return { move, finish(cancelled) { if (cancelled) move(pointer) } }
+  }
+
+  function panDiagram(pointer: ScreenPoint): ObjectDrag {
+    const before = { ...exportPreview!.settings.layout!.center }, scale = previewView.scale
+    const move = (position: ScreenPoint) => {
+      exportPreview!.settings.layout!.center = { x: before.x - (position.x - pointer.x) / scale,
+        y: before.y + (position.y - pointer.y) / scale }
+      notifyLayout()
     }
     return { move, finish(cancelled) { if (cancelled) move(pointer) } }
   }
@@ -477,11 +507,11 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
 
   function startPreviewDrag(pointer: ScreenPoint): ObjectDrag | undefined {
     const settings = exportPreview!.settings
-    const crop = startCropDrag(settings.clipBounds!, visibleBounds(exportPreview!.view), previewView, pointer, changeCrop)
+    const crop = startCropDrag(settings.layout!.frame, { left: -10000, right: 10000, bottom: -10000, top: 10000 }, previewCropView, pointer, changeCrop)
     if (crop) return crop
-    if (cropEdge(settings.clipBounds!, previewView, pointer)) return paperDrag(pointer, true)
+    if (cropEdge(settings.layout!.frame, previewCropView, pointer)) return paperDrag(pointer, true)
     if (!insideCrop(pointer)) return paperDrag(pointer, false)
-    return startPreviewLabelDrag(pointer) ?? startObjectDrag(pointer, previewView, true) ?? startAxisDrag(pointer) ?? { move() {}, finish() {} }
+    return startPreviewLabelDrag(pointer) ?? startObjectDrag(pointer, previewView, true) ?? startAxisDrag(pointer) ?? panDiagram(pointer)
   }
 
   function zoomPreview(pointer: ScreenPoint, factor: number) {
@@ -498,7 +528,7 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
   }
 
   const disposePreviewInteraction = bindInteraction(canvas, previewView, invalidate, (point, additive) => {
-    if (!insideCrop(point) || cropEdge(exportPreview!.settings.clipBounds!, previewView, point)) return
+    if (!insideCrop(point) || cropEdge(exportPreview!.settings.layout!.frame, previewCropView, point)) return
     const label = previewLabelAt(point)
     if (label?.row !== undefined) { onSelect?.([label.row], additive ? 'toggle' : 'replace'); return }
     const graphs = interactiveGraphs()
@@ -517,12 +547,20 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
     invalidate,
     beginAsymptote(settings: AsymptoteSettings) {
       disposeInteraction.cancel()
-      const bounds = visibleBounds(view), requested = settings.clipBounds
-      const clipBounds = requested && requested.left >= bounds.left && requested.right <= bounds.right && requested.bottom >= bounds.bottom &&
-        requested.top <= bounds.top && requested.left < requested.right && requested.bottom < requested.top ? { ...requested } : bounds
-      exportPreview = { view: { ...view, rotation: 0, width: (bounds.right - bounds.left) * view.scale,
-        height: (bounds.top - bounds.bottom) * view.scale, center: { ...view.center } }, settings: { ...structuredClone(settings), clipBounds } }
+      if (!settings.layout) {
+        const points = framingPoints(getGraphs()), xs = points.map(p => p.x), ys = points.map(p => p.y)
+        const bounds = points.length ? { left: Math.min(...xs), right: Math.max(...xs), bottom: Math.min(...ys), top: Math.max(...ys) } : visibleBounds(view)
+        settings.layout = { frame: { left: -7, right: 7, bottom: -5, top: 5 }, center: frameCenter(bounds) }
+        settings.unitSizeCm = Math.max(0.000001, Math.min(initialUnitSize(view.scale),
+          14 / (Math.max(2, bounds.right - bounds.left) * 1.25), 10 / (Math.max(2, bounds.top - bounds.bottom) * 1.25)))
+      }
+      const clipBounds = diagramBounds(settings), bounds = { left: -10000, right: 10000, bottom: -10000, top: 10000 }
+      exportPreview = { view: { ...view, rotation: 0, center: { ...settings.layout.center } }, settings: structuredClone(settings) }
       paper = createPaperCamera(view); paperDimensions = { width: view.width, height: view.height }
+      if (settings.layout.paperScale) paper.scale = settings.layout.paperScale
+      if (settings.layout.paperOffset) {
+        paper.center.x += settings.layout.paperOffset.x; paper.center.y += settings.layout.paperOffset.y
+      }
       previewFrame()
       canvas.parentElement?.classList.add('asymptote-preview')
       invalidate()
@@ -534,6 +572,13 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
         previewFrame()
       }
       invalidate()
+    },
+    asymptoteSettings(): AsymptoteSettings | undefined {
+      if (!exportPreview) return
+      const settings = structuredClone(exportPreview.settings)
+      settings.layout!.paperScale = paper.scale
+      settings.layout!.paperOffset = { x: paper.center.x - view.width / 2, y: paper.center.y - view.height / 2 - 12 }
+      return settings
     },
     endAsymptote() {
       disposePreviewInteraction.cancel()

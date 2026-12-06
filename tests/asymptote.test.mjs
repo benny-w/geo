@@ -597,3 +597,12 @@ test('custom axes export within the crop with independent spacing, origins, grid
   const offscreen = asymptoteSource(measureContext(), drawing, { ...settings, axes: { ...axes, grid: false, origin: { x: 100, y: 100 } }, clipBounds: crop })
   assert.doesNotMatch(offscreen, /label\("\$u_\{1\}\$"|label\("\$v\^\{2\}\$"/)
 })
+
+test('axes percentage scales coordinates and tick spacing without changing printed pens or type', () => {
+  const drawing = scene('A=(0,0)'), axes = { ...defaultAsymptoteAxes(), visible: true, grid: true, scalePercent: 200 }
+  const source = asymptoteSource(measureContext(), drawing, { ...settings, axes, clipBounds: { left: -5, right: 5, bottom: -5, top: 5 } })
+  assert.match(source, /draw\(\(2, -5\)--\(2, 5\), .*linewidth\(0.3pt\)/)
+  assert.match(source, /label\("\$1\$", \(2, /)
+  assert.match(source, /linewidth\(0.6pt\)/)
+  assert.match(source, /fontsize\(10\)/)
+})

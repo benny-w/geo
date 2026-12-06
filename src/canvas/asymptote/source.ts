@@ -8,6 +8,7 @@ import { toWorld, visibleBounds, type View } from '../view'
 import { labelId, labelLayouts, type LabelLayout, type ScreenLabel } from '../rendering/labels'
 import { objectBasePaths, objectPaths } from '../rendering/paths'
 import type { DiagramObject } from '../rendering/renderer'
+import { sizeInPixels } from '../../presentation/asymptote-units'
 import { axisLayout } from './axes'
 import { createNames, createPointReferences, number, pair } from './names'
 import { analyticConicPaths, nativePath } from './paths'
@@ -45,8 +46,8 @@ export function asymptoteObjects<T extends DiagramObject>(objects: readonly T[],
       row: object.row ?? 0, trace: !!object.trace, kind: equation.kind === 'point' ? 'point' : equation.kind === 'region' ? 'region' : equation.kind === 'angle' ? 'angle' : 'curve',
       conic: equation.kind === 'conic' && !equation.arc,
     })), lineStyle: attributes.lineStyle }
-    return { ...object, attributes: { ...attributes, size: attributes.size * (settings.pointScale ?? 1) * pixels,
-      thickness: attributes.thickness * (settings.strokeScale ?? 1) * pixels } }
+    return { ...object, attributes: { ...attributes, size: (settings.pointSize ? sizeInPixels(settings.pointSize, attributes.size) : attributes.size * (settings.pointScale ?? 1)) * pixels,
+      thickness: (settings.strokeWidth ? sizeInPixels(settings.strokeWidth, attributes.thickness) : attributes.thickness * (settings.strokeScale ?? 1)) * pixels } }
   }), settings.hideShading)
 }
 

@@ -293,8 +293,8 @@
           <label>unitsize (cm)<input class="asymptote-unitsize" type="number" min="0.000001" max="10000" step="0.05" /></label>
           <details><summary>Appearance</summary>
             <label>Temporary appearance<select class="asymptote-preset" aria-label="Temporary appearance"></select></label>
-            <label>Dot sizes (%)<input class="asymptote-point-scale" type="number" min="10" max="500" step="10" value="100" /></label>
-            <label>Curve widths (%)<input class="asymptote-stroke-scale" type="number" min="10" max="500" step="10" value="100" /></label>
+            <label>Dot size<span class="asymptote-dimension"><input class="asymptote-point-scale" type="number" min="0.000001" max="1000000" step="any" value="100" aria-label="Dot size" /><select class="asymptote-point-unit" aria-label="Dot size unit"><option value="%">%</option><option value="px">px (app)</option><option value="pt">pt</option><option value="bp">bp</option><option value="pc">pc</option><option value="mm">mm</option><option value="cm">cm</option><option value="in">in</option></select></span></label>
+            <label>Curve width<span class="asymptote-dimension"><input class="asymptote-stroke-scale" type="number" min="0.000001" max="1000000" step="any" value="100" aria-label="Curve width" /><select class="asymptote-stroke-unit" aria-label="Curve width unit"><option value="%">%</option><option value="px">px (app)</option><option value="pt">pt</option><option value="bp">bp</option><option value="pc">pc</option><option value="mm">mm</option><option value="cm">cm</option><option value="in">in</option></select></span></label>
             <label>All labels (pt)<input class="asymptote-font" type="number" min="1" max="144" step="0.5" value="10.5" /></label>
             <label><span>Automatic label positions</span><input class="asymptote-automatic" type="checkbox" /></label>
             <label><span>White label outlines</span><input class="asymptote-outline" type="checkbox" checked /></label>
@@ -303,6 +303,7 @@
           </details>
           <label><span>Axes</span><input class="asymptote-axes" type="checkbox" /></label>
           <details class="asymptote-axes-options" hidden><summary>Axes options</summary>
+            <label>Scale (%)<input class="asymptote-axis-scale" type="number" min="0.01" max="1000000" step="any" value="100" /></label>
             <label><span>Gridlines</span><input class="asymptote-grid" type="checkbox" /></label>
             <label><span>Tick marks</span><input class="asymptote-ticks" type="checkbox" checked /></label>
             <label><span>Tick numbers</span><input class="asymptote-numbers" type="checkbox" checked /></label>
@@ -315,7 +316,7 @@
             <label>Origin x<input class="asymptote-origin-x" type="number" step="any" value="0" /></label>
             <label>Origin y<input class="asymptote-origin-y" type="number" step="any" value="0" /></label>
           </details>
-          <details class="asymptote-crop"><summary>Clipping box</summary>
+          <details class="asymptote-crop"><summary>Clipping box (cm)</summary>
             <label>Left<input class="asymptote-crop-left" type="number" step="any" /></label>
             <label>Right<input class="asymptote-crop-right" type="number" step="any" /></label>
             <label>Bottom<input class="asymptote-crop-bottom" type="number" step="any" /></label>

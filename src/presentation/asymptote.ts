@@ -1,9 +1,12 @@
 /* Export-only appearance; never stored with document attributes or history. */
 import type { Bounds } from '../geometry/types'
 import type { LabelPlacement } from './attributes'
+import type { AsymptoteLayout } from './asymptote-layout'
+import type { ExportSize } from './asymptote-units'
 import type { AppearanceSettings } from './appearance-defaults'
 
 export interface AsymptoteAxes {
+  scalePercent: number
   visible: boolean
   origin: { x: number; y: number }
   grid: boolean
@@ -18,11 +21,15 @@ export interface AsymptoteAxes {
 }
 
 export function defaultAsymptoteAxes(): AsymptoteAxes {
-  return { visible: false, origin: { x: 0, y: 0 }, grid: false, ticks: true, numbers: true,
+  return { scalePercent: 100, visible: false, origin: { x: 0, y: 0 }, grid: false, ticks: true, numbers: true,
     stepX: 1, stepY: 1, style: 'arrows', labelX: 'x', labelY: 'y', fontSizePt: 10 }
 }
 
 export interface AsymptoteSettings {
+  layout?: AsymptoteLayout
+  presetId?: string
+  pointSize?: ExportSize
+  strokeWidth?: ExportSize
   axes?: AsymptoteAxes
   unitSizeCm: number
   fontSizePt: number

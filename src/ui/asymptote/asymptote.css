@@ -20,3 +20,7 @@ canvas.asymptote-crop-nesw { cursor: nesw-resize; }
 .asymptote-source { display: block; width: 100%; height: 200px; resize: vertical; white-space: pre; font: 11px/1.4 monospace; }
 .asymptote-status { display: block; margin: 8px 0; overflow-wrap: anywhere; }
 .asymptote-preview-badge { position: absolute; top: 8px; left: 24px; padding: 5px 8px; border: 1px solid #9cabc0; border-radius: 3px; background: #fff; color: #35445b; font-size: 12px; pointer-events: none; }
+
+.asymptote-dimension { display: flex; align-items: center; gap: 4px; }
+.asymptote-dimension input[type='number'] { width: 65px; }
+.asymptote-dimension select { max-width: none; width: 74px; }

@@ -28,11 +28,13 @@ the rotation arrows turn the view by 15°. Infinite curves use representative
 positions when fitting. View changes support undo/redo and save with the drawing.
 
 The **Asymptote wizard** previews diagrams on portrait US Letter paper with faint
-10pt text. Scroll inside the clipping box to change `unitsize`; drag or scroll
-outside it to navigate the paper. Square handles resize the clipping box, and
-its other edges move the diagram on the paper. Export axes have separate settings
-for gridlines, ticks, labels, and style; drag an axis or their intersection to
-position them. **Geogebra preset** is available in appearance settings and in
+10pt lorem ipsum text. Scroll inside the clipping box to change `unitsize` while
+keeping the frame fixed; drag empty space inside it to reposition the diagram.
+Drag or scroll outside to navigate the paper. Square handles resize the frame
+and keep the diagram centered; other edges move both together. Dot and curve
+sizes support percentages, app pixels, and physical TeX units. Export axes have
+settings for scale, gridlines, ticks, labels, and style; drag an axis or their
+intersection to position them. Wizard preferences save with each diagram. **Geogebra preset** is available in appearance settings and in
 the wizard's temporary appearance menu.
 
 To explore an existing drawing, open **Projects** and choose one of the included

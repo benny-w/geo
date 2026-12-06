@@ -18,7 +18,8 @@ export function axisLayout(bounds: Bounds, axes: AsymptoteAxes, unitSizeCm: numb
     for (let i = Math.ceil((low - origin) / step); i <= Math.floor((high - origin) / step) && values.length <= 400; i++) values.push(i * step)
     return values
   }
-  const xs = values(bounds.left, bounds.right, o.x, axes.stepX), ys = values(bounds.bottom, bounds.top, o.y, axes.stepY)
+  const scale = (axes.scalePercent ?? 100) / 100
+  const xs = values(bounds.left, bounds.right, o.x, axes.stepX * scale), ys = values(bounds.bottom, bounds.top, o.y, axes.stepY * scale)
   const horizontal = o.y >= bounds.bottom && o.y <= bounds.top, vertical = o.x >= bounds.left && o.x <= bounds.right
   if (axes.grid) {
     for (const x of xs) lines.push({ a: { x: x + o.x, y: bounds.bottom }, b: { x: x + o.x, y: bounds.top }, grid: true })
@@ -32,7 +33,7 @@ export function axisLayout(bounds: Bounds, axes: AsymptoteAxes, unitSizeCm: numb
       const x = o.x + (axis === 'x' ? value : 0), y = o.y + (axis === 'y' ? value : 0)
       if (axes.ticks) lines.push({ a: { x: x - (axis === 'y' ? tick : 0), y: y - (axis === 'x' ? tick : 0) },
         b: { x: x + (axis === 'y' ? tick : 0), y: y + (axis === 'x' ? tick : 0) }, tick: true })
-      if (axes.numbers && Math.abs(value) > 1e-12) labels.push({ text: String(Number(value.toPrecision(8))),
+      if (axes.numbers && Math.abs(value) > 1e-12) labels.push({ text: String(Number((value / scale).toPrecision(5))),
         point: { x: x - (axis === 'y' ? 6 * pt : 0), y: y - (axis === 'x' ? 6 * pt : 0) }, align: axis === 'x' ? 'S' : 'W' })
     }
   }
