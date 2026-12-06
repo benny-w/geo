@@ -3,7 +3,27 @@ import type { Bounds } from '../geometry/types'
 import type { LabelPlacement } from './attributes'
 import type { AppearanceSettings } from './appearance-defaults'
 
+export interface AsymptoteAxes {
+  visible: boolean
+  origin: { x: number; y: number }
+  grid: boolean
+  ticks: boolean
+  numbers: boolean
+  stepX: number
+  stepY: number
+  style: 'plain' | 'arrows' | 'dashed'
+  labelX: string
+  labelY: string
+  fontSizePt: number
+}
+
+export function defaultAsymptoteAxes(): AsymptoteAxes {
+  return { visible: false, origin: { x: 0, y: 0 }, grid: false, ticks: true, numbers: true,
+    stepX: 1, stepY: 1, style: 'arrows', labelX: 'x', labelY: 'y', fontSizePt: 10 }
+}
+
 export interface AsymptoteSettings {
+  axes?: AsymptoteAxes
   unitSizeCm: number
   fontSizePt: number
   labelSizes: Record<string, number>

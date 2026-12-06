@@ -18,7 +18,7 @@ interface BoxSelection {
   finish(rectangle: ScreenRect, additive: boolean): void
 }
 
-export function bindInteraction(canvas: HTMLCanvasElement, view: View, invalidate: () => void, onClick?: (point: ScreenPoint, additive?: boolean) => void, onHover?: (point: ScreenPoint | null) => void, onObjectStart?: (point: ScreenPoint) => ObjectDrag | undefined, isInteractionBlocked = () => false, canDrag = () => true, onPress?: (point: ScreenPoint) => boolean, selection?: BoxSelection, viewGesture?: ViewGesture, onContextMenu?: (point: ScreenPoint) => void, canNavigate = () => true, suppressHeldZoom = () => false) {
+export function bindInteraction(canvas: HTMLCanvasElement, view: View, invalidate: () => void, onClick?: (point: ScreenPoint, additive?: boolean) => void, onHover?: (point: ScreenPoint | null) => void, onObjectStart?: (point: ScreenPoint) => ObjectDrag | undefined, isInteractionBlocked = () => false, canDrag = () => true, onPress?: (point: ScreenPoint) => boolean, selection?: BoxSelection, viewGesture?: ViewGesture, onContextMenu?: (point: ScreenPoint) => void, canNavigate = () => true, suppressHeldZoom = () => false, onZoom?: (point: ScreenPoint, factor: number) => void) {
   const events = new AbortController()
   const options = { signal: events.signal }
   let drag: { id: number; x: number; y: number; startX: number; startY: number; screen: ScreenPoint;
@@ -145,9 +145,11 @@ export function bindInteraction(canvas: HTMLCanvasElement, view: View, invalidat
     if (drag) drag.moved = true
     const rect = canvas.getBoundingClientRect()
     const pointer = { x: event.clientX - rect.left, y: event.clientY - rect.top }
-    const before = toWorld(pointer, view)
     const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? view.height : 1)
-    const scale = Math.max(0.01, Math.min(100_000, view.scale * Math.exp(-delta * 0.001 * getSettings().canvas.zoomSpeed)))
+    const factor = Math.exp(-delta * 0.001 * getSettings().canvas.zoomSpeed)
+    if (onZoom) { onZoom(pointer, factor); return }
+    const before = toWorld(pointer, view)
+    const scale = Math.max(0.01, Math.min(100_000, view.scale * factor))
     if (!Number.isFinite(scale) || scale === view.scale) return
     beginView(viewKind === 'pan' ? 'pan' : 'zoom')
     view.scale = scale

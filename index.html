@@ -290,21 +290,37 @@
         </aside>
         <aside id="asymptote-wizard" class="asymptote-wizard" aria-label="Asymptote wizard" hidden>
           <div class="asymptote-header"><span>Asymptote wizard</span><button type="button" class="asymptote-close icon-close" aria-label="Close Asymptote wizard" title="Close Asymptote wizard"><span aria-hidden="true">×</span></button></div>
-          <label>Temporary appearance<select class="asymptote-preset" aria-label="Temporary appearance"></select></label>
-          <label>Dot sizes (%)<input class="asymptote-point-scale" type="number" min="10" max="500" step="10" value="100" /></label>
-          <label>Curve widths (%)<input class="asymptote-stroke-scale" type="number" min="10" max="500" step="10" value="100" /></label>
           <label>unitsize (cm)<input class="asymptote-unitsize" type="number" min="0.000001" max="10000" step="0.05" /></label>
-          <label>All labels (pt)<input class="asymptote-font" type="number" min="1" max="144" step="0.5" value="10.5" /></label>
-          <label><span>Automatic label positions</span><input class="asymptote-automatic" type="checkbox" /></label>
-          <label><span>White label outlines</span><input class="asymptote-outline" type="checkbox" checked /></label>
-          <label><span>Hide shaded backgrounds</span><input class="asymptote-hide-shading" type="checkbox" /></label>
-          <fieldset class="asymptote-crop"><legend>Clipping box</legend>
+          <details><summary>Appearance</summary>
+            <label>Temporary appearance<select class="asymptote-preset" aria-label="Temporary appearance"></select></label>
+            <label>Dot sizes (%)<input class="asymptote-point-scale" type="number" min="10" max="500" step="10" value="100" /></label>
+            <label>Curve widths (%)<input class="asymptote-stroke-scale" type="number" min="10" max="500" step="10" value="100" /></label>
+            <label>All labels (pt)<input class="asymptote-font" type="number" min="1" max="144" step="0.5" value="10.5" /></label>
+            <label><span>Automatic label positions</span><input class="asymptote-automatic" type="checkbox" /></label>
+            <label><span>White label outlines</span><input class="asymptote-outline" type="checkbox" checked /></label>
+            <label><span>Hide shaded backgrounds</span><input class="asymptote-hide-shading" type="checkbox" /></label>
+            <details><summary>Individual label sizes (pt)</summary><div class="asymptote-labels"></div></details>
+          </details>
+          <label><span>Axes</span><input class="asymptote-axes" type="checkbox" /></label>
+          <details class="asymptote-axes-options" hidden><summary>Axes options</summary>
+            <label><span>Gridlines</span><input class="asymptote-grid" type="checkbox" /></label>
+            <label><span>Tick marks</span><input class="asymptote-ticks" type="checkbox" checked /></label>
+            <label><span>Tick numbers</span><input class="asymptote-numbers" type="checkbox" checked /></label>
+            <label>Horizontal tick spacing<input class="asymptote-step-x" type="number" min="0.000001" max="1000000" step="any" value="1" /></label>
+            <label>Vertical tick spacing<input class="asymptote-step-y" type="number" min="0.000001" max="1000000" step="any" value="1" /></label>
+            <label>Style<select class="asymptote-axis-style"><option value="arrows">Arrows</option><option value="plain">Plain</option><option value="dashed">Dashed</option></select></label>
+            <label>Horizontal label<input class="asymptote-axis-x" type="text" value="x" aria-label="Horizontal axis label" /></label>
+            <label>Vertical label<input class="asymptote-axis-y" type="text" value="y" aria-label="Vertical axis label" /></label>
+            <label>Labels (pt)<input class="asymptote-axis-font" type="number" min="1" max="144" step="0.5" value="10" /></label>
+            <label>Origin x<input class="asymptote-origin-x" type="number" step="any" value="0" /></label>
+            <label>Origin y<input class="asymptote-origin-y" type="number" step="any" value="0" /></label>
+          </details>
+          <details class="asymptote-crop"><summary>Clipping box</summary>
             <label>Left<input class="asymptote-crop-left" type="number" step="any" /></label>
             <label>Right<input class="asymptote-crop-right" type="number" step="any" /></label>
             <label>Bottom<input class="asymptote-crop-bottom" type="number" step="any" /></label>
             <label>Top<input class="asymptote-crop-top" type="number" step="any" /></label>
-          </fieldset>
-          <details><summary>Individual label sizes (pt)</summary><div class="asymptote-labels"></div></details>
+          </details>
           <div class="asymptote-actions"><button type="button" class="asymptote-generate">Generate source</button><button type="button" class="asymptote-download" disabled>Download .asy</button></div>
           <output class="asymptote-status" role="status" aria-live="polite"></output>
           <textarea class="asymptote-source" aria-label="Asymptote source" readonly spellcheck="false" wrap="off"></textarea>

@@ -5,20 +5,31 @@ import { toScreen, toWorld, type ScreenPoint, type View } from '../view'
 
 type Side = keyof Bounds
 
-function rectangle(bounds: Bounds, view: View) {
+export function cropRectangle(bounds: Bounds, view: View) {
   const a = toScreen({ x: bounds.left, y: bounds.top }, view), b = toScreen({ x: bounds.right, y: bounds.bottom }, view)
   return { left: a.x, top: a.y, right: b.x, bottom: b.y }
 }
 
 export function cropSides(bounds: Bounds, view: View, point: ScreenPoint): Side[] {
-  const rect = rectangle(bounds, view), sides: Side[] = [], distance = 7
-  if (point.y >= rect.top - distance && point.y <= rect.bottom + distance) {
-    for (const side of ['left', 'right'] as const) if (Math.abs(point.x - rect[side]) <= distance) sides.push(side)
-  }
-  if (point.x >= rect.left - distance && point.x <= rect.right + distance) {
-    for (const side of ['top', 'bottom'] as const) if (Math.abs(point.y - rect[side]) <= distance) sides.push(side)
+  const rect = cropRectangle(bounds, view), sides: Side[] = [], distance = 7
+  for (const x of [rect.left, (rect.left + rect.right) / 2, rect.right]) {
+    for (const y of [rect.top, (rect.top + rect.bottom) / 2, rect.bottom]) {
+      if (x === (rect.left + rect.right) / 2 && y === (rect.top + rect.bottom) / 2) continue
+      if (Math.abs(point.x - x) > distance || Math.abs(point.y - y) > distance) continue
+      if (x === rect.left) sides.push('left')
+      if (x === rect.right) sides.push('right')
+      if (y === rect.top) sides.push('top')
+      if (y === rect.bottom) sides.push('bottom')
+      return sides
+    }
   }
   return sides
+}
+
+export function cropEdge(bounds: Bounds, view: View, point: ScreenPoint): boolean {
+  const r = cropRectangle(bounds, view), d = 7
+  return point.x >= r.left - d && point.x <= r.right + d && point.y >= r.top - d && point.y <= r.bottom + d &&
+    (Math.min(Math.abs(point.x - r.left), Math.abs(point.x - r.right), Math.abs(point.y - r.top), Math.abs(point.y - r.bottom)) <= d)
 }
 
 export function cropCursor(sides: readonly Side[]): string | undefined {
@@ -48,9 +59,9 @@ export function startCropDrag(bounds: Bounds, limits: Bounds, view: View, pointe
 }
 
 export function drawCropBox(ctx: CanvasRenderingContext2D, view: View, bounds: Bounds) {
-  const { left, right, top, bottom } = rectangle(bounds, view)
+  const { left, right, top, bottom } = cropRectangle(bounds, view)
   ctx.save()
-  ctx.fillStyle = '#34405455'
+  ctx.fillStyle = '#34405420'
   ctx.fillRect(0, 0, view.width, top)
   ctx.fillRect(0, bottom, view.width, view.height - bottom)
   ctx.fillRect(0, top, left, bottom - top)

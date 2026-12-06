@@ -28,7 +28,9 @@ import { createTraceLayer } from './rendering/traces'
 import type { PlacementCurve, PointPlacement } from '../document/point-placement'
 import { exportLabelOptions, type AsymptoteSettings } from '../presentation/asymptote'
 import { asymptoteSource, asymptoteObjects, type NamedPoint } from './asymptote/source'
-import { cropCursor, cropSides, drawCropBox, startCropDrag } from './asymptote/crop'
+import { cropCursor, cropSides, cropEdge, cropRectangle, drawCropBox, startCropDrag } from './asymptote/crop'
+import { createPaperCamera, drawPaper, paperDiagramView, type PaperCamera } from './asymptote/paper'
+import { axisHit, drawExportAxes } from './asymptote/axes'
 import type { CanvasImage, ImagePlacement } from '../document/images'
 import { createImageRenderer, pickImage } from './rendering/images'
 
@@ -69,6 +71,8 @@ interface ViewportOptions {
   onViewFinish?(cancelled: boolean): void
   axesVisible?(): boolean
   onContextMenu?(point: ScreenPoint, rows: readonly number[]): void
+  onAsymptoteUnitChange?(unit: number): void
+  onAsymptoteAxesChange?(axes: NonNullable<AsymptoteSettings['axes']>): void
   onAsymptoteCropChange?(bounds: Bounds): void
   asymptoteLabels?: {
     placements(): Readonly<Record<string, LabelPlacement>>
@@ -96,18 +100,22 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
   let hoverPoint: ScreenPoint | null = null
   let selectionBox: ScreenRect | undefined
   let exportPreview: { view: View; settings: AsymptoteSettings } | undefined
+  let paper: PaperCamera
+  let paperDimensions = { width: 0, height: 0 }
   let previewCanvas: HTMLCanvasElement | undefined
   const previewView: View = { ...view, center: { ...view.center } }
   let previewHover: ScreenPoint | null = null
 
   function previewFrame() {
     const frameView = exportPreview!.view
-    const ratio = Math.max(0.01, Math.min(Math.max(1, view.width - 32) / frameView.width, Math.max(1, view.height - 64) / frameView.height))
-    const x = (view.width - frameView.width * ratio) / 2, y = (view.height - frameView.height * ratio) / 2 + 12
-    Object.assign(previewView, { width: view.width, height: view.height, scale: frameView.scale * ratio,
-      rotation: frameView.rotation,
-      center: toWorld({ x: frameView.width / 2, y: frameView.height / 2 - 12 / ratio }, frameView) })
-    return { ratio, x, y }
+    // Resize the camera with the available pane, preserving its pan and zoom.
+    paper.center.x += (view.width - paperDimensions.width) / 2
+    paper.center.y += (view.height - paperDimensions.height) / 2
+    paperDimensions = { width: view.width, height: view.height }
+    Object.assign(previewView, paperDiagramView(view, paper, exportPreview!.settings.unitSizeCm, frameView.center))
+    const ratio = previewView.scale / frameView.scale
+    const corner = toScreen(toWorld({ x: 0, y: 0 }, frameView), previewView)
+    return { ratio, x: corner.x, y: corner.y }
   }
 
   function screenLabels(frameView = view): ScreenLabel[] {
@@ -129,8 +137,10 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
   }
 
   function cropHover(point: ScreenPoint | null) {
-    const cursor = point && exportPreview?.settings.clipBounds ? cropCursor(cropSides(exportPreview.settings.clipBounds, previewView, point)) : undefined
-    for (const name of ['horizontal', 'vertical', 'nwse', 'nesw']) canvas.classList.toggle(`asymptote-crop-${name}`, name === cursor)
+    const bounds = exportPreview?.settings.clipBounds
+    const cursor = point && bounds ? cropCursor(cropSides(bounds, previewView, point)) ??
+      (cropEdge(bounds, previewView, point) || axisHit(toWorld(point, previewView), previewView, bounds, exportPreview?.settings.axes).length ? 'move' : undefined) : undefined
+    for (const name of ['horizontal', 'vertical', 'nwse', 'nesw', 'move']) canvas.classList.toggle(`asymptote-crop-${name}`, name === cursor)
   }
 
   function changeCrop(bounds: Bounds) {
@@ -212,19 +222,25 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
       const appearance = (objects: readonly DiagramObject[]) => asymptoteObjects(objects, settings, frameView.scale)
       const { ratio, x, y } = previewFrame()
       previewCanvas ??= canvas.ownerDocument.createElement('canvas')
-      previewCanvas.width = Math.max(1, Math.round(frameView.width * ratio * dpr))
-      previewCanvas.height = Math.max(1, Math.round(frameView.height * ratio * dpr))
+      // Large physical sizes must not allocate an unbounded backing bitmap.
+      previewCanvas.width = Math.max(1, Math.min(4096, Math.round(frameView.width * ratio * dpr)))
+      previewCanvas.height = Math.max(1, Math.min(4096, Math.round(frameView.height * ratio * dpr)))
       const previewContext = previewCanvas.getContext('2d')!
       traces.update(graphs, frameView, previewCanvas.width, previewCanvas.height, options.traceKeys?.())
       draw(previewContext, frameView, appearance(graphs), new Set(), screenLabels(frameView), new Set(), undefined, undefined,
-        options.axesVisible?.() ?? true, (ctx, view) => traces.draw(ctx, view, appearance), previewLabelOptions())
+        false, (ctx, view) => traces.draw(ctx, view, appearance), previewLabelOptions(),
+        (ctx, view) => { if (settings.axes) drawExportAxes(ctx, view, settings.clipBounds!, settings.axes, settings.unitSizeCm) })
       context.setTransform(dpr, 0, 0, dpr, 0, 0)
       context.clearRect(0, 0, view.width, view.height)
       context.fillStyle = '#eef0f2'
       context.fillRect(0, 0, view.width, view.height)
-      context.fillStyle = '#ffffff'
-      context.fillRect(x, y, frameView.width * ratio, frameView.height * ratio)
+      drawPaper(context, paper)
+      const crop = cropRectangle(settings.clipBounds!, previewView)
+      context.save()
+      context.beginPath(); context.rect(crop.left, crop.top, crop.right - crop.left, crop.bottom - crop.top); context.clip()
+      context.fillStyle = '#ffffff'; context.fillRect(crop.left, crop.top, crop.right - crop.left, crop.bottom - crop.top)
       context.drawImage(previewCanvas, x, y, frameView.width * ratio, frameView.height * ratio)
+      context.restore()
       if (settings.clipBounds) drawCropBox(context, previewView, settings.clipBounds)
       const pickable = interactiveGraphs()
       cropHover(previewHover)
@@ -428,8 +444,61 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
     const rect = canvas.getBoundingClientRect()
     options.onContextMenu?.({ x: point.x + rect.left, y: point.y + rect.top }, rows)
   }, () => true, () => !!construction?.isActive())
+  function insideCrop(pointer: ScreenPoint) {
+    const p = toWorld(pointer, previewView), b = exportPreview!.settings.clipBounds!
+    return p.x >= b.left && p.x <= b.right && p.y >= b.bottom && p.y <= b.top
+  }
+
+  function paperDrag(pointer: ScreenPoint, diagram: boolean): ObjectDrag {
+    const before = { ...(diagram ? paper.diagram : paper.center) }, scale = paper.scale
+    const move = (position: ScreenPoint) => {
+      const target = diagram ? paper.diagram : paper.center, factor = diagram ? scale : 1
+      target.x = before.x + (position.x - pointer.x) / factor
+      target.y = before.y + (position.y - pointer.y) / factor
+      previewFrame(); invalidate()
+    }
+    return { move, finish(cancelled) { if (cancelled) move(pointer) } }
+  }
+
+  function startAxisDrag(pointer: ScreenPoint): ObjectDrag | undefined {
+    const settings = exportPreview!.settings, axes = settings.axes
+    const hit = axisHit(toWorld(pointer, previewView), previewView, settings.clipBounds!, axes)
+    if (!axes || !hit.length) return
+    const before = structuredClone(axes), start = toWorld(pointer, previewView)
+    const change = (origin: Point) => {
+      const next = { ...before, origin }
+      exportPreview!.settings.axes = next; options.onAsymptoteAxesChange?.(next); invalidate()
+    }
+    return { move(position) {
+      const p = toWorld(position, previewView)
+      change({ x: before.origin.x + (hit.includes('y') ? p.x - start.x : 0), y: before.origin.y + (hit.includes('x') ? p.y - start.y : 0) })
+    }, finish(cancelled) { if (cancelled) change(before.origin) } }
+  }
+
+  function startPreviewDrag(pointer: ScreenPoint): ObjectDrag | undefined {
+    const settings = exportPreview!.settings
+    const crop = startCropDrag(settings.clipBounds!, visibleBounds(exportPreview!.view), previewView, pointer, changeCrop)
+    if (crop) return crop
+    if (cropEdge(settings.clipBounds!, previewView, pointer)) return paperDrag(pointer, true)
+    if (!insideCrop(pointer)) return paperDrag(pointer, false)
+    return startPreviewLabelDrag(pointer) ?? startObjectDrag(pointer, previewView, true) ?? startAxisDrag(pointer) ?? { move() {}, finish() {} }
+  }
+
+  function zoomPreview(pointer: ScreenPoint, factor: number) {
+    if (insideCrop(pointer)) {
+      const unit = Math.max(0.000001, Math.min(10000, exportPreview!.settings.unitSizeCm * factor))
+      exportPreview!.settings.unitSizeCm = unit
+      options.onAsymptoteUnitChange?.(unit)
+    } else {
+      const scale = Math.max(2, Math.min(500, paper.scale * factor)), ratio = scale / paper.scale
+      paper.center = { x: pointer.x + (paper.center.x - pointer.x) * ratio, y: pointer.y + (paper.center.y - pointer.y) * ratio }
+      paper.scale = scale
+    }
+    previewFrame(); invalidate()
+  }
+
   const disposePreviewInteraction = bindInteraction(canvas, previewView, invalidate, (point, additive) => {
-    if (cropSides(exportPreview!.settings.clipBounds!, previewView, point).length) return
+    if (!insideCrop(point) || cropEdge(exportPreview!.settings.clipBounds!, previewView, point)) return
     const label = previewLabelAt(point)
     if (label?.row !== undefined) { onSelect?.([label.row], additive ? 'toggle' : 'replace'); return }
     const graphs = interactiveGraphs()
@@ -439,9 +508,8 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
     if (!exportPreview) return
     previewHover = point
     invalidate()
-  }, pointer => startCropDrag(exportPreview!.settings.clipBounds!, visibleBounds(exportPreview!.view), previewView, pointer, changeCrop) ??
-    startPreviewLabelDrag(pointer) ?? startObjectDrag(pointer, previewView, true), () => !exportPreview || isInteractionBlocked(),
-    () => true, undefined, undefined, undefined, undefined, () => false)
+  }, startPreviewDrag, () => !exportPreview || isInteractionBlocked(),
+    () => true, undefined, undefined, undefined, undefined, () => true, () => true, zoomPreview)
   watchPixelRatio()
   resize()
 
@@ -452,14 +520,19 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
       const bounds = visibleBounds(view), requested = settings.clipBounds
       const clipBounds = requested && requested.left >= bounds.left && requested.right <= bounds.right && requested.bottom >= bounds.bottom &&
         requested.top <= bounds.top && requested.left < requested.right && requested.bottom < requested.top ? { ...requested } : bounds
-      exportPreview = { view: { ...view, center: { ...view.center } }, settings: { ...structuredClone(settings), clipBounds } }
+      exportPreview = { view: { ...view, rotation: 0, width: (bounds.right - bounds.left) * view.scale,
+        height: (bounds.top - bounds.bottom) * view.scale, center: { ...view.center } }, settings: { ...structuredClone(settings), clipBounds } }
+      paper = createPaperCamera(view); paperDimensions = { width: view.width, height: view.height }
       previewFrame()
       canvas.parentElement?.classList.add('asymptote-preview')
       invalidate()
       return { scale: view.scale, bounds, clipBounds }
     },
     previewAsymptote(settings: AsymptoteSettings) {
-      if (exportPreview) exportPreview.settings = { ...structuredClone(settings), clipBounds: settings.clipBounds ?? exportPreview.settings.clipBounds }
+      if (exportPreview) {
+        exportPreview.settings = { ...structuredClone(settings), clipBounds: settings.clipBounds ?? exportPreview.settings.clipBounds }
+        previewFrame()
+      }
       invalidate()
     },
     endAsymptote() {
@@ -481,7 +554,7 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
       if (!exportPreview) throw new Error('Open the Asymptote wizard first.')
       const { view: frameView, settings } = exportPreview
       return asymptoteSource(context, { view: frameView, objects: getGraphs(), labels: screenLabels(frameView),
-        points: options.namedPoints?.(), traces: traces.objects(), axesVisible: options.axesVisible?.() ?? true,
+        points: options.namedPoints?.(), traces: traces.objects(),
         labelPlacements: options.asymptoteLabels?.placements() }, settings)
     },
     thumbnail: () => createThumbnail(canvas.ownerDocument, view, getGraphs(), options.images?.(),

@@ -326,7 +326,7 @@ export function editorFixture(source = '') {
   const asymptoteToggle = doc.createElement('button'), asymptoteBadge = doc.createElement('div')
   const asymptote = doc.createElement('aside')
   asymptote.hidden = true; asymptoteBadge.hidden = true
-  const asymptoteNodes = Object.fromEntries(['preset', 'point-scale', 'stroke-scale', 'unitsize', 'font', 'automatic', 'outline', 'hide-shading', 'crop-left', 'crop-right', 'crop-bottom', 'crop-top', 'labels', 'status', 'source', 'generate', 'download', 'close'].map(key => {
+  const asymptoteNodes = Object.fromEntries(['axes', 'axes-options', 'grid', 'ticks', 'numbers', 'step-x', 'step-y', 'axis-style', 'axis-x', 'axis-y', 'axis-font', 'origin-x', 'origin-y', 'preset', 'point-scale', 'stroke-scale', 'unitsize', 'font', 'automatic', 'outline', 'hide-shading', 'crop-left', 'crop-right', 'crop-bottom', 'crop-top', 'labels', 'status', 'source', 'generate', 'download', 'close'].map(key => {
     const node = doc.createElement(['labels', 'status'].includes(key) ? 'div' : ['generate', 'download', 'close'].includes(key) ? 'button' : 'input')
     node.className = `asymptote-${key}`; node.value = ''; asymptote.append(node); return [key, node]
   }))

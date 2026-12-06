@@ -8,13 +8,13 @@ import type { ScreenRect } from '../view'
 interface Measured { runs: LabelRun[]; width: number; bounds: ScreenRect }
 const caches = new WeakMap<Document, Map<string, Measured>>()
 
-export function measureLatexLabel(ctx: CanvasRenderingContext2D, text: string, size: number): Measured | undefined {
+export function measureLatexLabel(ctx: CanvasRenderingContext2D, text: string, size: number, exactSize = false): Measured | undefined {
   if (!/[\\$]/.test(text)) return
   const doc = ctx.canvas?.ownerDocument
   if (!doc?.createRange || !doc.body || !doc.defaultView) return
   let cache = caches.get(doc)
   if (!cache) { cache = new Map(); caches.set(doc, cache) }
-  const key = `${doc.fonts?.status}:${size}:${ctx.textBaseline}:${text}`
+  const key = `${doc.fonts?.status}:${size}:${exactSize}:${ctx.textBaseline}:${text}`
   const cached = cache.get(key)
   if (cached) return cached
   const host = doc.createElement('span')
@@ -41,6 +41,8 @@ export function measureLatexLabel(ctx: CanvasRenderingContext2D, text: string, s
     const marker = doc.createElement('span')
     Object.assign(marker.style, { display: 'inline-block', width: '0', height: '0' })
     host.append(marker)
+    // Printed point sizes must bypass KaTeX's default 1.21em enlargement.
+    if (exactSize) host.querySelectorAll<HTMLElement>('.katex').forEach(element => { element.style.fontSize = '1em' })
     doc.body.append(host)
     const rect = host.getBoundingClientRect(), baseline = marker.getBoundingClientRect().top
     const bottomAligned = ctx.textBaseline === 'bottom'

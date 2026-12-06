@@ -573,8 +573,23 @@ independent of canvas zoom and `unitsize`; the preview uses the same conversion.
 Drag any preview label directly to adjust its export position. These label edits
 stay separate from the normal drawing and are remembered for surviving objects
 when the wizard reopens during the session, including with automatic placement on.
-Resize the clipping box by dragging its sides or corners, or set its four world
-coordinates in the sidebar. The dimmed area is excluded from the export.
+The preview uses portrait 8.5×11-inch paper with faint 10pt Computer Modern text
+and sample math. Scroll inside the clipping box to change `unitsize`, scaling the
+diagram and box together while keeping printed dot, stroke, and label sizes fixed.
+Drag or scroll outside the box to pan or zoom the whole paper without changing
+export settings. Resize the clipping box with its square handles, or expand
+**Clipping box** to edit its four world coordinates (shown to four significant
+digits). Drag other parts of its border to move the whole diagram on the paper
+without changing world coordinates. The dimmed area, paper, and sample text are
+excluded from the export. **Fit all** and view rotation controls are hidden here.
+
+Export **Axes** start off independently of the normal canvas axes. The checkbox
+and canvas **Axes** button toggle the same clipped preview. Expand **Axes options**
+to choose gridlines, tick marks and numbers, horizontal/vertical tick spacing,
+plain/dashed/arrow styles, axis labels, label point sizes, and the origin. Labels
+support TeX and use Computer Modern in the preview. Drag a horizontal axis up/down,
+a vertical axis left/right, or their intersection to move both; the grid follows
+the origin. Closing restores the normal canvas axes state.
 Source uses named `pair` variables, native `dot`, `draw`, `circle`, `arc`, and
 compact `dot("$A$", A, …*dir(…), pen)` calls combining point markers and labels.
 Direction and spacing approximate the preview, including dragged labels;

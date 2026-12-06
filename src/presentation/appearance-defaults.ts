@@ -16,6 +16,7 @@ const classic: AppearanceSettings = {
 }
 export const appearancePresets: Record<string, AppearanceSettings> = {
   Classic: classic,
+  'Geogebra preset': { ...classic, pointColor: '#4d4dff', curveColor: '#c3673b', conicColor: '#4d4d4d', pointSize: 10, thickness: 2.3, fill: true, opacity: 0.1, labelSize: 16, labelOutline: false },
   Olympiad: { ...classic, pointColor: '#111111', curveColor: '#00aeb3', conicColor: '#8475ff', thickness: 1.7, pointSize: 7, fill: true, opacity: 0.08, labelSize: 18 },
   Sketch: { ...classic, pointColor: '#666666', curveColor: '#999999', conicColor: '#999999', pointStyle: 'ring', pointSize: 6, thickness: 1.25, labelSize: 13, labelOutline: true },
   Color: { ...classic, pointColor: '#183b56', curveColor: '#167d9a', conicColor: '#8055ad', fill: true, opacity: 0.12 },

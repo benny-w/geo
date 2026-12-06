@@ -1,5 +1,5 @@
 /* Export evaluated geometry as editable, idiomatic Asymptote source. */
-import type { Point } from '../../geometry/types'
+import type { Bounds, Point } from '../../geometry/types'
 import { conicFillPaths } from '../../geometry/conic-fill'
 import { defaultAngleAttributes, defaultAttributes, defaultTraceAttributes, hasFill, lineDash, regionColor, restyleAttributes, type LabelPlacement, type ObjectAttributes } from '../../presentation/attributes'
 import { exportLabelOptions, exportPixelScale, type AsymptoteSettings } from '../../presentation/asymptote'
@@ -8,7 +8,7 @@ import { toWorld, visibleBounds, type View } from '../view'
 import { labelId, labelLayouts, type LabelLayout, type ScreenLabel } from '../rendering/labels'
 import { objectBasePaths, objectPaths } from '../rendering/paths'
 import type { DiagramObject } from '../rendering/renderer'
-import { tickSpacing } from '../rendering/axes'
+import { axisLayout } from './axes'
 import { createNames, createPointReferences, number, pair } from './names'
 import { analyticConicPaths, nativePath } from './paths'
 import { asyString, texLabel } from './text'
@@ -23,7 +23,6 @@ export interface AsymptoteScene {
   labels?: readonly ScreenLabel[]
   points?: readonly NamedPoint[]
   traces?: readonly (readonly DiagramObject[])[]
-  axesVisible?: boolean
   labelPlacements?: Readonly<Record<string, LabelPlacement>>
 }
 
@@ -195,7 +194,7 @@ export function asymptoteSource(ctx: CanvasRenderingContext2D, scene: AsymptoteS
   let defaultDotFill = 'Fill'
   for (const [fill, count] of dotFills) if (count > (dotFills.get(defaultDotFill) ?? 0)) defaultDotFill = fill
   const dotSource = (dot: Dot) => `${dot.source}${dot.fill === defaultDotFill ? '' : `, filltype=${dot.fill}`});`
-  const axes = scene.axesVisible ? axesSource(view, colors.at) : []
+  const axes = settings.axes?.visible ? axesSource(settings.clipBounds ?? bounds, settings, colors.at) : []
   const sections = [
     '// Coordinates are in world units.',
     ...(usesGraph ? ['import graph;'] : []),
@@ -220,22 +219,17 @@ export function asymptoteSource(ctx: CanvasRenderingContext2D, scene: AsymptoteS
   return sections.join('\n')
 }
 
-function axesSource(view: View, color: (hex: string) => string): string[] {
-  const bounds = visibleBounds(view), step = tickSpacing(view.scale), tick = 4 / view.scale
-  const axisPen = `${color('#b7c1c7')}+linewidth(px)`, tickPen = `${color('#76848c')}+fontsize(11*px)`
-  const result = [
-    `draw((${number(bounds.left)}, 0)--(${number(bounds.right)}, 0), ${axisPen});`,
-    `draw((0, ${number(bounds.bottom)})--(0, ${number(bounds.top)}), ${axisPen});`,
-  ]
-  if (bounds.bottom <= 0 && bounds.top >= 0) result.push(
-    `for (int i=${Math.ceil(bounds.left / step)}; i<=${Math.floor(bounds.right / step)}; ++i) {`,
-    `  draw((i*${number(step)}, ${number(-tick)})--(i*${number(step)}, ${number(tick)}), ${axisPen});`,
-    `  if (i!=0) label(string(i*${number(step)}), (i*${number(step)}, ${number(Math.max(bounds.bottom + 14 / view.scale, -9 / view.scale))}), S, ${tickPen});`, '}',
-  )
-  if (bounds.left <= 0 && bounds.right >= 0) result.push(
-    `for (int i=${Math.ceil(bounds.bottom / step)}; i<=${Math.floor(bounds.top / step)}; ++i) {`,
-    `  draw((${number(-tick)}, i*${number(step)})--(${number(tick)}, i*${number(step)}), ${axisPen});`,
-    `  if (i!=0) label(string(i*${number(step)}), (${number(Math.max(bounds.left + 32 / view.scale, -9 / view.scale))}, i*${number(step)}), W, ${tickPen});`, '}',
-  )
+function axesSource(bounds: Bounds, settings: AsymptoteSettings, color: (hex: string) => string): string[] {
+  const axes = settings.axes!, { lines, labels } = axisLayout(bounds, axes, settings.unitSizeCm)
+  const result = ['// Coordinate axes']
+  for (const line of lines) {
+    const pen = `${color(line.grid ? '#dddddd' : '#555555')}+linewidth(${line.grid ? '0.3' : '0.6'}pt)`
+    const dash = !line.grid && !line.tick && axes.style === 'dashed' ? '+linetype(new real[] {3pt, 2pt}, scale=false, adjust=false)' : ''
+    result.push(`draw(${pair(line.a)}--${pair(line.b)}, ${pen}${dash}${line.arrow ? ', Arrow(size=5)' : ''});`)
+  }
+  for (const label of labels) {
+    const text = /[$\\]/.test(label.text) ? (label.text.includes('$') ? label.text : `$${label.text}$`) : texLabel(label.text)
+    result.push(`label(${asyString(text)}, ${pair(label.point)}, ${label.align}, ${color('#555555')}+fontsize(${number(axes.fontSizePt)}));`)
+  }
   return result
 }

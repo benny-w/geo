@@ -30,7 +30,7 @@ test('named presets and the chosen new-project default survive settings export a
  assert.equal(updateSettings(settings),true);assert.equal(saveSettings(storage),true)
  updateSettings(defaultSettings());loadSettings(storage)
  assert.deepEqual(getSettings(),settings)
- assert.deepEqual(listPresets(getSettings().customPresets).map(p=>p.name),['Classic','Olympiad','Sketch','Color','My diagram'])
+ assert.deepEqual(listPresets(getSettings().customPresets).map(p=>p.name),['Classic','Geogebra preset','Olympiad','Sketch','Color','My diagram'])
  const legacy=defaultSettings();delete legacy.customPresets
  assert.deepEqual(validateSettings(legacy).customPresets,[])
 })

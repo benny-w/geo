@@ -1,5 +1,5 @@
 /* Sidebar controls and downloadable source; rendering stays in the viewport. */
-import { initialUnitSize, type AsymptoteSettings } from '../../presentation/asymptote'
+import { defaultAsymptoteAxes, initialUnitSize, type AsymptoteAxes, type AsymptoteSettings } from '../../presentation/asymptote'
 import type { Bounds } from '../../geometry/types'
 import { isTextInput } from '../../settings/shortcuts'
 import { wizardAnchor } from '../toolbar/wizards'
@@ -8,6 +8,7 @@ import { listPresets, type AppearancePreset } from '../../settings/presets'
 
 export interface AsymptoteActions {
   open(settings: AsymptoteSettings): { scale: number; bounds: Bounds; clipBounds: Bounds }
+  axesVisible?(visible: boolean): void
   preview(settings: AsymptoteSettings): void
   close(): void
   history?(direction: -1 | 1): void
@@ -22,6 +23,8 @@ export function createAsymptoteWizard(element: HTMLElement, toggle: HTMLButtonEl
   const sides = ['left', 'right', 'bottom', 'top'] as const
   const crop = Object.fromEntries(sides.map(side => [side, find<HTMLInputElement>(`.asymptote-crop-${side}`)])) as Record<keyof Bounds, HTMLInputElement>
   let limits: Bounds
+  const axes = find<HTMLInputElement>('.asymptote-axes'), axisOptions = find<HTMLElement>('.asymptote-axes-options')
+  const axisInputs = Object.fromEntries(['grid', 'ticks', 'numbers', 'step-x', 'step-y', 'axis-style', 'axis-x', 'axis-y', 'axis-font', 'origin-x', 'origin-y'].map(key => [key, find<HTMLInputElement>(`.asymptote-${key}`)]))
   const font = find<HTMLInputElement>('.asymptote-font'), automatic = find<HTMLInputElement>('.asymptote-automatic')
   const outline = find<HTMLInputElement>('.asymptote-outline'), hideShading = find<HTMLInputElement>('.asymptote-hide-shading')
   const labels = find<HTMLElement>('.asymptote-labels'), status = find<HTMLOutputElement>('.asymptote-status')
@@ -32,11 +35,19 @@ export function createAsymptoteWizard(element: HTMLElement, toggle: HTMLButtonEl
   let presets: AppearancePreset[] = []
   const generate = find<HTMLButtonElement>('.asymptote-generate'), download = find<HTMLButtonElement>('.asymptote-download')
   let labelEvents = new AbortController(), generation = 0, initialized = false
-  let settings: AsymptoteSettings = { unitSizeCm: 1, fontSizePt: 10.5, labelSizes: {}, automatic: false, labelOutline: true, hideShading: false, pointScale: 1, strokeScale: 1 }
+  let settings: AsymptoteSettings = { axes: defaultAsymptoteAxes(), unitSizeCm: 1, fontSizePt: 10.5, labelSizes: {}, automatic: false, labelOutline: true, hideShading: false, pointScale: 1, strokeScale: 1 }
   let beforePreset: Pick<AsymptoteSettings, 'fontSizePt' | 'labelSizes' | 'labelOutline'> | undefined
   const labelInputs = new Map<string, HTMLInputElement>()
   const invalidInputs = new Set<HTMLInputElement>()
 
+  const concise = (value: number) => String(Number(value.toPrecision(4)))
+  function renderAxes() {
+    const value = settings.axes!
+    axes.checked = value.visible; axisOptions.hidden = !value.visible
+    for (const key of ['grid', 'ticks', 'numbers'] as const) axisInputs[key].checked = value[key]
+    for (const [key, v] of [['step-x', value.stepX], ['step-y', value.stepY], ['axis-font', value.fontSizePt],
+      ['axis-style', value.style], ['axis-x', value.labelX], ['axis-y', value.labelY], ['origin-x', concise(value.origin.x)], ['origin-y', concise(value.origin.y)]] as const) axisInputs[key].value = String(v)
+  }
   function invalidate() {
     generation++
     source.value = ''; download.disabled = true; generate.disabled = invalidInputs.size > 0
@@ -56,7 +67,7 @@ export function createAsymptoteWizard(element: HTMLElement, toggle: HTMLButtonEl
   function preview() { invalidate(); actions.preview(structuredClone(settings)) }
   function renderCrop() {
     for (const side of sides) {
-      crop[side].value = String(settings.clipBounds![side])
+      crop[side].value = concise(settings.clipBounds![side])
       crop[side].min = String(side === 'left' || side === 'right' ? limits.left : limits.bottom)
       crop[side].max = String(side === 'left' || side === 'right' ? limits.right : limits.top)
       invalidInputs.delete(crop[side]); crop[side].setAttribute('aria-invalid', 'false')
@@ -97,7 +108,8 @@ export function createAsymptoteWizard(element: HTMLElement, toggle: HTMLButtonEl
     limits = view.bounds; settings.clipBounds = { ...view.clipBounds }
     invalidInputs.clear()
     if (!initialized) { settings.unitSizeCm = initialUnitSize(view.scale); initialized = true }
-    unitSize.value = String(settings.unitSizeCm)
+    unitSize.value = String(Number(settings.unitSizeCm.toPrecision(5)))
+    renderAxes(); actions.axesVisible?.(settings.axes!.visible)
     font.value = String(settings.fontSizePt); automatic.checked = settings.automatic
     outline.checked = settings.labelOutline !== false; hideShading.checked = !!settings.hideShading
     pointScale.value = String((settings.pointScale ?? 1) * 100)
@@ -118,7 +130,8 @@ export function createAsymptoteWizard(element: HTMLElement, toggle: HTMLButtonEl
     const bounds = {} as Bounds
     let invalid = false
     for (const key of sides) {
-      const value = valid(crop[key], Number(crop[key].min), Number(crop[key].max))
+      const value = crop[key].value === concise(settings.clipBounds![key]) ? settings.clipBounds![key] : valid(crop[key], Number(crop[key].min), Number(crop[key].max))
+      if (value !== undefined) { invalidInputs.delete(crop[key]); crop[key].setAttribute('aria-invalid', 'false') }
       if (value === undefined) invalid = true
       else bounds[key] = value
     }
@@ -129,6 +142,33 @@ export function createAsymptoteWizard(element: HTMLElement, toggle: HTMLButtonEl
       return
     }
     settings.clipBounds = bounds; preview()
+  }, options)
+  function showAxes(visible: boolean) {
+    settings.axes!.visible = visible
+    renderAxes()
+    for (const input of Object.values(axisInputs)) { invalidInputs.delete(input); input.setAttribute('aria-invalid', 'false') }
+    actions.axesVisible?.(visible); preview()
+  }
+  axes.addEventListener('change', () => showAxes(axes.checked), options)
+  for (const key of ['grid', 'ticks', 'numbers'] as const) axisInputs[key].addEventListener('change', () => {
+    settings.axes![key] = axisInputs[key].checked; preview()
+  }, options)
+  for (const [key, property, min, max] of [['step-x', 'stepX', 0.000001, 1000000], ['step-y', 'stepY', 0.000001, 1000000], ['axis-font', 'fontSizePt', 1, 144]] as const) {
+    axisInputs[key].addEventListener('input', () => {
+      const value = valid(axisInputs[key], min, max)
+      if (value !== undefined) { settings.axes![property] = value; preview() }
+    }, options)
+  }
+  axisInputs['axis-style'].addEventListener('change', () => {
+    const style = axisInputs['axis-style'].value
+    if (style === 'plain' || style === 'arrows' || style === 'dashed') { settings.axes!.style = style; preview() }
+  }, options)
+  for (const [key, property] of [['axis-x', 'labelX'], ['axis-y', 'labelY']] as const) axisInputs[key].addEventListener('input', () => {
+    settings.axes![property] = axisInputs[key].value; preview()
+  }, options)
+  for (const coordinate of ['x', 'y'] as const) axisInputs[`origin-${coordinate}`].addEventListener('input', () => {
+    const value = valid(axisInputs[`origin-${coordinate}`], -1e9, 1e9)
+    if (value !== undefined) { settings.axes!.origin[coordinate] = value; preview() }
   }, options)
   unitSize.addEventListener('input', () => {
     const value = valid(unitSize, 0.000001, 10000)
@@ -193,8 +233,16 @@ export function createAsymptoteWizard(element: HTMLElement, toggle: HTMLButtonEl
     link.href = url; link.download = 'diagram.asy'; link.click()
     setTimeout(() => URL.revokeObjectURL(url), 0)
   }, options)
-  return { close: () => close(false), setClipBounds(bounds: Bounds) { settings.clipBounds = { ...bounds }; renderCrop(); preview() },
+  return { setUnitSize(unit: number) { settings.unitSizeCm = unit; unitSize.value = String(Number(unit.toPrecision(5))); invalidInputs.delete(unitSize); unitSize.setAttribute('aria-invalid', 'false'); preview() },
+    setAxes(value: AsymptoteAxes) {
+      settings.axes = structuredClone(value); renderAxes()
+      for (const key of ['origin-x', 'origin-y']) { invalidInputs.delete(axisInputs[key]); axisInputs[key].setAttribute('aria-invalid', 'false') }
+      preview()
+    },
+    toggleAxes() { showAxes(!settings.axes!.visible) },
+    close: () => close(false), setClipBounds(bounds: Bounds) { settings.clipBounds = { ...bounds }; renderCrop(); preview() },
     invalidate() { if (!element.hidden) { invalidate(); renderLabels() } },
+    get axesVisible() { return settings.axes!.visible },
     get isOpen() { return !element.hidden },
     dispose() { close(false); events.abort(); labelEvents.abort() },
   }

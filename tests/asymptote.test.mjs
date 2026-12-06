@@ -10,7 +10,7 @@ import { moduleUrl } from './helpers/load-source.mjs'
 const { asymptoteSource, exportObjects, asymptoteObjects } = await import(moduleUrl('src/canvas/asymptote/source.ts'))
 const { asyString, texLabel } = await import(moduleUrl('src/canvas/asymptote/text.ts'))
 const { drawLabels, labelLayouts } = await import(moduleUrl('src/canvas/rendering/labels.ts'))
-const { initialUnitSize, exportLabelOptions } = await import(moduleUrl('src/presentation/asymptote.ts'))
+const { initialUnitSize, exportLabelOptions, defaultAsymptoteAxes } = await import(moduleUrl('src/presentation/asymptote.ts'))
 const { defaultAttributes } = await import(moduleUrl('src/presentation/attributes.ts'))
 const { appearancePresets } = await import(moduleUrl('src/presentation/appearance-defaults.ts'))
 const { createDocument } = await import(moduleUrl('src/document/model.ts'))
@@ -208,7 +208,6 @@ test('every drawing color is declared once at the start with meaningful family n
   drawing.objects[1].attributes = { ...defaultAttributes, color: '#d01010' }
   drawing.objects[2].attributes = { ...defaultAttributes, color: '#3565b0' }
   drawing.objects[3].attributes = { ...defaultAttributes, color: '#c74440' }
-  drawing.axesVisible = true
   const source = asymptoteSource(measureContext(), drawing, settings)
   assert.match(source, /^pen red1 = rgb\(/m)
   assert.match(source, /^pen red2 = rgb\(/m)
@@ -309,12 +308,13 @@ test('tight drawing bounds and point-label offsets do not depend on canvas margi
   assert.equal(asymptoteSource(measureContext(), { ...drawing, view: { ...view, center: { x: 1, y: -1 } } }, settings), source)
 })
 
-test('axes use compact loops and traced dots remain behind current geometry', () => {
+test('export axes precede traced dots and current geometry', () => {
   const drawing = scene('A=(0,0)\nc=Circle(A,2)')
-  drawing.axesVisible = true
   drawing.traces = [[{ equation: { kind: 'point', point: { x: -2, y: 1 } } }]]
-  const source = asymptoteSource(measureContext(), drawing, settings)
-  assert.match(source, /for \(int i=/)
+  const source = asymptoteSource(measureContext(), drawing, { ...settings, axes: { ...defaultAsymptoteAxes(), visible: true } })
+  assert.match(source, /Coordinate axes/)
+  assert.doesNotMatch(source, /\\\$/)
+  assert.match(source, /Arrow\(size=5\)/)
   assert.match(source, /dot\(\(-2, 1\), /)
   assert.ok(source.indexOf('dot((-2, 1),') < source.indexOf('draw(circle(A, 2)'))
 })
@@ -336,15 +336,15 @@ function richSource(options = {}) {
     fillColor: 'boundary', opacity: 0.25, lineStyle: ['solid', 'dashed', 'dotted'][i % 3],
   } }))
   drawing.points = ['controls', 'tension', 'atleast', 'curl', 'default', 'Label', 'real', 'graph', 'colors', 'outlinedLabel', 't', 'Fill', 'NoFill', 'dotfilltype'].map(name => ({ name, point: { x: 0, y: 0 } }))
-  drawing.axesVisible = true
-  return asymptoteSource(measureContext(), drawing, { ...settings, automatic: true, ...options })
+  return asymptoteSource(measureContext(), drawing, { ...settings, axes: { ...defaultAsymptoteAxes(), visible: true, grid: true }, automatic: true, ...options })
 }
 const hasAsymptote = spawnSync('asy', ['--version'], { encoding: 'utf8' }).status === 0
 test('real Asymptote compiles compact labeled dots, dir offsets, inline shapes, fills, and collision-safe names', { skip: !hasAsymptote }, () => {
   const directory = mkdtempSync(join(tmpdir(), 'geometry-readable-asy-'))
   try {
     for (const [name, source] of [['native', exportSource('A=(0,0)\nB=(3,0)\nC=(0,3)\nc=Circle(A,2)\na=Angle(B,A,C)\nu=Arc(A,B,C)')],
-      ['parametric', richSource()], ['no-contour', richSource({ labelOutline: false })], ['unshaded', richSource({ hideShading: true })]]) {
+      ['parametric', richSource()], ['no-contour', richSource({ labelOutline: false })], ['unshaded', richSource({ hideShading: true })],
+      ['axes-dashed', richSource({ axes: { ...defaultAsymptoteAxes(), visible: true, grid: true, style: 'dashed', labelX: '$\\frac{x}{2}$', labelY: '\\theta' }, clipBounds: { left: -5, right: 5, bottom: -5, top: 5 } })]]) {
       writeFileSync(join(directory, `${name}.asy`), source)
       const result = spawnSync('asy', ['-f', 'pdf', '-noV', `${name}.asy`], { cwd: directory, encoding: 'utf8', timeout: 30000 })
       assert.equal(result.status, 0, result.stderr)
@@ -579,4 +579,21 @@ test('trace samples share the common dot fill without repeated per-dot arguments
   assert.equal((source.match(/Fill\(white1\)/g) ?? []).length, 1)
   assert.match(source, /^dot\(\(-2, 1\), black1\+linewidth\(1.76\*px\)\);$/m)
   assert.match(source, /^dot\(outlinedLabel\([^\n]+, A, [^\n]+filltype=Fill\);$/m)
+})
+
+test('custom axes export within the crop with independent spacing, origins, grid and TeX labels', () => {
+  const drawing = scene('A=(3,3)')
+  const crop = { left: -2, right: 4, bottom: -3, top: 5 }
+  const axes = { ...defaultAsymptoteAxes(), visible: true, origin: { x: 1, y: 2 }, stepX: 2, stepY: 3,
+    grid: true, numbers: false, style: 'dashed', labelX: 'u_1', labelY: 'v^2', fontSizePt: 9 }
+  const source = asymptoteSource(measureContext(), drawing, { ...settings, axes, clipBounds: crop })
+  assert.match(source, /draw\(\(-2, 2\)--\(4, 2\)/)
+  assert.match(source, /draw\(\(1, -3\)--\(1, 5\)/)
+  assert.match(source, /draw\(\(3, -3\)--\(3, 5\), .*linewidth\(0.3pt\)/)
+  assert.match(source, /linetype\(new real\[\] \{3pt, 2pt\}/)
+  assert.match(source, /label\("\$u_\{1\}\$".*fontsize\(9\)/)
+  assert.doesNotMatch(source, /label\("\$[0-9-]+\$"/)
+  assert.match(source, /clip\(currentpicture, box\(\(-2, -3\), \(4, 5\)\)\)/)
+  const offscreen = asymptoteSource(measureContext(), drawing, { ...settings, axes: { ...axes, grid: false, origin: { x: 100, y: 100 } }, clipBounds: crop })
+  assert.doesNotMatch(offscreen, /label\("\$u_\{1\}\$"|label\("\$v\^\{2\}\$"/)
 })

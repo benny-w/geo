@@ -146,16 +146,34 @@ function previewApp(t, source, storage) {
   const doc = app.panel.ownerDocument, create = doc.createElement, previews = []
   doc.createElement = tag => {
     if (tag !== 'canvas') return create(tag)
-    const preview = canvasFixture(); previews.push(preview); preview.canvas.ownerDocument = doc; return preview.canvas
+    const preview = canvasFixture(); previews.push(preview); preview.canvas.ownerDocument = doc
+    const ctx = preview.canvas.getContext('2d')
+    ctx.stroke = () => preview.calls.push(['stroke-width', ctx.lineWidth])
+    ctx.fillText = (text, x, y) => { preview.calls.push(['fillText', text, x, y]); preview.calls.push(['text-font', ctx.font]) }
+    return preview.canvas
   }
   app.browser.flush()
   emit(app.asymptoteToggle, 'click')
   app.canvas.rect.width = 500
   app.browser.observers[0].callback()
-  // The captured 800x600 view fits within 32px horizontal and 64px vertical margins.
-  const scale = 60 * (500 - 32) / 800
-  const pointer = (type, x, y, id = 1) => app.pointer(type, 350 + x * scale, 332 - y * scale, id)
-  return { ...app, previewPointer: pointer,
+  const screen = (x, y) => {
+    app.browser.flush()
+    const image = app.calls.findLast(call => call[0] === 'drawImage' && previews.some(preview => preview.canvas === call[1]))
+    return [100 + image[2] + (400 + x * 60) * image[4] / 800, 20 + image[3] + (300 - y * 60) * image[5] / 600]
+  }
+  const pointer = (type, x, y, id = 1) => app.pointer(type, ...screen(x, y), id)
+  return { ...app, previewPointer: pointer, previewScreen: screen,
+    wheel(x, y, deltaY) { const [clientX, clientY] = screen(x, y); emit(app.canvas, 'wheel', { clientX, clientY, deltaY, deltaMode: 0 }) },
+    previewMetrics() {
+      app.browser.flush()
+      const image = app.calls.findLast(call => call[0] === 'drawImage' && previews.some(preview => preview.canvas === call[1]))
+      const calls = previews.find(preview => preview.canvas === image[1]).calls, ratio = image[4] / 800
+      const paper = app.calls.findLast(call => call[0] === 'fillRect' && Math.abs(call[3] / call[4] - 8.5 / 11) < 1e-10)
+      return { diagram: image.slice(2, 4), diagramWidth: image[4], paper: paper.slice(1),
+        dot: calls.findLast(call => call[0] === 'arc')[3] * ratio,
+        stroke: (calls.findLast(call => call[0] === 'stroke-width')?.[1] ?? 0) * ratio,
+        font: parseFloat(calls.findLast(call => call[0] === 'text-font')[1]) * ratio }
+    },
     previewLabels() {
       for (const preview of previews) preview.calls.length = 0
       app.browser.flush()
@@ -481,13 +499,14 @@ for (const finish of ['pointercancel', 'lostpointercapture', 'close', 'dispose']
 test('infinite-line labels can be dragged along their line directly and retain their export attachment', async t => {
   const source = 'A=(0,0)\nB=(2,0)\ng=Line(A,B)'
   const app = previewApp(t, source)
+  app.asymptoteNodes.unitsize.value = '3'; emit(app.asymptoteNodes.unitsize, 'input')
   emit(app.elements['.editor-visibility-lines'].children[2].children[0], 'contextmenu')
   const visible = app.popupElements['.attributes-label-visible']
   visible.checked = true; emit(visible, 'change')
   const initial = app.previewLabels().find(label => label.text === 'g')
   app.labelGesture(initial, -180, 36)
   const moved = app.previewLabels().find(label => label.text === 'g')
-  assert.ok(Math.abs(moved.x - initial.x + 180) < 1e-10)
+  assert.ok(Math.abs(moved.x - initial.x + 180) < 1e-10, JSON.stringify({initial,moved}))
   assert.ok(Math.abs(moved.y - initial.y - 36) < 1e-10)
   const exported = await app.generate()
   app.close(); app.reopen()
@@ -552,4 +571,113 @@ test('a narrow numerically specified crop stays inside the frame when its sides 
   assert.equal(Number(app.asymptoteNodes['crop-right'].value), right)
   app.move([right - 0.01, 0], [right + 1, 0])
   assert.ok(Number(app.asymptoteNodes['crop-left'].value) < right)
+})
+
+test('diagram zoom changes unitsize while paper and printed ink sizes stay fixed', async t => {
+  const app = previewApp(t, 'A=(0,0)\nB=(2,1)\ns=Segment(A,B)')
+  const before = app.previewMetrics()
+  const unit = Number(app.asymptoteNodes.unitsize.value)
+  app.wheel(0, 0, -200)
+  const zoomed = app.previewMetrics()
+  assert.ok(Number(app.asymptoteNodes.unitsize.value) > unit)
+  assert.ok(zoomed.diagramWidth > before.diagramWidth)
+  assert.deepEqual(zoomed.paper, before.paper)
+  assert.ok(Math.abs(zoomed.dot - before.dot) < 1e-10)
+  assert.ok(Math.abs(zoomed.stroke - before.stroke) < 1e-10)
+  assert.ok(Math.abs(zoomed.font - before.font) < 1e-10)
+  app.asymptoteNodes.unitsize.value = '0.8'; emit(app.asymptoteNodes.unitsize, 'input')
+  const typed = app.previewMetrics()
+  assert.deepEqual(typed.paper, before.paper)
+  assert.ok(Math.abs(typed.dot - before.dot) < 1e-10)
+  assert.ok(Math.abs(typed.stroke - before.stroke) < 1e-10)
+  assert.ok(Math.abs(typed.font - before.font) < 1e-10)
+  assert.match(await app.generate(), /unitsize\(0.8cm\)/)
+})
+
+test('outside gestures pan and zoom the paper without changing unitsize or export', async t => {
+  const app = previewApp(t, 'A=(0,0)')
+  const source = await app.generate(), before = app.previewMetrics(), unit = app.asymptoteNodes.unitsize.value
+  // A screen corner is outside both the clipping box and paper.
+  app.pointer('pointerdown', 110, 30); app.pointer('pointermove', 150, 60); app.pointer('pointerup', 150, 60)
+  const panned = app.previewMetrics()
+  assert.equal(panned.paper[0] - before.paper[0], 40)
+  assert.equal(panned.paper[1] - before.paper[1], 30)
+  emit(app.canvas, 'wheel', { clientX: 110, clientY: 30, deltaY: -200, deltaMode: 0 })
+  const zoomed = app.previewMetrics()
+  assert.ok(zoomed.paper[2] > panned.paper[2])
+  assert.equal(app.asymptoteNodes.unitsize.value, unit)
+  assert.equal(await app.generate(), source)
+})
+
+test('dragging a frame edge translates the diagram on paper and keeps the frame shape and coordinates', async t => {
+  const app = previewApp(t, 'A=(0,0)\nB=(2,1)')
+  const before = app.previewMetrics(), source = await app.generate()
+  const [x, y] = app.previewScreen(800 / 120, 2)
+  app.pointer('pointerdown', x, y); app.pointer('pointermove', x - 40, y + 30); app.pointer('pointerup', x - 40, y + 30)
+  const after = app.previewMetrics()
+  assert.ok(Math.abs(after.diagram[0] - before.diagram[0] + 40) < 1e-10)
+  assert.ok(Math.abs(after.diagram[1] - before.diagram[1] - 30) < 1e-10)
+  assert.equal(after.diagramWidth, before.diagramWidth)
+  assert.deepEqual(after.paper, before.paper)
+  assert.equal(await app.generate(), source)
+  assertEditorSource(app.input, 'A=(0,0)\nB=(2,1)')
+})
+
+test('axes controls and canvas button synchronize; axes drag separately and together with rollback', async t => {
+  const app = previewApp(t, 'A=(3,3)')
+  assert.equal(app.asymptoteNodes.axes.checked, false)
+  assert.doesNotMatch(await app.generate(), /Coordinate axes/)
+  emit(app.axesToggle, 'click')
+  assert.equal(app.asymptoteNodes.axes.checked, true)
+  assert.equal(app.asymptoteNodes['axes-options'].hidden, false)
+  app.move([2, 0], [2, 1])
+  assert.equal(app.asymptoteNodes['origin-y'].value, '1')
+  assert.equal(app.asymptoteNodes['origin-x'].value, '0')
+  app.move([0, -2], [1, -2])
+  assert.equal(app.asymptoteNodes['origin-x'].value, '1')
+  app.move([1, 1], [2, 2])
+  assert.equal(app.asymptoteNodes['origin-x'].value, '2')
+  assert.equal(app.asymptoteNodes['origin-y'].value, '2')
+  const before = await app.generate()
+  app.move([2, 2], [1, 1], 'pointercancel')
+  assert.equal(await app.generate(), before)
+  assert.match(before, /draw\(\(-6.6667, 2\)--\(6.6667, 2\)/)
+  app.move([3, 3], [4, 4]); app.undo()
+  assert.equal(app.axesToggle.attributes['aria-pressed'], 'true', 'document undo preserves export axes synchronization')
+  assert.equal(app.asymptoteNodes.axes.checked, true)
+  assert.equal(await app.generate(), before)
+  app.asymptoteNodes.axes.checked = false; emit(app.asymptoteNodes.axes, 'change')
+  assert.equal(app.axesToggle.attributes['aria-pressed'], 'false')
+  assert.doesNotMatch(await app.generate(), /Coordinate axes/)
+  app.close()
+  assert.equal(app.axesToggle.attributes['aria-pressed'], 'false')
+})
+
+test('export axes start off independently of project axes and restore the project button on close', t => {
+  const app = pointApp(t, 'A=(0,0)')
+  emit(app.axesToggle, 'click')
+  assert.equal(app.axesToggle.attributes['aria-pressed'], 'true')
+  emit(app.asymptoteToggle, 'click')
+  assert.equal(app.axesToggle.attributes['aria-pressed'], 'false')
+  emit(app.asymptoteNodes.close, 'click')
+  assert.equal(app.axesToggle.attributes['aria-pressed'], 'true')
+})
+
+test('rounded crop fields preserve the precision of unchanged sides', () => {
+  const f = fixture()
+  emit(f.toggle, 'click')
+  f.wizard.setClipBounds({ left: -1.23456789, right: 2.34567891, bottom: -3.45678912, top: 4.56789123 })
+  assert.equal(f.nodes['crop-right'].value, '2.346')
+  f.set('crop-left', -1)
+  assert.deepEqual(f.previews.at(-1).clipBounds, { left: -1, right: 2.34567891, bottom: -3.45678912, top: 4.56789123 })
+  f.wizard.dispose()
+})
+
+test('large unitsizes bound the preview bitmap without changing the exported size', async t => {
+  const app = previewApp(t, 'A=(0,0)')
+  app.asymptoteNodes.unitsize.value = '10000'; emit(app.asymptoteNodes.unitsize, 'input')
+  app.browser.flush()
+  const image = app.calls.findLast(call => call[0] === 'drawImage')
+  assert.ok(image[1].width <= 4096 && image[1].height <= 4096)
+  assert.match(await app.generate(), /unitsize\(10000cm\)/)
 })

@@ -27,6 +27,14 @@ the canvas to zoom. Beside **Axes**, **Fit all** frames the visible objects, and
 the rotation arrows turn the view by 15°. Infinite curves use representative
 positions when fitting. View changes support undo/redo and save with the drawing.
 
+The **Asymptote wizard** previews diagrams on portrait US Letter paper with faint
+10pt text. Scroll inside the clipping box to change `unitsize`; drag or scroll
+outside it to navigate the paper. Square handles resize the clipping box, and
+its other edges move the diagram on the paper. Export axes have separate settings
+for gridlines, ticks, labels, and style; drag an axis or their intersection to
+position them. **Geogebra preset** is available in appearance settings and in
+the wizard's temporary appearance menu.
+
 To explore an existing drawing, open **Projects** and choose one of the included
 editable demos. Use **New** there to start a separate drawing.
 

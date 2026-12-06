@@ -288,6 +288,8 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
         storage.schedule()
       },
     },
+    onAsymptoteUnitChange: unit => asymptote?.setUnitSize(unit),
+    onAsymptoteAxesChange: axes => asymptote?.setAxes(axes),
     onAsymptoteCropChange: bounds => asymptote?.setClipBounds(bounds),
     asymptoteLabels: {
       placements: () => Object.fromEntries([...asymptoteAttributes.rows].flatMap(([row, attributes]) =>
@@ -346,6 +348,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
 
   const axesToggle = createAxesToggle(root.querySelector<HTMLButtonElement>('.axes-toggle')!, axesVisible, () => {
     cancelDrags()
+    if (asymptote?.isOpen) { asymptote.toggleAxes(); return }
     beginViewChange()
     axesVisible = !axesVisible
     axesToggle.setVisible(axesVisible)
@@ -504,7 +507,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     appearancePreset = state.appearancePreset
     viewport.setView(state.view)
     axesVisible = state.axesVisible
-    axesToggle.setVisible(axesVisible)
+    axesToggle.setVisible(asymptote?.isOpen ? asymptote.axesVisible : axesVisible)
     selectedRows = new Set()
     selectedImage = undefined
     present()
@@ -729,10 +732,11 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
         sliders.setSuspended(true)
         return frame
       },
+      axesVisible: visible => axesToggle.setVisible(visible),
       preview: settings => viewport.previewAsymptote(settings),
       close() {
         cancelDrags(); construction.cancel()
-        viewport.endAsymptote(); sliders.setSuspended(false)
+        viewport.endAsymptote(); sliders.setSuspended(false); axesToggle.setVisible(axesVisible)
         if (asymptoteSession) {
           const changed = history.snapshot().index > 0
           history = asymptoteSession.history
