@@ -26,10 +26,10 @@
 .settings-note { margin: 0; font-size: 12px; color: #59636d; line-height: 1.5; }
 .settings-shortcuts, .settings-aliases { display: flex; flex-direction: column; gap: 6px; }
 .settings-shortcut-row, .settings-alias-row { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(100px, 1fr); gap: 8px; align-items: center; }
-.settings-shortcut-row > span, .settings-alias-row > span { display: flex; align-items: center; gap: 7px; overflow-wrap: anywhere; min-width: 0; font: 12px ui-monospace, monospace; }
-.settings-shortcut-fields { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; min-width: 0; }
-.settings-shortcut-binding { display: flex; gap: 5px; width: 100%; }
-.settings-shortcut-binding input { flex: 1; width: 0; }
+.settings-alias-row > span { display: flex; align-items: center; gap: 7px; overflow-wrap: anywhere; min-width: 0; font: 12px ui-monospace, monospace; }
+.settings-shortcut-fields { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.settings-shortcut-binding { display: inline-flex; align-items: center; gap: 3px; max-width: 100%; }
+.settings-dialog .settings-shortcut-binding input { width: 148px; max-width: 100%; padding: 5px 7px; font: 12px ui-monospace, monospace; text-align: center; }
 .settings-footer { display: flex; align-items: center; gap: 6px; padding: 10px 12px; border-top: 1px solid #ddd; flex-wrap: wrap; font-size: 11px; }
 .settings-status { flex: 1; min-width: 160px; color: #59636d; }
 .settings-status.is-error { color: #a32c2c; }
@@ -106,8 +106,19 @@
 .settings-alias-header, .settings-alias-row { display: grid; grid-template-columns: minmax(130px, 1fr) minmax(115px, .8fr) minmax(130px, 1fr); gap: 8px; }
 .settings-alias-header { font-size: 12px; color: #59636d; padding-bottom: 8px; border-bottom: 1px solid #ddd; }
 .settings-alias-row code { font-size: 12px; overflow-wrap: anywhere; }
-.settings-shortcuts h3 { margin: 16px 0 4px; font-size: 13px; border-bottom: 1px solid #ddd; padding-bottom: 6px; }
-.settings-shortcut-row kbd { font: 12px ui-monospace, monospace; }
+.settings-shortcut-group { border: 1px solid #dfe2e5; border-radius: 4px; overflow: hidden; }
+.settings-shortcut-group > summary { padding: 10px 12px; background: #f7f8f9; font-weight: 600; cursor: pointer; }
+.settings-shortcut-group > summary:focus-visible { outline-offset: -2px; }
+.settings-shortcut-group[open] > summary { border-bottom: 1px solid #dfe2e5; }
+.settings-shortcut-group-rows { padding: 0 12px; }
+.settings-shortcut-group .settings-shortcut-row { grid-template-columns: minmax(130px, 1fr) minmax(180px, 1.1fr); padding: 9px 0; border-bottom: 1px solid #eceeef; }
+.settings-shortcut-row:last-child { border-bottom: 0; }
+.settings-shortcut-row > span { display: flex; align-items: center; gap: 7px; min-width: 0; overflow-wrap: anywhere; font: inherit; line-height: 1.4; }
+.settings-dialog .settings-shortcut-add, .settings-dialog .settings-shortcut-remove { padding: 0; width: 26px; height: 26px; background: transparent; color: #65717d; }
+.settings-dialog .settings-shortcut-remove { border-color: transparent; }
+.settings-dialog .settings-shortcut-add:hover, .settings-dialog .settings-shortcut-remove:hover { background: #f0f1f3; color: #222; }
+@media (max-width: 700px) { .settings-shortcut-group .settings-shortcut-row { grid-template-columns: 1fr; gap: 6px; } }
+.settings-shortcut-row kbd { justify-self: start; padding: 5px 7px; border: 1px solid #e0e3e6; border-radius: 3px; background: #f8f9fa; font: 12px/1.5 ui-monospace, monospace; }
 .settings-search-results { display: flex; flex-direction: column; gap: 6px; }
 .settings-search-results button { text-align: left; }
 .settings-dialog.is-welcome .settings-nav, .settings-dialog.is-welcome .settings-style-defaults > :not(:first-child),

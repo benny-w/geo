@@ -309,8 +309,9 @@ and **M** for Midpoint or center. Related tools use Shift or Alt.
 
 **Settings → Shortcuts** groups workspace actions, wizards, notes and images,
 attributes, view controls, construction tools, and standard editing commands.
-Tool and action bindings are editable. Unmodified, Shift, and Alt bindings stay
-inactive while typing. Custom Command/Ctrl bindings can run from the editor.
+Click a category to expand its shortcuts; searching expands matching categories.
+Tool and action bindings are editable. Button tooltips show their current bindings.
+Unmodified, Shift, and Alt bindings stay inactive while typing. Custom Command/Ctrl bindings can run from the editor.
 
 During a construction, undo first resets unfinished inputs. Immediately after
 completion, it undoes that construction and keeps the tool active. At a fresh

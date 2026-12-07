@@ -21,6 +21,8 @@ export function createSettingsSearch(dialog: HTMLElement, activate: (tab: string
         button.textContent = query.length ? `${title} · ${text}` : title
         button.addEventListener('click', () => {
           activate(tab)
+          const group = control.closest?.<HTMLDetailsElement>('.settings-shortcut-group')
+          if (group) group.open = true
           control.scrollIntoView?.({ block: 'center' })
           const target = control.querySelector<HTMLElement>('input, select') ?? control.querySelector<HTMLElement>('button') ?? control
           if (target === control) target.tabIndex = -1

@@ -10,11 +10,11 @@
   <body>
     <div id="app">
       <header class="project-bar">
-        <button type="button" class="projects-open" aria-haspopup="dialog" aria-controls="projects-dialog" aria-label="Projects" title="Projects"><img src="/icons/lucide/folder-open.svg" alt="" width="20" height="20" /></button>
+        <button type="button" class="projects-open" data-shortcut-action="action:projects" aria-haspopup="dialog" aria-controls="projects-dialog" aria-label="Projects" title="Projects"><img src="/icons/lucide/folder-open.svg" alt="" width="20" height="20" /></button>
         <input class="project-name" aria-label="Project name" value="Untitled" maxlength="120" disabled />
         <output class="project-save-status" role="status" aria-live="polite">Loading…</output>
-        <a class="user-guide" href="https://github.com/benny-w/geo#readme" target="_blank" rel="noopener noreferrer" aria-label="User guide on GitHub (opens in a new tab)">User guide</a>
-        <button type="button" class="settings-open" aria-label="Settings" title="Settings" aria-haspopup="dialog" aria-controls="settings-dialog"><img src="/icons/lucide/settings.svg" alt="" width="20" height="20" /></button>
+        <a class="user-guide" data-tooltip="User guide" href="https://github.com/benny-w/geo#readme" target="_blank" rel="noopener noreferrer" aria-label="User guide on GitHub (opens in a new tab)">User guide</a>
+        <button type="button" class="settings-open" data-shortcut-action="action:settings" aria-label="Settings" title="Settings" aria-haspopup="dialog" aria-controls="settings-dialog"><img src="/icons/lucide/settings.svg" alt="" width="20" height="20" /></button>
       </header>
       <dialog id="projects-dialog" class="projects-dialog" aria-labelledby="projects-heading">
         <div class="projects-header">
@@ -178,14 +178,14 @@
           </div>
         </div>
         <span class="toolbar-divider" role="separator" aria-orientation="vertical"></span>
-        <button class="image-insert" type="button" aria-label="Insert image" title="Insert image"><img src="/icons/lucide/image-plus.svg" alt="" width="22" height="22" /></button>
-        <button class="comment-insert" type="button" aria-label="Insert comment" title="Insert comment"><svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-9M18 3v6m-3-3h6M7 9h5M7 13h10M7 17h7" /></svg></button>
+        <button class="image-insert" data-shortcut-action="action:image" type="button" aria-label="Insert image" title="Insert image"><img src="/icons/lucide/image-plus.svg" alt="" width="22" height="22" /></button>
+        <button class="comment-insert" data-shortcut-action="action:note" type="button" aria-label="Insert comment" title="Insert comment"><svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-9M18 3v6m-3-3h6M7 9h5M7 13h10M7 17h7" /></svg></button>
         <div class="wizard-menu">
-          <button type="button" class="wizard-menu-toggle" aria-haspopup="menu" aria-controls="wizard-menu-popup" aria-expanded="false"><img src="/icons/lucide/wand-sparkles.svg" alt="" width="22" height="22" /><span>Wizards</span><span aria-hidden="true">▾</span></button>
+          <button type="button" class="wizard-menu-toggle" data-tooltip="Wizards" aria-haspopup="menu" aria-controls="wizard-menu-popup" aria-expanded="false"><img src="/icons/lucide/wand-sparkles.svg" alt="" width="22" height="22" /><span>Wizards</span><span aria-hidden="true">▾</span></button>
           <div id="wizard-menu-popup" class="wizard-menu-popup tool-menu" role="menu" aria-label="Wizards" hidden>
-            <button type="button" role="menuitem" class="configuration-open" aria-controls="configuration-wizard" aria-expanded="false">Configuration wizard</button>
-            <button type="button" role="menuitem" class="inversion-open" aria-haspopup="dialog" aria-controls="inversion-prompt inversion-pane" aria-expanded="false">Inversion wizard</button>
-            <button type="button" role="menuitem" class="asymptote-open" aria-controls="asymptote-wizard" aria-expanded="false">Asymptote wizard</button>
+            <button type="button" role="menuitem" class="configuration-open" data-shortcut-action="action:configuration" aria-controls="configuration-wizard" aria-expanded="false">Configuration wizard</button>
+            <button type="button" role="menuitem" class="inversion-open" data-shortcut-action="action:inversion" aria-haspopup="dialog" aria-controls="inversion-prompt inversion-pane" aria-expanded="false">Inversion wizard</button>
+            <button type="button" role="menuitem" class="asymptote-open" data-shortcut-action="action:asymptote" aria-controls="asymptote-wizard" aria-expanded="false">Asymptote wizard</button>
           </div>
         </div>
       </div>
@@ -246,10 +246,10 @@
           <div class="canvas-comments" role="group" aria-label="Diagram comments"></div>
           <div class="canvas-sliders" role="group" aria-label="Sliders"></div>
           <div class="view-controls" role="group" aria-label="View controls">
-            <button class="fit-all" type="button" title="Zoom to show all objects">Fit all</button>
-            <button class="rotate-left" type="button" aria-label="Rotate view left" title="Rotate view left 15°">↶</button>
-            <button class="rotate-right" type="button" aria-label="Rotate view right" title="Rotate view right 15°">↷</button>
-            <button class="axes-toggle" type="button" aria-label="Coordinate axes" aria-pressed="false" title="Show coordinate axes">Axes</button>
+            <button class="fit-all" data-shortcut-action="action:fit" type="button" title="Zoom to show all objects">Fit all</button>
+            <button class="rotate-left" data-tooltip="Rotate view left 15°" type="button" aria-label="Rotate view left">↶</button>
+            <button class="rotate-right" data-tooltip="Rotate view right 15°" type="button" aria-label="Rotate view right">↷</button>
+            <button class="axes-toggle" data-shortcut-action="action:axes" type="button" aria-label="Coordinate axes" aria-pressed="false" title="Show coordinate axes">Axes</button>
           </div>
           <input class="image-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif,image/bmp" hidden />
           <output class="image-status" role="status" aria-live="polite"></output>
@@ -329,15 +329,15 @@
       </div>
       <div class="canvas-menu" role="dialog" aria-label="Canvas menu" hidden>
         <div class="canvas-menu-main">
-          <button class="canvas-menu-action canvas-menu-paste" type="button">Paste</button>
-          <button class="canvas-menu-action canvas-menu-cut" type="button">Cut</button>
-          <button class="canvas-menu-action canvas-menu-copy" type="button">Copy</button>
-          <button class="canvas-menu-action canvas-menu-rename" type="button" hidden>Rename…</button>
+          <button class="canvas-menu-action canvas-menu-paste" data-shortcut-keys="Mod+v" type="button">Paste</button>
+          <button class="canvas-menu-action canvas-menu-cut" data-shortcut-keys="Mod+x" type="button">Cut</button>
+          <button class="canvas-menu-action canvas-menu-copy" data-shortcut-keys="Mod+c" type="button">Copy</button>
+          <button class="canvas-menu-action canvas-menu-rename" data-shortcut-action="action:rename" type="button" hidden>Rename…</button>
           <button class="canvas-menu-action canvas-menu-trace" type="button" hidden>Trace</button>
           <div class="canvas-menu-appearance">
             <div class="attributes-color-controls">
               <div class="attributes-colors" role="group" aria-label="Object color">
-                <button class="attributes-color attributes-color-picker-toggle" type="button" aria-label="Custom color" title="Custom color" aria-expanded="false"><span aria-hidden="true">+</span></button>
+                <button class="attributes-color attributes-color-picker-toggle" data-shortcut-action="action:color" type="button" aria-label="Custom color" title="Custom color" aria-expanded="false"><span aria-hidden="true">+</span></button>
               </div>
               <div class="attributes-color-picker" hidden>
                 <div class="attributes-color-picker-menu">
@@ -352,12 +352,12 @@
               </div>
             </div>
             <div class="canvas-menu-toggles">
-              <label><input class="canvas-menu-visible" type="checkbox" /><span class="canvas-menu-visible-text">Show object</span></label>
-              <label><input class="canvas-menu-labels" type="checkbox" />Show labels</label>
-              <label hidden><input class="canvas-menu-locked" type="checkbox" aria-label="Lock points" />Lock points</label>
+              <label><input class="canvas-menu-visible" data-shortcut-action="action:visibility" type="checkbox" /><span class="canvas-menu-visible-text">Show object</span></label>
+              <label><input class="canvas-menu-labels" data-shortcut-action="action:labels" type="checkbox" />Show labels</label>
+              <label hidden><input class="canvas-menu-locked" data-shortcut-action="action:lock" type="checkbox" aria-label="Lock points" />Lock points</label>
             </div>
           </div>
-          <button class="canvas-menu-action canvas-menu-expand" type="button">More attributes…</button>
+          <button class="canvas-menu-action canvas-menu-expand" data-shortcut-action="action:attributes" type="button">More attributes…</button>
           <div class="canvas-menu-status" role="status" hidden></div>
         </div>
         <form class="object-rename" hidden>
@@ -370,13 +370,13 @@
       <div id="object-attributes" class="object-attributes" role="dialog" aria-label="Object attributes" hidden>
         <div class="attributes-header">
           <span class="attributes-title"></span>
-          <input class="attributes-visible" type="checkbox" aria-label="Show object" title="Show object" />
+          <input class="attributes-visible" data-shortcut-action="action:visibility" type="checkbox" aria-label="Show object" title="Show object" />
         </div>
-        <label class="attributes-lock-row" hidden><input class="attributes-locked" type="checkbox" />Locked</label>
+        <label class="attributes-lock-row" hidden><input class="attributes-locked" data-shortcut-action="action:lock" type="checkbox" />Locked</label>
         <fieldset class="attributes-controls" aria-label="Appearance">
           <div class="attributes-color-controls">
             <div class="attributes-colors" role="group" aria-label="Object color">
-              <button class="attributes-color attributes-color-picker-toggle" type="button" aria-label="Custom color" title="Custom color" aria-expanded="false"><span aria-hidden="true">+</span></button>
+              <button class="attributes-color attributes-color-picker-toggle" data-shortcut-action="action:color" type="button" aria-label="Custom color" title="Custom color" aria-expanded="false"><span aria-hidden="true">+</span></button>
             </div>
             <div class="attributes-color-picker" hidden>
               <div class="attributes-color-picker-menu">
@@ -446,7 +446,7 @@
           <div class="attributes-line-controls" hidden>
             <div class="attributes-extent" hidden>
               <label class="attributes-extent-row">Extent
-                <select class="attributes-extent-mode" aria-label="Line extent">
+                <select class="attributes-extent-mode" data-shortcut-action="action:extent" aria-label="Line extent">
                   <option value="screen">Entire screen</option>
                   <option value="points">Between points</option>
                   <option value="outermost">Outermost points</option>
@@ -465,7 +465,7 @@
           <div class="attributes-label-row">
             <label for="object-label">Label</label>
             <label class="attributes-label-toggle">
-              <input class="attributes-label-visible" type="checkbox" aria-label="Show label" title="Show label" checked />
+              <input class="attributes-label-visible" data-shortcut-action="action:labels" type="checkbox" aria-label="Show label" title="Show label" checked />
               <span class="attributes-label-toggle-text" hidden>Show labels</span>
             </label>
             <input id="object-label" class="attributes-label" type="text" aria-label="Label content" />
@@ -657,7 +657,7 @@
             <section data-settings-section="shortcuts" aria-label="Shortcuts" hidden>
               <h2>Shortcuts</h2>
               <p class="settings-note">Click a field and press a letter, digit, or F-key, with optional modifiers. Shortcuts without <span data-shortcut-modifier>Ctrl</span> stay inactive in text fields. Reserved combinations show their reason; some browser or system shortcuts cannot reach this page.</p>
-              <input type="search" class="settings-shortcut-search" aria-label="Filter shortcut functions" placeholder="Filter functions" />
+              <input type="search" class="settings-shortcut-search" aria-label="Filter shortcuts" placeholder="Search shortcuts" />
               <div class="settings-shortcuts">
               </div>
               <button type="button" class="settings-shortcut-reset">Restore shortcuts</button>

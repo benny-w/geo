@@ -112,8 +112,8 @@ function settingsFixture(t) {
 
 test('the searchable function list records multiple bindings, rejects conflicts, removes, resets, and cleans up', t => {
  const f = settingsFixture(t)
- assert.equal(f.list.children.filter(row => row.querySelector('.settings-help')).length, shortcutTargets.length)
- for (const row of f.list.children) {
+ assert.equal(f.list.descendants().filter(row => row.className === 'settings-shortcut-row' && row.querySelector('.settings-help')).length, shortcutTargets.length)
+ for (const row of f.list.descendants().filter(row => row.className === 'settings-shortcut-row')) {
   const help = row.querySelector('.settings-help')
   if (!help) continue
   assert.ok(help.dataset.tooltip.length > 20)
@@ -123,7 +123,7 @@ test('the searchable function list records multiple bindings, rejects conflicts,
  }
  assert.equal(f.commits(), 0)
  f.search.value = 'Orthocenter'; emit(f.search, 'input')
- assert.equal(f.list.children.filter(row => row.className === 'settings-shortcut-row' && !row.hidden).length, 1)
+ assert.equal(f.list.descendants().filter(row => row.className === 'settings-shortcut-row' && !row.hidden).length, 1)
  emit(f.field('command:Orthocenter'), 'keydown', key('o'))
  assert.ok(getSettings().shortcuts.some(binding => binding.tool === 'command:Orthocenter' && binding.keys === 'Mod+Alt+o'))
  emit(f.field('command:Orthocenter'), 'keydown', { key: 'p' })
@@ -245,7 +245,7 @@ for (const [platform, modifier, aria] of [['MacIntel','⌘','Meta'],['Win32','Ct
    new RegExp(`${modifier}\\+${alt}\\+o`))
   const form=settingsFixture(t)
   assert.equal(form.field('point').value,'p')
-  assert.equal(form.field('command:Orthocenter').placeholder,'Press a key combination')
+  assert.equal(form.field('command:Orthocenter').placeholder,'Set shortcut')
   assert.ok(form.control('Remove p for Point'))
   assert.equal(formatShortcut('Shift+x'),'Shift+x')
   assert.equal(ariaShortcut('Mod+Alt+p'),`${aria}+Alt+p`)
@@ -307,8 +307,52 @@ test('hidden function shortcuts start canvas picking from the textbox and preser
 test('shortcut settings use the same readable names as the construction menu', t => {
  const f = settingsFixture(t)
  f.search.value = 'Radical Axis'; emit(f.search, 'input')
- assert.equal(f.list.children.filter(row => row.className === 'settings-shortcut-row' && !row.hidden).length, 1)
+ assert.equal(f.list.descendants().filter(row => row.className === 'settings-shortcut-row' && !row.hidden).length, 1)
  assert.equal(f.field('command:RadicalAxis').attributes['aria-label'], 'Shortcut for Radical Axis')
  assert.equal(f.field('center').attributes['aria-label'], 'Shortcut for Midpoint or center')
  assert.equal(f.field('command:Arcsinh'), null)
+})
+
+test('shortcut categories start collapsed, preserve disclosure state while editing, and expand search matches temporarily', t => {
+ const f = settingsFixture(t)
+ assert.ok(f.list.children.length > 5)
+ assert.ok(f.list.children.every(group => group.tag === 'details' && !group.open))
+ const tools = () => f.list.children.find(group => group.firstElementChild.textContent === 'Construction tools')
+ const wizards = () => f.list.children.find(group => group.firstElementChild.textContent === 'Wizards')
+ tools().open = true
+ emit(f.field('command:Orthocenter'), 'keydown', { key: 'j' })
+ assert.equal(tools().open, true)
+ assert.equal(wizards().open, false)
+ f.search.value = 'configuration'; emit(f.search, 'input')
+ assert.equal(tools().hidden, true)
+ assert.equal(wizards().hidden, false); assert.equal(wizards().open, true)
+ f.search.value = ''; emit(f.search, 'input')
+ assert.equal(tools().hidden, false); assert.equal(tools().open, true)
+ assert.equal(wizards().open, false)
+ // Recording a shortcut in a search result must keep that category expanded.
+ f.search.value = 'configuration'; emit(f.search, 'input')
+ emit(f.field('action:configuration'), 'keydown', { key: 'u' })
+ assert.equal(wizards().open, true)
+ f.search.value = ''; emit(f.search, 'input')
+ assert.equal(tools().open, true); assert.equal(wizards().open, false)
+})
+
+test('settings-wide search opens a collapsed shortcut category before focusing its binding', async t => {
+ const { createSettingsSearch } = await import(moduleUrl('src/ui/settings/search.ts'))
+ const f = settingsFixture(t), doc = f.root.ownerDocument
+ const input = doc.createElement('input'); input.value = 'Orthocenter'; input.className = 'settings-search'
+ const results = doc.createElement('div'); results.className = 'settings-search-results'
+ f.root.append(input, results)
+ const group = f.list.children.find(group => group.firstElementChild.textContent === 'Construction tools')
+ const binding = f.field('command:Orthocenter'), row = binding.parentElement.parentElement.parentElement
+ const section = doc.createElement('section'); section.dataset.settingsSection = 'shortcuts'; section.setAttribute('aria-label', 'Shortcuts')
+ section.querySelectorAll = () => [row]
+ row.closest = () => group
+ const query = row.querySelector.bind(row)
+ row.querySelector = selector => selector === 'input, select' ? binding : query(selector)
+ f.root.querySelectorAll = () => [section]
+ const visited = [], ui = createSettingsSearch(f.root, tab => visited.push(tab)); t.after(() => ui.dispose())
+ ui.render(); assert.equal(group.open, false)
+ emit(results.firstElementChild, 'click')
+ assert.deepEqual(visited, ['shortcuts']); assert.equal(group.open, true); assert.equal(doc.activeElement, binding)
 })

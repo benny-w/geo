@@ -13,14 +13,27 @@ export function createShortcutSettings(root: HTMLElement, commit: (next: Setting
   const search = root.querySelector<HTMLInputElement>('.settings-shortcut-search')!
   const pending = new Set<string>()
   let rows: { element: HTMLElement; text: string }[] = []
-  let groups: { heading: HTMLElement; rows: typeof rows }[] = []
+  let groups: { name: string; element: HTMLDetailsElement; rows: typeof rows }[] = []
+  const expanded = new Set<string>()
+  let filtering = false
+
+  function rememberExpanded() {
+    expanded.clear()
+    for (const group of groups) if (group.element.open) expanded.add(group.name)
+  }
 
   function filter() {
     const query = search.value.trim().toLowerCase()
+    if (query && !filtering) rememberExpanded()
     rows.forEach(row => { row.element.hidden = !row.text.toLowerCase().includes(query) })
-    for (const group of groups) group.heading.hidden = group.rows.every(row => row.element.hidden)
+    for (const group of groups) {
+      group.element.hidden = group.rows.every(row => row.element.hidden)
+      if (query || filtering) group.element.open = query ? !group.element.hidden : expanded.has(group.name)
+    }
+    filtering = !!query
   }
   function render(focus?: string) {
+    if (!filtering) rememberExpanded()
     rowEvents.abort(); rowEvents = new AbortController()
     const settings = getSettings()
     rows = shortcutTargets.map(target => {
@@ -34,7 +47,7 @@ export function createShortcutSettings(root: HTMLElement, commit: (next: Setting
       entries.forEach(({ binding, index }, position) => {
         const field = doc.createElement('div'); field.className = 'settings-shortcut-binding'
         const input = doc.createElement('input'); input.type = 'text'; input.spellcheck = false
-        input.value = binding ? formatShortcut(binding.keys) : ''; input.placeholder = 'Press a key combination'
+        input.value = binding ? formatShortcut(binding.keys) : ''; input.placeholder = 'Set shortcut'
         input.setAttribute('aria-label', `Shortcut for ${target.label}`)
         const focusKey = `${target.id}:${position}`
         input.setAttribute('data-shortcut-focus', focusKey)
@@ -74,15 +87,16 @@ export function createShortcutSettings(root: HTMLElement, commit: (next: Setting
         input.addEventListener('change', () => save(input.value), { signal: rowEvents.signal })
         field.append(input)
         if (binding || pending.has(target.id)) {
-          const button = doc.createElement('button'); button.type = 'button'; button.textContent = '×'
+          const button = doc.createElement('button'); button.type = 'button'; button.textContent = '×'; button.className = 'settings-shortcut-remove'
           button.setAttribute('aria-label', `Remove ${binding ? formatShortcut(binding.keys) : 'new shortcut'} for ${target.label}`)
           button.addEventListener('click', remove, { signal: rowEvents.signal }); field.append(button)
         }
         fields.append(field)
       })
       if (assigned.length && !pending.has(target.id)) {
-        const add = doc.createElement('button'); add.type = 'button'; add.textContent = 'Add shortcut'
+        const add = doc.createElement('button'); add.type = 'button'; add.textContent = '+'; add.className = 'settings-shortcut-add'
         add.setAttribute('aria-label', `Add shortcut for ${target.label}`)
+        add.dataset.tooltip = `Add shortcut for ${target.label}`
         add.addEventListener('click', () => { pending.add(target.id); render(`${target.id}:${assigned.length}`) }, { signal: rowEvents.signal })
         fields.append(add)
       }
@@ -91,22 +105,27 @@ export function createShortcutSettings(root: HTMLElement, commit: (next: Setting
     })
     const elements: HTMLElement[] = []
     groups = []
+    function category(name: string, members: typeof rows) {
+      const element = doc.createElement('details'); element.className = 'settings-shortcut-group'
+      element.open = expanded.has(name)
+      const summary = doc.createElement('summary'); summary.textContent = name
+      const content = doc.createElement('div'); content.className = 'settings-shortcut-group-rows'
+      content.append(...members.map(row => row.element)); element.append(summary, content)
+      groups.push({ name, element, rows: members }); elements.push(element)
+    }
     for (const group of [...new Set(shortcutTargets.map(target => target.group))]) {
-      const heading = doc.createElement('h3'); heading.textContent = group
-      const members = rows.filter((_, index) => shortcutTargets[index].group === group)
-      groups.push({ heading, rows: members })
-      elements.push(heading, ...members.map(row => row.element))
+      category(group, rows.filter((_, index) => shortcutTargets[index].group === group))
     }
     for (const group of [...new Set(standardShortcuts.map(target => target.group))]) {
-      const heading = doc.createElement('h3'); heading.textContent = group; elements.push(heading)
-      const members: typeof rows = []; groups.push({ heading, rows: members })
+      const members: typeof rows = []
       for (const target of standardShortcuts.filter(target => target.group === group)) {
         const row = doc.createElement('div'); row.className = 'settings-shortcut-row'
         const label = doc.createElement('span'); label.textContent = target.label
         const keys = doc.createElement('kbd'); keys.textContent = target.keys.split(' / ').map(formatShortcut).join(' / ')
-        row.append(label, keys); elements.push(row)
+        row.append(label, keys)
         const entry = { element: row, text: `${group} ${target.label} ${keys.textContent}` }; rows.push(entry); members.push(entry)
       }
+      category(group, members)
     }
     list.replaceChildren(...elements); filter()
     if (focus) root.querySelector<HTMLElement>(`[data-shortcut-focus="${focus}"]`)?.focus()

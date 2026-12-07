@@ -40,7 +40,8 @@ the wizard's temporary appearance menu.
 On your first visit, choose a default style (Sketch is preselected), then continue
 to Projects. Settings are grouped by task and include a searchable settings index.
 Common tools use single-letter shortcuts outside text fields; Settings → Shortcuts
-lists editable bindings for tools, wizards, notes, images, attributes, and view controls.
+lists editable bindings in collapsible categories for tools, wizards, notes, images,
+attributes, and view controls. Button tips show their current shortcuts.
 Hyperbolic trig functions remain available by typing and are hidden from menus.
 Lines limited to their outermost constructed points extend slightly past those points
 with outward arrows in both the canvas and Asymptote output.
