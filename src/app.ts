@@ -32,7 +32,7 @@ import { preparePaste } from './document/clipboard'
 import { remapAttributes } from './presentation/clipboard'
 import { createCanvasClipboard } from './ui/canvas-clipboard'
 import { createCanvasMenu } from './ui/canvas-menu/index'
-import { createAsymptoteWizard } from './ui/asymptote/index'
+import { createAsymptoteWizard, type AsymptoteEditorSnapshot } from './ui/asymptote/index'
 import { getSettings, subscribeSettings } from './settings/model'
 import { isTextInput } from './settings/shortcuts'
 import { sameAppearance } from './settings/presets'
@@ -46,7 +46,7 @@ import { createInversionWizard } from './ui/inversion/index'
 import { chooseInversionRadius, prepareInvertedDocument, invertedPointLabel, inversionPositions, invertedLineDisplay, invertedAttributes } from './presentation/inversion'
 import { createLinkedInversion } from './document/inversion'
 
-type AppSnapshot = WorkspaceSnapshot & { inversionDocument?: DocumentSnapshot }
+type AppSnapshot = WorkspaceSnapshot & { inversionDocument?: DocumentSnapshot; asymptoteEditor?: AsymptoteEditorSnapshot }
 
 // Coordinates the document, history, editor, and canvas; presentation state stays here.
 export interface AppPersistence {
@@ -527,6 +527,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     document.restore(state.document)
     if (inversionState && state.inversionDocument) inversionState.session.restore(state.inversionDocument)
     attributes.restore(state.attributes)
+    if (asymptote?.isOpen && state.asymptoteEditor) asymptote.restore(state.asymptoteEditor)
     appearance = { ...state.appearance ?? saved?.appearance ?? appearancePresets.Classic }
     appearancePreset = state.appearancePreset
     viewport.setView(state.view)
@@ -768,7 +769,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
         asymptoteState = { settings: viewport.asymptoteSettings()!, attributes: asymptoteAttributes.snapshot() }
         viewport.endAsymptote(); sliders.setSuspended(false); axesToggle.setVisible(axesVisible)
         if (asymptoteSession) {
-          const changed = history.snapshot().index > 0
+          const changed = asymptoteConstructionChanged()
           history = asymptoteSession.history
           asymptoteSession = undefined
           if (changed) history.record(snapshot())
@@ -783,6 +784,11 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
       },
       defaultAppearance: () => appearance,
       history: stepHistory,
+      changed(before) {
+        history.replaceCurrent({ ...snapshot(), asymptoteEditor: before })
+        history.record(snapshot())
+        storage.schedule()
+      },
       labels: () => viewport.asymptoteLabels(),
       async source() {
         await canvas.ownerDocument.fonts?.ready
@@ -1070,8 +1076,14 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
   }
 
   function snapshot(): AppSnapshot {
-    return { document: document.snapshot(), ...(inversionState ? { inversionDocument: inversionState.session.document.snapshot() } : {}), attributes: attributes.snapshot(), view: viewport.view, axesVisible, appearance: { ...appearance },
+    return { ...(asymptote?.isOpen ? { asymptoteEditor: asymptote.snapshot() } : {}), document: document.snapshot(), ...(inversionState ? { inversionDocument: inversionState.session.document.snapshot() } : {}), attributes: attributes.snapshot(), view: viewport.view, axesVisible, appearance: { ...appearance },
       ...(appearancePreset ? { appearancePreset } : {}) }
+  }
+
+  function asymptoteConstructionChanged() {
+    const { asymptoteEditor: _editor, ...current } = snapshot()
+    const serialize = (value: unknown) => JSON.stringify(value, (_key, item) => item instanceof Map ? [...item] : item)
+    return serialize(current) !== serialize(asymptoteSession?.initial)
   }
 
   function savedProjectHistory() {
@@ -1082,7 +1094,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     }
     if (!asymptoteSession) return history.snapshot(savedHistoryLimit, construction.provisionalSteps)
     const persisted = createHistory(asymptoteSession.initial, asymptoteSession.history.snapshot())
-    if (history.snapshot().index > 0) persisted.record(construction.historySnapshot())
+    if (asymptoteConstructionChanged()) persisted.record(construction.historySnapshot())
     return persisted.snapshot(savedHistoryLimit)
   }
 

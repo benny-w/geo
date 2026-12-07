@@ -1,7 +1,6 @@
 /* Sidebar controls and downloadable source; rendering stays in the viewport. */
 import { initialUnitSize, type AsymptoteAxes, type AsymptoteSettings } from '../../presentation/asymptote'
 import type { Bounds } from '../../geometry/types'
-import { isTextInput } from '../../settings/shortcuts'
 import { wizardAnchor } from '../toolbar/wizards'
 import { applyDefaultSizing } from '../../settings/asymptote'
 import { getSettings, updateSettings, saveSettings } from '../../settings/model'
@@ -10,6 +9,11 @@ import { setDiagramBounds, diagramBounds, type AsymptoteLayout } from '../../pre
 import { convertSize, type SizeUnit, formatExportSize } from '../../presentation/asymptote-units'
 import type { AppearanceSettings } from '../../presentation/appearance-defaults'
 import { listPresets, type AppearancePreset } from '../../settings/presets'
+
+export interface AsymptoteEditorSnapshot {
+  settings: AsymptoteSettings
+  beforePreset?: Pick<AsymptoteSettings, 'fontSizePt' | 'labelSizes' | 'labelOutline'>
+}
 
 export interface AsymptoteActions {
   initial?: AsymptoteSettings
@@ -20,6 +24,7 @@ export interface AsymptoteActions {
   preview(settings: AsymptoteSettings): void
   close(): void
   history?(direction: -1 | 1): void
+  changed?(before: AsymptoteEditorSnapshot): void
   labels(): { id: string; text: string }[]
   source(): Promise<string>
 }
@@ -42,6 +47,8 @@ export function createAsymptoteWizard(element: HTMLElement, toggle: HTMLButtonEl
   let labelEvents = new AbortController(), generation = 0, initialized = false
   let settings: AsymptoteSettings = structuredClone(actions.initial ?? getSettings().asymptote.style)
   let beforePreset: Pick<AsymptoteSettings, 'fontSizePt' | 'labelSizes' | 'labelOutline'> | undefined
+  let lastPreview: AsymptoteEditorSnapshot | undefined
+  const editorSnapshot = (): AsymptoteEditorSnapshot => structuredClone({ settings, beforePreset })
   const labelInputs = new Map<string, HTMLInputElement>()
   const invalidInputs = new Set<HTMLInputElement>()
 
@@ -121,7 +128,23 @@ export function createAsymptoteWizard(element: HTMLElement, toggle: HTMLButtonEl
     actions.close()
     if (focus) wizardAnchor(toggle).focus()
   }
-  function preview() { invalidate(); actions.preview(structuredClone(settings)) }
+  function preview(record = true) {
+    const before = lastPreview
+    lastPreview = editorSnapshot()
+    invalidate(); actions.preview(structuredClone(settings))
+    if (record && before && JSON.stringify(before) !== JSON.stringify(lastPreview)) actions.changed?.(before)
+  }
+  function restore(state: AsymptoteEditorSnapshot) {
+    const restored = structuredClone(state)
+    settings = restored.settings; beforePreset = restored.beforePreset
+    invalidInputs.clear()
+    for (const input of [unitSize, font, ...dimensions.inputs, ...Object.values(axisInputs)]) input.setAttribute('aria-invalid', 'false')
+    unitSize.value = concise(settings.unitSizeCm); font.value = concise(settings.fontSizePt)
+    automatic.checked = settings.automatic; outline.checked = settings.labelOutline !== false; hideShading.checked = !!settings.hideShading
+    preset.value = settings.presetId ?? ''
+    renderAxes(); actions.axesVisible?.(settings.axes!.visible)
+    dimensions.render(); renderCrop(); renderLabels(); preview(false)
+  }
   function renderCrop() {
     if (settings.layout) settings.clipBounds = diagramBounds(settings)
     for (const side of sides) {
@@ -187,7 +210,7 @@ export function createAsymptoteWizard(element: HTMLElement, toggle: HTMLButtonEl
     for (const input of [unitSize, font, ...dimensions.inputs]) input.setAttribute('aria-invalid', 'false')
     renderCrop()
     element.hidden = false; badge.hidden = false; toggle.setAttribute('aria-expanded', 'true')
-    invalidate(); actions.preview(structuredClone(settings)); renderLabels(); unitSize.focus()
+    preview(false); renderLabels(); unitSize.focus()
   }, options)
   find<HTMLButtonElement>('.asymptote-close').addEventListener('click', () => close(), options)
   for (const side of sides) crop[side].addEventListener('input', () => {
@@ -266,7 +289,7 @@ export function createAsymptoteWizard(element: HTMLElement, toggle: HTMLButtonEl
   element.addEventListener('keydown', event => {
     event.stopPropagation()
     const key = event.key.toLowerCase()
-    if (!isTextInput(event.target) && (event.ctrlKey || event.metaKey) && !event.altKey && !event.isComposing && (key === 'z' || key === 'y')) {
+    if (event.target !== source && (event.ctrlKey || event.metaKey) && !event.altKey && !event.isComposing && (key === 'z' || key === 'y')) {
       event.preventDefault(); actions.history?.(key === 'y' || event.shiftKey ? 1 : -1)
     }
     if (event.key === 'Escape') { event.preventDefault(); close() }
@@ -292,17 +315,17 @@ export function createAsymptoteWizard(element: HTMLElement, toggle: HTMLButtonEl
     link.href = url; link.download = 'diagram.asy'; link.click()
     setTimeout(() => URL.revokeObjectURL(url), 0)
   }, options)
-  return { setLayout(layout: AsymptoteLayout, bounds: Bounds) {
-      settings.layout = structuredClone(layout); settings.clipBounds = { ...bounds }; renderCrop(); preview()
+  return { snapshot: editorSnapshot, restore, setLayout(layout: AsymptoteLayout, bounds: Bounds) {
+      settings.layout = structuredClone(layout); settings.clipBounds = { ...bounds }; renderCrop(); preview(false)
     },
-    setUnitSize(unit: number) { settings.unitSizeCm = unit; renderCrop(); unitSize.value = concise(unit); invalidInputs.delete(unitSize); unitSize.setAttribute('aria-invalid', 'false'); preview() },
+    setUnitSize(unit: number) { settings.unitSizeCm = unit; renderCrop(); unitSize.value = concise(unit); invalidInputs.delete(unitSize); unitSize.setAttribute('aria-invalid', 'false'); preview(false) },
     setAxes(value: AsymptoteAxes) {
       settings.axes = structuredClone(value); renderAxes()
       for (const key of ['origin-x', 'origin-y']) { invalidInputs.delete(axisInputs[key]); axisInputs[key].setAttribute('aria-invalid', 'false') }
-      preview()
+      preview(false)
     },
     toggleAxes() { showAxes(!settings.axes!.visible) },
-    close: () => close(false), setClipBounds(bounds: Bounds) { settings.clipBounds = { ...bounds }; renderCrop(); preview() },
+    close: () => close(false), setClipBounds(bounds: Bounds) { settings.clipBounds = { ...bounds }; renderCrop(); preview(false) },
     invalidate() { if (!element.hidden) { invalidate(); renderLabels() } },
     get axesVisible() { return settings.axes!.visible },
     get isOpen() { return !element.hidden },
