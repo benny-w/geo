@@ -165,13 +165,13 @@ function strokeRun(ctx: CanvasRenderingContext2D, view: View, run: CurveStrokeRu
   const original = run.sources?.find(source => source.index === index)?.path
   let path = run.support ?? run.path
   const phased = style === 'dashed' || style === 'dotted'
-  ctx.lineDashOffset = 0
+  ctx.lineDashOffset = phased && (path.kind === 'polyline' || path.kind === 'quadratic') ? (path.dashOffset ?? 0) * view.scale : 0
   if (phased && original?.kind === 'polyline' && path.kind === 'polyline' && original.points.length === 2 && path.points.length === 2) {
     const [a, b] = original.points, [p, q] = path.points
     const reverse = (b.x - a.x) * (q.x - p.x) + (b.y - a.y) * (q.y - p.y) < 0
     if (reverse) path = { ...path, points: [q, p] }
     const length = Math.hypot(b.x - a.x, b.y - a.y)
-    ctx.lineDashOffset = ((path.points[0].x - a.x) * (b.x - a.x) + (path.points[0].y - a.y) * (b.y - a.y)) / length * view.scale
+    ctx.lineDashOffset = ((original.dashOffset ?? 0) + ((path.points[0].x - a.x) * (b.x - a.x) + (path.points[0].y - a.y) * (b.y - a.y)) / length) * view.scale
   } else if (phased && path.kind === 'arc' && (original?.kind === 'arc' || original?.kind === 'ellipse')) {
     const origin = original.kind === 'arc' ? original.start : original.angle
     const reverse = original.kind === 'ellipse' || original.sweep < 0

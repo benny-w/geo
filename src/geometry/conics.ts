@@ -10,7 +10,7 @@
  * localLinePaths() converts and clips a line from the rotated coordinate system.
  */
 import type { Bounds, Conic, CurvePath, Point } from './types'
-import { clipLine } from './lines'
+import { clipLine, linePath } from './lines'
 import { centeredRhs, hasParabolicTerm, parallelRoots, reduceConic, sameSign, toWorld } from './conic-analysis'
 
 // A conic rotated into local (u, v) coordinates, where its uv term is zero.
@@ -90,6 +90,8 @@ function parabolicPaths(q: LocalConic, bounds: Bounds): CurvePath[] {
     const { left, right } = q.bounds
     return [{
       kind: 'quadratic',
+      // Signed arc length from the vertex, independent of the clipping bounds.
+      dashOffset: parabolaLength(left - u0, k),
       start: q.toWorld(left, k * (left - u0) ** 2 + v0),
       control: q.toWorld((left + right) / 2, k * (left - u0) * (right - u0) + v0),
       end: q.toWorld(right, k * (right - u0) ** 2 + v0),
@@ -134,12 +136,22 @@ function hyperbolaPaths(q: LocalConic, u0: number, v0: number, r1: number, r2: n
       u0 + rx * (horizontal ? sign * Math.cosh(t) : Math.sinh(t)),
       v0 + ry * (horizontal ? Math.sinh(t) : sign * Math.cosh(t)),
     )
-    return { kind: 'polyline', points: sampleCurve(at, min, max, tolerance) }
+    return { kind: 'polyline', ...sampleCurve(at, min, max, tolerance) }
   })
 }
 
-function sampleCurve(at: (t: number) => Point, min: number, max: number, tolerance: number): Point[] {
-  const points = [at(min)]
+function parabolaLength(x: number, k: number): number {
+  if (!k) return x
+  const slope = 2 * k * x
+  return x * Math.hypot(1, slope) / 2 + Math.asinh(slope) / (4 * k)
+}
+
+function sampleCurve(at: (t: number) => Point, min: number, max: number, tolerance: number): { points: Point[]; dashOffset: number } {
+  // Integer parameter intervals and their subdivisions stay fixed during panning.
+  // Include the vertex to measure the same polygonal arc length on every frame.
+  const first = Math.floor(Math.min(0, min)), last = Math.ceil(Math.max(0, max))
+  const points: Point[] = []
+  let length = 0, origin = 0, start = 0
   function subdivide(t0: number, p: Point, t1: number, r: Point, depth: number) {
     const tm = (t0 + t1) / 2
     const middle = at(tm)
@@ -148,15 +160,32 @@ function sampleCurve(at: (t: number) => Point, min: number, max: number, toleran
     if (error > tolerance && depth < 16) {
       subdivide(t0, p, tm, middle, depth + 1)
       subdivide(tm, middle, t1, r, depth + 1)
-    } else points.push(r)
+    } else {
+      const chord = Math.hypot(r.x - p.x, r.y - p.y)
+      if (t1 > min && t0 < max) {
+        if (!points.length) {
+          const first = t0 < min ? at(min) : p
+          points.push(first)
+          // A clipped end stays exactly on the curve; compensate its short
+          // partial chord so all subsequent stable vertices keep their phase.
+          start = length + chord - Math.hypot(r.x - first.x, r.y - first.y)
+        }
+        points.push(t1 > max ? at(max) : r)
+      }
+      length += chord
+    }
   }
-  subdivide(min, points[0], max, at(max), 0)
-  return points
+  for (let t = first; t < last; t++) {
+    if (t === 0) origin = length
+    subdivide(t, at(t), t + 1, at(t + 1), 0)
+  }
+  if (last === 0) origin = length
+  return { points, dashOffset: start - origin }
 }
 
 function localLinePaths(q: LocalConic, bounds: Bounds, u: number, v: number, tu: number, tv: number): CurvePath[] {
   const p = q.toWorld(u, v)
   const tangent = q.toWorld(tu, tv)
   const segment = clipLine({ a: -tangent.y, b: tangent.x, c: -tangent.y * p.x + tangent.x * p.y }, bounds)
-  return segment ? [{ kind: 'polyline', points: segment }] : []
+  return segment ? [linePath(segment)] : []
 }

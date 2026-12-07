@@ -6,7 +6,7 @@
  * parameter into a world-space point. restrictedBounds() intersects clipping ranges;
  * withinRange() tests an inclusive inequality with floating-point tolerance.
  */
-import type { Bounds, CoordinateRange, Line, LineCurve, Point } from './types'
+import type { Bounds, CoordinateRange, CurvePath, Line, LineCurve, Point } from './types'
 import { midpoint } from './points'
 
 export function lineThroughPoints(first: Point, second: Point): Line | null {
@@ -123,6 +123,22 @@ export function restrictedBounds(bounds: Bounds, inequality?: CoordinateRange): 
     ...bounds, left: Math.max(bounds.left, inequality.min), right: Math.min(bounds.right, inequality.max),
   }
   return { ...bounds, bottom: Math.max(bounds.bottom, inequality.min), top: Math.min(bounds.top, inequality.max) }
+}
+
+// Measure clipped strokes from a fixed endpoint, or the perpendicular foot of
+// the world origin on an infinite line. Keep clipLine's direction unchanged.
+export function linePath(points: [Point, Point], inequality?: CoordinateRange): CurvePath {
+  const [a, b] = points
+  const length = Math.hypot(b.x - a.x, b.y - a.y)
+  if (!length) return { kind: 'polyline', points }
+  const dx = (b.x - a.x) / length, dy = (b.y - a.y) / length
+  let dashOffset = a.x * dx + a.y * dy
+  if (inequality) {
+    const direction = inequality.axis === 'x' ? dx : dy
+    const endpoint = direction > 0 ? inequality.min : inequality.max
+    if (direction && Number.isFinite(endpoint)) dashOffset = (a[inequality.axis] - endpoint) / direction
+  }
+  return { kind: 'polyline', points, dashOffset }
 }
 
 export function withinRange(point: Point, inequality?: CoordinateRange): boolean {

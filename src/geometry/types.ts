@@ -81,9 +81,10 @@ export interface PointInput extends Point {
   retainPrecision?: true // Wizard-solved literals retain exact inputs behind compact source coordinates.
 }
 
+// dashOffset is signed world-space path length from an intrinsic pattern anchor.
 export type CurvePath =
   | { kind: 'ellipse'; center: Point; rx: number; ry: number; angle: number }
   | { kind: 'arc'; center: Point; radius: number; start: number; sweep: number }
-  | { kind: 'quadratic'; start: Point; control: Point; end: Point }
-  | { kind: 'polyline'; points: Point[] }
+  | { kind: 'quadratic'; start: Point; control: Point; end: Point; dashOffset?: number }
+  | { kind: 'polyline'; points: Point[]; dashOffset?: number }
   | { kind: 'point'; point: Point }
