@@ -206,7 +206,7 @@ test('construction expression inputs share completion, signature help, preferenc
  assert.equal(popup.children[0].textContent,'IsSeparated(<Point>, <Point>, <Curve>)')
  f.type('Distance(')
  assert.ok(popup.children.some(item=>item.textContent==='Distance(<Point>, <Curve>)'))
- const settings=defaultSettings();settings.editor.wizardSuggestions=false;updateSettings(settings)
+ const settings=defaultSettings();settings.editor.suggestions=false;updateSettings(settings)
  t.after(()=>updateSettings(defaultSettings()))
  assert.equal(popup.hidden,true)
  events.abort()

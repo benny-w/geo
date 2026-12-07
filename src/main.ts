@@ -5,7 +5,8 @@
 import './style.css'
 import 'katex/dist/katex.min.css'
 import './ui/comments/comments.css'
-import { loadSettings } from './settings/model'
+import { rememberStyleChoice } from './settings/onboarding'
+import { getSettings, loadSettings } from './settings/model'
 import { createSettingsUI } from './ui/settings'
 import { bindTooltips } from './ui/tooltip'
 import { startProjects } from './projects'
@@ -15,4 +16,14 @@ const root = document.querySelector<HTMLDivElement>('#app')!
 const dispose = startProjects(root)
 const settings = createSettingsUI(root, { current: dispose.currentAppearance, apply: dispose.setCurrentAppearance, colorToolkit: dispose.colorToolkit })
 const tooltips = bindTooltips(root)
-import.meta.hot?.dispose(() => { tooltips.dispose(); settings.dispose(); dispose() })
+let disposed = false
+void dispose.ready.then(firstVisit => {
+  if (disposed || !firstVisit) return
+  settings.welcome(() => {
+    const preferences = getSettings()
+    dispose.setCurrentAppearance(preferences.appearance, preferences.defaultPresetId)
+    try { rememberStyleChoice(window.localStorage) } catch { /* Storage may be blocked. */ }
+    void dispose.browse()
+  })
+})
+import.meta.hot?.dispose(() => { disposed = true; tooltips.dispose(); settings.dispose(); dispose() })

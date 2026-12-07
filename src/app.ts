@@ -475,7 +475,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     commandDialog?.open(anchor)
     canvas.focus({ preventScroll: true })
     construction.startCommand(command, undefined, persistent)
-  })
+  }, runShortcutAction)
 
   const editor = createEditor(panel, (source, edit, historyGroup) => {
     if (inversionState) return
@@ -908,6 +908,48 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
         sliderPositions: new Map(), recentColors: recentColors.values })
     },
   })
+
+  function runShortcutAction(id: string) {
+    const controls: Record<string, string> = {
+      settings: '.settings-open', projects: '.projects-open', configuration: '.configuration-open',
+      inversion: '.inversion-open', asymptote: '.asymptote-open', note: '.comment-insert',
+      image: '.image-insert', fit: '.fit-all', axes: '.axes-toggle',
+    }
+    if (controls[id]) { root.querySelector<HTMLButtonElement>(controls[id])?.click(); return }
+    const rows = [...selectedRows].filter(row => attributes.rows.has(row))
+    const row = rows[0]
+    if (row === undefined || inversionState) return
+    const object = attributeObject(document.result, row)
+    if (id === 'rename') {
+      if (rows.length !== 1 || !object || !canvasMenu) return
+      cancelDrags(); construction.cancel(); popup.close()
+      renameObjectRow = row
+      const rect = canvas.getBoundingClientRect()
+      canvasMenu.open({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }, rowAttributes(row), {
+        name: object.name ?? '', label: rowAttributes(row).label ?? object.defaultLabel,
+      })
+      root.querySelector<HTMLElement>('.canvas-menu')?.querySelector<HTMLButtonElement>('.canvas-menu-rename')?.click()
+    } else if (id === 'attributes' || id === 'color') {
+      openAttributes(row, canvas)
+      if (id === 'color') {
+        root.querySelector<HTMLElement>('.object-attributes')?.querySelector<HTMLButtonElement>('.attributes-color-picker-toggle')?.click()
+        root.querySelector<HTMLElement>('.object-attributes')?.querySelector<HTMLInputElement>('.attributes-custom-color')?.focus()
+      }
+    } else if (id === 'labels') {
+      const targets = rows.filter(row => !document.result.traces.has(row))
+      updateAttributeRows(targets, { labelVisible: !targets.every(row => rowAttributes(row).labelVisible) })
+    } else if (id === 'visibility') {
+      updateAttributeRows(rows, { hidden: !rows.every(row => rowAttributes(row).hidden) })
+    } else if (id === 'extent') {
+      const targets = rows.filter(row => attributeObject(document.result, row)?.linePoints !== undefined)
+      const outermost = !targets.every(row => rowAttributes(row).lineExtent?.mode === 'outermost')
+      updateAttributeRows(targets, { lineExtent: { mode: outermost ? 'outermost' : 'screen' } })
+    } else if (id === 'lock') {
+      const targets = rows.filter(row => document.isPointLockable(row))
+      const locked = !targets.every(row => document.isPointLocked(row))
+      updateAttributeChanges(targets.map(row => ({ row, patch: { locked } })))
+    }
+  }
 
   function rowAttributes(row: number): ObjectAttributes {
     return attributes.rows.get(row)!

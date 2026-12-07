@@ -114,7 +114,7 @@ export function createConfigurationWizard(element: HTMLElement, toggle: HTMLButt
       }
     }
   }, options)
-  const suggestions = bindSuggestions(input, element.querySelector('.function-suggestions'), () => getSettings().editor.wizardSuggestions)
+  const suggestions = bindSuggestions(input, element.querySelector('.function-suggestions'), () => getSettings().editor.suggestions)
   const unsubscribe = subscribeSettings((next, previous) => {
     suggestions.refresh()
     if (JSON.stringify(next.aliases) !== JSON.stringify(previous.aliases) ||

@@ -37,6 +37,14 @@ settings for scale, gridlines, ticks, labels, and style; drag an axis or their
 intersection to position them. Wizard preferences save with each diagram. **Geogebra preset** is available in appearance settings and in
 the wizard's temporary appearance menu.
 
+On your first visit, choose a default style (Sketch is preselected), then continue
+to Projects. Settings are grouped by task and include a searchable settings index.
+Common tools use single-letter shortcuts outside text fields; Settings → Shortcuts
+lists editable bindings for tools, wizards, notes, images, attributes, and view controls.
+Hyperbolic trig functions remain available by typing and are hidden from menus.
+Lines limited to their outermost constructed points extend slightly past those points
+with outward arrows in both the canvas and Asymptote output.
+
 To explore an existing drawing, open **Projects** and choose one of the included
 editable demos. Use **New** there to start a separate drawing.
 

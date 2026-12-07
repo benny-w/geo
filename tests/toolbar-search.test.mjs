@@ -146,8 +146,8 @@ for (const [platform, modifier, aria] of [['MacIntel', '⌘', 'Meta'], ['Win32',
   const alt = platform === 'MacIntel' ? 'Option' : 'Alt'
   f.query('Restrict')
   const help = () => f.results.firstElementChild.querySelector('.settings-help')
-  assert.ok(help().dataset.tooltip.startsWith(`Restrict (${modifier}+${alt}+r)\n`))
-  assert.equal(f.items[0].attributes['aria-keyshortcuts'], `${aria}+Alt+r`)
+  assert.ok(help().dataset.tooltip.startsWith(`Restrict (${alt}+r)\n`))
+  assert.equal(f.items[0].attributes['aria-keyshortcuts'], 'Alt+r')
   f.settings.shortcuts = [{ keys: 'Mod+Shift+r', tool: 'command:Restrict' }, { keys: 'f2', tool: 'command:Restrict' }]
   updateSettings(f.settings)
   assert.equal(f.popup.hidden, false)
@@ -327,7 +327,7 @@ test('readable command names and source spellings find the same tool', t => {
   assert.deepEqual(f.items.map(item => item.textContent), ['Radical Axis'])
  }
  f.query('Inverse Hyperbolic Sine')
- assert.deepEqual(f.items.map(item => item.textContent), ['Inverse Hyperbolic Sine'])
+ assert.deepEqual(f.items.map(item => item.textContent), [])
  f.query('Arcsinh')
- assert.deepEqual(f.items.map(item => item.textContent), ['Inverse Hyperbolic Sine'])
+ assert.deepEqual(f.items.map(item => item.textContent), [])
 })

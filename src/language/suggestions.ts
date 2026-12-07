@@ -1,4 +1,5 @@
 /* Function-name completion ranges; quoted text and assignment targets are excluded. */
+import { isMenuFunction } from './function-catalog'
 import { canonicalFunctionNames } from './builtins'
 import { languagePreferences } from './preferences'
 import { tokenize } from './tokens'
@@ -23,7 +24,7 @@ export function functionSuggestions(source: string, start: number, end = start):
   if (/^\s*=(?!=)/.test(tail)) return
   const prefix = word.toLowerCase()
   const names = [...canonicalFunctionNames, ...Object.keys(languagePreferences.aliases)]
-    .filter(name => name.toLowerCase().startsWith(prefix) && name !== word + suffix)
+    .filter(name => isMenuFunction(languagePreferences.aliases[name] ?? name) && name.toLowerCase().startsWith(prefix) && name !== word + suffix)
     .sort((a, b) => Number(b.startsWith(word)) - Number(a.startsWith(word)) || a.length - b.length || a.localeCompare(b))
     .slice(0, 5)
   return names.length ? { start: offset, end: start + suffix.length, names } : undefined

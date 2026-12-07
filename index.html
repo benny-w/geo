@@ -489,14 +489,18 @@
             <button type="button" data-settings-tab="appearance" aria-pressed="true">Default styles</button>
             <button type="button" data-settings-tab="editor" aria-pressed="false">Editor</button>
             <button type="button" data-settings-tab="memory" aria-pressed="false">Point memory</button>
-            <button type="button" data-settings-tab="canvas" aria-pressed="false">Canvas</button>
+            <button type="button" data-settings-tab="navigation" aria-pressed="false">Navigation</button>
+            <button type="button" data-settings-tab="display" aria-pressed="false">Labels &amp; display</button>
+            <button type="button" data-settings-tab="construction" aria-pressed="false">Construction &amp; snapping</button>
             <button type="button" data-settings-tab="toolbar" aria-pressed="false">Construction menu</button>
             <button type="button" data-settings-tab="shortcuts" aria-pressed="false">Shortcuts</button>
             <button type="button" data-settings-tab="aliases" aria-pressed="false">Function aliases</button>
+            <button type="button" data-settings-tab="search" aria-pressed="false">Search settings</button>
           </nav>
           <div class="settings-content">
             <section data-settings-section="appearance" class="settings-appearance" aria-label="Default styles">
               <h2>Default styles</h2>
+              <p class="settings-welcome" hidden>Choose your default style for new projects.</p>
               <div class="settings-style-defaults">
                 <label class="setting-row"><span>Default for new projects</span><select class="settings-style-new-default" aria-label="Default preset for new projects"></select></label>
                 <label class="setting-row"><span>Current project <strong class="settings-style-project-name"></strong></span><select class="settings-style-project-default" aria-label="Default preset for current project"></select></label>
@@ -584,8 +588,6 @@
               <h2>Editor</h2>
               <label class="setting-row"><span>Function suggestions in editor</span><input type="checkbox" data-setting="editor.suggestions" /></label>
               <button type="button" class="settings-help" aria-label="Shows matching function names and accepted argument types outside the source. Use arrows to choose a name and Tab or click to insert." data-tooltip="Shows matching function names and accepted argument types outside the source. Use arrows to choose a name and Tab or click to insert.">?</button>
-              <label class="setting-row"><span>Function suggestions in configuration wizard</span><input type="checkbox" data-setting="editor.wizardSuggestions" /></label>
-              <button type="button" class="settings-help" aria-label="Uses the same completion popup in the condition editor." data-tooltip="Uses the same completion popup in the condition editor.">?</button>
               <label class="setting-row"><span>Preview missing closing brackets</span><input type="checkbox" data-setting="editor.bracketPreview" /></label>
               <button type="button" class="settings-help" aria-label="Evaluates incomplete rows when adding closing brackets makes them valid. Enter at the end inserts those brackets. Turn off to require explicit brackets." data-tooltip="Evaluates incomplete rows when adding closing brackets makes them valid. Enter at the end inserts those brackets. Turn off to require explicit brackets.">?</button>
               <label class="setting-row"><span>Wait for a closed <span data-function-help="Restrict">Restrict()</span> call</span><input type="checkbox" data-setting="editor.requireClosedRestrict" /></label>
@@ -601,31 +603,36 @@
               <label class="setting-row"><span>Remember points through partial edits</span><input type="checkbox" data-setting="memory.lineHistory" /></label>
               <button type="button" class="settings-help" aria-label="Retains a line’s last stored point through invalid text, non-point text, and renaming. Turn off to discard dormant line inputs on the next edit. Name memory can still restore a named point." data-tooltip="Retains a line’s last stored point through invalid text, non-point text, and renaming. Turn off to discard dormant line inputs on the next edit. Name memory can still restore a named point.">?</button>
             </section>
-            <section data-settings-section="canvas" aria-label="Canvas" hidden>
-              <h2>Canvas</h2>
+            <section data-settings-section="navigation" aria-label="Navigation" hidden>
+              <h2>Navigation</h2>
+              <label class="setting-row"><span>Scroll to zoom</span><input type="checkbox" data-setting="canvas.wheelZoom" /></label>
+              <button type="button" class="settings-help" aria-label="Zooms around the pointer. Object drags continue to suppress wheel zoom." data-tooltip="Zooms around the pointer. Object drags continue to suppress wheel zoom.">?</button>
+              <label class="setting-row"><span>Zoom speed</span><input type="number" data-setting="canvas.zoomSpeed" min="0.2" max="3" step="0.1" /></label>
+            </section>
+            <section data-settings-section="display" aria-label="Labels & display" hidden>
+              <h2>Labels & display</h2>
               <label class="setting-row"><span>Show angle and distance labels by default</span><input type="checkbox" data-setting="canvas.measurementLabels" /></label>
               <label class="setting-row"><span>Coinciding curves</span><select data-setting="canvas.curveOverlap"><option value="bands">Color bands</option><option value="blend">Blend colors</option><option value="layered">Original layering</option></select></label>
-              <label class="setting-row"><span>Show construction tooltips</span><input type="checkbox" data-setting="canvas.tooltips" /></label>
-              <button type="button" class="settings-help" aria-label="Shows input order and any assigned keyboard shortcuts when hovering or focusing a tool." data-tooltip="Shows input order and any assigned keyboard shortcuts when hovering or focusing a tool.">?</button>
-              <label class="setting-row"><span>Return to Select after construction</span><input type="checkbox" data-setting="canvas.returnToSelect" /></label>
-              <button type="button" class="settings-help" aria-label="Return to Select after construction help" data-tooltip="Returns to Select after completing a construction. Turn off to keep the chosen tool active for repeated constructions. Tools chosen through Search always run once.">?</button>
-              <label class="setting-row"><span>Show construction previews</span><input type="checkbox" data-setting="canvas.constructionPreview" /></label>
-              <button type="button" class="settings-help" aria-label="Shows dashed provisional geometry before the tool is completed." data-tooltip="Shows dashed provisional geometry before the tool is completed.">?</button>
               <label class="setting-row"><span>Allow label dragging</span><input type="checkbox" data-setting="canvas.labelDragging" /></label>
               <button type="button" class="settings-help" aria-label="Drag labels of selected objects to reposition them independently of geometry." data-tooltip="Drag labels of selected objects to reposition them independently of geometry.">?</button>
+            </section>
+            <section data-settings-section="construction" aria-label="Construction & snapping" hidden>
+              <h2>Construction & snapping</h2>
+              <label class="setting-row"><span>Show construction tooltips</span><input type="checkbox" data-setting="canvas.tooltips" /></label>
+              <button type="button" class="settings-help" aria-label="Shows input order and any assigned keyboard shortcuts when hovering or focusing a tool." data-tooltip="Shows input order and any assigned keyboard shortcuts when hovering or focusing a tool.">?</button>
+              <label class="setting-row"><span>Show construction previews</span><input type="checkbox" data-setting="canvas.constructionPreview" /></label>
+              <button type="button" class="settings-help" aria-label="Shows dashed provisional geometry before the tool is completed." data-tooltip="Shows dashed provisional geometry before the tool is completed.">?</button>
               <label class="setting-row"><span>Snap new points to curves</span><input type="checkbox" data-setting="canvas.snapCurves" /></label>
               <button type="button" class="settings-help" aria-label="Clicking near a visible curve creates a constrained point. Turning off both snap settings creates free points away from existing point handles." data-tooltip="Clicking near a visible curve creates a constrained point. Turning off both snap settings creates free points away from existing point handles.">?</button>
               <label class="setting-row"><span>Snap new points to intersections</span><input type="checkbox" data-setting="canvas.snapIntersections" /></label>
               <button type="button" class="settings-help" aria-label="Prefers nearby intersections of visible curves over a single-curve projection." data-tooltip="Prefers nearby intersections of visible curves over a single-curve projection.">?</button>
-              <label class="setting-row"><span>Scroll to zoom</span><input type="checkbox" data-setting="canvas.wheelZoom" /></label>
-              <button type="button" class="settings-help" aria-label="Zooms around the pointer. Object drags continue to suppress wheel zoom." data-tooltip="Zooms around the pointer. Object drags continue to suppress wheel zoom.">?</button>
               <label class="setting-row"><span>Snap distance (px)</span><input type="number" data-setting="canvas.snapRadius" min="2" max="20" step="1" /></label>
-              <label class="setting-row"><span>Zoom speed</span><input type="number" data-setting="canvas.zoomSpeed" min="0.2" max="3" step="0.1" /></label>
             </section>
             <section data-settings-section="toolbar" aria-label="Construction menu" hidden>
               <h2>Construction menu</h2>
               <label class="setting-row"><span>Return to Select after construction</span><input type="checkbox" data-setting="canvas.returnToSelect" /></label>
               <button type="button" class="settings-help" aria-label="Return to Select after construction help" data-tooltip="Returns to Select after completing a construction. Turn off to keep the chosen tool active for repeated constructions. Tools chosen through Search always run once.">?</button>
+              <hr class="settings-divider" />
               <div class="settings-toolbar-layout">
                 <div class="settings-toolbar-sections">
                   <label for="toolbar-sections">Sections</label>
@@ -657,14 +664,21 @@
             </section>
             <section data-settings-section="aliases" aria-label="Function aliases" hidden>
               <h2>Function aliases</h2>
-              <p class="settings-note">Edit or remove aliases in each field, separated by commas. Names are case sensitive and must be unique; function names are reserved.</p>
+              <p class="settings-note">Edit or remove aliases in each field, separated by commas. Aliases must be unique; function names are reserved.</p>
               <input type="search" class="settings-alias-search" aria-label="Filter functions" placeholder="Filter functions" />
+              <div class="settings-alias-header"><span>Function name</span><span>Default command</span><span>Additional aliases</span></div>
               <div class="settings-aliases">
               </div>
+            </section>
+            <section data-settings-section="search" aria-label="Search settings" hidden>
+              <h2>Search settings</h2>
+              <input type="search" class="settings-search" aria-label="Search all settings" placeholder="Search all settings" />
+              <div class="settings-search-results"></div>
             </section>
           </div>
         </div>
         <footer class="settings-footer">
+          <button type="button" class="settings-welcome-continue" hidden>Continue to Projects</button>
           <output class="settings-status" role="status">Saved in this browser · All projects</output><button type="button" class="settings-export">Export settings</button>
           <button type="button" class="settings-import">Import settings</button>
           <input type="file" class="settings-file" accept=".json,application/json" hidden /><button type="button" class="settings-reset">Reset all</button>

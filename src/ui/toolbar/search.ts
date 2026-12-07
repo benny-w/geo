@@ -1,5 +1,5 @@
 /* Searches the full tool catalog and delegates selection to the toolbar. */
-import { toolbarButtons, type ToolbarButton } from '../../settings/toolbar'
+import { menuToolbarButtons, type ToolbarButton } from '../../settings/toolbar'
 import { getSettings, subscribeSettings } from '../../settings/model'
 import { isOtherTextInput, isShortcutDialog } from '../../settings/shortcuts'
 import { placePopup } from '../popup'
@@ -21,7 +21,7 @@ export function createToolSearch(element: HTMLElement,
   function focusInput() { restoringFocus = true; input.focus(); restoringFocus = false }
   let matches: ToolbarButton[] = []
   let items: HTMLButtonElement[] = []
-  const catalog = [...toolbarButtons].sort((a, b) => a.label.localeCompare(b.label))
+  const catalog = [...menuToolbarButtons].sort((a, b) => a.label.localeCompare(b.label))
   input.placeholder = `Search tools (${formatShortcut('Mod+K')})`
   input.title = `Search construction tools (${formatShortcut('Mod+K')})`
   input.setAttribute('aria-keyshortcuts', ariaShortcut('Mod+K'))

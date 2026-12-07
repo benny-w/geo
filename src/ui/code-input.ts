@@ -10,7 +10,7 @@ export function bindCodeInput(input: HTMLInputElement, signal: AbortSignal) {
   popup.id = `construction-suggestions-${++nextId}`
   popup.hidden = true
   input.ownerDocument.body.append(popup)
-  const suggestions = bindSuggestions(input, popup, () => getSettings().editor.wizardSuggestions)
+  const suggestions = bindSuggestions(input, popup, () => getSettings().editor.suggestions)
   const unsubscribe = subscribeSettings(() => suggestions.refresh())
   signal.addEventListener('abort', () => { unsubscribe(); suggestions.dispose(); popup.remove() }, { once: true })
 }

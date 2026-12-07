@@ -606,3 +606,19 @@ test('axes percentage scales coordinates and tick spacing without changing print
   assert.match(source, /linewidth\(0.6pt\)/)
   assert.match(source, /fontsize\(10\)/)
 })
+
+test('outermost line exports and temporary presets retain the extended shaft and both arrowheads', async () => {
+ const { pointsOnLine, lineDisplayGeometry } = await import(moduleUrl('src/presentation/line-extent.ts'))
+ const doc = createDocument('A=(-2,0)\nB=(2,0)\ng=Line(A,B)')
+ const curve = doc.result.variables.get('g')
+ const equation = lineDisplayGeometry(curve.equation, { mode: 'outermost' }, pointsOnLine(doc.result, curve.equation))
+ const object = { equation, parameterization: curve.parameterization, attributes: { ...defaultAttributes, lineExtent: { mode: 'outermost' } } }
+ const drawing = { view, objects: [object] }
+ for (const appearance of [undefined, appearancePresets.Sketch]) {
+  const source = asymptoteSource(measureContext(), drawing, { ...settings, appearance })
+  const lines = source.split('\n').filter(line => line.startsWith('draw('))
+  assert.equal(lines.length, 3)
+  assert.match(lines[0], /-0\.07\*\(4, 0\)/); assert.match(lines[0], /1\.07\*\(4, 0\)/)
+  assert.match(lines[1], /--.*--/); assert.match(lines[2], /--.*--/)
+ }
+})

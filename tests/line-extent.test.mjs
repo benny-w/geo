@@ -123,3 +123,25 @@ test('segment and ray bounds are preserved even with a cached line setting', () 
     assert.equal(lineDisplayGeometry(equation, { mode: 'outermost' }, []), equation)
   }
 })
+
+test('outermost arrows extend fourteen pixels at any zoom, share picking paths, and leave chosen segments exact', async () => {
+ const { objectPaths } = await import(moduleUrl('src/canvas/rendering/paths.ts'))
+ const { defaultAttributes } = await import(moduleUrl('src/presentation/attributes.ts'))
+ const { toScreen } = await import(moduleUrl('src/canvas/view.ts'))
+ for (const source of ['A=(-2,0)\nB=(2,0)', 'A=(0,-2)\nB=(0,2)', 'A=(-2,-2)\nB=(2,2)']) {
+  const doc = createDocument(`${source}\ng=Line(A,B)`), geometry = doc.result.variables.get('g').equation
+  const equation = lineDisplayGeometry(geometry, { mode: 'outermost' }, pointsOnLine(doc.result, geometry))
+  const attributes = { ...defaultAttributes, lineExtent: { mode: 'outermost' } }
+  for (const scale of [30, 60, 120]) {
+   const camera = { ...view, width: 1200, height: 1000, scale, rotation: Math.PI / 6 }, paths = objectPaths(equation, camera, attributes)
+   assert.equal(paths.length, 3)
+   const [shaft, left, right] = paths
+   assert.deepEqual(shaft.points[0], left.points[1]); assert.deepEqual(shaft.points.at(-1), right.points[1])
+   const screen = toScreen(left.points[1], camera), original = toScreen(doc.result.variables.get('A').point, camera)
+   assert.ok(Math.abs(Math.hypot(screen.x - original.x, screen.y - original.y) - 14) < 1e-8)
+   assert.deepEqual(hitTestRectangle(camera, [equation], { left: screen.x - 1, right: screen.x + 1, top: screen.y - 1, bottom: screen.y + 1 }, () => attributes), [0])
+  }
+  assert.equal(objectPaths(equation, view, { ...attributes, lineExtent: { mode: 'points' } }).length, 1)
+  assert.equal(geometry.inequality, undefined)
+ }
+})

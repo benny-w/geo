@@ -1,5 +1,5 @@
 /* Searchable function bindings, key recording, conflict feedback, and removal. */
-import { defaultShortcuts, normalizeShortcut, shortcutForEvent, shortcutProblem, shortcutTargets } from '../../settings/shortcuts'
+import { defaultShortcuts, normalizeShortcut, shortcutForEvent, shortcutProblem, shortcutTargets, standardShortcuts } from '../../settings/shortcuts'
 import { formatShortcut } from '../shortcut-labels'
 import { getSettings, type Settings } from '../../settings/model'
 import { createHelpButton } from '../tooltip'
@@ -13,10 +13,12 @@ export function createShortcutSettings(root: HTMLElement, commit: (next: Setting
   const search = root.querySelector<HTMLInputElement>('.settings-shortcut-search')!
   const pending = new Set<string>()
   let rows: { element: HTMLElement; text: string }[] = []
+  let groups: { heading: HTMLElement; rows: typeof rows }[] = []
 
   function filter() {
     const query = search.value.trim().toLowerCase()
     rows.forEach(row => { row.element.hidden = !row.text.toLowerCase().includes(query) })
+    for (const group of groups) group.heading.hidden = group.rows.every(row => row.element.hidden)
   }
   function render(focus?: string) {
     rowEvents.abort(); rowEvents = new AbortController()
@@ -85,9 +87,28 @@ export function createShortcutSettings(root: HTMLElement, commit: (next: Setting
         fields.append(add)
       }
       row.append(name, fields)
-      return { element: row, text: `${target.label} ${target.command ?? ''} ${assigned.map(item => formatShortcut(item.binding.keys)).join(' ')}` }
+      return { element: row, text: `${target.group} ${target.label} ${target.command ?? ''} ${assigned.map(item => formatShortcut(item.binding.keys)).join(' ')}` }
     })
-    list.replaceChildren(...rows.map(row => row.element)); filter()
+    const elements: HTMLElement[] = []
+    groups = []
+    for (const group of [...new Set(shortcutTargets.map(target => target.group))]) {
+      const heading = doc.createElement('h3'); heading.textContent = group
+      const members = rows.filter((_, index) => shortcutTargets[index].group === group)
+      groups.push({ heading, rows: members })
+      elements.push(heading, ...members.map(row => row.element))
+    }
+    for (const group of [...new Set(standardShortcuts.map(target => target.group))]) {
+      const heading = doc.createElement('h3'); heading.textContent = group; elements.push(heading)
+      const members: typeof rows = []; groups.push({ heading, rows: members })
+      for (const target of standardShortcuts.filter(target => target.group === group)) {
+        const row = doc.createElement('div'); row.className = 'settings-shortcut-row'
+        const label = doc.createElement('span'); label.textContent = target.label
+        const keys = doc.createElement('kbd'); keys.textContent = target.keys.split(' / ').map(formatShortcut).join(' / ')
+        row.append(label, keys); elements.push(row)
+        const entry = { element: row, text: `${group} ${target.label} ${keys.textContent}` }; rows.push(entry); members.push(entry)
+      }
+    }
+    list.replaceChildren(...elements); filter()
     if (focus) root.querySelector<HTMLElement>(`[data-shortcut-focus="${focus}"]`)?.focus()
   }
   search.addEventListener('input', filter, options)

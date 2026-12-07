@@ -1,6 +1,7 @@
 /* Coordinates the project library, app sessions, autosaves, and file transfers. */
 import type { AppearanceSettings } from './presentation/appearance-defaults'
 import type { RecentColors } from './presentation/recent-colors'
+import { needsStyleChoice } from './settings/onboarding'
 import { getSettings } from './settings/model'
 import { loadDemoProjects } from './demo-projects'
 import { startApp, type AppSession } from './app'
@@ -10,6 +11,8 @@ import { createProjectsUI } from './ui/projects'
 
 export interface ProjectSession {
   (): void
+  ready: Promise<boolean>
+  browse(): Promise<void>
   currentAppearance(): { name: string; appearance: AppearanceSettings; presetId?: string } | undefined
   colorToolkit(): RecentColors | undefined
   setCurrentAppearance(value: AppearanceSettings, presetId?: string, allObjects?: boolean): boolean
@@ -71,6 +74,7 @@ export function startProjects(root: HTMLElement): ProjectSession {
   }
 
   async function browse(folderId = currentFolderId) {
+    if (!store) { ui.show([], active?.id, [], undefined); return }
     try { await flush() } catch { /* Keep Export available after a save failure. */ }
     const [projects, folders] = await Promise.all([storage().list(), storage().listFolders()])
     currentFolderId = folders.some(folder => folder.id === folderId) ? folderId : null
@@ -192,6 +196,7 @@ export function startProjects(root: HTMLElement): ProjectSession {
       if (disposed) return
       mount(project, state)
       if (demosUnavailable) ui.setStatus('Demos unavailable — reload to retry')
+      return needsStyleChoice(localStorage(), !!previous)
     } catch {
       if (disposed) return
       // Keep the editor usable, including legacy recovery, when IndexedDB is blocked.
@@ -199,13 +204,14 @@ export function startProjects(root: HTMLElement): ProjectSession {
       store = undefined
       session = startApp(root)
       ui.setStatus('Project storage unavailable')
+      return needsStyleChoice(localStorage(), false)
     }
   }
 
   root.ownerDocument.addEventListener('visibilitychange', () => {
     if (root.ownerDocument.visibilityState === 'hidden') session?.flush()
   }, { signal: events.signal })
-  void initialize()
+  const ready = initialize().then(first => first ?? false)
 
   return Object.assign(() => {
     disposed = true
@@ -216,6 +222,7 @@ export function startProjects(root: HTMLElement): ProjectSession {
     // Let the final save finish before closing the database.
     void lastSave.catch(() => {}).then(() => store?.close())
   }, {
+    ready, browse,
     currentAppearance() { return session ? { name: active?.name ?? 'Untitled', ...session.getAppearance() } : undefined },
     colorToolkit() { return session?.colorToolkit() },
     setCurrentAppearance(value: AppearanceSettings, presetId?: string, allObjects?: boolean) { return session?.setAppearance(value, presetId, allObjects) ?? false },

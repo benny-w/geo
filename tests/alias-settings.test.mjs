@@ -178,7 +178,8 @@ test('function alias settings show readable names and accept both search spellin
   assert.equal(f.list.children.filter(row => !row.hidden).length, 1)
   assert.ok(f.field('RadicalAxis'))
  }
- assert.ok(f.field('Arcsinh'))
+ assert.equal(f.field('Arcsinh'), null)
+ assert.equal(f.field('RadicalAxis').parentElement.children[1].textContent, 'RadicalAxis')
 })
 
 

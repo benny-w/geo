@@ -1,4 +1,5 @@
 /* Equality decorations in world space, with dimensions fixed in CSS pixels. */
+import { lineArrowPaths } from './line-arrows'
 import { angleForDisplay, anglePoint } from '../../geometry/angles'
 import { clipLine, restrictedBounds } from '../../geometry/lines'
 import type { Angle, CurvePath, Geometry, Point } from '../../geometry/types'
@@ -33,6 +34,8 @@ function strokes(center: Point, along: Point, normal: Point, style: string, size
 }
 
 export function markerPaths(geometry: Geometry, view: View, attributes?: ObjectAttributes): CurvePath[] {
+  const arrows = lineArrowPaths(geometry, view, attributes)
+  if (arrows.length) return arrows
   const style = attributes?.markerStyle
   if (!attributes || !style || style === 'none') return []
   const count = attributes.markerCount ?? 1, size = (attributes.markerSize ?? 10) / view.scale

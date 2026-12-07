@@ -340,7 +340,7 @@ test('TriangleCenter index entry shows the center name live and clears stale tip
 })
 
 test('every catalog tool keeps its construction bar when background saving flushes the app', async t => {
- const { toolbarButtons } = await import(moduleUrl('src/settings/toolbar.ts'))
+ const { menuToolbarButtons: toolbarButtons } = await import(moduleUrl('src/settings/toolbar.ts'))
  const previous = getSettings(), settings = defaultSettings()
  settings.toolbar = [{ name: 'All tools', buttons: toolbarButtons.map(tool => tool.id) }]
  updateSettings(settings); t.after(() => updateSettings(previous))

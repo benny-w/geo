@@ -41,3 +41,9 @@ body { margin: 0; }
 canvas { display: block; width: 100%; height: 100%; cursor: default; touch-action: none; }
 canvas:focus { outline: none; }
 canvas.hovering { cursor: pointer; }
+
+/* A quiet, consistent focus indicator for text fields and listboxes. */
+#app input:focus, #app textarea:focus, #app select:focus {
+  outline: 1px solid #888; outline-offset: 1px; box-shadow: none;
+}
+#app select[size] option:checked { background: #e5e5e5 linear-gradient(#e5e5e5, #e5e5e5); color: #222; }

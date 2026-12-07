@@ -156,3 +156,8 @@ export const functionCatalog: Record<string, Overloads> = {
 
 const names = new Map(Object.keys(functionCatalog).map(name => [name.toLowerCase(), name]))
 export function builtinFunctionName(name: string): string | undefined { return names.get(name.toLowerCase()) }
+
+// Presentation catalogs omit hyperbolic functions; parsing and evaluation retain them.
+export function isMenuFunction(name: string): boolean {
+  return !/^(?:arc)?(?:sin|cos|tan|sec|csc|cot)h$/i.test(name)
+}

@@ -1,6 +1,6 @@
-/* Presents section ordering, button placement, and the unused command catalog. */
+/* Presents panel ordering, repeatable tool placement, and the command catalog. */
 import { getSettings, type Settings } from '../../settings/model'
-import { defaultToolbar, toolbarButton, toolbarButtons, type ToolbarButton, type ToolbarSection } from '../../settings/toolbar'
+import { defaultToolbar, toolbarButton, menuToolbarButtons, type ToolbarButton, type ToolbarSection } from '../../settings/toolbar'
 import { createHelpButton } from '../tooltip'
 
 export function createToolbarSettings(root: HTMLElement, commit: (next: Settings) => boolean) {
@@ -44,9 +44,9 @@ export function createToolbarSettings(root: HTMLElement, commit: (next: Settings
   function renderAvailable() {
     availableEvents.abort(); availableEvents = new AbortController()
     const sections = getSettings().toolbar
-    const included = new Set(sections.flatMap(section => section.buttons))
+    const included = new Set(sections[selected]?.buttons ?? [])
     const query = search.value.trim().toLowerCase()
-    const tools = toolbarButtons.filter(tool => !included.has(tool.id) && `${tool.label} ${tool.command ?? ''}`.toLowerCase().includes(query))
+    const tools = menuToolbarButtons.filter(tool => !included.has(tool.id) && `${tool.label} ${tool.command ?? ''}`.toLowerCase().includes(query))
     available.replaceChildren(...tools.map(tool => {
       const row = doc.createElement('div'); row.className = 'settings-toolbar-button'
       const add = doc.createElement('button'); add.type = 'button'; add.className = 'settings-toolbar-add'
@@ -77,8 +77,9 @@ export function createToolbarSettings(root: HTMLElement, commit: (next: Settings
     removeSection.disabled = !section
     sectionUp.disabled = !section || selected === 0
     sectionDown.disabled = !section || selected === sections.length - 1
-    addSection.disabled = sections.length >= toolbarButtons.length
-    buttons.replaceChildren(...(section?.buttons ?? []).map((id, index) => {
+    addSection.disabled = sections.length >= menuToolbarButtons.length
+    buttons.replaceChildren(...(section?.buttons ?? []).flatMap((id, index) => {
+      if (!menuToolbarButtons.some(tool => tool.id === id)) return []
       const tool = toolbarButton(id)!, row = toolRow(tool)
       row.tabIndex = -1; row.setAttribute('data-toolbar-focus', `placed:${id}`)
       const controls = doc.createElement('div'); controls.className = 'settings-toolbar-actions'
@@ -97,15 +98,26 @@ export function createToolbarSettings(root: HTMLElement, commit: (next: Settings
         destination.append(option)
       })
       destination.value = String(selected)
+      destination.hidden = true
+      const move = action('Move', `Move ${tool.label} to another panel`, () => {
+        destination.hidden = !destination.hidden
+        move.setAttribute('aria-expanded', String(!destination.hidden))
+        if (!destination.hidden) {
+          destination.focus()
+          try { destination.showPicker?.() } catch { /* The focused select remains keyboard accessible. */ }
+        }
+      }, rowEvents.signal, sections.length < 2)
+      move.setAttribute('aria-expanded', 'false')
       destination.addEventListener('change', () => change(sections => {
         sections[selected].buttons.splice(index, 1)
-        sections[Number(destination.value)].buttons.push(id)
+        const target = sections[Number(destination.value)].buttons
+        if (!target.includes(id)) target.push(id)
       }, 'sections'), { signal: rowEvents.signal })
-      controls.append(up, down, destination, action('Remove', `Remove ${tool.label}`, () => change(sections => {
+      controls.append(up, down, move, destination, action('Remove', `Remove ${tool.label}`, () => change(sections => {
         sections[selected].buttons.splice(index, 1)
       }, 'search'), rowEvents.signal))
       row.append(controls)
-      return row
+      return [row]
     }))
     if (!section?.buttons.length) buttons.textContent = section ? 'No buttons in this section.' : 'No sections.'
     renderAvailable()

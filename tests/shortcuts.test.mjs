@@ -5,7 +5,7 @@ import { moduleUrl } from './helpers/load-source.mjs'
 import { editorFixture, assertEditorSource } from './helpers/editor-fixture.mjs'
 import { browserFixture, emit, pointApp } from './helpers/app-fixture.mjs'
 const { defaultSettings, getSettings, updateSettings, validateSettings, saveSettings, loadSettings } = await import(moduleUrl('src/settings/model.ts'))
-const { defaultShortcuts, legacyDefaultShortcuts, normalizeShortcut, shortcutForEvent, shortcutProblem, shortcutTargets } = await import(moduleUrl('src/settings/shortcuts.ts'))
+const { defaultShortcuts, previousDefaultShortcuts, legacyDefaultShortcuts, normalizeShortcut, shortcutForEvent, shortcutProblem, shortcutTargets } = await import(moduleUrl('src/settings/shortcuts.ts'))
 const { canonicalFunctionNames } = await import(moduleUrl('src/language/builtins.ts'))
 const { createShortcutSettings } = await import(moduleUrl('src/ui/settings/shortcuts.ts'))
 const { createToolbar } = await import(moduleUrl('src/ui/toolbar/index.ts'))
@@ -16,13 +16,13 @@ const key = (letter, extra = {}) => ({ key: letter, code: `Key${letter.toUpperCa
  test('GUI commands are bindable and defaults use unique, valid portable command combinations', () => {
  const commands = new Set(shortcutTargets.map(target => target.command))
  for (const name of canonicalFunctionNames) {
-  if (['ApolloniusList', 'TangentList', 'InternalTangentList', 'ExternalTangentList'].includes(name)) assert.equal(commands.has(name), false)
+  if (/^(?:arc)?(?:sin|cos|tan|sec|csc|cot)h$/i.test(name) || ['ApolloniusList', 'TangentList', 'InternalTangentList', 'ExternalTangentList'].includes(name)) assert.equal(commands.has(name), false)
   else assert.ok(commands.has(name), name)
  }
  assert.equal(shortcutTargets.some(target => target.command === 'Dist'), false)
  assert.equal(new Set(defaultShortcuts.map(binding => binding.keys)).size, defaultShortcuts.length)
  for (const binding of defaultShortcuts) {
-  assert.ok(binding.keys.startsWith('Mod+'))
+  assert.ok(shortcutTargets.some(target => target.id === binding.tool))
   assert.equal(normalizeShortcut(binding.keys), binding.keys)
  }
  assert.equal(normalizeShortcut('Command+Shift+Alt+O'), 'Mod+Alt+Shift+o')
@@ -60,14 +60,14 @@ test('untouched old defaults migrate, customized bindings persist, and function 
 
 test('saved defaults gain Restrict while custom bindings and deliberate removals survive reload', t => {
  const next = preferences(t)
- next.shortcuts = next.shortcuts.filter(binding => binding.tool !== 'command:Restrict')
+ next.shortcuts = previousDefaultShortcuts.filter(binding => binding.tool !== 'command:Restrict')
  const restore = settings => loadSettings({ getItem: () => JSON.stringify({ version: 3, settings }) })
  restore(next)
  assert.deepEqual(getSettings().shortcuts, defaultShortcuts)
  next.shortcuts.push({ keys: 'Mod+Alt+r', tool: 'command:Rotate' })
  restore(next)
  assert.deepEqual(getSettings().shortcuts, next.shortcuts)
- next.shortcuts = next.shortcuts.filter(binding => binding.tool !== 'command:Rotate')
+ next.shortcuts = defaultShortcuts.filter(binding => binding.tool !== 'command:Restrict')
  assert.equal(updateSettings(next), true)
  let saved
  saveSettings({ setItem: (_, value) => { saved = value } })
@@ -76,22 +76,21 @@ test('saved defaults gain Restrict while custom bindings and deliberate removals
  assert.deepEqual(getSettings().shortcuts, next.shortcuts)
 })
 
-test('the default Restrict shortcut starts picking from the editor and canvas with either modifier', t => {
+test('the default Restrict shortcut works outside text and modified custom bindings work in the editor', t => {
  browserFixture(t); preferences(t)
  const f = editorFixture('A=(1,2)'), commands = []
- const toolbar = createToolbar(f.toolbar, () => {}, (command, anchor, persistent) => commands.push({ command, persistent }))
+ const toolbar = createToolbar(f.toolbar, () => {}, command => commands.push(command))
  t.after(() => toolbar.dispose())
  const doc = f.input.ownerDocument
- for (const origin of [f.input, doc.createElement('canvas')]) {
-  doc.activeElement = origin
-  for (const modifier of ['ctrlKey', 'metaKey']) {
-   const event = Object.assign(new Event('keydown', { cancelable: true }),
-    { key: 'r', code: 'KeyR', altKey: true, [modifier]: true })
-   doc.dispatchEvent(event)
-   assert.equal(event.defaultPrevented, true)
-  }
- }
- assert.deepEqual(commands, Array.from({ length: 4 }, () => ({ command: 'Restrict', persistent: true })))
+ doc.activeElement = doc.createElement('canvas')
+ emit(doc, 'keydown', { key: 'r', altKey: true })
+ assert.deepEqual(commands, ['Restrict'])
+ doc.activeElement = f.input
+ emit(doc, 'keydown', { key: 'r', altKey: true })
+ assert.equal(commands.length, 1)
+ const next = structuredClone(getSettings()); next.shortcuts.push({ keys: 'Mod+Alt+r', tool: 'command:Restrict' }); updateSettings(next)
+ for (const modifier of ['ctrlKey', 'metaKey']) emit(doc, 'keydown', { key: 'r', altKey: true, [modifier]: true })
+ assert.deepEqual(commands, ['Restrict', 'Restrict', 'Restrict'])
  assert.equal(f.input.value, 'A=(1,2)')
 })
 
@@ -113,9 +112,10 @@ function settingsFixture(t) {
 
 test('the searchable function list records multiple bindings, rejects conflicts, removes, resets, and cleans up', t => {
  const f = settingsFixture(t)
- assert.equal(f.list.children.length, shortcutTargets.length)
+ assert.equal(f.list.children.filter(row => row.querySelector('.settings-help')).length, shortcutTargets.length)
  for (const row of f.list.children) {
   const help = row.querySelector('.settings-help')
+  if (!help) continue
   assert.ok(help.dataset.tooltip.length > 20)
   assert.equal(help.type, 'button')
   assert.equal(row.dataset.tooltip, undefined)
@@ -123,10 +123,10 @@ test('the searchable function list records multiple bindings, rejects conflicts,
  }
  assert.equal(f.commits(), 0)
  f.search.value = 'Orthocenter'; emit(f.search, 'input')
- assert.equal(f.list.children.filter(row => !row.hidden).length, 1)
+ assert.equal(f.list.children.filter(row => row.className === 'settings-shortcut-row' && !row.hidden).length, 1)
  emit(f.field('command:Orthocenter'), 'keydown', key('o'))
  assert.ok(getSettings().shortcuts.some(binding => binding.tool === 'command:Orthocenter' && binding.keys === 'Mod+Alt+o'))
- emit(f.field('command:Orthocenter'), 'keydown', key('p'))
+ emit(f.field('command:Orthocenter'), 'keydown', { key: 'p' })
  assert.match(f.messages.at(-1), /already assigned to Point/)
  assert.equal(f.field('command:Orthocenter').value, formatShortcut('Mod+Alt+o'))
  emit(f.control('Add shortcut for Orthocenter'), 'click')
@@ -155,8 +155,8 @@ test('recording accepts plain and formerly blocked keys and explains each reject
  for (const [event, keys] of [
   [{ key:'D', code:'KeyD', metaKey:true, shiftKey:true }, 'Mod+Shift+d'],
   [{ key:'d', metaKey:true }, 'Mod+d'],
-  [{ key:'d' }, 'd'], [{ key:'D', shiftKey:true }, 'Shift+d'],
-  [{ key:'d', altKey:true }, 'Alt+d'], [{ key:'1' }, '1'], [{ key:'F2' }, 'f2'],
+  [{ key:'j' }, 'j'], [{ key:'D', shiftKey:true }, 'Shift+d'],
+  [{ key:'d', altKey:true }, 'Alt+d'], [{ key:'1' }, '1'], [{ key:'F3' }, 'f3'],
  ]) {
   emit(f.field('command:Orthocenter'), 'keydown', event)
   assert.deepEqual(getSettings().shortcuts.filter(binding => binding.tool === 'command:Orthocenter'),
@@ -174,10 +174,10 @@ test('recording accepts plain and formerly blocked keys and explains each reject
   emit(f.field('command:Orthocenter'), 'keydown', event)
   assert.match(f.messages.at(-1), reason)
   assert.equal(f.commits(), commits)
-  assert.equal(f.field('command:Orthocenter').value, 'f2')
+  assert.equal(f.field('command:Orthocenter').value, 'f3')
   assert.equal(f.field('command:Orthocenter').attributes['aria-invalid'], 'true')
  }
- emit(f.field('command:Orthocenter'), 'keydown', { key:'d' })
+ emit(f.field('command:Orthocenter'), 'keydown', { key:'j' })
  assert.equal(f.field('command:Orthocenter').attributes['aria-invalid'], undefined)
  const settings = getSettings()
  let data
@@ -233,7 +233,7 @@ for (const [platform, modifier, aria] of [['MacIntel','⌘','Meta'],['Win32','Ct
   t.after(() => previous ? Object.defineProperty(globalThis,'navigator',previous) : delete globalThis.navigator)
   browserFixture(t); const next=preferences(t), f=editorFixture()
   const toolbar=createToolbar(f.toolbar,()=>{});t.after(()=>toolbar.dispose())
-  for (const binding of defaultShortcuts) {
+  for (const binding of defaultShortcuts.filter(binding => !binding.tool.startsWith('action:'))) {
    const item=f.toolbar.querySelector(`[data-choice="${binding.tool}"]`)
    assert.ok(item.dataset.tooltip.includes(binding.keys.replace('Mod+',`${modifier}+`).replace('Alt+',`${alt}+`)),binding.tool)
    assert.equal(item.attributes['aria-keyshortcuts'],binding.keys.replace('Mod+',`${aria}+`))
@@ -244,18 +244,18 @@ for (const [platform, modifier, aria] of [['MacIntel','⌘','Meta'],['Win32','Ct
   assert.match(f.toolbar.querySelector('[data-choice="command:Orthocenter"]').dataset.tooltip,
    new RegExp(`${modifier}\\+${alt}\\+o`))
   const form=settingsFixture(t)
-  assert.equal(form.field('point').value,`${modifier}+${alt}+p`)
+  assert.equal(form.field('point').value,'p')
   assert.equal(form.field('command:Orthocenter').placeholder,'Press a key combination')
-  assert.ok(form.control(`Remove ${modifier}+${alt}+p for Point`))
+  assert.ok(form.control('Remove p for Point'))
   assert.equal(formatShortcut('Shift+x'),'Shift+x')
   assert.equal(ariaShortcut('Mod+Alt+p'),`${aria}+Alt+p`)
-  assert.ok(getSettings().shortcuts.every(binding=>binding.keys.startsWith('Mod+')))
+  assert.equal(getSettings().shortcuts.find(binding => binding.tool === 'line').keys, 'l')
  })
 }
 
 test('modified bindings work in text fields, legacy bare keys do not, and native/modal/composition events stay untouched', t => {
  browserFixture(t); const next = preferences(t), f = editorFixture('a=3'), chosen = []
- next.shortcuts.push({ keys: 'x', tool: 'line' }); updateSettings(next)
+ next.shortcuts.push({ keys: 'x', tool: 'line' }, {keys:'Mod+Alt+p',tool:'point'}); updateSettings(next)
  const toolbar = createToolbar(f.toolbar, (mode, keyboard) => chosen.push([mode, keyboard])); t.after(() => toolbar.dispose())
  const doc = f.input.ownerDocument; f.input.tag = 'textarea'; doc.activeElement = f.input
  emit(doc, 'keydown', key('p'))
@@ -277,7 +277,7 @@ test('modified bindings work in text fields, legacy bare keys do not, and native
 
 test('hidden function shortcuts start canvas picking from the textbox and preserve undo and source', t => {
  const next = preferences(t)
- next.toolbar = []; next.shortcuts.push({keys:'Mod+Alt+o',tool:'command:Orthocenter'}); updateSettings(next)
+ next.toolbar = []; next.shortcuts.push({keys:'Mod+Alt+o',tool:'command:Orthocenter'}, {keys:'Mod+Alt+p',tool:'point'}); updateSettings(next)
  const source = 'A=(0,0)\nB=(4,0)\nC=(1,3)'
  const app = pointApp(t,source), doc = app.input.ownerDocument
  app.input.tag = 'textarea'; doc.activeElement = app.input
@@ -307,8 +307,8 @@ test('hidden function shortcuts start canvas picking from the textbox and preser
 test('shortcut settings use the same readable names as the construction menu', t => {
  const f = settingsFixture(t)
  f.search.value = 'Radical Axis'; emit(f.search, 'input')
- assert.equal(f.list.children.filter(row => !row.hidden).length, 1)
+ assert.equal(f.list.children.filter(row => row.className === 'settings-shortcut-row' && !row.hidden).length, 1)
  assert.equal(f.field('command:RadicalAxis').attributes['aria-label'], 'Shortcut for Radical Axis')
  assert.equal(f.field('center').attributes['aria-label'], 'Shortcut for Midpoint or center')
- assert.equal(f.field('command:Arcsinh').attributes['aria-label'], 'Shortcut for Inverse Hyperbolic Sine')
+ assert.equal(f.field('command:Arcsinh'), null)
 })

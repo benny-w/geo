@@ -10,7 +10,7 @@ test('suggestions locate partial function names, replace suffixes, and exclude q
  assert.ok(names('Perp').includes('PerpendicularLine'))
  assert.ok(names('A=Cir').includes('Circle'))
  assert.ok(names('Restrict(P,IsCol').includes('IsCollinear'))
- assert.ok(names('Angle(A,B,C)==sin').includes('Sinh'))
+ assert.ok(!names('Angle(A,B,C)==sin').includes('Sinh'))
  const completion = functionSuggestions('A=Circl(A,2)', 5)
  assert.equal(completion.start, 2); assert.equal(completion.end, 7); assert.ok(completion.names.includes('Circle'))
  for (const text of ['Graph("Cir', 'Restrict(P,"IsCol', "A'Cir", 'A.Cir']) assert.deepEqual(names(text), [])

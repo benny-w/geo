@@ -81,3 +81,5 @@
   .project-save-status { max-width: 130px; }
   .projects-grid { grid-template-columns: 1fr; }
 }
+
+.project-bar .settings-open, .project-bar .user-guide { height: 30px; display: inline-flex; align-items: center; justify-content: center; }

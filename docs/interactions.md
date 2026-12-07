@@ -23,7 +23,7 @@ available. Restrictions has its own panel at the right. Move mode is selected in
 keeps the normal selection, point dragging, and panning behavior. Every construction
 tool shows a compact, full-width numbered next-step bar below the toolbar. Only the current
 selection prompt or value input is shown. All construction tools remain active after
-completion, clearing their inputs for the next object. **Settings → Canvas → Return
+completion, clearing their inputs for the next object. **Settings → Construction menu → Return
 to Select after construction** switches to the Move tool after each completed
 construction when enabled; it is off by default.
 **Back** appears from step 2 onward and returns to the previous input, removing only

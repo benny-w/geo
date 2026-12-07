@@ -44,6 +44,7 @@ class Element extends EventTarget {
     const classes = new Set()
     this.classList = {
       add: name => classes.add(name),
+      remove: name => classes.delete(name),
       toggle(name, force = !classes.has(name)) {
         if (force) classes.add(name)
         else classes.delete(name)
@@ -90,6 +91,7 @@ class Element extends EventTarget {
     if (deep) clone.append(...this.children.map(child => child.cloneNode(true)))
     return clone
   }
+  click() { if (!this.disabled) this.dispatchEvent(new Event('click', { cancelable: true })) }
   focus() { this.focused = true; this.ownerDocument.activeElement = this }
   remove() {
     if (this.parentElement) this.parentElement.children = this.parentElement.children.filter(child => child !== this)

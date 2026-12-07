@@ -112,7 +112,7 @@ test('saved duplicate alias buttons migrate to the canonical button without losi
  next.canvas.zoomSpeed = 2
  assert.equal(updateSettings(next), true)
  assert.deepEqual(getSettings().toolbar, [{ name: 'Aliases', buttons: ['distance', 'command:DirectedAngle'] },
-  { name: 'Originals', buttons: ['point'] }])
+  { name: 'Originals', buttons: ['distance', 'command:DirectedAngle', 'point'] }])
  assert.equal(getSettings().canvas.zoomSpeed, 2)
  let data
  const storage = { getItem: () => data, setItem(key, value) { data = value } }
@@ -139,8 +139,7 @@ test('custom layouts round-trip, older settings migrate, and damaged layouts are
  const legacy = defaultSettings(); delete legacy.toolbar
  assert.deepEqual(validateSettings(legacy).toolbar, defaultToolbar())
  for (const toolbar of [null, {}, [{ name: '', buttons: [] }], [{ name: 'x'.repeat(81), buttons: [] }],
-  [{ name: 'Unknown', buttons: ['command:Missing'] }], [{ name: 'Duplicates', buttons: ['point', 'point'] }],
-  [{ name: 'One', buttons: ['line'] }, { name: 'Two', buttons: ['line'] }]]) {
+  [{ name: 'Unknown', buttons: ['command:Missing'] }], [{ name: 'Duplicates', buttons: ['point', 'point'] }]]) {
   assert.equal(validateSettings({ ...next, toolbar }), undefined)
  }
  assert.deepEqual(validateSettings({ ...next, toolbar: [] }).toolbar, [])
@@ -185,7 +184,8 @@ test('a fully hidden toolbar retains shortcuts and can restore its default layou
  next.toolbar = []; updateSettings(next)
  const toolbar = createToolbar(fixture.toolbar, mode => chosen.push(mode)); t.after(() => toolbar.dispose())
  assert.equal(fixture.toolbar.children.length, 0)
- emit(fixture.panel.ownerDocument, 'keydown', { key: 'p', ctrlKey: true, altKey: true })
+ fixture.panel.ownerDocument.activeElement = undefined
+ emit(fixture.panel.ownerDocument, 'keydown', { key: 'p' })
  assert.deepEqual(chosen, ['point'])
  next.toolbar = defaultToolbar(); updateSettings(next)
  assert.equal(fixture.toolbar.children.length, 11)
@@ -427,7 +427,7 @@ test('removing the restriction panel stays removed in newly saved settings', t =
  updateSettings(next)
  let saved
  saveSettings({ setItem: (_, value) => { saved = value } })
- assert.equal(JSON.parse(saved).version, 5)
+ assert.equal(JSON.parse(saved).version, 6)
  updateSettings(defaultSettings())
  loadSettings({ getItem: () => saved })
  assert.deepEqual(getSettings().toolbar, next.toolbar)
@@ -455,4 +455,34 @@ test('previous defaults gain the external bisector directly below the internal b
  saveSettings({ setItem: (_, value) => { saved = value } })
  updateSettings(defaultSettings()); loadSettings({ getItem: () => saved })
  assert.deepEqual(getSettings().toolbar, custom.toolbar)
+})
+
+test('tools can appear once per panel, Move reveals its destination, and moving into an existing copy merges it', t => {
+ const next = preferences(t)
+ next.toolbar = [{ name: 'One', buttons: ['point'] }, { name: 'Two', buttons: ['line'] }]
+ updateSettings(next)
+ const f = settingsFixture(), ui = createToolbarSettings(f.root, updateSettings)
+ t.after(() => ui.dispose()); ui.render()
+ f.list.value = '1'; emit(f.list, 'change')
+ emit(control(f.root, 'Add Point'), 'click')
+ assert.deepEqual(getSettings().toolbar.map(section => section.buttons), [['point'], ['line', 'point']])
+ const destination = control(f.root, 'Section for Point')
+ assert.equal(destination.hidden, true)
+ emit(control(f.root, 'Move Point to another panel'), 'click')
+ assert.equal(destination.hidden, false); assert.equal(destination.focused, true)
+ destination.value = '0'; emit(destination, 'change')
+ assert.deepEqual(getSettings().toolbar.map(section => section.buttons), [['point'], ['line']])
+ const duplicates = [{ name: 'One', buttons: ['point'] }, { name: 'Two', buttons: ['point'] }]
+ assert.deepEqual(validateSettings({ ...defaultSettings(), toolbar: duplicates }).toolbar, duplicates)
+})
+
+test('saved hyperbolic toolbar entries are hidden and duplicate tools in different panels remain usable', t => {
+ browserFixture(t); const next = preferences(t), f = editorFixture(), chosen = []
+ next.toolbar = [{ name: 'One', buttons: ['point', 'command:Sinh'] }, { name: 'Two', buttons: ['point'] }]
+ updateSettings(next)
+ const toolbar = createToolbar(f.toolbar, mode => chosen.push(mode)); t.after(() => toolbar.dispose())
+ assert.equal(f.toolbar.querySelector('[data-choice="command:Sinh"]'), null)
+ emit(primary(f.toolbar, 0), 'click'); emit(primary(f.toolbar, 1), 'click')
+ assert.deepEqual(chosen, ['point', 'point'])
+ assert.equal(getSettings().toolbar[0].buttons.includes('command:Sinh'), true)
 })

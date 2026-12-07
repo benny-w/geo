@@ -1,8 +1,30 @@
 /* Portable command bindings, recording, legacy defaults, and native key protection. */
-import { toolbarButtons } from './toolbar'
+import { menuToolbarButtons } from './toolbar'
 
 export interface Shortcut { keys: string; tool: string }
-export const shortcutTargets = [...toolbarButtons].sort((a, b) => a.label.localeCompare(b.label))
+export const actionShortcutTargets = [
+  { id: 'action:settings', label: 'Open settings', group: 'Workspace', description: 'Open the settings dialog to change browser preferences.' },
+  { id: 'action:projects', label: 'Open Projects', group: 'Workspace', description: 'Open the file explorer for projects and folders.' },
+  { id: 'action:configuration', label: 'Configuration wizard', group: 'Wizards', description: 'Open the configuration wizard for conditions and restrictions.' },
+  { id: 'action:inversion', label: 'Inversion wizard', group: 'Wizards', description: 'Open the inversion wizard for an existing center point.' },
+  { id: 'action:asymptote', label: 'Asymptote wizard', group: 'Wizards', description: 'Open the Asymptote preview and export wizard.' },
+  { id: 'action:note', label: 'Create note', group: 'Notes & images', description: 'Create a canvas comment and start editing its text.' },
+  { id: 'action:image', label: 'Insert image', group: 'Notes & images', description: 'Choose an image file to insert into the canvas.' },
+  { id: 'action:rename', label: 'Rename object', group: 'Object attributes', description: 'Rename the selected object and update its references.' },
+  { id: 'action:labels', label: 'Toggle labels', group: 'Object attributes', description: 'Show or hide labels for the selected objects.' },
+  { id: 'action:color', label: 'Change color', group: 'Object attributes', description: 'Open the color picker for the selected objects.' },
+  { id: 'action:extent', label: 'Toggle line extent', group: 'Object attributes', description: 'Switch selected infinite lines between the full screen and outermost points with arrows.' },
+  { id: 'action:visibility', label: 'Toggle visibility', group: 'Object attributes', description: 'Show or hide all selected objects in one undo step.' },
+  { id: 'action:lock', label: 'Toggle point lock', group: 'Object attributes', description: 'Lock or unlock selected free points in one undo step.' },
+  { id: 'action:attributes', label: 'Object attributes', group: 'Object attributes', description: 'Open all appearance controls for the selected objects.' },
+  { id: 'action:fit', label: 'Fit all', group: 'View', description: 'Frame all visible objects in the canvas.' },
+  { id: 'action:axes', label: 'Toggle axes', group: 'View', description: 'Show or hide the coordinate axes.' },
+]
+export const shortcutTargets = [
+  ...actionShortcutTargets,
+  ...[...menuToolbarButtons].sort((a, b) => a.label.localeCompare(b.label)).map(tool => ({ ...tool, group: 'Construction tools' })),
+].map(target => ({ command: undefined as string | undefined, ...target }))
+export function shortcutTarget(id: string) { return shortcutTargets.find(target => target.id === id) }
 
 export const legacyDefaultShortcuts: readonly Shortcut[] = [
   ['v', 'pointer'], ['p', 'point'], ['i', 'intersect'], ['m', 'center'],
@@ -14,7 +36,7 @@ export const legacyDefaultShortcuts: readonly Shortcut[] = [
   ['a', 'angle'], ['d', 'distance'], ['f', 'reflect'], ['Shift+f', 'foot'],
 ].map(([keys, tool]) => ({ keys, tool }))
 
-export const defaultShortcuts: readonly Shortcut[] = [
+export const previousDefaultShortcuts: readonly Shortcut[] = [
   ['v', 'pointer'], ['p', 'point'], ['Shift+i', 'intersect'], ['Shift+m', 'center'],
   ['Shift+l', 'line'], ['s', 'segment'], ['6', 'segmentLength'], ['Shift+r', 'ray'],
   ['n', 'perpendicular'], ['Shift+n', 'parallel'], ['b', 'perpendicularBisector'],
@@ -24,6 +46,38 @@ export const defaultShortcuts: readonly Shortcut[] = [
   ['a', 'angle'], ['d', 'distance'], ['f', 'reflect'], ['Shift+f', 'foot'],
   ['r', 'command:Restrict'],
 ].map(([keys, tool]) => ({ keys: `Mod+Alt+${keys}`, tool }))
+
+export const defaultShortcuts: readonly Shortcut[] = [
+  ['v', 'pointer'], ['p', 'point'], ['i', 'intersect'], ['m', 'center'],
+  ['l', 'line'], ['s', 'segment'], ['Shift+s', 'segmentLength'], ['r', 'ray'],
+  ['n', 'perpendicular'], ['Shift+n', 'parallel'], ['b', 'perpendicularBisector'],
+  ['Shift+b', 'angleBisector'], ['t', 'tangent'], ['Alt+p', 'polar'],
+  ['g', 'polygon'], ['c', 'circle'], ['Shift+c', 'circleRadius'], ['Alt+c', 'circleThree'],
+  ['q', 'conic'], ['e', 'ellipse'], ['h', 'hyperbola'], ['Shift+q', 'parabola'],
+  ['a', 'angle'], ['d', 'distance'], ['Shift+f', 'reflect'], ['Alt+f', 'foot'],
+  ['Alt+r', 'command:Restrict'],
+  ['Shift+w', 'action:configuration'], ['Shift+i', 'action:inversion'], ['Shift+e', 'action:asymptote'],
+  ['Shift+o', 'action:note'], ['Shift+u', 'action:image'],
+  ['f2', 'action:rename'], ['Shift+l', 'action:labels'], ['Shift+k', 'action:color'],
+  ['Shift+r', 'action:extent'], ['Shift+h', 'action:visibility'], ['Shift+x', 'action:lock'], ['Shift+p', 'action:attributes'],
+  ['f', 'action:fit'], ['Shift+g', 'action:axes'], ['Alt+s', 'action:settings'], ['Alt+o', 'action:projects'],
+].map(([keys, tool]) => ({ keys, tool }))
+
+export const standardShortcuts = [
+  { group: 'Editing & clipboard', label: 'Undo', keys: 'Mod+z' },
+  { group: 'Editing & clipboard', label: 'Redo', keys: 'Mod+Shift+z / Ctrl+y' },
+  { group: 'Editing & clipboard', label: 'Select all', keys: 'Mod+a' },
+  { group: 'Editing & clipboard', label: 'Copy / cut objects', keys: 'Mod+c / Mod+x' },
+  { group: 'Editing & clipboard', label: 'Paste objects or images', keys: 'Mod+v' },
+  { group: 'Editing & clipboard', label: 'Delete selection', keys: 'Backspace / Delete' },
+  { group: 'Navigation & construction', label: 'Search construction tools', keys: 'Mod+k' },
+  { group: 'Navigation & construction', label: 'Cancel / Select', keys: 'Escape' },
+  { group: 'Navigation & construction', label: 'Nudge selected point', keys: 'Arrow keys' },
+  { group: 'Navigation & construction', label: 'Nudge by finer steps', keys: 'Shift+Arrow keys' },
+  { group: 'Editor', label: 'Accept function suggestion', keys: 'Tab' },
+  { group: 'Editor', label: 'Complete closing brackets', keys: 'Enter' },
+  { group: 'Editor', label: 'Toggle comments', keys: 'Mod+/' },
+]
 
 function parseShortcut(text: string): string | undefined {
   const parts = text.trim().toLowerCase().replace(/ctrl\s*\/\s*⌘/g, 'mod').split('+').map(part => part.trim())
@@ -94,7 +148,7 @@ export function isShortcutDialog(target: EventTarget | null): boolean {
   return !!(target as HTMLElement | null)?.closest?.('[role="dialog"], dialog')
 }
 
-// Construction shortcuts remain available in the program editor, but never consume
+// Modified construction shortcuts remain available in the program editor, but never consume
 // typing or native editing keys in search, properties, sliders, or other fields.
 export function isOtherTextInput(target: EventTarget | null): boolean {
   return isTextInput(target) && (target as HTMLElement | null)?.id !== 'equations'

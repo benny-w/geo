@@ -1,5 +1,6 @@
 /* Construction menu catalog, default sections, and saved-layout validation. */
 import { commandInstructions, constructionTools, toolInstructions, type ToolMode } from '../construction-tools'
+import { isMenuFunction } from '../language/function-catalog'
 import { canonicalFunctionNames } from '../language/builtins'
 import { canonicalBuiltinFunction } from '../language/function-aliases'
 import { commandName } from './command-names'
@@ -31,6 +32,7 @@ export const toolbarButtons: readonly ToolbarButton[] = [
     icon: commandIcon(command), description: `${commandDescriptions[command]}\n${commandInstructions(command)}`,
   })),
 ]
+export const menuToolbarButtons = toolbarButtons.filter(button => !button.command || isMenuFunction(button.command))
 const catalog = new Map(toolbarButtons.map(button => [button.id, button]))
 function canonicalButtonId(id: string): string {
   if (!id.startsWith('command:')) return id
@@ -75,12 +77,11 @@ export function upgradeDefaultToolbar(sections: ToolbarSection[], includeExcente
 
 export function validateToolbar(value: unknown): ToolbarSection[] | undefined {
   if (!Array.isArray(value) || value.length > toolbarButtons.length) return
-  const seen = new Set<string>()
-  const originalIds = new Set<string>()
   const sections: ToolbarSection[] = []
   for (const section of value) {
     if (!section || typeof section !== 'object' || typeof section.name !== 'string' ||
       !section.name.trim() || section.name.length > 80 || !Array.isArray(section.buttons)) return
+    const seen = new Set<string>(), originalIds = new Set<string>()
     const buttons: string[] = []
     for (const id of section.buttons) {
       if (typeof id !== 'string' || originalIds.has(id)) return

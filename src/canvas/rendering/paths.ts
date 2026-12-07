@@ -4,6 +4,7 @@
  * traceCurve() builds an ellipse, circular arc, quadratic, point, or polyline path;
  * strokeCurve() builds and strokes a curve path.
  */
+import { extendedLineGeometry } from './line-arrows'
 import { angleForDisplay, anglePaths } from '../../geometry/angles'
 import type { ObjectAttributes } from '../../presentation/attributes'
 import { curvePaths } from '../../geometry/curves'
@@ -31,7 +32,7 @@ export function objectBasePaths(geometry: Geometry, view: View, attributes?: Obj
   if (geometry.kind === 'line' || geometry.kind === 'conic') {
     const source = geometry.image?.source
     const fullCircle = attributes?.inversionFullCircles && source?.kind === 'line' && source.inequality
-    return curvePaths(fullCircle ? { ...geometry, image: undefined } : geometry, visibleBounds(view), 0.35 / view.scale)
+    return curvePaths(fullCircle ? { ...geometry, image: undefined } : extendedLineGeometry(geometry, view, attributes), visibleBounds(view), 0.35 / view.scale)
   }
   return []
 }

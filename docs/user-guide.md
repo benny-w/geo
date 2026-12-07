@@ -36,7 +36,7 @@ follows both curves. Hover highlights show where snapping will occur.
 Use **Back** to revise a construction's previous input. Escape resets an
 unfinished tool to its first step; Escape there returns to **Move**. Toolbar
 tools normally stay active for repeated use, while a tool chosen through Search
-runs once. Change this in **Settings → Canvas → Return to Select after construction**.
+runs once. Change this in **Settings → Construction menu → Return to Select after construction**.
 You can pan by dragging empty space during a construction without placing a point.
 
 ## Move around and select objects
@@ -150,7 +150,7 @@ and superscripts, such as `A'` and `A_{1}^2`. Custom labels also support LaTeX:
 use `$\frac{a}{b}$` or `$\sqrt{x}$` within text, or enter a bare expression
 such as `\alpha_1`. Invalid math stays visible as literal text.
 Angle and distance attributes include a **Decimal places** field for captions.
-Turn off **Settings → Canvas → Show angle and distance labels by default** to
+Turn off **Settings → Labels & display → Show angle and distance labels by default** to
 hide inherited captions. Individual label visibility choices still apply.
 
 For a consistent drawing style, open **Settings → Default styles** and choose a
@@ -264,10 +264,13 @@ Open **Settings** with the gear in the top bar. Changes apply and save automatic
 | Default styles | Project appearance, the default style for new projects, and your own named presets. |
 | Editor | Function suggestions, argument hints, missing-bracket previews, and automatic reference updates on rename. |
 | Point memory | Whether deleted names and partially edited rows remember their point positions. |
-| Canvas | Snapping, previews, tooltips, label dragging, overlapping curve display, zoom, and whether tools repeat. |
-| Construction menu | Which tools appear in the toolbar, their grouping, names, and order. Hidden tools remain searchable. |
+| Navigation | Scroll zoom and zoom speed. |
+| Labels & display | Measurement labels, label dragging, and overlapping curve display. |
+| Construction & snapping | Snapping, snap distance, previews, and tooltips. |
+| Construction menu | Tool panels, names, order, and whether tools repeat. A tool can appear in multiple panels. |
 | Shortcuts | Search for an action and assign or remove keyboard bindings. |
-| Function aliases | Add alternative, case-sensitive names for built-in functions. |
+| Function aliases | Function names, default commands, and additional aliases. |
+| Search settings | Find a setting and jump to its control. |
 
 Settings apply across projects except for each project's saved appearance. Export
 settings as JSON to transfer preferences, custom presets, and aliases to another
@@ -288,9 +291,26 @@ Use Ctrl on Windows/Linux and ⌘ on macOS. Alt is Option on macOS.
 | Move one selected movable point | Arrow keys; hold Shift for finer steps, with the canvas focused |
 | Delete selected objects | Delete / Backspace, with the canvas focused |
 
-Default tool bindings use Ctrl+Alt or ⌘+Option: **P** for Point, **V** for Move,
-**S** for Segment, **Shift+L** for Line, and **R** for Restrict. Hover a tool or open
-**Settings → Shortcuts** to see or change its full binding.
+Outside text fields, common tools use single letters: **V** for Move, **P** for
+Point, **L** for Line, **S** for Segment, **C** for Circle, **I** for Intersect,
+and **M** for Midpoint or center. Related tools use Shift or Alt.
+
+| Action | Shortcut |
+| --- | --- |
+| Fit all / toggle axes | F / Shift+G |
+| Configuration / inversion / Asymptote wizard | Shift+W / Shift+I / Shift+E |
+| Create note / insert image file | Shift+O / Shift+U |
+| Paste an image | Ctrl+V / ⌘V, with the canvas focused |
+| Rename selected object | F2 |
+| Toggle selected labels / visibility / point locks | Shift+L / Shift+H / Shift+X |
+| Change selected color / open attributes | Shift+K / Shift+P |
+| Toggle full line / outermost points with arrows | Shift+R |
+| Open settings / Projects | Alt+S / Alt+O |
+
+**Settings → Shortcuts** groups workspace actions, wizards, notes and images,
+attributes, view controls, construction tools, and standard editing commands.
+Tool and action bindings are editable. Unmodified, Shift, and Alt bindings stay
+inactive while typing. Custom Command/Ctrl bindings can run from the editor.
 
 During a construction, undo first resets unfinished inputs. Immediately after
 completion, it undoes that construction and keeps the tool active. At a fresh

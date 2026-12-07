@@ -1,5 +1,6 @@
 /* Edits all active function aliases, including removable default spellings. */
 import { commandName } from '../../settings/command-names'
+import { isMenuFunction } from '../../language/function-catalog'
 import { canonicalFunctionNames } from '../../language/builtins'
 import { builtinFunctionAliases, configuredFunctionAliases } from '../../language/function-aliases'
 import { aliasError, getSettings, type Settings } from '../../settings/model'
@@ -23,7 +24,7 @@ export function createAliasSettings(root: HTMLElement, commit: (next: Settings) 
     rowEvents.abort(); rowEvents = new AbortController()
     const settings = getSettings()
     const configured = configuredFunctionAliases(settings.aliases, settings.disabledBuiltinAliases)
-    inputs = canonicalFunctionNames.map(name => {
+    inputs = canonicalFunctionNames.filter(isMenuFunction).map(name => {
       const row = doc.createElement('div'); row.className = 'settings-alias-row'
       const title = doc.createElement('span'); title.textContent = commandName(name)
       title.append(createHelpButton(doc, commandName(name), functionTooltip(name)))
@@ -31,7 +32,8 @@ export function createAliasSettings(root: HTMLElement, commit: (next: Settings) 
       input.setAttribute('aria-label', `Aliases for ${commandName(name)}`)
       input.value = Object.entries(configured).filter(([, target]) => target === name).map(([alias]) => alias).join(', ')
       input.addEventListener('input', save, { signal: rowEvents.signal })
-      row.append(title, input)
+      const command = doc.createElement('code'); command.textContent = name
+      row.append(title, command, input)
       return { name, row, input }
     })
     list.replaceChildren(...inputs.map(entry => entry.row))
@@ -39,8 +41,9 @@ export function createAliasSettings(root: HTMLElement, commit: (next: Settings) 
   }
   search.addEventListener('input', filter, options)
   function save() {
-    const configured: Record<string, string> = {}
-    const seen = new Set<string>()
+    const settings = getSettings()
+    const configured: Record<string, string> = Object.fromEntries(Object.entries(configuredFunctionAliases(settings.aliases, settings.disabledBuiltinAliases)).filter(([, name]) => !isMenuFunction(name)))
+    const seen = new Set(Object.keys(configured).map(alias => alias.toLowerCase()))
     for (const { name, input } of inputs) for (const alias of input.value.split(',').map(value => value.trim()).filter(Boolean)) {
       if (seen.has(alias.toLowerCase())) { message(`Duplicate alias: ${alias}`, true); return }
       seen.add(alias.toLowerCase())

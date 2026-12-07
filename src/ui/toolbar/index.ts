@@ -2,7 +2,7 @@
 import { getSettings, subscribeSettings } from '../../settings/model'
 import { isOtherTextInput, isShortcutDialog, isTextInput, shortcutForEvent } from '../../settings/shortcuts'
 import { ariaShortcut, formatShortcut } from '../shortcut-labels'
-import { defaultToolbar, toolbarButton, type ToolbarButton } from '../../settings/toolbar'
+import { defaultToolbar, menuToolbarButtons, toolbarButton, type ToolbarButton } from '../../settings/toolbar'
 import type { ToolMode } from '../../construction-tools'
 import { placePopup } from '../popup'
 import { createWizardMenu } from './wizards'
@@ -20,7 +20,8 @@ interface Panel {
 }
 
 export function createToolbar(element: HTMLElement, onChange: (mode: ToolMode, keyboard?: boolean, persistent?: boolean) => void,
-  onCommand: (command: string, anchor: HTMLElement, persistent: boolean) => void = () => {}) {
+  onCommand: (command: string, anchor: HTMLElement, persistent: boolean) => void = () => {},
+  onAction: (id: string) => void = () => {}) {
   const events = new AbortController(), options = { signal: events.signal }
   let panelEvents = new AbortController()
   let selected = 'pointer'
@@ -123,7 +124,7 @@ export function createToolbar(element: HTMLElement, onChange: (mode: ToolMode, k
     const remembered = new Map(panels.map(entry => [entry.current.id, entry.current]))
     close(); panelEvents.abort(); panelEvents = new AbortController()
     // Reuse the static default markup on startup; customized layouts are data-driven.
-    const sections = getSettings().toolbar.filter(section => section.buttons.length)
+    const sections = getSettings().toolbar.map(section => ({ ...section, buttons: section.buttons.filter(id => menuToolbarButtons.some(tool => tool.id === id)) })).filter(section => section.buttons.length)
     const reuse = initial && JSON.stringify(getSettings().toolbar) === JSON.stringify(defaultToolbar())
     if (!reuse) {
       let old: HTMLElement | null
@@ -199,6 +200,7 @@ export function createToolbar(element: HTMLElement, onChange: (mode: ToolMode, k
     if ((isTextInput(event.target) || isTextInput(doc.activeElement)) && !keys?.startsWith('Mod+')) return
     const binding = getSettings().shortcuts.find(binding => binding.keys === keys)
     if (!binding) return
+    if (binding.tool.startsWith('action:')) { event.preventDefault(); close(); onAction(binding.tool.slice(7)); return }
     const tool = toolbarButton(binding.tool)
     if (!tool) return
     event.preventDefault()

@@ -15,6 +15,11 @@ function linePaths(app) {
   app.browser.flush()
   return paths
 }
+const outermostPaths = (left, right) => [
+  [[left - 14, 300], [right + 14, 300]],
+  [[left - 7, 296.85], [left - 14, 300], [left - 7, 303.15]],
+  [[right + 7, 303.15], [right + 14, 300], [right + 7, 296.85]],
+]
 const source = 'A=(-2,0)\nB=(2,0)\ng=Line(A,B)\nP=Point(g)\nQ=(4,0)'
 const select = (app, rows) => rows.forEach((row, index) =>
   emit(app.elements['.editor-line-numbers'].children[row - 1], 'click', { metaKey: index > 0 }))
@@ -123,7 +128,7 @@ test('outermost extent includes intersections constructed with a separate inline
   const app = attributeApp(t, 'A=(-2,0)\nI=(1,0)\nI_b=(3,-1)\nJ_c=(3,1)\nX=Intersect(Line(A,I),Line(I_b,J_c))\nai=Line(A,I)')
   app.open(6)
   app.set('extent-mode', 'outermost')
-  assert.deepEqual(linePaths(app), [[[280, 300], [580, 300]]])
+  assert.deepEqual(linePaths(app), outermostPaths(280, 580))
   app.set('extent-mode', 'points')
   assert.deepEqual(app.field('extent-to').children.map(option => option.textContent), ['A', 'I', 'X'])
 })
@@ -167,14 +172,14 @@ test('outermost points update through dragging, cancellation and undo while hidd
   app.set('extent-mode', 'outermost')
   assert.equal(app.field('endpoints').hidden, true)
   app.drag(500, 740)
-  assert.deepEqual(linePaths(app), [[[280, 300], [640, 300]]])
+  assert.deepEqual(linePaths(app), outermostPaths(280, 640))
   app.drag(740, 800, 320, 'pointercancel')
-  assert.deepEqual(linePaths(app), [[[280, 300], [640, 300]]])
+  assert.deepEqual(linePaths(app), outermostPaths(280, 640))
   app.undo()
-  assert.deepEqual(linePaths(app), [[[280, 300], [520, 300]]])
+  assert.deepEqual(linePaths(app), outermostPaths(280, 520))
   app.open(1)
   app.set('visible', false)
-  assert.deepEqual(linePaths(app), [[[280, 300], [520, 300]]])
+  assert.deepEqual(linePaths(app), outermostPaths(280, 520))
 })
 
 test('insufficient points show a concise status and mixed selections scope extent controls to lines', t => {

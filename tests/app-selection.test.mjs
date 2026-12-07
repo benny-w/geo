@@ -157,8 +157,8 @@ test('select-all respects focus, composition, handled events, and disposal', t =
     assert.equal(event.defaultPrevented, false)
     assert.deepEqual(selected(app), [1])
   }
-  // The modified Angle shortcut leaves the existing selection intact.
-  const shortcut = Object.assign(new Event('keydown', { cancelable: true }), { key: 'a', ctrlKey: true, altKey: true })
+  // The Angle shortcut leaves the existing selection intact.
+  const shortcut = Object.assign(new Event('keydown', { cancelable: true }), { key: 'a' })
   doc.dispatchEvent(shortcut)
   assert.equal(shortcut.defaultPrevented, true)
   assert.equal(app.tools.angle.attributes['aria-pressed'], 'true')

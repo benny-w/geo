@@ -3,6 +3,7 @@ import { createAppearanceSettings, type ProjectAppearanceActions } from './appea
 import { createToolbarSettings } from './toolbar'
 import { createAliasSettings } from './aliases'
 import { defaultSettings, getSettings, updateSettings, validateSettings, saveSettings, subscribeSettings } from '../../settings/model'
+import { createSettingsSearch } from './search'
 import { createShortcutSettings } from './shortcuts'
 import { functionTooltip } from '../../settings/toolbar'
 import { shortcutAltModifier, shortcutModifier } from '../shortcut-labels'
@@ -15,7 +16,15 @@ export function createSettingsUI(root: HTMLElement, projects: ProjectAppearanceA
   const options = { signal: events.signal }
   const status = dialog.querySelector<HTMLOutputElement>('.settings-status')!
   let download: string | undefined
+  let welcomeDone: (() => void) | undefined
+  const search = createSettingsSearch(dialog, activateTab)
 
+  function clearWelcome() {
+    welcomeDone = undefined
+    dialog.classList.remove('is-welcome')
+    dialog.querySelector<HTMLElement>('.settings-welcome')!.hidden = true
+    dialog.querySelector<HTMLElement>('.settings-welcome-continue')!.hidden = true
+  }
   function message(text: string, error = false) {
     status.textContent = text
     status.classList.toggle('is-error', error)
@@ -80,15 +89,25 @@ export function createSettingsUI(root: HTMLElement, projects: ProjectAppearanceA
   toggle.addEventListener('click', () => { render(); dialog.showModal() }, options)
   dialog.querySelector('.settings-close')!.addEventListener('click', () => dialog.close(), options)
   dialog.addEventListener('keydown', event => { event.stopPropagation() }, options)
-  dialog.addEventListener('close', () => { appearance.closeColors(); toggle.focus() }, options)
+  dialog.addEventListener('close', () => {
+    appearance.closeColors()
+    if (welcomeDone) {
+      const done = welcomeDone
+      clearWelcome()
+      done()
+    } else toggle.focus()
+  }, options)
+  dialog.querySelector('.settings-welcome-continue')!.addEventListener('click', () => dialog.close(), options)
+  function activateTab(name: string) {
+    appearance.closeColors()
+    for (const item of dialog.querySelectorAll<HTMLElement>('[data-settings-tab]')) item.setAttribute('aria-pressed', String(item.dataset.settingsTab === name))
+    for (const section of dialog.querySelectorAll<HTMLElement>('[data-settings-section]')) section.hidden = section.dataset.settingsSection !== name
+    dialog.querySelector('.settings-content')!.scrollTop = 0
+    if (name === 'appearance') appearance.render()
+    if (name === 'search') { search.render(); search.focus() }
+  }
   for (const tab of dialog.querySelectorAll<HTMLButtonElement>('[data-settings-tab]')) {
-    tab.addEventListener('click', () => {
-      appearance.closeColors()
-      for (const item of dialog.querySelectorAll<HTMLElement>('[data-settings-tab]')) item.setAttribute('aria-pressed', String(item === tab))
-      for (const section of dialog.querySelectorAll<HTMLElement>('[data-settings-section]')) section.hidden = section.dataset.settingsSection !== tab.dataset.settingsTab
-      dialog.querySelector('.settings-content')!.scrollTop = 0
-      if (tab.dataset.settingsTab === 'appearance') appearance.render()
-    }, options)
+    tab.addEventListener('click', () => activateTab(tab.dataset.settingsTab!), options)
   }
   dialog.querySelector('.settings-reset')!.addEventListener('click', () => { commit(defaultSettings()); render() }, options)
   const file = dialog.querySelector<HTMLInputElement>('.settings-file')!
@@ -109,5 +128,14 @@ export function createSettingsUI(root: HTMLElement, projects: ProjectAppearanceA
     download = URL.createObjectURL(new Blob([JSON.stringify({ version: 1, settings: getSettings() }, null, 2)], { type: 'application/json' }))
     const link = doc.createElement('a'); link.href = download; link.download = 'settings.json'; link.click()
   }, options)
-  return { dispose() { unsubscribe(); appearance.dispose(); toolbar.dispose(); aliases.dispose(); shortcuts.dispose(); events.abort(); dialog.close(); if (download) URL.revokeObjectURL(download) } }
+  return {
+    welcome(done: () => void) {
+      welcomeDone = done
+      render(); activateTab('appearance')
+      dialog.classList.add('is-welcome')
+      dialog.querySelector<HTMLElement>('.settings-welcome')!.hidden = false
+      dialog.querySelector<HTMLElement>('.settings-welcome-continue')!.hidden = false
+      dialog.showModal()
+    },
+    dispose() { clearWelcome(); search.dispose(); unsubscribe(); appearance.dispose(); toolbar.dispose(); aliases.dispose(); shortcuts.dispose(); events.abort(); dialog.close(); if (download) URL.revokeObjectURL(download) } }
 }

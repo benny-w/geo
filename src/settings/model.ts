@@ -3,7 +3,7 @@ import { functionNames, isReservedBuiltinName } from '../language/builtins'
 import { builtinFunctionName } from '../language/function-catalog'
 import { languagePreferences } from '../language/preferences'
 import { builtinFunctionAliases, canonicalBuiltinFunction, configuredFunctionAliases } from '../language/function-aliases'
-import { defaultShortcuts, legacyDefaultShortcuts, normalizeShortcut, type Shortcut } from './shortcuts'
+import { defaultShortcuts, previousDefaultShortcuts, legacyDefaultShortcuts, shortcutTarget, normalizeShortcut, type Shortcut } from './shortcuts'
 import { appearancePresets, validateAppearance, type AppearanceSettings } from '../presentation/appearance-defaults'
 import { listPresets, sameAppearance, validateCustomPresets, type AppearancePreset } from './presets'
 import { defaultToolbar, toolbarButton, upgradeDefaultToolbar, validateToolbar, type ToolbarSection } from './toolbar'
@@ -14,7 +14,7 @@ export interface Settings {
   appearance: AppearanceSettings
   customPresets: AppearancePreset[]
   defaultPresetId?: string
-  editor: { suggestions: boolean; wizardSuggestions: boolean; bracketPreview: boolean; requireClosedRestrict: boolean; renameReferences: boolean }
+  editor: { suggestions: boolean; bracketPreview: boolean; requireClosedRestrict: boolean; renameReferences: boolean }
   memory: { deletedNames: boolean; lineHistory: boolean }
   canvas: { curveOverlap: CurveOverlapStyle; returnToSelect: boolean; wheelZoom: boolean; zoomSpeed: number; labelDragging: boolean; measurementLabels: boolean; constructionPreview: boolean; snapCurves: boolean; snapIntersections: boolean; snapRadius: number; tooltips: boolean }
   shortcuts: Shortcut[]
@@ -25,7 +25,7 @@ export interface Settings {
 
 export function defaultSettings(): Settings {
   return { appearance: { ...appearancePresets.Sketch }, customPresets: [],
-    editor: { suggestions: true, wizardSuggestions: true, bracketPreview: true, requireClosedRestrict: true, renameReferences: true },
+    editor: { suggestions: true, bracketPreview: true, requireClosedRestrict: true, renameReferences: true },
     memory: { deletedNames: true, lineHistory: true },
     canvas: { curveOverlap: 'bands', returnToSelect: false, wheelZoom: true, zoomSpeed: 1, labelDragging: true, measurementLabels: true, constructionPreview: true, snapCurves: true, snapIntersections: true, snapRadius: 6, tooltips: true },
     shortcuts: defaultShortcuts.map(value => ({ ...value })), aliases: {}, disabledBuiltinAliases: [], toolbar: defaultToolbar(),
@@ -89,13 +89,13 @@ export function validateSettings(value: unknown): Settings | undefined {
   next.shortcuts = []
   for (const item of value.shortcuts) {
     if (!record(item) || typeof item.keys !== 'string' || typeof item.tool !== 'string') return
-    const tool = toolbarButton(item.tool)
+    const tool = shortcutTarget(item.tool) ?? toolbarButton(item.tool)
     const keys = normalizeShortcut(item.keys)
     if (!tool || !keys || seen.has(keys)) return
     seen.add(keys)
     next.shortcuts.push({ keys, tool: tool.id })
   }
-  if (JSON.stringify(next.shortcuts) === JSON.stringify(legacyDefaultShortcuts)) next.shortcuts = defaultShortcuts.map(item => ({ ...item }))
+  if ([legacyDefaultShortcuts, previousDefaultShortcuts].some(defaults => JSON.stringify(next.shortcuts) === JSON.stringify(defaults))) next.shortcuts = defaultShortcuts.map(item => ({ ...item }))
   return next
 }
 
@@ -120,11 +120,11 @@ export const settingsStorageKey = 'geometry-settings-v1'
 export function loadSettings(storage: Pick<Storage, 'getItem'>): void {
   try {
     const saved = JSON.parse(storage.getItem(settingsStorageKey) ?? 'null')
-    if (saved?.version === 1 || saved?.version === 2 || saved?.version === 3 || saved?.version === 4 || saved?.version === 5) {
+    if (saved?.version === 1 || saved?.version === 2 || saved?.version === 3 || saved?.version === 4 || saved?.version === 5 || saved?.version === 6) {
       const validated = validateSettings(saved.settings)
       if (validated) {
         if (saved.version < 5) validated.toolbar = upgradeDefaultToolbar(validated.toolbar, saved.version === 1, saved.version < 3)
-        const previousDefaults = defaultShortcuts.filter(item => item.tool !== 'command:Restrict')
+        const previousDefaults = previousDefaultShortcuts.filter(item => item.tool !== 'command:Restrict')
         if (saved.version < 4 && JSON.stringify(validated.shortcuts) === JSON.stringify(previousDefaults)) {
           validated.shortcuts = defaultShortcuts.map(item => ({ ...item }))
         }
@@ -134,6 +134,6 @@ export function loadSettings(storage: Pick<Storage, 'getItem'>): void {
   } catch { /* Unavailable or damaged preferences use defaults. */ }
 }
 export function saveSettings(storage: Pick<Storage, 'setItem'>): boolean {
-  try { storage.setItem(settingsStorageKey, JSON.stringify({ version: 5, settings: current })); return true }
+  try { storage.setItem(settingsStorageKey, JSON.stringify({ version: 6, settings: current })); return true }
   catch { return false }
 }
