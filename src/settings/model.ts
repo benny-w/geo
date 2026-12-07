@@ -16,7 +16,7 @@ export interface Settings {
   appearance: AppearanceSettings
   customPresets: AppearancePreset[]
   defaultPresetId?: string
-  editor: { suggestions: boolean; bracketPreview: boolean; requireClosedRestrict: boolean; renameReferences: boolean }
+  editor: { selectOnFocus: boolean; suggestions: boolean; bracketPreview: boolean; requireClosedRestrict: boolean; renameReferences: boolean }
   memory: { deletedNames: boolean; lineHistory: boolean }
   canvas: { curveOverlap: CurveOverlapStyle; returnToSelect: boolean; wheelZoom: boolean; zoomSpeed: number; labelDragging: boolean; measurementLabels: boolean; constructionPreview: boolean; snapCurves: boolean; snapIntersections: boolean; snapRadius: number; tooltips: boolean }
   shortcuts: Shortcut[]
@@ -27,7 +27,7 @@ export interface Settings {
 
 export function defaultSettings(): Settings {
   return { asymptote: defaultAsymptoteDefaults(), appearance: { ...appearancePresets.Sketch }, customPresets: [],
-    editor: { suggestions: true, bracketPreview: true, requireClosedRestrict: true, renameReferences: true },
+    editor: { selectOnFocus: true, suggestions: true, bracketPreview: true, requireClosedRestrict: true, renameReferences: true },
     memory: { deletedNames: true, lineHistory: true },
     canvas: { curveOverlap: 'bands', returnToSelect: false, wheelZoom: true, zoomSpeed: 1, labelDragging: true, measurementLabels: true, constructionPreview: true, snapCurves: true, snapIntersections: true, snapRadius: 6, tooltips: true },
     shortcuts: defaultShortcuts.map(value => ({ ...value })), aliases: {}, disabledBuiltinAliases: [], toolbar: defaultToolbar(),

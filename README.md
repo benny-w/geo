@@ -23,7 +23,10 @@ notes support horizontal resizing and inline `$…$` and display `$$…$$` LaTeX
 
 Use **Search tools** (Ctrl+K / ⌘K) to find a construction by name. The bar below
 the toolbar tells you what to select next. Drag empty space to pan; scroll over
-the canvas to zoom. Beside **Axes**, **Fit all** frames the visible objects, and
+the canvas to zoom. Selecting a construction tool uses the selected objects when
+they form its complete inputs, preserving selection order where possible. Focusing
+the editor switches to select mode; turn this off in Settings → Editor. Beside
+**Axes**, **Fit all** frames the visible objects, and
 the rotation arrows turn the view by 15°. Infinite curves use representative
 positions when fitting. View changes support undo/redo and save with the drawing.
 

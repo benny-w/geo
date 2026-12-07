@@ -157,16 +157,16 @@ test('select-all respects focus, composition, handled events, and disposal', t =
     assert.equal(event.defaultPrevented, false)
     assert.deepEqual(selected(app), [1])
   }
-  // The Angle shortcut leaves the existing selection intact.
+  // An incomplete selection is cleared when activating the Angle tool.
   const shortcut = Object.assign(new Event('keydown', { cancelable: true }), { key: 'a' })
   doc.dispatchEvent(shortcut)
   assert.equal(shortcut.defaultPrevented, true)
   assert.equal(app.tools.angle.attributes['aria-pressed'], 'true')
-  assert.deepEqual(selected(app), [1])
+  assert.deepEqual(selected(app), [])
   const handled = Object.assign(new Event('keydown', { cancelable: true }), { key: 'a', ctrlKey: true })
   handled.preventDefault()
   doc.dispatchEvent(handled)
-  assert.deepEqual(selected(app), [1])
+  assert.deepEqual(selected(app), [])
   app.dispose()
   const event = Object.assign(new Event('keydown', { cancelable: true }), { key: 'a', ctrlKey: true })
   doc.dispatchEvent(event)

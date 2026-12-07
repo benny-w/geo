@@ -210,7 +210,7 @@ test('highlights follow zoomed placement and ignore releases outside the canvas'
   assert.equal(app.classes.has('hovering'), false)
 })
 
-test('snapping highlights only the targeted polygon edge and preserves source-row selection', t => {
+test('snapping highlights only the targeted polygon edge and keeps the cleared selection unchanged', t => {
   const app = pointApp(t, 'P=(4,4)\np=Polygon((0,0),(2,0),(0,2))')
   app.pointer('pointerdown', 740, 80)
   app.pointer('pointerup', 740, 80)
@@ -220,13 +220,13 @@ test('snapping highlights only the targeted polygon edge and preserves source-ro
   emit(app.tools.point, 'click')
   app.pointer('pointermove', 560, 316)
   assert.equal(placementHighlights(app), 1)
-  assert.deepEqual(selected(), [1])
+  assert.deepEqual(selected(), [])
   app.pointer('pointermove', 503, 317)
   assert.equal(placementHighlights(app), 2)
-  assert.deepEqual(selected(), [1])
+  assert.deepEqual(selected(), [])
   app.pointer('pointerleave', 503, 317)
   assert.equal(placementHighlights(app), 0)
-  assert.deepEqual(selected(), [1])
+  assert.deepEqual(selected(), [])
   app.dispose()
   assert.equal(app.classes.has('hovering'), false)
   assert.equal(app.browser.frames.size, 0)

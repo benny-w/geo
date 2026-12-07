@@ -2,6 +2,8 @@
 import type { createDocument, DocumentSnapshot } from './document/model'
 import type { createHistory } from './document/history'
 import { removeEditedRows, type SourceEdit } from './document/input-history'
+import { selectedToolInputs, selectedCommandInputs } from './construction-selection'
+import type { DisplayedGraph } from './language/types'
 import type { PointPlacement } from './document/point-placement'
 import type { Geometry, Point } from './geometry/types'
 import { polygonDirection } from './geometry/regular-polygons'
@@ -196,7 +198,7 @@ export function createConstructionController<T extends ConstructionSnapshot>(doc
     }
   }
 
-  function completeConstruction(row: number) {
+  function completeConstruction(row: number, feedback = true) {
     const repeat = persistent && !host.returnToSelect?.()
     const command = commandChoice
     select([...createdPointRows, row])
@@ -210,7 +212,7 @@ export function createConstructionController<T extends ConstructionSnapshot>(doc
     host.history().record(completed)
     if (repeat && command) initializeCommand(command.command, command.plan)
     if (repeat) completedSnapshot = completed
-    if (document.result.lineValues.has(row) || command?.command === 'Restrict') host.completed?.(row, command?.command)
+    if (feedback && (document.result.lineValues.has(row) || command?.command === 'Restrict')) host.completed?.(row, command?.command)
   }
 
   // Reconcile each source operation separately so naming a point and appending a
@@ -458,6 +460,45 @@ export function createConstructionController<T extends ConstructionSnapshot>(doc
   }
 
   return {
+    constructSelected(objects: readonly DisplayedGraph[], tool: ToolMode | { command: string }): boolean {
+      if (tool === 'point') tool = { command: 'Point' }
+      const geometry = objects.map(object => object.equation)
+      const match = typeof tool === 'string' ? undefined : selectedCommandInputs(tool.command, geometry)
+      const order = typeof tool === 'string' ? selectedToolInputs(tool, geometry) : match?.order
+      if (!order) return false
+      // Resolve references only after a complete match, so failed attempts never name rows.
+      if (objects.some(object => !document.previewReference(object.row, object.equation, object.name))) return false
+      const before = host.snapshot()
+      constructionStart = before
+      const references = objects.map(object => {
+        const source = document.source
+        const reference = editDocument(() => object.name ?? document.objectReference(object.row, object.equation))!
+        if (source !== document.source) attributes.nameRow(object.row, reference)
+        return reference
+      })
+      const ordered = order.map(index => references[index])
+      let row: number
+      try {
+        row = editDocument(() => {
+          if (typeof tool !== 'string') {
+            const values = commandPickValues(match!.plan, order.map(index => ({ reference: references[index], geometry: geometry[index] })))!
+            return document.appendCommand(tool.command, match!.plan.arguments(values).join(', '))
+          }
+          return tool === 'polygon' ? document.appendPolygon(ordered)! :
+            document.appendConstruction(constructionTools[tool].command!, toolArguments(tool, ordered, order.map(index => geometry[index])))
+        })
+      } catch {
+        document.restore(before.document)
+        attributes.restore(before.attributes)
+        constructionStart = undefined
+        host.present()
+        return false
+      }
+      mode = 'pointer'
+      persistent = false
+      completeConstruction(row, false)
+      return true
+    },
     historySnapshot, suspendHistory, resumeHistory,
     get provisionalSteps() { return constructionSteps },
     get mode() { return mode },

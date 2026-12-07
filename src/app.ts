@@ -409,6 +409,12 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     inverseViewport?.invalidate()
   }
 
+  function selectedConstructionObjects() {
+    // Set insertion order records selection order, including deselection/reselection.
+    const objects = [...selectedRows].flatMap(row => document.result.graphs.filter(graph => graph.row === row))
+    return [...selectedRows].every(row => objects.some(object => object.row === row)) ? objects : []
+  }
+
   function selectEditorRow(row: number, selectionMode: RowSelectionMode) {
     cancelDrags()
     construction.cancel()
@@ -472,10 +478,10 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     commandDialog?.clearFeedback()
     cancelDrags()
     construction.cancel()
-    construction.setMode(next, persistent)
-    if (selectedRows.size > 1) {
-      selectedRows = new Set()
-      editor.selectRows([])
+    const created = next !== 'pointer' && construction.constructSelected(selectedConstructionObjects(), next)
+    if (!created) {
+      if (next !== 'pointer') { selectedRows = new Set(); editor.selectRows([]) }
+      construction.setMode(next, persistent)
     }
     canvas.classList.toggle('construction-mode', construction.mode !== 'pointer')
     popup.close()
@@ -485,7 +491,8 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     if (inversionState) return
     commandDialog?.clearFeedback()
     cancelDrags(); construction.cancel(); popup.close()
-    if (selectedRows.size > 1) { selectedRows = new Set(); editor.selectRows([]) }
+    if (construction.constructSelected(selectedConstructionObjects(), { command })) return
+    selectedRows = new Set(); editor.selectRows([])
     commandDialog?.open(anchor)
     canvas.focus({ preventScroll: true })
     construction.startCommand(command, undefined, persistent)
@@ -1051,6 +1058,15 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
   }
 
   const events = new AbortController()
+  panel.querySelector('textarea')!.addEventListener('focus', () => {
+    if (!getSettings().editor.selectOnFocus || !construction.active || inversionState) return
+    cancelDrags()
+    construction.cancel()
+    construction.setMode('pointer')
+    popup.close()
+    viewport.invalidate()
+  }, { signal: events.signal })
+
   panel.addEventListener('pointerdown', event => {
     const target = event.target as Node
     const input = panel.querySelector('textarea')!
