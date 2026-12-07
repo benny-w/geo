@@ -605,6 +605,22 @@ test('a narrow numerically specified crop stays inside the frame when its sides 
   assert.ok(Number(app.asymptoteNodes['crop-left'].value) < right)
 })
 
+test('default paper zoom fits the pane width after the sidebar opens and preserves manual zoom', t => {
+  const app = previewApp(t, 'A=(0,0)')
+  app.canvas.rect.height = 400; app.browser.observers[0].callback()
+  const paper = app.previewMetrics().paper
+  assert.ok(Math.abs(paper[0] - 24) < 1e-10)
+  assert.ok(Math.abs(paper[2] - (app.canvas.rect.width - 48)) < 1e-10)
+  assert.ok(paper[3] > app.canvas.rect.height, 'paper height may extend beyond the pane')
+  emit(app.canvas, 'wheel', { clientX: 110, clientY: 30, deltaY: -200, deltaMode: 0 })
+  const zoomed = app.previewMetrics().paper
+  assert.ok(zoomed[2] > paper[2])
+  app.canvas.rect.width = 450; app.browser.observers[0].callback()
+  assert.equal(app.previewMetrics().paper[2], zoomed[2])
+  app.close(); app.reopen()
+  assert.equal(app.previewMetrics().paper[2], zoomed[2])
+})
+
 test('diagram zoom changes unitsize while paper and printed ink sizes stay fixed', async t => {
   const app = previewApp(t, 'A=(0,0)\nB=(2,1)\ns=Segment(A,B)')
   const before = app.previewMetrics()

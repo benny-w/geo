@@ -103,6 +103,7 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
   let selectionBox: ScreenRect | undefined
   let exportPreview: { view: View; settings: AsymptoteSettings } | undefined
   let paper: PaperCamera
+  let fitPaperWidth = false
   let paperDimensions = { width: 0, height: 0 }
   let previewCanvas: HTMLCanvasElement | undefined
   const previewView: View = { ...view, center: { ...view.center } }
@@ -111,9 +112,12 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
 
   function previewFrame() {
     const frameView = exportPreview!.view
-    // Resize the camera with the available pane, preserving its pan and zoom.
-    paper.center.x += (view.width - paperDimensions.width) / 2
-    paper.center.y += (view.height - paperDimensions.height) / 2
+    // Keep the default fitted through sidebar resizing until the paper is navigated.
+    if (fitPaperWidth) paper = createPaperCamera(view)
+    else {
+      paper.center.x += (view.width - paperDimensions.width) / 2
+      paper.center.y += (view.height - paperDimensions.height) / 2
+    }
     paperDimensions = { width: view.width, height: view.height }
     const settings = exportPreview!.settings, layout = settings.layout!
     settings.clipBounds = diagramBounds(settings)
@@ -466,6 +470,7 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
 
   function paperDrag(pointer: ScreenPoint, diagram: boolean): ObjectDrag {
     const before = structuredClone(exportPreview!.settings.layout!), camera = { ...paper.center }, scale = paper.scale
+    const wasFitted = fitPaperWidth
     const move = (position: ScreenPoint) => {
       const dx = (position.x - pointer.x) / scale, dy = -(position.y - pointer.y) / scale
       if (diagram) {
@@ -473,11 +478,12 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
           top: before.frame.top + dy, bottom: before.frame.bottom + dy }
         notifyLayout()
       } else {
+        fitPaperWidth = false
         paper.center = { x: camera.x + position.x - pointer.x, y: camera.y + position.y - pointer.y }
         previewFrame(); invalidate()
       }
     }
-    return { move, finish(cancelled) { if (cancelled) move(pointer) } }
+    return { move, finish(cancelled) { if (cancelled) { move(pointer); fitPaperWidth = wasFitted } } }
   }
 
   function panDiagram(pointer: ScreenPoint): ObjectDrag {
@@ -520,6 +526,7 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
       exportPreview!.settings.unitSizeCm = unit
       options.onAsymptoteUnitChange?.(unit)
     } else {
+      fitPaperWidth = false
       const scale = Math.max(2, Math.min(500, paper.scale * factor)), ratio = scale / paper.scale
       paper.center = { x: pointer.x + (paper.center.x - pointer.x) * ratio, y: pointer.y + (paper.center.y - pointer.y) * ratio }
       paper.scale = scale
@@ -557,6 +564,7 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
       const clipBounds = diagramBounds(settings), bounds = { left: -10000, right: 10000, bottom: -10000, top: 10000 }
       exportPreview = { view: { ...view, rotation: 0, center: { ...settings.layout.center } }, settings: structuredClone(settings) }
       paper = createPaperCamera(view); paperDimensions = { width: view.width, height: view.height }
+      fitPaperWidth = settings.layout.paperScale === undefined && settings.layout.paperOffset === undefined
       if (settings.layout.paperScale) paper.scale = settings.layout.paperScale
       if (settings.layout.paperOffset) {
         paper.center.x += settings.layout.paperOffset.x; paper.center.y += settings.layout.paperOffset.y

@@ -6,7 +6,7 @@ export const paperSize = { width: 21.59, height: 27.94 }
 export interface PaperCamera { scale: number; center: ScreenPoint }
 
 export function createPaperCamera(view: View): PaperCamera {
-  return { scale: Math.max(1, Math.min((view.width - 48) / paperSize.width, (view.height - 64) / paperSize.height)),
+  return { scale: Math.max(1, (view.width - 48) / paperSize.width),
     center: { x: view.width / 2, y: view.height / 2 + 12 } }
 }
 
