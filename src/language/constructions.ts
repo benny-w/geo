@@ -152,7 +152,7 @@ export class Constructions {
       if (['Line', 'Segment', 'Ray', 'Conic'].includes(name)) through = args.filter(arg => arg.kind === 'point')
       if (['ParallelLine', 'PerpendicularLine', 'AngleBisector', 'ExternalAngleBisector'].includes(name)) through = [args[name.endsWith('AngleBisector') ? 1 : 0]]
       if (name === 'Ellipse' || name === 'Hyperbola') through = [args[2]]
-      if (name === 'Circle') through = args.length === 3 ? args : args[1]?.kind === 'point' ? [args[1]] : []
+      if (name === 'Circle' || name === 'Circumcircle') through = args.length === 3 ? args : args[1]?.kind === 'point' ? [args[1]] : []
       if (['Arc', 'ComplementArc', 'MinorArc', 'MajorArc'].includes(name) && value.equation.kind === 'conic') {
         const arc = value.equation.arc
         through = args.filter((arg, index) => index !== 1 || arg.kind === 'point' && withinArc(arg.point, arc))

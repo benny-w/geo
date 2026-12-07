@@ -2,6 +2,7 @@
 const trigonometry = { Sin: 'sine', Cos: 'cosine', Tan: 'tangent', Sec: 'secant', Csc: 'cosecant', Cot: 'cotangent' }
 
 export const commandDescriptions: Readonly<Record<string, string>> = {
+  Circumcircle: 'Construct the circle through three points, equivalent to Circle(A,B,C).',
   Apollonius: 'Construct a circle tangent to three points, lines, or circles; an optional index selects another solution.',
   ApolloniusList: 'Return all circles tangent to three points, lines, or circles.',
   RegularPolygon: 'Construct the vertices and perimeter of a regular polygon from two consecutive vertices.',

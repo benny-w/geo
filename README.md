@@ -54,6 +54,8 @@ O = Circumcenter(A, B, C)
 c = Circle(O, A)
 ```
 
+`Circumcircle(A, B, C)` is equivalent to the three-point `Circle(A, B, C)` form.
+
 Command names and aliases accept any capitalization, such as `circle`, `CIRCLE`,
 or `CiRcLe`. Variable names remain case-sensitive.
 

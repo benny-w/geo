@@ -74,7 +74,7 @@ Details: [Point and line constructions](language.md#point-and-line-constructions
 | --- | --- |
 | **Circle: center through point** / `Circle(O,A)` | Center, then a point on the circumference. |
 | **Circle: center and radius** / `Circle(O,r)` | Center, then a nonnegative numeric radius. |
-| **Circle through three points** / `Circle(A,B,C)` | Three circumference points; collinear inputs can produce their supporting line. |
+| **Circle through three points** / `Circle(A,B,C)` or `Circumcircle(A,B,C)` | Three circumference points; collinear inputs can produce their supporting line. |
 | `Incircle` | Three vertices or a triangle → inscribed circle. |
 | `Excircle` | Three vertices → excircle opposite the first; triangle and vertex → that vertex's excircle. |
 | `Arc(A,B,C)` | Circular arc from A to C through B. |

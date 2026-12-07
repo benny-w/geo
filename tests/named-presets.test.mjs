@@ -258,3 +258,18 @@ test('all preset color pickers preview edits and explicitly save to the current 
  toolkit.remember('#000000')
  assert.equal(roots[0].querySelector('.attributes-recent-colors').children.length, 0)
 })
+
+test('Geogebra keeps polygon shading while circle and conic interiors remain transparent with outlined labels', async () => {
+ const {hasFill}=await import(moduleUrl('src/presentation/attributes.ts'))
+ const {asymptoteObjects}=await import(moduleUrl('src/canvas/asymptote/source.ts'))
+ const preset=appearancePresets['Geogebra preset'],objects=previewObjects(preset)
+ assert.equal(preset.labelOutline,true)
+ assert.ok(objects.some(object=>object.equation.kind==='region'&&hasFill(object.attributes)))
+ assert.ok(objects.some(object=>object.equation.kind==='conic'))
+ assert.ok(objects.filter(object=>object.equation.kind==='conic').every(object=>!hasFill(object.attributes)))
+ const exported=asymptoteObjects(previewObjects(appearancePresets.Color),{appearance:preset,unitSizeCm:1,fontSizePt:12,labelSizes:{},automatic:false})
+ assert.ok(exported.filter(object=>object.equation.kind==='conic').every(object=>!hasFill(object.attributes)))
+ assert.ok(exported.some(object=>object.equation.kind==='region'&&hasFill(object.attributes)))
+ const legacy={...appearancePresets.Color};delete legacy.fillConics
+ assert.equal(validateSettings({...defaultSettings(),appearance:legacy}).appearance.fillConics,true,'older styles retain their shading behavior')
+})

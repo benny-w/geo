@@ -33,6 +33,7 @@
  * reflectionArguments(): unsupported reflected object or mirror.
  * pointLineArguments(), bisectorArguments(), angleArms():
  * invalid line constructions and degenerate bisectors.
+ * circumcircleArguments(): invalid three-point circumcircle arguments.
  * circleArguments(): invalid Circle arguments; coincidentCirclePoints(): repeated points.
  * circleRadius(): negative circle radius.
  * radicalAxisArguments(), radicalCenterArguments(): invalid circle or point inputs.
@@ -190,6 +191,7 @@ export const errors = {
   angleArguments: (name = 'Angle') => createError(`${name}() expects two lines, rays, or segments, or three points.`),
   anglePoints: (name = 'Angle') => createError(`${name}() requires A and C to differ from B and finite arms.`),
   angleVertex: (name = 'Angle') => createError(`${name}() requires supporting lines with a finite common vertex.`),
+  circumcircleArguments: () => createError('Circumcircle() expects three points.'),
   circleArguments: () => createError('Circle() expects a point and a radius, two points, or three points.'),
   circleRadius: () => createError('Circle() requires a nonnegative radius.'),
   arcArguments: (name: string) => createError(`${name}() expects three point arguments.`),

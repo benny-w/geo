@@ -15,7 +15,7 @@ const point = (document, name) => document.result.variables.get(name).point
 const points = result => result.variables.get('hits').items.map(value => value.point)
 
 test('shared construction points lead in definition order; default Intersect skips them or falls back to the first', () => {
-  for (const curve of ['Circle(A,B,C)', 'Conic(A,B,C,D,E)']) {
+  for (const curve of ['Circle(A,B,C)', 'Circumcircle(A,B,C)', 'Conic(A,B,C,D,E)']) {
     const result = runProgram(`B=(0,1)\nA=(1,0)\nC=(-1,0)\nD=(0,-1)\nE=(.6,.8)\nc=${curve}\ng=Line(A,B)\nhits=IntersectList(c,g)\nP=Intersect(c,g)\nQ=Intersect(c,g,2)`)
     assert.deepEqual(result.errors, [])
     near(points(result)[0], { x: 0, y: 1 })

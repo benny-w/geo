@@ -194,3 +194,18 @@ test('new installations and new projects use Sketch by default', t => {
  const app = pointApp(t, 'A=(0,0)')
  assert.deepEqual(app.getAppearance().appearance, appearancePresets.Sketch)
 })
+
+test('angle and distance default labels are independently configurable and survive settings restoration', t => {
+ const next=preferences(t)
+ assert.equal(next.canvas.measurementLabels,true)
+ const legacy=structuredClone(next);delete legacy.canvas.measurementLabels
+ assert.equal(validateSettings(legacy).canvas.measurementLabels,true)
+ next.canvas.measurementLabels=false
+ assert.equal(updateSettings(next),true)
+ let saved
+ const storage={setItem(key,value){saved=value},getItem(){return saved}}
+ assert.equal(saveSettings(storage),true)
+ updateSettings(defaultSettings());loadSettings(storage)
+ assert.equal(getSettings().canvas.measurementLabels,false)
+ assert.equal(validateSettings({...next,canvas:{...next.canvas,measurementLabels:'no'}}),undefined)
+})

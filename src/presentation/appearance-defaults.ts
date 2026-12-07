@@ -4,19 +4,19 @@ import type { PointStyle } from './attributes'
 export interface AppearanceSettings {
   pointColor: string; curveColor: string; conicColor: string
   pointStyle: PointStyle; pointSize: number; thickness: number
-  fill: boolean; opacity: number
+  fill: boolean; fillConics: boolean; opacity: number
   pointLabels: boolean; curveLabels: boolean; measurementLabels: boolean
   labelSize: number; labelOutline: boolean
 }
 const classic: AppearanceSettings = {
   pointColor: '#333333', curveColor: '#333333', conicColor: '#333333',
-  pointStyle: 'dot', pointSize: 8, thickness: 2, fill: false, opacity: 0.2,
+  pointStyle: 'dot', pointSize: 8, thickness: 2, fill: false, fillConics: true, opacity: 0.2,
   pointLabels: true, curveLabels: false, measurementLabels: true,
   labelSize: 14, labelOutline: true,
 }
 export const appearancePresets: Record<string, AppearanceSettings> = {
   Classic: classic,
-  'Geogebra preset': { ...classic, pointColor: '#4d4dff', curveColor: '#c3673b', conicColor: '#4d4d4d', pointSize: 10, thickness: 2.3, fill: true, opacity: 0.1, labelSize: 16, labelOutline: false },
+  'Geogebra preset': { ...classic, pointColor: '#4d4dff', curveColor: '#c3673b', conicColor: '#4d4d4d', pointSize: 10, thickness: 2.3, fill: true, opacity: 0.1, fillConics: false, labelSize: 16, labelOutline: true },
   Olympiad: { ...classic, pointColor: '#111111', curveColor: '#00aeb3', conicColor: '#8475ff', thickness: 1.7, pointSize: 7, fill: true, opacity: 0.08, labelSize: 18 },
   Sketch: { ...classic, pointColor: '#666666', curveColor: '#999999', conicColor: '#999999', pointStyle: 'ring', pointSize: 6, thickness: 1.25, labelSize: 13, labelOutline: true },
   Color: { ...classic, pointColor: '#183b56', curveColor: '#167d9a', conicColor: '#8055ad', fill: true, opacity: 0.12 },

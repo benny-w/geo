@@ -27,7 +27,7 @@ const families: readonly [string, readonly string[]][] = [
 const icons = new Map(families.flatMap(([icon, commands]) => commands.map(command => [command, icon] as const)))
 
 export function commandIcon(command: string): string {
-  if (['Arc', 'ComplementArc', 'MinorArc', 'MajorArc'].includes(command)) return './icons/circle-three.gif'
+  if (['Circumcircle', 'Arc', 'ComplementArc', 'MinorArc', 'MajorArc'].includes(command)) return './icons/circle-three.gif'
   if (command === 'Intersect' || command === 'IntersectList') return './icons/intersect.gif'
   if (['Midpoint', 'ArcMidpoint', 'ComplementArcMidpoint', 'MinorArcMidpoint', 'MajorArcMidpoint'].includes(command)) return './icons/midpoint.gif'
   if (command === 'DirectedAngle' || command === 'InteriorAngles') return './icons/angle.gif'

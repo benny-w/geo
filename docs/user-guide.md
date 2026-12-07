@@ -150,10 +150,15 @@ and superscripts, such as `A'` and `A_{1}^2`. Custom labels also support LaTeX:
 use `$\frac{a}{b}$` or `$\sqrt{x}$` within text, or enter a bare expression
 such as `\alpha_1`. Invalid math stays visible as literal text.
 Angle and distance attributes include a **Decimal places** field for captions.
+Turn off **Settings → Canvas → Show angle and distance labels by default** to
+hide inherited captions. Individual label visibility choices still apply.
 
 For a consistent drawing style, open **Settings → Default styles** and choose a
 preset for the current project. Individual overrides stay in place; **Apply to
 all objects** replaces them with the preset's styling. This change can be undone.
+The **Geogebra preset** keeps circle/conic interiors transparent, polygons lightly
+shaded, and white outlines around labels. Custom presets can control circle/conic
+shading separately from other shapes.
 
 See [Appearance and labels](interactions.md#appearance-and-labels) for the full
 attribute behavior.

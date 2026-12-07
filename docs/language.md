@@ -913,7 +913,9 @@ infinitely many intersections; complementary arcs intersect at their two endpoin
 `r`. `Circle(P, Q)` returns a circle centered at `P` passing through point `Q`.
 A zero radius, including coincident points in the two-point form, draws the center
 as a point. Negative radii report `Circle() requires a nonnegative radius.`
-`Circle(A, B, C)` returns the circle through three points. Point arguments can be
+`Circle(A, B, C)` returns the circle through three points.
+`Circumcircle(A, B, C)` uses the same construction and accepts exactly three points.
+Point arguments can be
 variables or coordinate pairs; radii can be numeric expressions. Three distinct
 collinear points return the infinite line through them. If any two points in the
 three-point form coincide, it reports

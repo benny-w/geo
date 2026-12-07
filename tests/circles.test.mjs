@@ -157,3 +157,27 @@ test('prepared Circle calls and aliases update between circles, lines, and error
     }
   }
 })
+
+test('Circumcircle matches three-point Circle, including collinear fallback and prepared reevaluation', () => {
+  const lines = parseProgram('A=(0,0)\nB=(4,0)\nC=Point()\nc=Circumcircle(A,B,C)\nd=Circle(A,B,C)\nP=Point(c)')
+  for (const point of [{ x: 0, y: 3 }, { x: 2, y: 0 }, { x: 1, y: 4 }]) {
+    const result = evaluateProgram(lines, new Map([[3, point]]))
+    assert.deepEqual(result.errors, [])
+    assert.deepEqual(result.variables.get('c'), result.variables.get('d'))
+    assert.deepEqual(result.variables.get('C').point, point)
+    assert.equal(result.variables.get('P').kind, 'point')
+    assert.deepEqual(result.dependencyGraph.references.get(4), new Set(['A', 'B', 'C']))
+  }
+  const lowercase = runProgram('circumcircle((0,0),(4,0),(0,3))')
+  assert.deepEqual(lowercase.errors, [])
+  assert.deepEqual(lowercase.graphs[0].equation, runProgram('Circle((0,0),(4,0),(0,3))').graphs[0].equation)
+})
+
+test('Circumcircle requires exactly three points and recovers errors by source row', () => {
+  for (const call of ['Circumcircle()', 'Circumcircle((0,0),(1,0))', 'Circumcircle((0,0),(1,0),2)',
+    'Circumcircle((0,0),(1,0),(0,1),(2,2))', 'Circumcircle((0,0),(0,0),(0,1))']) {
+    const result = runProgram(`c=${call}\nP=Point(c)\nQ=(3,4)`)
+    assert.deepEqual(result.errors.map(error => error.row), [1, 2], call)
+    assert.deepEqual(result.variables.get('Q').point, { x: 3, y: 4 })
+  }
+})

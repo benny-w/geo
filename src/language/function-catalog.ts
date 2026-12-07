@@ -30,6 +30,7 @@ export const functionCatalog: Record<string, Overloads> = {
   ParallelLine: [[point, line]],
   Foot: [[point, line]],
   Circle: [[point, point], [point, 'Number'], [point, point, point]],
+  Circumcircle: [[point, point, point]],
   Arc: [[point, point, point]],
   ComplementArc: [[point, point, point]],
   MinorArc: [[point, point, point]],

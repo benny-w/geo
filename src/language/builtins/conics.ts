@@ -142,6 +142,13 @@ export const conicFunctions: Record<string, BuiltinFunction> = {
     },
   },
   Circle: { arities: [2, 3], argumentError: errors.circleArguments, evaluate: evaluateCircle },
+  Circumcircle: {
+    arities: [3], argumentError: errors.circumcircleArguments,
+    evaluate(args) {
+      if (args.some(value => value.kind !== 'point')) throw errors.circumcircleArguments()
+      return evaluateCircle(args)
+    },
+  },
   Arc: arcFunction('Arc'),
   ComplementArc: arcFunction('ComplementArc'),
   MinorArc: arcFunction('MinorArc'),

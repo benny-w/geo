@@ -569,6 +569,7 @@
                     <label class="setting-row"><span>Point diameter (px)</span><input type="number" data-appearance="pointSize" min="2" max="40" step="1" /></label>
                     <label class="setting-row"><span>Stroke thickness (px)</span><input type="number" data-appearance="thickness" min="1" max="16" step="0.25" /></label>
                     <label class="setting-row"><span>Shade shapes by default</span><input type="checkbox" data-appearance="fill" /></label>
+                    <label class="setting-row"><span>Shade circles and conics</span><input type="checkbox" data-appearance="fillConics" /></label>
                     <label class="setting-row"><span>Fill opacity</span><input type="number" data-appearance="opacity" min="0" max="1" step="0.05" /></label>
                     <label class="setting-row"><span>Show point labels</span><input type="checkbox" data-appearance="pointLabels" /></label>
                     <label class="setting-row"><span>Show curve and region labels</span><input type="checkbox" data-appearance="curveLabels" /></label>
@@ -602,6 +603,7 @@
             </section>
             <section data-settings-section="canvas" aria-label="Canvas" hidden>
               <h2>Canvas</h2>
+              <label class="setting-row"><span>Show angle and distance labels by default</span><input type="checkbox" data-setting="canvas.measurementLabels" /></label>
               <label class="setting-row"><span>Coinciding curves</span><select data-setting="canvas.curveOverlap"><option value="bands">Color bands</option><option value="blend">Blend colors</option><option value="layered">Original layering</option></select></label>
               <label class="setting-row"><span>Show construction tooltips</span><input type="checkbox" data-setting="canvas.tooltips" /></label>
               <button type="button" class="settings-help" aria-label="Shows input order and any assigned keyboard shortcuts when hovering or focusing a tool." data-tooltip="Shows input order and any assigned keyboard shortcuts when hovering or focusing a tool.">?</button>

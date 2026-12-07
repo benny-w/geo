@@ -16,7 +16,7 @@ export interface Settings {
   defaultPresetId?: string
   editor: { suggestions: boolean; wizardSuggestions: boolean; bracketPreview: boolean; requireClosedRestrict: boolean; renameReferences: boolean }
   memory: { deletedNames: boolean; lineHistory: boolean }
-  canvas: { curveOverlap: CurveOverlapStyle; returnToSelect: boolean; wheelZoom: boolean; zoomSpeed: number; labelDragging: boolean; constructionPreview: boolean; snapCurves: boolean; snapIntersections: boolean; snapRadius: number; tooltips: boolean }
+  canvas: { curveOverlap: CurveOverlapStyle; returnToSelect: boolean; wheelZoom: boolean; zoomSpeed: number; labelDragging: boolean; measurementLabels: boolean; constructionPreview: boolean; snapCurves: boolean; snapIntersections: boolean; snapRadius: number; tooltips: boolean }
   shortcuts: Shortcut[]
   aliases: Record<string, string>
   disabledBuiltinAliases: string[]
@@ -27,7 +27,7 @@ export function defaultSettings(): Settings {
   return { appearance: { ...appearancePresets.Sketch }, customPresets: [],
     editor: { suggestions: true, wizardSuggestions: true, bracketPreview: true, requireClosedRestrict: true, renameReferences: true },
     memory: { deletedNames: true, lineHistory: true },
-    canvas: { curveOverlap: 'bands', returnToSelect: false, wheelZoom: true, zoomSpeed: 1, labelDragging: true, constructionPreview: true, snapCurves: true, snapIntersections: true, snapRadius: 6, tooltips: true },
+    canvas: { curveOverlap: 'bands', returnToSelect: false, wheelZoom: true, zoomSpeed: 1, labelDragging: true, measurementLabels: true, constructionPreview: true, snapCurves: true, snapIntersections: true, snapRadius: 6, tooltips: true },
     shortcuts: defaultShortcuts.map(value => ({ ...value })), aliases: {}, disabledBuiltinAliases: [], toolbar: defaultToolbar(),
   }
 }
