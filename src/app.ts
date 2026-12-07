@@ -25,7 +25,7 @@ import { createAxesToggle, createViewActions } from './ui/view-controls/index'
 import { lineDisplayGeometry, pointsOnLine } from './presentation/line-extent'
 import { createConfigurationWizard } from './ui/configuration/index'
 import type { ProgramResult } from './language/types'
-import { viewContainingPoints } from './canvas/view'
+import { viewContainingPoints, type ScreenPoint } from './canvas/view'
 import { createRecentColors, type RecentColors } from './presentation/recent-colors'
 import { captureClipboard, readClipboard } from './clipboard'
 import { preparePaste } from './document/clipboard'
@@ -555,12 +555,12 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     history.record(snapshot())
   }, client => viewport.worldPoint(client))
   comments = createCanvasComments(root.querySelector<HTMLElement>('.canvas-comments'), root.querySelector<HTMLButtonElement>('.comment-insert'), {
-    insert() {
+    insert(position) {
       if (inversionState) return
       cancelDrags(); construction.reset(); popup.close()
       history.replaceCurrent(snapshot())
       const { center, scale } = viewport.view
-      const id = document.insertComment({ x: center.x - 130 / scale, y: center.y + 80 / scale })
+      const id = document.insertComment(position ?? { x: center.x - 130 / scale, y: center.y + 80 / scale })
       selectedRows = new Set(); selectedImage = undefined
       present(); history.record(snapshot())
       return id
@@ -934,10 +934,39 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     },
   })
 
+  let mousePosition: ScreenPoint | undefined
+
+  function shortcutPosition(row: number): ScreenPoint {
+    const value = rowValue(document.result, row)
+    if (value?.kind === 'point') return viewport.screenPoint(value.point)
+    const rect = canvas.getBoundingClientRect()
+    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+  }
+
+  function shortcutAnchor(row: number): AttributeAnchor {
+    return {
+      getBoundingClientRect() {
+        const { x, y } = shortcutPosition(row)
+        return { left: x, right: x, top: y } as DOMRect
+      },
+      setAttribute() {}, contains: () => false,
+      focus: () => canvas.focus({ preventScroll: true }),
+    }
+  }
+
   function runShortcutAction(id: string) {
+    if (id === 'note') {
+      const rect = canvas.getBoundingClientRect()
+      const pointer = mousePosition ?? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+      comments?.insert(viewport.worldPoint({
+        x: Math.max(rect.left, Math.min(pointer.x, rect.left + rect.width)),
+        y: Math.max(rect.top, Math.min(pointer.y, rect.top + rect.height)),
+      }))
+      return
+    }
     const controls: Record<string, string> = {
       settings: '.settings-open', projects: '.projects-open', configuration: '.configuration-open',
-      inversion: '.inversion-open', asymptote: '.asymptote-open', note: '.comment-insert',
+      inversion: '.inversion-open', asymptote: '.asymptote-open',
       image: '.image-insert', fit: '.fit-all', axes: '.axes-toggle',
     }
     if (controls[id]) { root.querySelector<HTMLButtonElement>(controls[id])?.click(); return }
@@ -949,13 +978,13 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
       if (rows.length !== 1 || !object || !canvasMenu) return
       cancelDrags(); construction.cancel(); popup.close()
       renameObjectRow = row
-      const rect = canvas.getBoundingClientRect()
-      canvasMenu.open({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }, rowAttributes(row), {
+      const position = shortcutPosition(row)
+      canvasMenu.open({ x: position.x + 8, y: position.y }, rowAttributes(row), {
         name: object.name ?? '', label: rowAttributes(row).label ?? object.defaultLabel,
       })
       root.querySelector<HTMLElement>('.canvas-menu')?.querySelector<HTMLButtonElement>('.canvas-menu-rename')?.click()
     } else if (id === 'attributes' || id === 'color') {
-      openAttributes(row, canvas)
+      openAttributes(row, shortcutAnchor(row))
       if (id === 'color') {
         root.querySelector<HTMLElement>('.object-attributes')?.querySelector<HTMLButtonElement>('.attributes-color-picker-toggle')?.click()
         root.querySelector<HTMLElement>('.object-attributes')?.querySelector<HTMLInputElement>('.attributes-custom-color')?.focus()
@@ -1058,6 +1087,9 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
   }
 
   const events = new AbortController()
+  const trackMouse = (event: PointerEvent) => { mousePosition = { x: event.clientX, y: event.clientY } }
+  panel.ownerDocument.addEventListener('pointermove', trackMouse, { signal: events.signal, capture: true })
+  panel.ownerDocument.addEventListener('pointerdown', trackMouse, { signal: events.signal, capture: true })
   panel.querySelector('textarea')!.addEventListener('focus', () => {
     if (!getSettings().editor.selectOnFocus || !construction.active || inversionState) return
     cancelDrags()

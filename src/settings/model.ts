@@ -103,7 +103,8 @@ export function validateSettings(value: unknown): Settings | undefined {
     next.shortcuts.push({ keys, tool: tool.id })
   }
   const functionKeyDefaults = defaultShortcuts.map(item => item.tool === 'action:rename' ? { ...item, keys: 'f2' } : item)
-  if ([legacyDefaultShortcuts, previousDefaultShortcuts, functionKeyDefaults].some(defaults => JSON.stringify(next.shortcuts) === JSON.stringify(defaults))) next.shortcuts = defaultShortcuts.map(item => ({ ...item }))
+  const letterKeyDefaults = defaultShortcuts.map(item => item.tool === 'action:rename' ? { ...item, keys: 'o' } : item)
+  if ([legacyDefaultShortcuts, previousDefaultShortcuts, functionKeyDefaults, letterKeyDefaults].some(defaults => JSON.stringify(next.shortcuts) === JSON.stringify(defaults))) next.shortcuts = defaultShortcuts.map(item => ({ ...item }))
   return next
 }
 

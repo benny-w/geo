@@ -7,7 +7,7 @@ import { defaultCommentWidth, minCommentWidth, maxCommentWidth, maxCommentLength
 import { commentMarkup } from './math'
 
 interface CommentActions {
-  insert(): string | undefined
+  insert(position?: Point): string | undefined
   change(id: string, change: CommentChange, group?: object): void
   remove(id: string): void
   startDrag(): void
@@ -152,13 +152,15 @@ export function createCanvasComments(layer: HTMLElement | null, insert: HTMLButt
     return { element, update, startEditing, dispose() { noteEvents.abort(); element.remove() } }
   }
 
-  insert?.addEventListener('click', () => {
+  function startInsert(position?: Point) {
     if (!enabled) return
-    const id = actions.insert()
+    const id = actions.insert(position)
     if (id) pendingEdit = id
-  }, { signal: events.signal })
+  }
+  insert?.addEventListener('click', () => startInsert(), { signal: events.signal })
 
   return {
+    insert: startInsert,
     render(comments: readonly CanvasComment[], view?: View, editable = true) {
       enabled = editable && !!view
       if (insert) insert.disabled = !enabled

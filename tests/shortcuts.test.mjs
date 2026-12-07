@@ -136,7 +136,7 @@ test('the searchable function list records multiple bindings, rejects conflicts,
  assert.deepEqual(getSettings().shortcuts.filter(binding => binding.tool === 'command:Orthocenter'), [{ keys: 'Mod+Alt+Shift+o', tool: 'command:Orthocenter' }])
  emit(f.field('command:Orthocenter'), 'keydown', { key: 'Backspace' })
  assert.equal(getSettings().shortcuts.some(binding => binding.tool === 'command:Orthocenter'), false)
- emit(f.field('command:Orthocenter'), 'keydown', { key: 'o' })
+ emit(f.field('command:Orthocenter'), 'keydown', { key: 'Enter' })
  assert.match(f.messages.at(-1), /already assigned to Rename object/)
  emit(f.field('command:Orthocenter'), 'keydown', { key: 'u' })
  assert.ok(getSettings().shortcuts.some(binding => binding.tool === 'command:Orthocenter' && binding.keys === 'u'))
@@ -170,7 +170,7 @@ test('recording accepts plain and formerly blocked keys and explains each reject
   [{ key:'t', metaKey:true }, /browser tabs/], [{ key:'F5' }, /reloading/],
   [{ key:'i', metaKey:true, altKey:true }, /developer tools/],
   [{ key:'q', metaKey:true, altKey:true, shiftKey:true }, /logging out/],
-  [{ key:'ArrowDown' }, /letter, digit, or F1/],
+  [{ key:'ArrowDown' }, /letter, digit, Enter, or F1/],
  ]) {
   const commits = f.commits()
   emit(f.field('command:Orthocenter'), 'keydown', event)
@@ -357,4 +357,42 @@ test('settings-wide search opens a collapsed shortcut category before focusing i
  ui.render(); assert.equal(group.open, false)
  emit(results.firstElementChild, 'click')
  assert.deepEqual(visited, ['shortcuts']); assert.equal(group.open, true); assert.equal(doc.activeElement, binding)
+})
+
+
+test('Enter renames beside the selected point and color and attributes share its anchor', t => {
+ preferences(t)
+ const app = pointApp(t, 'A=(2,1)')
+ const doc = app.canvas.ownerDocument
+ app.browser.flush()
+ emit(app.elements['.editor-line-numbers'].children[0], 'click')
+ app.canvas.focus()
+ emit(doc, 'keydown', { key: 'o' })
+ assert.equal(app.canvasMenu.hidden, true)
+ emit(doc, 'keydown', { key: 'Enter' })
+ assert.equal(app.canvasMenu.hidden, false)
+ assert.equal(app.canvasMenu.style.left, '628px')
+ assert.equal(app.canvasMenu.style.top, '260px')
+ const form = app.canvasMenu.querySelector('.object-rename')
+ assert.equal(form.hidden, false)
+ assert.equal(doc.activeElement, form.querySelector('.object-rename-name'))
+ emit(doc, 'keydown', { key: 'Escape' })
+ for (const key of ['K', 'P']) {
+  app.canvas.focus()
+  emit(doc, 'keydown', { key, shiftKey: true })
+  assert.equal(app.popup.hidden, false)
+  assert.equal(app.popup.style.left, '628px')
+  assert.equal(app.popup.style.top, '260px')
+  emit(doc, 'keydown', { key: 'Escape' })
+ }
+})
+
+test('saved O rename defaults migrate to Enter while customized sets persist', t => {
+ preferences(t)
+ const next = defaultSettings()
+ next.shortcuts = defaultShortcuts.map(binding => binding.tool === 'action:rename' ? { ...binding, keys: 'o' } : { ...binding })
+ assert.deepEqual(validateSettings(next).shortcuts, defaultShortcuts)
+ next.shortcuts = [{ keys: 'o', tool: 'action:rename' }]
+ assert.deepEqual(validateSettings(next).shortcuts, next.shortcuts)
+ assert.equal(shortcutForEvent({ key: 'Enter', code: 'Enter' }), 'Enter')
 })

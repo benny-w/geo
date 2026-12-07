@@ -247,3 +247,22 @@ for (const scale of [30, 120]) test(`new fixed-size notes are centered at zoom s
   assert.ok(Math.abs(parseFloat(app.note().style.left) - 270) < 1e-9)
   assert.ok(Math.abs(parseFloat(app.note().style.top) - 220) < 1e-9)
 })
+
+
+for (const [pointer, expected] of [
+  [{ x: 655, y: 245 }, { x: 555, y: 225 }],
+  [{ x: 40, y: 750 }, { x: 0, y: 600 }],
+  [{ x: 1200, y: 5 }, { x: 800, y: 0 }],
+]) test(`note shortcut places the note at the canvas-clamped pointer ${pointer.x},${pointer.y}`, t => {
+  const app = noteApp(t, emptyWorkspace())
+  const doc = app.canvas.ownerDocument
+  emit(doc, 'pointermove', { clientX: pointer.x, clientY: pointer.y })
+  app.canvas.focus()
+  emit(doc, 'keydown', { key: 'O', shiftKey: true })
+  app.browser.flush()
+  assert.equal(app.note().style.left, `${expected.x}px`)
+  assert.equal(app.note().style.top, `${expected.y}px`)
+  assert.equal(doc.activeElement, app.field('input'))
+  app.undo(); app.browser.flush()
+  assert.equal(app.commentLayer.children.length, 0)
+})

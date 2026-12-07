@@ -58,7 +58,7 @@ export const defaultShortcuts: readonly Shortcut[] = [
   ['Alt+r', 'command:Restrict'],
   ['Shift+w', 'action:configuration'], ['Shift+i', 'action:inversion'], ['Shift+e', 'action:asymptote'],
   ['Shift+o', 'action:note'], ['Shift+u', 'action:image'],
-  ['o', 'action:rename'], ['Shift+l', 'action:labels'], ['Shift+k', 'action:color'],
+  ['Enter', 'action:rename'], ['Shift+l', 'action:labels'], ['Shift+k', 'action:color'],
   ['Shift+r', 'action:extent'], ['Shift+h', 'action:visibility'], ['Shift+x', 'action:lock'], ['Shift+p', 'action:attributes'],
   ['f', 'action:fit'], ['Shift+g', 'action:axes'], ['Alt+s', 'action:settings'], ['Alt+o', 'action:projects'],
 ].map(([keys, tool]) => ({ keys, tool }))
@@ -84,9 +84,9 @@ function parseShortcut(text: string): string | undefined {
   const key = parts.pop()
   const modifiers = parts.map(part => ['ctrl', 'control', 'meta', 'cmd', 'command', '⌘'].includes(part) ? 'mod' :
     ['option', 'opt', '⌥'].includes(part) ? 'alt' : part)
-  if (!key || !/^(?:[a-z0-9]|f[1-9]|f1[0-2])$/.test(key) ||
+  if (!key || !/^(?:[a-z0-9]|enter|f[1-9]|f1[0-2])$/.test(key) ||
     modifiers.some(part => !['mod', 'shift', 'alt'].includes(part)) || new Set(modifiers).size !== modifiers.length) return
-  return `${modifiers.includes('mod') ? 'Mod+' : ''}${modifiers.includes('alt') ? 'Alt+' : ''}${modifiers.includes('shift') ? 'Shift+' : ''}${key}`
+  return `${modifiers.includes('mod') ? 'Mod+' : ''}${modifiers.includes('alt') ? 'Alt+' : ''}${modifiers.includes('shift') ? 'Shift+' : ''}${key === 'enter' ? 'Enter' : key}`
 }
 
 function reservedShortcutReason(keys: string): string | undefined {
@@ -120,7 +120,7 @@ function reservedShortcutReason(keys: string): string | undefined {
 
 export function shortcutProblem(text: string): string | undefined {
   const keys = parseShortcut(text)
-  if (!keys) return 'Use a letter, digit, or F1–F12, optionally with Command/Ctrl, Alt/Option, or Shift.'
+  if (!keys) return 'Use a letter, digit, Enter, or F1–F12, optionally with Command/Ctrl, Alt/Option, or Shift.'
   const reason = reservedShortcutReason(keys)
   if (reason) return `Reserved for ${reason}.`
 }

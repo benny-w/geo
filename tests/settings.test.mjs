@@ -31,11 +31,11 @@ test('settings round-trip and reject corrupt data without changing active prefer
  assert.equal(saveSettings({ setItem() { throw Error('blocked') } }), false)
 })
 
-test('the simpler rename default migrates saved defaults without overriding custom shortcuts', () => {
+test('the Enter rename default migrates saved defaults without overriding custom shortcuts', () => {
  const settings = defaultSettings()
- assert.equal(settings.shortcuts.find(item => item.tool === 'action:rename').keys, 'o')
+ assert.equal(settings.shortcuts.find(item => item.tool === 'action:rename').keys, 'Enter')
  settings.shortcuts.find(item => item.tool === 'action:rename').keys = 'f2'
- assert.equal(validateSettings(settings).shortcuts.find(item => item.tool === 'action:rename').keys, 'o')
+ assert.equal(validateSettings(settings).shortcuts.find(item => item.tool === 'action:rename').keys, 'Enter')
  settings.shortcuts.push({ keys: 'o', tool: 'point' })
  assert.deepEqual(validateSettings(settings).shortcuts, settings.shortcuts)
  settings.shortcuts.pop()
