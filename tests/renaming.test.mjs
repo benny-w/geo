@@ -47,12 +47,40 @@ test('explicit renames support aliases, fixed points, constrained points, and an
 test('invalid explicit renames leave document state intact', () => {
   const document = createDocument('A=Point()\nB=(2,0)\ng=Line(A,B)\nunknown=Z')
   const before = document.snapshot()
-  for (const name of ['', '  ', '2P', 'P Q', 'A_{', 'Point', 'B', 'g', 'Z']) {
+  for (const name of ['', '  ', '2P', 'P Q', 'A_{', 'Point', 'B', 'g']) {
     assert.equal(typeof document.renameObject(1, name), 'string', name)
     assert.deepEqual(document.snapshot(), before, name)
   }
   assert.equal(typeof document.renameObject(4, 'h'), 'string')
   assert.deepEqual(document.snapshot(), before)
+})
+
+test('explicit renames comment dangling references while preserving other rows and stored inputs', () => {
+  const source = '  old=Z\nA=Point()\nB=(2,0)\ng=Line(A,B)\nGraph("y=Z.x")\nRestrict(B,"B.x==Z.x")\nZed=1\n// Z\nGraph("x=0") // Z\nPoint()'
+  const document = createDocument(source)
+  const point = { x: 1 / 3, y: 2 / 3 }
+  document.beginPointMove(2).move(point)
+  document.beginPointMove(10).move({ x: 7, y: 8 })
+  const before = document.snapshot()
+  assert.equal(typeof document.renameObject(2, 'Z'), 'object')
+  assert.equal(document.source, '  // old=Z\nZ=Point()\nB=(2,0)\ng=Line(Z,B)\n// Graph("y=Z.x")\n// Restrict(B,"B.x==Z.x")\nZed=1\n// Z\nGraph("x=0") // Z\nPoint()')
+  assert.deepEqual(document.result.errors, [])
+  assert.deepEqual(document.result.variables.get('Z').point, point)
+  assert.deepEqual(document.result.lineValues.get(10).point, { x: 7, y: 8 })
+  const after = document.snapshot()
+  document.restore(before)
+  assert.equal(document.source, source)
+  document.restore(after)
+  assert.deepEqual(document.result.variables.get('Z').point, point)
+})
+
+test('a rename cannot comment out its own definition or change dangling references on a no-op', () => {
+  const document = createDocument('A=(0,0)\nQ=A\nold=Z')
+  const before = document.snapshot()
+  assert.equal(typeof document.renameObject(2, 'A'), 'string')
+  assert.deepEqual(document.snapshot(), before)
+  assert.equal(typeof document.renameObject(1, 'A'), 'object')
+  assert.equal(document.source, before.source)
 })
 
 test('explicit renames retain tangent identities and branch ordering', () => {

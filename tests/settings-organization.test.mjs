@@ -173,7 +173,7 @@ test('rename and color shortcuts open the selected object controls and wizards o
  app.canvas.setAttribute = () => {}; app.canvas.contains = target => target === app.canvas
  function key(key, shiftKey = false) { app.canvas.focus(); emit(doc, 'keydown', { key, shiftKey }) }
  emit(app.elements['.editor-line-numbers'].children[0], 'click')
- key('F2')
+ key('o')
  const form = app.canvasMenu.querySelector('.object-rename'), name = form.querySelector('.object-rename-name')
  assert.equal(form.hidden, false); assert.equal(doc.activeElement, name); assert.equal(name.value, 'A')
  name.value = 'P'; emit(form, 'submit')

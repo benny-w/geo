@@ -21,7 +21,10 @@ export function prepareObjectRename(source: string, row: number, next: string, p
   if (names.slice(0, -1).includes(next) || rows.some((text, index) => index !== row - 1 && assignmentNames(text).includes(next))) {
     return 'This name is already in use.'
   }
-  if (next !== previous && renameReferences(source, next, previous ?? '', points) !== source) {
+  const references = next === previous ? rows.map(() => false) :
+    renameReferences(source, next, previous ?? '', points).split('\n').map((text, index) => text !== rows[index])
+  // The target itself must remain active; commenting it would remove the object.
+  if (references[row - 1]) {
     return 'This name is already referenced.'
   }
   const start = previous ? text.slice(0, text.indexOf('=')).lastIndexOf(previous) : text.length - text.trimStart().length
@@ -29,8 +32,12 @@ export function prepareObjectRename(source: string, row: number, next: string, p
   const edit = { start: offset + start, end: offset + start + (previous?.length ?? 0) }
   rows[row - 1] = text.slice(0, start) + (previous ? next : `${next} = `) + text.slice(start + (previous?.length ?? 0))
   const definitionSource = rows.join('\n')
+  // Retain the single definition edit for input/appearance history reconciliation.
+  // Dangling references to the reused name must not acquire the renamed object.
+  const commentedSource = rows.map((text, index) => references[index]
+    ? text.replace(/^(\s*)/, '$1// ') : text).join('\n')
   return { previous, next, edit, definitionSource,
-    source: previous ? renameReferences(definitionSource, previous, next, points) : definitionSource }
+    source: previous ? renameReferences(commentedSource, previous, next, points) : commentedSource }
 }
 
 function definition(source: string) {

@@ -43,6 +43,23 @@ test('point rename popup updates source and labels together with one-step undo a
   assert.equal(app.errors.textContent, '')
 })
 
+test('reusing a deleted point name comments dangling rows in the same undo step', t => {
+  const source = 'A=Point()\nB=(2,0)\ng=Segment(A,B)\nstale=Line(P,B)\nGraph("y=P.x")'
+  const app = attributeApp(t, source)
+  const rename = openRename(app)
+  rename.name.value = 'P'
+  emit(rename.form, 'submit')
+  const renamed = 'P=Point()\nB=(2,0)\ng=Segment(P,B)\n// stale=Line(P,B)\n// Graph("y=P.x")'
+  assertEditorSource(app.input, renamed)
+  assert.equal(app.canvasMenu.hidden, true)
+  assert.equal(app.errors.textContent, '')
+  app.undo()
+  assertEditorSource(app.input, source)
+  app.undo(true)
+  assertEditorSource(app.input, renamed)
+  assert.equal(app.errors.textContent, '')
+})
+
 test('unchecking Update label retains a custom caption', t => {
   const app = attributeApp(t, 'A=(0,0)\nB=(2,0)')
   app.open(1)

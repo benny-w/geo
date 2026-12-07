@@ -103,8 +103,10 @@ The essentials:
 - Hover or focus a colored line number to inspect its error. Red means a syntax error; yellow means a value error.
 - Drag the editor's right edge to resize it, or click its edge tab to hide it.
 
-To rename an object, right-click it and choose **Rename…**. References update
-with the name. Editing just a definition's name in the editor also updates its
+To rename an object, select it and press **O**, or right-click it and choose
+**Rename…**. References update with the name. If the new name has dangling
+references from a deleted object, those rows are commented out.
+Editing just a definition's name in the editor also updates its
 references by default. Custom label text can be kept separately from its name.
 
 ### Equations and sliders
@@ -301,7 +303,7 @@ and **M** for Midpoint or center. Related tools use Shift or Alt.
 | Configuration / inversion / Asymptote wizard | Shift+W / Shift+I / Shift+E |
 | Create note / insert image file | Shift+O / Shift+U |
 | Paste an image | Ctrl+V / ⌘V, with the canvas focused |
-| Rename selected object | F2 |
+| Rename selected object | O |
 | Toggle selected labels / visibility / point locks | Shift+L / Shift+H / Shift+X |
 | Change selected color / open attributes | Shift+K / Shift+P |
 | Toggle full line / outermost points with arrows | Shift+R |

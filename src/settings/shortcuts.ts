@@ -58,7 +58,7 @@ export const defaultShortcuts: readonly Shortcut[] = [
   ['Alt+r', 'command:Restrict'],
   ['Shift+w', 'action:configuration'], ['Shift+i', 'action:inversion'], ['Shift+e', 'action:asymptote'],
   ['Shift+o', 'action:note'], ['Shift+u', 'action:image'],
-  ['f2', 'action:rename'], ['Shift+l', 'action:labels'], ['Shift+k', 'action:color'],
+  ['o', 'action:rename'], ['Shift+l', 'action:labels'], ['Shift+k', 'action:color'],
   ['Shift+r', 'action:extent'], ['Shift+h', 'action:visibility'], ['Shift+x', 'action:lock'], ['Shift+p', 'action:attributes'],
   ['f', 'action:fit'], ['Shift+g', 'action:axes'], ['Alt+s', 'action:settings'], ['Alt+o', 'action:projects'],
 ].map(([keys, tool]) => ({ keys, tool }))

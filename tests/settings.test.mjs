@@ -31,6 +31,18 @@ test('settings round-trip and reject corrupt data without changing active prefer
  assert.equal(saveSettings({ setItem() { throw Error('blocked') } }), false)
 })
 
+test('the simpler rename default migrates saved defaults without overriding custom shortcuts', () => {
+ const settings = defaultSettings()
+ assert.equal(settings.shortcuts.find(item => item.tool === 'action:rename').keys, 'o')
+ settings.shortcuts.find(item => item.tool === 'action:rename').keys = 'f2'
+ assert.equal(validateSettings(settings).shortcuts.find(item => item.tool === 'action:rename').keys, 'o')
+ settings.shortcuts.push({ keys: 'o', tool: 'point' })
+ assert.deepEqual(validateSettings(settings).shortcuts, settings.shortcuts)
+ settings.shortcuts.pop()
+ settings.shortcuts.find(item => item.tool === 'action:rename').keys = 'Alt+j'
+ assert.deepEqual(validateSettings(settings).shortcuts, settings.shortcuts)
+})
+
 test('older settings default to persistent construction modes and reject invalid completion preferences', () => {
  const old = defaultSettings()
  delete old.canvas.returnToSelect
