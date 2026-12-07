@@ -9,6 +9,7 @@ export function appearanceAttributes(settings: AppearanceSettings, target: Attri
   const labels = point || target.kind === 'slider' ? settings.pointLabels :
     target.kind === 'angle' || target.kind === 'measurement' ? settings.measurementLabels && measurementLabels : settings.curveLabels
   return { ...defaultAttributes,
+    ...(target.line ? { lineExtent: { mode: settings.lineExtent } } : {}),
     color: point ? settings.pointColor : target.conic ? settings.conicColor : settings.curveColor,
     pointStyle: point ? settings.pointStyle : undefined,
     size: target.kind === 'slider' ? 14 : settings.pointSize,

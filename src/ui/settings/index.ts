@@ -1,4 +1,5 @@
 /* Settings form presentation; preferences and validation live in settings/model. */
+import { createAsymptoteDefaultsUI } from './asymptote'
 import { createAppearanceSettings, type ProjectAppearanceActions } from './appearance'
 import { createToolbarSettings } from './toolbar'
 import { createAliasSettings } from './aliases'
@@ -40,6 +41,7 @@ export function createSettingsUI(root: HTMLElement, projects: ProjectAppearanceA
     return true
   }
   const appearance = createAppearanceSettings(dialog.querySelector('[data-settings-section="appearance"]')!, projects, commit, message)
+  const asymptote = createAsymptoteDefaultsUI(dialog.querySelector('[data-settings-section="asymptote"]')!, commit, message, events.signal)
   const toolbar = createToolbarSettings(dialog.querySelector('[data-settings-section="toolbar"]')!, commit)
   const aliases = createAliasSettings(dialog.querySelector('[data-settings-section="aliases"]')!, commit, message)
 
@@ -47,6 +49,7 @@ export function createSettingsUI(root: HTMLElement, projects: ProjectAppearanceA
 
   function renderFields(checkboxesOnly = false) {
     const settings = getSettings()
+    asymptote.render(checkboxesOnly)
     for (const field of dialog.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-setting]')) {
       if (checkboxesOnly && field.type !== 'checkbox') continue
       const [section, key] = field.dataset.setting!.split('.')
@@ -72,6 +75,7 @@ export function createSettingsUI(root: HTMLElement, projects: ProjectAppearanceA
 
   function edit(event: Event, complete: boolean) {
     const field = event.target as HTMLInputElement
+    if (asymptote.edit(field, complete)) return
     if (!field.dataset.setting) return
     const [section, key] = field.dataset.setting.split('.')
     const next = structuredClone(getSettings())

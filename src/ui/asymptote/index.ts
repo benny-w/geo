@@ -1,17 +1,19 @@
 /* Sidebar controls and downloadable source; rendering stays in the viewport. */
-import { defaultAsymptoteAxes, initialUnitSize, type AsymptoteAxes, type AsymptoteSettings } from '../../presentation/asymptote'
+import { initialUnitSize, type AsymptoteAxes, type AsymptoteSettings } from '../../presentation/asymptote'
 import type { Bounds } from '../../geometry/types'
 import { isTextInput } from '../../settings/shortcuts'
 import { wizardAnchor } from '../toolbar/wizards'
-import { getSettings } from '../../settings/model'
+import { applyDefaultSizing } from '../../settings/asymptote'
+import { getSettings, updateSettings, saveSettings } from '../../settings/model'
 import { bindExportDimensions } from './dimensions'
-import { diagramBounds, type AsymptoteLayout } from '../../presentation/asymptote-layout'
-import { formatExportSize } from '../../presentation/asymptote-units'
+import { setDiagramBounds, diagramBounds, type AsymptoteLayout } from '../../presentation/asymptote-layout'
+import { convertSize, type SizeUnit, formatExportSize } from '../../presentation/asymptote-units'
 import type { AppearanceSettings } from '../../presentation/appearance-defaults'
 import { listPresets, type AppearancePreset } from '../../settings/presets'
 
 export interface AsymptoteActions {
   initial?: AsymptoteSettings
+  resetStyles?(): void
   defaultAppearance?(): AppearanceSettings
   open(settings: AsymptoteSettings): { scale: number; bounds: Bounds; clipBounds: Bounds }
   axesVisible?(visible: boolean): void
@@ -28,7 +30,6 @@ export function createAsymptoteWizard(element: HTMLElement, toggle: HTMLButtonEl
   const unitSize = find<HTMLInputElement>('.asymptote-unitsize')
   const sides = ['left', 'right', 'bottom', 'top'] as const
   const crop = Object.fromEntries(sides.map(side => [side, find<HTMLInputElement>(`.asymptote-crop-${side}`)])) as Record<keyof Bounds, HTMLInputElement>
-  let limits: Bounds
   const axes = find<HTMLInputElement>('.asymptote-axes'), axisOptions = find<HTMLElement>('.asymptote-axes-options')
   const axisInputs = Object.fromEntries(['grid', 'ticks', 'numbers', 'axis-scale', 'step-x', 'step-y', 'axis-style', 'axis-x', 'axis-y', 'axis-font', 'origin-x', 'origin-y'].map(key => [key, find<HTMLInputElement>(`.asymptote-${key}`)]))
   const font = find<HTMLInputElement>('.asymptote-font'), automatic = find<HTMLInputElement>('.asymptote-automatic')
@@ -39,13 +40,67 @@ export function createAsymptoteWizard(element: HTMLElement, toggle: HTMLButtonEl
   let presets: AppearancePreset[] = []
   const generate = find<HTMLButtonElement>('.asymptote-generate'), download = find<HTMLButtonElement>('.asymptote-download')
   let labelEvents = new AbortController(), generation = 0, initialized = false
-  let settings: AsymptoteSettings = actions.initial ? structuredClone(actions.initial) : { axes: defaultAsymptoteAxes(), unitSizeCm: 1, fontSizePt: 10.5, labelSizes: {}, automatic: false, labelOutline: true, hideShading: false, pointScale: 1, strokeScale: 1 }
+  let settings: AsymptoteSettings = structuredClone(actions.initial ?? getSettings().asymptote.style)
   let beforePreset: Pick<AsymptoteSettings, 'fontSizePt' | 'labelSizes' | 'labelOutline'> | undefined
   const labelInputs = new Map<string, HTMLInputElement>()
   const invalidInputs = new Set<HTMLInputElement>()
 
   const concise = formatExportSize
   const dimensions = bindExportDimensions(element, () => settings, () => actions.defaultAppearance?.() ?? getSettings().appearance, valid, preview, events.signal)
+  const imageDimensions = (['width', 'height'] as const).flatMap(name => {
+    const input = element.querySelector<HTMLInputElement>(`.asymptote-image-${name}`)
+    const unit = element.querySelector<HTMLSelectElement>(`.asymptote-image-${name}-unit`)
+    return input && unit ? [{ name, input, unit }] : []
+  })
+  function renderImageDimensions() {
+    const bounds = settings.clipBounds
+    if (!bounds) return
+    for (const { name, input, unit } of imageDimensions) {
+      const size = (name === 'width' ? bounds.right - bounds.left : bounds.top - bounds.bottom) * settings.unitSizeCm
+      input.value = concise(unit.value === 'coordinate' ? size / settings.unitSizeCm : convertSize({ value: size, unit: 'cm' }, unit.value as SizeUnit, 1).value)
+      invalidInputs.delete(input); input.setAttribute('aria-invalid', 'false')
+    }
+  }
+  for (const { name, input, unit } of imageDimensions) {
+    unit.addEventListener('change', () => { renderImageDimensions(); invalidate() }, options)
+    input.addEventListener('input', () => {
+      const value = valid(input, 1e-6, 1e6)
+      if (value === undefined) return
+      const distance = unit.value === 'coordinate' ? value : convertSize({ value, unit: unit.value as SizeUnit }, 'cm', 1).value / settings.unitSizeCm
+      const b = { ...settings.clipBounds! }
+      if (name === 'width') { const x = (b.left + b.right) / 2; b.left = x - distance / 2; b.right = x + distance / 2 }
+      else { const y = (b.bottom + b.top) / 2; b.bottom = y - distance / 2; b.top = y + distance / 2 }
+      setDiagramBounds(settings, b); renderCrop(); preview()
+    }, options)
+  }
+  element.querySelector('.asymptote-save-default')?.addEventListener('click', () => {
+    if (invalidInputs.size) return
+    const next = structuredClone(getSettings())
+    const { layout: _layout, clipBounds: _clip, ...style } = structuredClone(settings)
+    next.asymptote.style = { ...style, labelSizes: {} }
+    const mode = next.asymptote.sizing === 'fit' ? 'unit' : next.asymptote.sizing
+    next.asymptote.sizing = mode
+    next.asymptote.sizeCm = mode === 'unit' ? settings.unitSizeCm : settings.unitSizeCm *
+      (mode === 'width' ? settings.clipBounds!.right - settings.clipBounds!.left : settings.clipBounds!.top - settings.clipBounds!.bottom)
+    if (updateSettings(next)) {
+      let saved = false
+      try { saved = saveSettings(window.localStorage) } catch { /* Session defaults still apply. */ }
+      status.textContent = saved ? 'Default wizard style saved.' : 'Default wizard style applied for this session.'
+    }
+  }, options)
+  element.querySelector('.asymptote-reset')?.addEventListener('click', () => {
+    const { layout, clipBounds } = settings
+    settings = { ...structuredClone(getSettings().asymptote.style), layout, clipBounds }
+    applyDefaultSizing(settings, getSettings().asymptote)
+    beforePreset = undefined; invalidInputs.clear()
+    for (const input of [unitSize, font, ...dimensions.inputs, ...Object.values(axisInputs)]) input.setAttribute('aria-invalid', 'false')
+    actions.resetStyles?.()
+    unitSize.value = concise(settings.unitSizeCm); font.value = concise(settings.fontSizePt)
+    automatic.checked = settings.automatic; outline.checked = settings.labelOutline !== false; hideShading.checked = !!settings.hideShading
+    preset.value = settings.presetId ?? ''
+    renderAxes(); actions.axesVisible?.(settings.axes!.visible)
+    dimensions.render(); renderCrop(); renderLabels(); preview()
+  }, options)
   function renderAxes() {
     const value = settings.axes!
     axes.checked = value.visible; axisOptions.hidden = !value.visible
@@ -68,12 +123,14 @@ export function createAsymptoteWizard(element: HTMLElement, toggle: HTMLButtonEl
   }
   function preview() { invalidate(); actions.preview(structuredClone(settings)) }
   function renderCrop() {
+    if (settings.layout) settings.clipBounds = diagramBounds(settings)
     for (const side of sides) {
-      crop[side].value = concise((settings.layout?.frame ?? settings.clipBounds!)[side])
-      crop[side].min = String(side === 'left' || side === 'right' ? limits.left : limits.bottom)
-      crop[side].max = String(side === 'left' || side === 'right' ? limits.right : limits.top)
+      crop[side].value = concise(settings.clipBounds![side])
+      crop[side].min = '-1000000000000'
+      crop[side].max = '1000000000000'
       invalidInputs.delete(crop[side]); crop[side].setAttribute('aria-invalid', 'false')
     }
+    renderImageDimensions()
   }
   function valid(input: HTMLInputElement, min: number, max: number): number | undefined {
     const value = Number(input.value)
@@ -106,10 +163,15 @@ export function createAsymptoteWizard(element: HTMLElement, toggle: HTMLButtonEl
   }
   toggle.addEventListener('click', () => {
     if (!element.hidden) { close(); return }
+    if (!initialized && !actions.initial) settings = structuredClone(getSettings().asymptote.style)
     const view = actions.open(settings)
-    limits = view.bounds; settings.clipBounds = { ...view.clipBounds }
+    settings.clipBounds = { ...view.clipBounds }
     invalidInputs.clear()
-    if (!initialized && !settings.layout) settings.unitSizeCm = initialUnitSize(view.scale)
+    if (!initialized && !actions.initial) {
+      if (!settings.layout && getSettings().asymptote.sizing === 'fit') settings.unitSizeCm = initialUnitSize(view.scale)
+      applyDefaultSizing(settings, getSettings().asymptote)
+      if (settings.layout) settings.clipBounds = diagramBounds(settings)
+    }
     initialized = true
     unitSize.value = concise(settings.unitSizeCm)
     renderAxes(); actions.axesVisible?.(settings.axes!.visible)
@@ -132,7 +194,7 @@ export function createAsymptoteWizard(element: HTMLElement, toggle: HTMLButtonEl
     const bounds = {} as Bounds
     let invalid = false
     for (const key of sides) {
-      const value = crop[key].value === concise((settings.layout?.frame ?? settings.clipBounds!)[key]) ? (settings.layout?.frame ?? settings.clipBounds!)[key] : valid(crop[key], Number(crop[key].min), Number(crop[key].max))
+      const value = crop[key].value === concise(settings.clipBounds![key]) ? settings.clipBounds![key] : valid(crop[key], Number(crop[key].min), Number(crop[key].max))
       if (value !== undefined) { invalidInputs.delete(crop[key]); crop[key].setAttribute('aria-invalid', 'false') }
       if (value === undefined) invalid = true
       else bounds[key] = value
@@ -143,9 +205,8 @@ export function createAsymptoteWizard(element: HTMLElement, toggle: HTMLButtonEl
       invalidate(); status.textContent = 'Crop sides must enclose a nonempty rectangle.'
       return
     }
-    if (settings.layout) { settings.layout.frame = bounds; settings.clipBounds = diagramBounds(settings) }
-    else settings.clipBounds = bounds
-    preview()
+    setDiagramBounds(settings, bounds)
+    renderImageDimensions(); preview()
   }, options)
   function showAxes(visible: boolean) {
     settings.axes!.visible = visible
@@ -178,7 +239,7 @@ export function createAsymptoteWizard(element: HTMLElement, toggle: HTMLButtonEl
     const value = valid(unitSize, 0.000001, 10000)
     if (value === undefined) return
     settings.unitSizeCm = value
-    preview()
+    renderCrop(); preview()
   }, options)
   font.addEventListener('input', () => {
     const value = valid(font, 1, 144)
@@ -234,7 +295,7 @@ export function createAsymptoteWizard(element: HTMLElement, toggle: HTMLButtonEl
   return { setLayout(layout: AsymptoteLayout, bounds: Bounds) {
       settings.layout = structuredClone(layout); settings.clipBounds = { ...bounds }; renderCrop(); preview()
     },
-    setUnitSize(unit: number) { settings.unitSizeCm = unit; unitSize.value = concise(unit); invalidInputs.delete(unitSize); unitSize.setAttribute('aria-invalid', 'false'); preview() },
+    setUnitSize(unit: number) { settings.unitSizeCm = unit; renderCrop(); unitSize.value = concise(unit); invalidInputs.delete(unitSize); unitSize.setAttribute('aria-invalid', 'false'); preview() },
     setAxes(value: AsymptoteAxes) {
       settings.axes = structuredClone(value); renderAxes()
       for (const key of ['origin-x', 'origin-y']) { invalidInputs.delete(axisInputs[key]); axisInputs[key].setAttribute('aria-invalid', 'false') }

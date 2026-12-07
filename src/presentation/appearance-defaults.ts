@@ -2,6 +2,7 @@
 import type { PointStyle } from './attributes'
 
 export interface AppearanceSettings {
+  lineExtent: 'screen' | 'outermost'
   pointColor: string; curveColor: string; conicColor: string
   pointStyle: PointStyle; pointSize: number; thickness: number
   fill: boolean; fillConics: boolean; opacity: number
@@ -9,7 +10,7 @@ export interface AppearanceSettings {
   labelSize: number; labelOutline: boolean
 }
 const classic: AppearanceSettings = {
-  pointColor: '#333333', curveColor: '#333333', conicColor: '#333333',
+  lineExtent: 'screen', pointColor: '#333333', curveColor: '#333333', conicColor: '#333333',
   pointStyle: 'dot', pointSize: 8, thickness: 2, fill: false, fillConics: true, opacity: 0.2,
   pointLabels: true, curveLabels: false, measurementLabels: true,
   labelSize: 14, labelOutline: true,
@@ -33,7 +34,7 @@ export function validateAppearance(value: unknown): AppearanceSettings | undefin
     target[key] = item
   }
   if (![next.pointColor, next.curveColor, next.conicColor].every(color => /^#[0-9a-f]{6}$/i.test(color)) ||
-    !['dot', 'ring', 'adaptive'].includes(next.pointStyle) || next.pointSize < 2 || next.pointSize > 40 ||
+    !['screen', 'outermost'].includes(next.lineExtent) || !['dot', 'ring', 'adaptive'].includes(next.pointStyle) || next.pointSize < 2 || next.pointSize > 40 ||
     next.thickness < 1 || next.thickness > 16 || next.opacity < 0 || next.opacity > 1 ||
     next.labelSize < 8 || next.labelSize > 36) return
   return next

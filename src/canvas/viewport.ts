@@ -9,6 +9,8 @@
  * releases observers, listeners, interaction, and pending animation frames.
  */
 import type { Bounds, Geometry, Point } from '../geometry/types'
+import { outermostLine } from './rendering/line-arrows'
+import type { LineExtent } from '../presentation/attributes'
 import { framingPoints } from './view-fitting'
 import { errors } from '../errors'
 import type { DisplayedGraph } from '../language/types'
@@ -79,6 +81,11 @@ interface ViewportOptions {
   asymptoteLabels?: {
     placements(): Readonly<Record<string, LabelPlacement>>
     move(row: number, key: string, placement: LabelPlacement | undefined): void
+  }
+  lineExtensionDragging?: {
+    start(): void
+    move(row: number, extent: LineExtent): void
+    finish(cancelled: boolean): void
   }
   labelDragging?: {
     start(): void
@@ -366,6 +373,41 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
     }
   }
 
+  function lineExtensionAt(pointer: ScreenPoint, dragView: View) {
+    const graphs = interactiveGraphs()
+    // Yield to visible point markers; padded point picking overlaps default arrow tips.
+    if (graphs.some(graph => {
+      if (graph.equation.kind !== 'point') return false
+      const point = toScreen(graph.equation.point, dragView)
+      return Math.hypot(pointer.x - point.x, pointer.y - point.y) <= (graph.attributes?.size ?? 8) / 2 + 2
+    })) return
+    for (const graph of [...graphs].reverse()) {
+      const line = outermostLine(graph.equation, exportPreview?.view ?? dragView, graph.attributes)
+      if (!line || graph.attributes?.hidden) continue
+      for (const [tip, key, distance, sign] of [[line.a, 'startExtension', line.start, -1], [line.b, 'endExtension', line.end, 1]] as const) {
+        const screen = toScreen(tip, dragView)
+        if (Math.hypot(screen.x - pointer.x, screen.y - pointer.y) <= 10) return { graph, line, key, distance, sign }
+      }
+    }
+  }
+
+  function startLineExtensionDrag(pointer: ScreenPoint, dragView: View): ObjectDrag | undefined {
+    const arrows = options.lineExtensionDragging, hit = arrows && lineExtensionAt(pointer, dragView)
+    if (!arrows || !hit) return
+    const { graph, line, key, distance, sign } = hit, start = toWorld(pointer, dragView)
+    let started = false
+    return {
+      move(position) {
+        if (!started) { arrows.start(); started = true }
+        const world = toWorld(position, dragView)
+        const delta = ((world.x - start.x) * line.along.x + (world.y - start.y) * line.along.y) * sign
+        arrows.move(graph.row, { ...graph.attributes!.lineExtent!, startExtension: line.start, endExtension: line.end,
+          [key]: Math.min(1e12, Math.max(0, distance + delta)) })
+      },
+      finish(cancelled) { if (started) arrows.finish(cancelled) },
+    }
+  }
+
   const disposeInteraction = bindInteraction(canvas, view, () => {
     invalidate()
     options.onViewChange?.()
@@ -375,6 +417,8 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
       construction.create(placementAt(point))
       return
     }
+    const arrow = lineExtensionAt(point, view)
+    if (arrow) { onSelect?.([arrow.graph.row], additive ? 'toggle' : 'replace'); return }
     const label = labelAt(point)
     if (label?.row !== undefined) {
       const selected = getSelectedRows()
@@ -393,6 +437,8 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
     if (!point) canvas.classList.remove('hovering')
   }, pointer => {
     if (construction?.isActive()) return
+    const arrow = startLineExtensionDrag(pointer, view)
+    if (arrow) return arrow
     const label = getSettings().canvas.labelDragging && options.labelDragging && labelAt(pointer, true)
     if (label && label.row !== undefined) {
       const dragging = options.labelDragging!
@@ -517,7 +563,7 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
     if (crop) return crop
     if (cropEdge(settings.layout!.frame, previewCropView, pointer)) return paperDrag(pointer, true)
     if (!insideCrop(pointer)) return paperDrag(pointer, false)
-    return startPreviewLabelDrag(pointer) ?? startObjectDrag(pointer, previewView, true) ?? startAxisDrag(pointer) ?? panDiagram(pointer)
+    return startPreviewLabelDrag(pointer) ?? startLineExtensionDrag(pointer, previewView) ?? startObjectDrag(pointer, previewView, true) ?? startAxisDrag(pointer) ?? panDiagram(pointer)
   }
 
   function zoomPreview(pointer: ScreenPoint, factor: number) {
@@ -536,6 +582,8 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
 
   const disposePreviewInteraction = bindInteraction(canvas, previewView, invalidate, (point, additive) => {
     if (!insideCrop(point) || cropEdge(exportPreview!.settings.layout!.frame, previewCropView, point)) return
+    const arrow = lineExtensionAt(point, previewView)
+    if (arrow) { onSelect?.([arrow.graph.row], additive ? 'toggle' : 'replace'); return }
     const label = previewLabelAt(point)
     if (label?.row !== undefined) { onSelect?.([label.row], additive ? 'toggle' : 'replace'); return }
     const graphs = interactiveGraphs()

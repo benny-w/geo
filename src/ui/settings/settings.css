@@ -131,7 +131,4 @@
   .settings-alias-header { display: none; }
   .settings-alias-row { grid-template-columns: 1fr; gap: 4px; padding-bottom: 8px; border-bottom: 1px solid #ddd; }
 }
-
-.settings-dialog.is-welcome .settings-style-library, .settings-dialog.is-welcome .settings-style-fields,
-.settings-dialog.is-welcome .settings-style-editor > .setting-row { display: none; }
 .settings-dialog.is-welcome .settings-style-workspace { grid-template-columns: 1fr; }

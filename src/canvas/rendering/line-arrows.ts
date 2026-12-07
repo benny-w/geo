@@ -4,7 +4,7 @@ import type { CurvePath, Equation, Geometry } from '../../geometry/types'
 import type { ObjectAttributes } from '../../presentation/attributes'
 import type { View } from '../view'
 
-function outermostLine(geometry: Geometry, view: View, attributes?: ObjectAttributes) {
+export function outermostLine(geometry: Geometry, view: View, attributes?: ObjectAttributes) {
   if (geometry.kind !== 'line' || geometry.image || attributes?.lineExtent?.mode !== 'outermost' ||
     !geometry.inequality || !Number.isFinite(geometry.inequality.min) || !Number.isFinite(geometry.inequality.max)) return
   const endpoints = clipLine(geometry.line, restrictedBounds({ left: -Infinity, right: Infinity, bottom: -Infinity, top: Infinity }, geometry.inequality))
@@ -12,10 +12,12 @@ function outermostLine(geometry: Geometry, view: View, attributes?: ObjectAttrib
   const [a, b] = endpoints, length = Math.hypot(b.x - a.x, b.y - a.y)
   if (!length) return
   const along = { x: (b.x - a.x) / length, y: (b.y - a.y) / length }
-  const extension = 14 / view.scale
+  const start = attributes?.lineExtent?.startExtension ?? 14 / view.scale
+  const end = attributes?.lineExtent?.endExtension ?? 14 / view.scale
   return {
-    a: { x: a.x - along.x * extension, y: a.y - along.y * extension },
-    b: { x: b.x + along.x * extension, y: b.y + along.y * extension }, along,
+    a: { x: a.x - along.x * start, y: a.y - along.y * start },
+    b: { x: b.x + along.x * end, y: b.y + along.y * end }, along,
+    start, end,
   }
 }
 

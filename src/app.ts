@@ -263,6 +263,20 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
         lockable: !inversionState && objects.some(row => document.isPointLockable(row)),
         locked: objects.filter(row => document.isPointLockable(row)).every(row => document.isPointLocked(row)) })
     },
+    lineExtensionDragging: {
+      start() { popup.close(); labelBefore = attributes.snapshot(); history.replaceCurrent(snapshot()) },
+      move(row, lineExtent) {
+        attributes.update(row, { ...rowAttributes(row), lineExtent })
+        viewport.invalidate(); inverseViewport?.invalidate(); storage.schedule()
+      },
+      finish(cancelled) {
+        if (!labelBefore) return
+        if (cancelled) { attributes.restore(labelBefore); resolveAttributes() }
+        else history.record(snapshot())
+        labelBefore = undefined
+        viewport.invalidate(); inverseViewport?.invalidate(); storage.schedule()
+      },
+    },
     labelDragging: {
       start() {
         popup.close()
@@ -756,6 +770,10 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
         idlePreparation?.schedule()
       },
       initial: asymptoteState?.settings,
+      resetStyles() {
+        asymptoteAttributes.restore({ named: new Map(), byLine: new Map() })
+        resolveAttributes()
+      },
       defaultAppearance: () => appearance,
       history: stepHistory,
       labels: () => viewport.asymptoteLabels(),

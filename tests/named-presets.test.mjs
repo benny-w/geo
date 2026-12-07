@@ -273,3 +273,22 @@ test('Geogebra keeps polygon shading while circle and conic interiors remain tra
  const legacy={...appearancePresets.Color};delete legacy.fillConics
  assert.equal(validateSettings({...defaultSettings(),appearance:legacy}).appearance.fillConics,true,'older styles retain their shading behavior')
 })
+
+test('creating a custom style on the first visit selects it as the editable new-project default', t => {
+ browserFixture(t); updateSettings(defaultSettings()); t.after(() => updateSettings(defaultSettings()))
+ const doc = editorFixture().panel.ownerDocument, { canvas } = canvasFixture()
+ canvas.ownerDocument = doc
+ const elements = Object.fromEntries(['list','new-default','project-default','project-name','name','fields','create','clone','apply-all'].map(key => [`.settings-style-${key}`, doc.createElement('div')]))
+ elements['.settings-style-preview canvas'] = canvas
+ elements['.settings-style-fields'].querySelectorAll = () => []
+ elements['.settings-style-name'].select = () => {}
+ const root = { ownerDocument: doc, querySelector: selector => elements[selector], closest: () => ({}) }
+ const panel = createAppearanceSettings(root, { current: () => undefined, colorToolkit: () => undefined, apply: () => false }, updateSettings, () => {})
+ panel.render(); emit(elements['.settings-style-create'], 'click')
+ const custom = getSettings().customPresets[0]
+ assert.equal(getSettings().defaultPresetId, custom.id)
+ assert.deepEqual(getSettings().appearance, custom.appearance)
+ assert.equal(elements['.settings-style-fields'].disabled, false)
+ assert.equal(elements['.settings-style-new-default'].value, custom.id)
+ panel.dispose()
+})

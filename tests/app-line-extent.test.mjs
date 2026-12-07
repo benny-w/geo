@@ -221,3 +221,35 @@ test('line aliases keep independent extents and settings survive local workspace
   assert.equal(restored.field('extent-mode').value, 'screen')
   restored.dispose()
 })
+
+test('arrow extensions retain world distances through point movement, undo, cancellation, and saving', t => {
+  let saved
+  const storage = { getItem: () => saved ?? null, setItem: (_key, value) => { saved = value } }
+  const text = 'A=(-2,0)\nB=(2,0)\ng=Line(A,B)'
+  const app = attributeApp(t, text, storage)
+  app.open(3); app.set('extent-mode', 'outermost')
+  assert.deepEqual(linePaths(app), outermostPaths(280, 520))
+  app.drag(634, 694)
+  assert.deepEqual(linePaths(app)[0], [[266, 300], [594, 300]])
+  assertEditorSource(app.input, text, 'extending an arrow does not edit geometry')
+  select(app, [2])
+  app.drag(620, 740)
+  assert.deepEqual(linePaths(app)[0], [[266, 300], [714, 300]])
+  app.undo()
+  assert.deepEqual(linePaths(app)[0], [[266, 300], [594, 300]])
+  app.undo()
+  assert.deepEqual(linePaths(app), outermostPaths(280, 520))
+  app.undo(true)
+  assert.deepEqual(linePaths(app)[0], [[266, 300], [594, 300]])
+  for (const finish of ['pointercancel', 'lostpointercapture']) {
+    app.drag(694, 754, 320, finish)
+    assert.deepEqual(linePaths(app)[0], [[266, 300], [594, 300]])
+    assert.equal(app.captured.size, 0)
+  }
+  app.drag(366, 336)
+  assert.deepEqual(linePaths(app)[0], [[236, 300], [594, 300]])
+  emit(app.browser.window, 'pagehide'); app.dispose()
+  const restored = attributeApp(t, '', storage)
+  assert.deepEqual(linePaths(restored)[0], [[236, 300], [594, 300]])
+  restored.dispose()
+})

@@ -7,10 +7,12 @@ import { defaultShortcuts, previousDefaultShortcuts, legacyDefaultShortcuts, sho
 import { appearancePresets, validateAppearance, type AppearanceSettings } from '../presentation/appearance-defaults'
 import { listPresets, sameAppearance, validateCustomPresets, type AppearancePreset } from './presets'
 import { defaultToolbar, toolbarButton, upgradeDefaultToolbar, validateToolbar, type ToolbarSection } from './toolbar'
+import { defaultAsymptoteDefaults, validateAsymptoteDefaults, type AsymptoteDefaults } from './asymptote'
 export { appearancePresets, type AppearanceSettings } from '../presentation/appearance-defaults'
 export type CurveOverlapStyle = 'bands' | 'blend' | 'layered'
 
 export interface Settings {
+  asymptote: AsymptoteDefaults
   appearance: AppearanceSettings
   customPresets: AppearancePreset[]
   defaultPresetId?: string
@@ -24,7 +26,7 @@ export interface Settings {
 }
 
 export function defaultSettings(): Settings {
-  return { appearance: { ...appearancePresets.Sketch }, customPresets: [],
+  return { asymptote: defaultAsymptoteDefaults(), appearance: { ...appearancePresets.Sketch }, customPresets: [],
     editor: { suggestions: true, bracketPreview: true, requireClosedRestrict: true, renameReferences: true },
     memory: { deletedNames: true, lineHistory: true },
     canvas: { curveOverlap: 'bands', returnToSelect: false, wheelZoom: true, zoomSpeed: 1, labelDragging: true, measurementLabels: true, constructionPreview: true, snapCurves: true, snapIntersections: true, snapRadius: 6, tooltips: true },
@@ -47,6 +49,11 @@ export function aliasError(aliases: Record<string, string>): string | undefined 
 export function validateSettings(value: unknown): Settings | undefined {
   if (!record(value)) return
   const next = defaultSettings()
+  if (value.asymptote !== undefined) {
+    const defaults = validateAsymptoteDefaults(value.asymptote)
+    if (!defaults) return
+    next.asymptote = defaults
+  }
   for (const section of ['editor', 'memory', 'canvas'] as const) {
     const input = value[section]
     if (!record(input)) return

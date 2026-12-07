@@ -136,6 +136,7 @@ export function createAppearanceSettings(root: HTMLElement, projects: ProjectApp
     const source = presets().find(preset => preset.id === selectedId)!
     const id = `custom:${crypto.randomUUID()}`
     next.customPresets.push({ id, name: label, appearance: { ...source.appearance } })
+    if (root.closest?.('.is-welcome')) { next.defaultPresetId = id; next.appearance = { ...source.appearance } }
     if (commit(next)) { selectedId = id; render(); name.focus(); name.select() }
   }
   create.addEventListener('click', () => copySelected('New preset'), options)

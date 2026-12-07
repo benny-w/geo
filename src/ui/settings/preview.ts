@@ -32,7 +32,8 @@ const samples: { equation: Geometry; name?: string; kind: AttributeTarget['kind'
 
 export function previewObjects(appearance: AppearanceSettings): DiagramObject[] {
   return samples.map((sample, index) => ({ ...sample, row: index + 1,
-    attributes: appearanceAttributes(appearance, { row: index + 1, kind: sample.kind, conic: sample.conic }) }))
+    equation: sample.equation === fullLine && appearance.lineExtent === 'outermost' ? segment(a, c) : sample.equation,
+    attributes: appearanceAttributes(appearance, { row: index + 1, kind: sample.kind, conic: sample.conic, line: sample.equation === fullLine }) }))
 }
 
 export function createStylePreview(canvas: HTMLCanvasElement) {

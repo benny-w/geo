@@ -34,17 +34,26 @@ Drag or scroll outside to navigate the paper. Square handles resize the frame
 and keep the diagram centered; other edges move both together. Dot and curve
 sizes support percentages, app pixels, and physical TeX units. Export axes have
 settings for scale, gridlines, ticks, labels, and style; drag an axis or their
-intersection to position them. Wizard preferences save with each diagram. **Geogebra preset** is available in appearance settings and in
+intersection to position them. Clipping coordinates use geometry units; linked image width and height fields support
+coordinate and physical units. Resizing keeps the geometry center fixed, updating both opposing
+clipping coordinates. Wizard preferences save with each diagram. Settings →
+Asymptote defaults selects automatic fitting or one default unitsize, image width,
+or image height. Use **Save as default** in the wizard to retain its style for new
+wizard sessions, and **Reset styles to default** to restore those saved defaults. **Geogebra preset** is available in appearance settings and in
 the wizard's temporary appearance menu.
 
-On your first visit, choose a default style (Sketch is preselected), then continue
+On your first visit, choose a default style (Sketch is preselected), or create and
+edit a custom preset, then continue
 to Projects. Settings are grouped by task and include a searchable settings index.
 Common tools use single-letter shortcuts outside text fields; Settings → Shortcuts
 lists editable bindings in collapsible categories for tools, wizards, notes, images,
 attributes, and view controls. Button tips show their current shortcuts.
 Hyperbolic trig functions remain available by typing and are hidden from menus.
 Lines limited to their outermost constructed points extend slightly past those points
-with outward arrows in both the canvas and Asymptote output.
+with outward arrows in both the canvas and Asymptote output. Custom default styles
+can enable this behavior for new lines. Drag either arrow along its line to change
+its extension; each end retains its distance in geometry units as points move,
+with undo, cancellation, and saved projects preserving those distances.
 
 To explore an existing drawing, open **Projects** and choose one of the included
 editable demos. Use **New** there to start a separate drawing.
