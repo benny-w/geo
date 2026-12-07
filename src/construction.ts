@@ -461,7 +461,7 @@ export function createConstructionController<T extends ConstructionSnapshot>(doc
 
   return {
     constructSelected(objects: readonly DisplayedGraph[], tool: ToolMode | { command: string }): boolean {
-      if (tool === 'point') tool = { command: 'Point' }
+      if (tool === 'point' || typeof tool !== 'string' && tool.command === 'Point') return false
       const geometry = objects.map(object => object.equation)
       const match = typeof tool === 'string' ? undefined : selectedCommandInputs(tool.command, geometry)
       const order = typeof tool === 'string' ? selectedToolInputs(tool, geometry) : match?.order

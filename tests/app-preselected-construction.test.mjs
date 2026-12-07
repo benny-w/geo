@@ -131,15 +131,22 @@ test('focus preference defaults on, validates older settings, and persists off',
   assert.equal(getSettings().editor.selectOnFocus, false)
 })
 
-test('Point uses a selected curve to create a constrained point', t => {
-  const app = pointApp(t, 'c=Circle((0,0),2)')
-  app.canvas.getContext().isPointInStroke = () => true
+test('Point always waits for a canvas click even with a selected curve', t => {
+  const source = 'c=Circle((0,0),2)'
+  const app = pointApp(t, source)
+  const ctx = app.canvas.getContext()
+  ctx.isPointInStroke = () => true
   click(app, 620)
+  assert.deepEqual(selected(app), [1])
   emit(app.tools.point, 'click')
-  assert.match(app.input.value, /Point\(c\)/)
-  assert.equal(app.commandDialog.hidden, true)
-  assert.equal(app.tools.pointer.attributes['aria-pressed'], 'true')
-  app.undo(); assertEditorSource(app.input, 'c=Circle((0,0),2)')
+  assertEditorSource(app.input, source)
+  assert.deepEqual(selected(app), [])
+  assert.equal(app.commandDialog.hidden, false)
+  assert.equal(app.tools.point.attributes['aria-pressed'], 'true')
+  ctx.isPointInStroke = () => false
+  click(app, 680, 200)
+  assertEditorSource(app.input, `${source}\nA = (3, 2)`)
+  app.undo(); assertEditorSource(app.input, source)
 })
 
 test('invalid catalog inputs roll back naming and open a fresh bar', t => {
