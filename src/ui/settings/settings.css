@@ -82,7 +82,8 @@
 .settings-style-name[readonly] { border-color: transparent !important; }
 .settings-style-preview { position: sticky; top: 0; z-index: 1; width: 100%; overflow: hidden; border: 1px solid #e0e3e7; border-radius: 3px; background: #fff; }
 .settings-style-preview canvas { width: 100%; height: 220px; cursor: default; }
-.settings-style-fields { display: grid; grid-template-columns: minmax(0, 1fr) 18px; align-items: center; gap: 12px 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
+/* Keep the hidden legend inside the scrolling fields instead of positioning it against the dialog. */
+.settings-style-fields { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 18px; align-items: center; gap: 12px 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
 .settings-style-fields > .setting-row { grid-column: 1 / -1; }
 .settings-style-fields > .setting-row:has(+ .settings-help) { grid-column: 1; }
 .settings-style-fields:disabled { opacity: 0.65; }
