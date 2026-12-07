@@ -67,7 +67,7 @@ test('reconstructed lines preserve trivial-first intersection ordering', () => {
   assert.equal(result.isPointOnCurve(result.variables.get('X'), result.variables.get('ai').equation), true)
 })
 
-test('Intersect selections and their aliases never promote branches into trivial intersections', () => {
+test('Intersect selections and their aliases do not reorder their originating curve pair', () => {
   for (const [a, b, indices] of [
     ['Circle((0,0),1)', 'Graph("y=0")', [2, 1]],
     ['Graph("x^2+y^2=5")', 'Graph("xy=2")', [4, 2, 3, 1]],
@@ -80,6 +80,53 @@ test('Intersect selections and their aliases never promote branches into trivial
     assert.deepEqual(result.variables.get('after').items, expected)
     near(result.variables.get('R').point, expected[0].point)
     assert.equal(result.intersections(result.variables.get('a'), result.variables.get('b')).trivialCount, 0)
+  }
+})
+
+test('Intersect selections become known intersections for other curve pairs, including aliases and reversed arguments', () => {
+  for (const pair of ['a,k', 'k,a', 'ca,ck', 'ck,ca']) {
+    const result = runProgram(`a=Circle((0,0),1)
+b=Graph("x=0")
+P=Intersect(a,b,2)
+Q=P
+k=Line((2,0),Q)
+ca=a
+ck=k
+hits=IntersectList(${pair})
+R=Intersect(${pair})
+S=Intersect(${pair},2)
+original=IntersectList(b,a)`)
+    assert.deepEqual(result.errors, [])
+    const ordered = result.intersections(result.variables.get('a'), result.variables.get('k'))
+    assert.equal(ordered.trivialCount, 1)
+    near(points(result)[0], result.variables.get('P').point)
+    near(result.variables.get('R').point, points(result)[1])
+    near(result.variables.get('S').point, points(result)[1])
+    assert.ok(Math.hypot(points(result)[1].x - points(result)[0].x, points(result)[1].y - points(result)[0].y) > .1)
+    near(result.variables.get('original').items[1].point, result.variables.get('P').point)
+  }
+})
+
+test('GUI placement selects the other intersection of a line through an Intersect point and preserves it during dragging', () => {
+  const document = createDocument('C=(2,0)\na=Circle((0,0),1)\nb=Graph("x=0")\nP=Intersect(a,b,2)\nk=Line(C,P)')
+  const result = document.result
+  const ordered = result.intersections(result.variables.get('a'), result.variables.get('k'))
+  const other = ordered.items.find(item => Math.hypot(item.point.x - point(document, 'P').x, item.point.y - point(document, 'P').y) > .1).point
+  const view = { center: { x: 0, y: 0 }, scale: 100, width: 800, height: 600 }
+  const snap = pointPlacement(toScreen(other, view), view, document.placementCurves)
+  assert.equal(snap.constraint.kind, 'intersection')
+  assert.equal(snap.constraint.index, 1)
+  document.appendPoint(snap.point, snap.constraint)
+  const row = document.source.split('\n').length
+  near(document.result.lineValues.get(row).point, other)
+  const move = document.beginPointMove(1)
+  for (const position of [{ x: 2, y: .1 }, { x: -2, y: .1 }, { x: 3, y: 0 }]) {
+    move.move(position)
+    assert.deepEqual(document.result.errors, [])
+    const current = document.result.lineValues.get(row).point
+    const known = point(document, 'P')
+    assert.ok(Math.hypot(current.x - known.x, current.y - known.y) > .1)
+    near(current, document.result.intersections(document.result.variables.get('a'), document.result.variables.get('k')).items[1].point)
   }
 })
 

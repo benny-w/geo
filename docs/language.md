@@ -1011,7 +1011,9 @@ shared line/segment endpoints, points used by three-point circles or five-point
 conics, a circle's circumference point, constrained `Point(curve)` points, and
 points extracted from `IntersectList` results. Points selected by `Intersect`,
 including their aliases, retain incidence but do not become trivial intersections
-or reorder later intersection calls. Circle centers are not circumference
+for the same curve pair, including curve aliases and reversed arguments. They
+can become trivial intersections for other curve pairs when construction proves
+they lie on both curves. Circle centers are not circumference
 points. Curve and point aliases, list extraction, and polygon edges retain these
 relationships. An accidental coordinate coincidence does not establish incidence;
 graph equations do not infer construction relationships from point coordinates.

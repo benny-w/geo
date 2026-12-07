@@ -20,7 +20,7 @@ import type { Value } from './types'
 type PointValue = Extract<Value, { kind: 'point' }>
 type CurveValue = Extract<Value, { kind: 'curve' }>
 export interface OrderedIntersections { items: readonly PointValue[]; trivialCount: number }
-interface PointIdentity { curves: Set<string>; key?: string; intersectionSelection?: true }
+interface PointIdentity { curves: Set<string>; key?: string; intersectionSelection?: readonly [string | Equation, string | Equation] }
 
 export class Constructions {
   private curves = new Map<Equation, string>()
@@ -105,16 +105,18 @@ export class Constructions {
   }
 
   call(name: string, args: readonly Value[], value: Value, key: string, call?: Extract<Expression, { kind: 'call' }>): Value {
-    if (name === 'Intersect' && value.kind === 'point') {
+    if (name === 'Intersect' && value.kind === 'point' && args[0].kind === 'curve' && args[1].kind === 'curve') {
       // An already defined construction point keeps its original identity and
       // its existing place in the trivial prefix.
       if (this.definedSet.has(value)) return value
-      // Keep incidence, but selecting an intersection must not reorder subsequent
-      // calls. Copy the value so a selection never marks a shared list item or
-      // an original construction point as nontrivial.
+      // Keep incidence for other curve pairs without reordering this pair.
+      // Copy the value so shared list items and original points keep their identity.
       const selected: PointValue = { ...value }
       const identity = this.points.get(value)
-      this.points.set(selected, { curves: new Set(identity?.curves), intersectionSelection: true })
+      this.points.set(selected, { curves: new Set(identity?.curves), intersectionSelection: [
+        this.incidence.get(args[0].equation) ?? args[0].equation,
+        this.incidence.get(args[1].equation) ?? args[1].equation,
+      ] })
       return selected
     }
     const inverse = ['Invert', 'NegativeInvert', 'InversionImage'].includes(name) ||
@@ -299,8 +301,12 @@ export class Constructions {
     const origin = items[0]?.point
     const extent = items.reduce((r, item) => Math.max(r, Math.hypot(
       item.point.x - origin.x, item.point.y - origin.y)), 0)
+    const firstIdentity = this.incidence.get(a.equation) ?? a.equation
+    const secondIdentity = this.incidence.get(b.equation) ?? b.equation
     for (const value of this.defined) {
-      if (this.points.get(value)?.intersectionSelection) continue
+      const selection = this.points.get(value)?.intersectionSelection
+      if (selection && (selection[0] === firstIdentity && selection[1] === secondIdentity ||
+        selection[0] === secondIdentity && selection[1] === firstIdentity)) continue
       if (!this.isPointOnCurve(value, a.equation) || !this.isPointOnCurve(value, b.equation)) continue
       const p = value.point
       let index = -1, closest = Infinity
