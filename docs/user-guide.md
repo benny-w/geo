@@ -225,7 +225,8 @@ screen size. Drag the header to move a note. The header also supports arrow keys
 (Shift for larger steps). Drag the bottom-right handle horizontally to change a
 note's width, or focus that handle and use the left/right arrow keys.
 
-Use the two color swatches in the header to customize text and background colors.
+Use the color swatch in the header to customize the background color.
+Text color is chosen automatically for readability.
 The chooser has soft sticky-note presets, the same HSB sliders and hex entry as
 object colors, and a shared color toolkit. The header stays darker than the body.
 While typing, **Ctrl+Z** / **⌘Z** undoes a typing burst; **Ctrl+Shift+Z** /

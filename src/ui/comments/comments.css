@@ -20,5 +20,5 @@
   border: 1px solid #c4b367; border-radius: 2px; background: var(--comment-background, #fff9d5); color: var(--comment-color, #222); font: 13px/1.5 var(--code-font); }
 .canvas-comment :focus-visible { outline: 2px solid #80701e; outline-offset: 1px; }
 
-.comment-header .comment-color, .comment-header .comment-background-color { flex: 0 0 22px; width: 22px; height: 22px; padding: 0; border: 1px solid #0003; border-radius: 50%; background: var(--color); }
-.comment-header .comment-color:hover, .comment-header .comment-background-color:hover { background: var(--color); outline: 1px solid currentColor; }
+.comment-header .comment-background-color { flex: 0 0 22px; width: 22px; height: 22px; padding: 0; border: 1px solid #0003; border-radius: 50%; background: var(--color); }
+.comment-header .comment-background-color:hover { background: var(--color); outline: 1px solid currentColor; }

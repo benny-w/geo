@@ -5,7 +5,7 @@ import { toScreen } from '../../canvas/view'
 import { defaultCommentWidth, minCommentWidth, maxCommentWidth, maxCommentLength,
   type CanvasComment, type CommentChange } from '../../document/comments'
 import { bindCommentEditing } from './editing'
-import { createCommentColors } from './colors'
+import { commentTextColor, createCommentColors } from './colors'
 import type { RecentColors } from '../../presentation/recent-colors'
 import { commentMarkup } from './math'
 
@@ -49,23 +49,19 @@ export function createCanvasComments(layer: HTMLElement | null, insert: HTMLButt
     body.className = 'comment-body'; preview.className = 'comment-preview'; input.className = 'comment-input'
     input.setAttribute('aria-label', 'Comment text'); input.setAttribute('placeholder', 'Comment… ($…$ for LaTeX)')
     input.maxLength = maxCommentLength; input.spellcheck = false
-    const colors = (['color', 'backgroundColor'] as const).map(property => {
-      const control = doc.createElement('button')
-      control.type = 'button'; control.className = property === 'color' ? 'comment-color' : 'comment-background-color'
-      control.setAttribute('aria-label', property === 'color' ? 'Note text color' : 'Note background color')
-      control.setAttribute('aria-expanded', 'false')
-      control.title = property === 'color' ? 'Text color' : 'Background color'
-      return { property, control }
-    })
-    header.append(handle, ...colors.map(({ control }) => control), edit, toggle, remove); body.append(preview, input); element.append(header, body, resize)
+    const background = doc.createElement('button')
+    background.type = 'button'; background.className = 'comment-background-color'
+    background.setAttribute('aria-label', 'Note background color')
+    background.setAttribute('aria-expanded', 'false'); background.title = 'Background color'
+    header.append(handle, background, edit, toggle, remove); body.append(preview, input); element.append(header, body, resize)
     let current = comment, editing = false, rendered: string | undefined
     const on = (target: HTMLElement, type: string, listener: EventListener) => target.addEventListener(type, listener, { signal: noteEvents.signal })
     const resetGrouping = bindCommentEditing(input, (text, group) => actions.change(current.id, { text }, group),
-      actions.history, noteEvents.signal, colors.map(({ control }) => control))
+      actions.history, noteEvents.signal, [background])
 
     function update(next: CanvasComment) {
       current = next
-      for (const control of [handle, toggle, edit, remove, input, resize, ...colors.map(({ control }) => control)]) control.disabled = !enabled
+      for (const control of [handle, toggle, edit, remove, input, resize, background]) control.disabled = !enabled
       if (next.minimized) { editing = false; resetGrouping() }
       element.classList.toggle('minimized', next.minimized)
       body.hidden = next.minimized
@@ -73,12 +69,10 @@ export function createCanvasComments(layer: HTMLElement | null, insert: HTMLButt
       element.style.width = next.minimized || next.width === undefined ? '' : `${next.width}px`
       input.hidden = !editing; preview.hidden = editing
       if (input.value !== next.text) { resetGrouping(); input.value = next.text }
-      element.style.setProperty('--comment-color', next.color ?? '')
+      element.style.setProperty('--comment-color', commentTextColor(next.backgroundColor ?? '#fff3ab'))
       element.style.setProperty('--comment-background', next.backgroundColor ?? '')
-      for (const { property, control } of colors) {
-        control.style.setProperty('--color', next[property] ?? (property === 'color' ? '#222222' : '#fff3ab'))
-        control.hidden = next.minimized
-      }
+      background.style.setProperty('--color', next.backgroundColor ?? '#fff3ab')
+      background.hidden = next.minimized
       if ((next.minimized || !enabled) && colorChooser?.contains(doc.activeElement)) actions.focusCanvas()
       colorChooser?.sync(next, !enabled)
       if (rendered !== next.text) {
@@ -104,9 +98,7 @@ export function createCanvasComments(layer: HTMLElement | null, insert: HTMLButt
     on(preview, 'dblclick', startEditing)
     on(toggle, 'click', () => { cancelDrag?.(); actions.change(current.id, { minimized: !current.minimized }) })
     on(remove, 'click', () => { cancelDrag?.(); actions.remove(current.id); actions.focusCanvas() })
-    for (const { property, control } of colors) {
-      on(control, 'click', () => { resetGrouping(); colorChooser?.open(current, property, control) })
-    }
+    on(background, 'click', () => { resetGrouping(); colorChooser?.open(current, background) })
     const editKey = (event: Event) => {
       const key = event as KeyboardEvent
       if (key.key === 'Escape' || (key.ctrlKey || key.metaKey) && key.key === 'Enter') {

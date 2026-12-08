@@ -225,13 +225,13 @@ test('saved note history retains typing chunks and color changes through refresh
   typeNote(app, 'first')
   time += 500
   typeNote(app, ' second')
-  setNoteColor(app, 'color', '#123456')
+  setNoteColor(app, '#123456')
   const saved = decodeWorkspace(encodeWorkspace(app.saved()))
   app.dispose()
   const restored = noteApp(t, saved)
   restored.click('edit')
   noteHistory(restored)
-  assert.equal(restored.current().color, undefined)
+  assert.equal(restored.current().backgroundColor, undefined)
   noteHistory(restored)
   assert.equal(restored.current().text, 'first')
   noteHistory(restored)
@@ -254,35 +254,42 @@ test('note undo removes a new empty note and leaves focus available for project 
   assert.equal(app.current().text, '')
 })
 
-function setNoteColor(app, property, value) {
-  app.click(property)
-  emit(app.commentColorPopup.querySelector('.attributes-color-picker-toggle'), 'click')
+function setNoteColor(app, value) {
+  if (app.commentColorPopup.hidden) app.click('background-color')
+  if (app.commentColorPopup.querySelector('.attributes-color-picker').hidden) {
+    emit(app.commentColorPopup.querySelector('.attributes-color-picker-toggle'), 'click')
+  }
+  emit(app.commentColorPopup, 'pointerdown')
   const custom = app.commentColorPopup.querySelector('.attributes-custom-color')
   custom.value = value; emit(custom, 'change'); app.browser.flush()
 }
 
-test('note text and background colors update, undo together per picker, and survive saving', t => {
+test('note backgrounds choose readable text, undo per picker, and survive saving', t => {
   const app = editingApp(t)
   typeNote(app, 'before')
-  const text = app.field('color'), background = app.field('background-color')
-  assert.equal(text.style['--color'], '#222222'); assert.equal(background.style['--color'], '#fff3ab')
-  app.click('color')
+  const background = app.field('background-color')
+  assert.equal(app.field('color'), null)
+  assert.equal(background.style['--color'], '#fff3ab')
+  assert.equal(app.note().style['--comment-color'], '#222222')
+  app.click('background-color')
   const custom = app.commentColorPopup.querySelector('.attributes-custom-color')
   for (const value of ['#123456', '#234567', '#345678']) {
     custom.value = value; emit(custom, 'input'); app.browser.flush()
   }
-  emit(custom, 'change'); text.focus()
-  assert.equal(app.current().color, '#345678')
-  assert.equal(app.note().style['--comment-color'], '#345678')
+  emit(custom, 'change'); background.focus()
+  assert.equal(app.current().backgroundColor, '#345678')
+  assert.equal(app.note().style['--comment-color'], '#ffffff')
   noteHistory(app)
-  assert.equal(app.current().color, undefined)
-  assert.equal(text.style['--color'], '#222222')
+  assert.equal(app.current().backgroundColor, undefined)
+  assert.equal(background.style['--color'], '#fff3ab')
+  assert.equal(app.note().style['--comment-color'], '#222222')
   noteHistory(app, true)
-  assert.equal(app.current().color, '#345678')
-  setNoteColor(app, 'background-color', '#abcdef')
+  assert.equal(app.current().backgroundColor, '#345678')
+  assert.equal(app.note().style['--comment-color'], '#ffffff')
+  setNoteColor(app, '#abcdef')
   assert.equal(app.note().style['--comment-background'], '#abcdef')
+  assert.equal(app.note().style['--comment-color'], '#222222')
   const saved = decodeWorkspace(encodeWorkspace(app.saved()))
-  assert.equal(saved.document.comments[0].color, '#345678')
   assert.equal(saved.document.comments[0].backgroundColor, '#abcdef')
   app.field('input').focus()
   app.field('input').selectionStart = app.field('input').selectionEnd = app.field('input').value.length
@@ -290,17 +297,35 @@ test('note text and background colors update, undo together per picker, and surv
   noteHistory(app)
   assert.equal(app.current().text, 'before')
   noteHistory(app)
-  assert.equal(app.current().backgroundColor, undefined)
+  assert.equal(app.current().backgroundColor, '#345678')
+  assert.equal(app.note().style['--comment-color'], '#ffffff')
   noteHistory(app)
-  assert.equal(app.current().color, undefined)
+  assert.equal(app.current().backgroundColor, undefined)
   noteHistory(app)
   assert.equal(app.current().text, '')
   const restored = noteApp(t, saved)
-  assert.equal(restored.field('color').style['--color'], '#345678')
+  assert.equal(restored.field('color'), null)
   assert.equal(restored.field('background-color').style['--color'], '#abcdef')
+  assert.equal(restored.note().style['--comment-color'], '#222222')
   restored.click('toggle')
-  assert.equal(restored.field('color').hidden, true)
+  assert.equal(restored.field('background-color').hidden, true)
   restored.dispose()
+})
+
+test('automatic note ink overrides legacy text colors for light and dark backgrounds', t => {
+  const initial = workspace()
+  initial.document.comments[0] = { ...initial.document.comments[0], color: '#ff0000', backgroundColor: '#000000' }
+  const app = noteApp(t, decodeWorkspace(encodeWorkspace(initial)))
+  assert.equal(app.field('color'), null)
+  assert.equal(app.note().style['--comment-color'], '#ffffff')
+  for (const background of ['#ffffff', '#fff3ab', '#ffdab9', '#f8cedb', '#e2d5f5', '#cde8f7', '#d2edda', '#dfe8c5', '#f5efdf']) {
+    setNoteColor(app, background)
+    assert.equal(app.note().style['--comment-color'], '#222222')
+  }
+  for (const background of ['#222222', '#000080', '#800000']) {
+    setNoteColor(app, background)
+    assert.equal(app.note().style['--comment-color'], '#ffffff')
+  }
 })
 
 test('note palette presets and custom HSB colors use the shared object color toolkit', t => {
@@ -332,11 +357,10 @@ test('note palette presets and custom HSB colors use the shared object color too
   assert.ok(app.saved().recentColors.includes(custom))
   const shared = app.popup.querySelector('.attributes-recent-colors')
   assert.ok(shared.children.some(button => button.dataset.color === custom))
-  app.click('color')
-  assert.equal(popup.querySelector('.comment-colors-title').textContent, 'Note text color')
+  assert.equal(popup.querySelector('.comment-colors-title').textContent, 'Note background color')
   emit(preset('Ink'), 'click'); app.browser.flush()
-  assert.equal(app.current().color, '#222222')
-  assert.equal(app.current().backgroundColor, custom)
+  assert.equal(app.current().backgroundColor, '#222222')
+  assert.equal(app.note().style['--comment-color'], '#ffffff')
 })
 
 test('note color popup dismisses and disposes its controls safely', t => {
@@ -347,14 +371,14 @@ test('note color popup dismisses and disposes its controls safely', t => {
   assert.equal(popup.hidden, true)
   assert.equal(app.field('background-color').getAttribute('aria-expanded'), 'false')
   assert.equal(app.input.ownerDocument.activeElement, app.field('background-color'))
-  app.click('color')
+  app.click('background-color')
   emit(app.canvas, 'click')
   // The fixture does not bubble clicks to the document.
   const outside = new Event('click')
   Object.defineProperty(outside, 'target', { value: app.canvas })
   app.input.ownerDocument.dispatchEvent(outside)
   assert.equal(popup.hidden, true)
-  app.click('color')
+  app.click('background-color')
   app.click('toggle')
   assert.equal(popup.hidden, true)
   app.click('toggle')
