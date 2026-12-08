@@ -48,6 +48,21 @@ const glow = '#33333340'
 const hoverGlow = '#33333320'
 const ink = '#333333'
 
+test('degree badges use CSS pixels across DPR, omit hidden and offscreen objects, and restore canvas state', () => {
+  const view = { center: { x: 0, y: 0 }, scale: 60, width: 800, height: 600 }
+  for (const dpr of [1, 3]) {
+    const { ctx, text } = drawing()
+    ctx.canvas.width = 800 * dpr; ctx.canvas.height = 600 * dpr
+    const objects = createDocument('A=(0,0)\nB=(50,50)\nC=(1,0)\ng=Line((-1,-1),(1,-1))').result.graphs
+      .map((graph, i) => ({ ...graph, degreeBadge: i ? '≤ 3' : '2', attributes: { ...defaultAttributes, labelVisible: false, hidden: i === 2 } }))
+    draw(ctx, view, objects, new Set(), [], new Set(), undefined, undefined, false)
+    const badges = text.filter(mark => mark.kind === 'fillText')
+    assert.deepEqual(badges.map(mark => mark.name), ['2', '≤ 3'])
+    assert.deepEqual([badges[0].x, badges[0].y], [384, 318])
+    assert.ok(badges.every(mark => mark.font === '12px system-ui, sans-serif'))
+  }
+})
+
 test('equality decorations share drawing, selection glows, click picking, and rectangle picking at every DPR', () => {
   for (const source of ['Segment((-2,0),(2,0))', 'Angle((1,0),(0,0),(1,1))']) {
     for (const scale of [30, 120]) for (const dpr of [1, 3]) {
@@ -119,7 +134,7 @@ test('thumbnails frame the diagram, suppress all labels and axes, and keep strok
     }
     const document = { createElement: tag => { assert.equal(tag, 'canvas'); return ctx.canvas } }
     const objects = createDocument('A=(300,-200)\nc=Circle(A,5)\ng=Line((295,-200),(305,-200))\nAngle((301,-200),A,(300,-199))').result.graphs
-      .map(graph => ({ ...graph, attributes: { ...defaultAttributes, color: '#123456', label: 'Custom label' } }))
+      .map(graph => ({ ...graph, degreeBadge: '≤ 3', attributes: { ...defaultAttributes, color: '#123456', label: 'Custom label' } }))
     objects.push({ equation: objects[0].equation, attributes: { ...defaultAttributes, color: '#123456', size: 16 } })
     objects.push({ equation: { kind: 'point', point: { x: -1e6, y: -1e6 } },
       attributes: { ...defaultAttributes, hidden: true, color: '#ff0000' } })

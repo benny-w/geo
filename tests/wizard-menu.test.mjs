@@ -22,10 +22,10 @@ function setup(t) {
   return { ...f, ...browser, doc, root, toggle, menu, items, ui, opened: () => opened }
 }
 
-test('all three wizard buttons live in the single construction toolbar dropdown', () => {
+test('all wizard buttons live in the single construction toolbar dropdown', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
   const menu = html.match(/class="wizard-menu"[\s\S]*?(?=class="command-dialog)/)[0]
-  for (const name of ['configuration', 'inversion', 'asymptote']) {
+  for (const name of ['configuration', 'inversion', 'moving-points', 'asymptote']) {
     assert.equal([...html.matchAll(new RegExp(`class="${name}-open"`, 'g'))].length, 1)
     assert.match(menu, new RegExp(`role="menuitem" class="${name}-open"`))
   }

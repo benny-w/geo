@@ -92,6 +92,7 @@ src/
     builtins/transformations.ts  Reflect/Rotate/Translate validation and value mapping
     builtins/conditions.ts  Geometric predicate validation
     program.ts            Document evaluation, editable point origins, and row errors
+    moving-points.ts      Read-only projective animation degree bounds and restriction exclusions
     dependencies.ts       Source references, dependency graph, and downstream queries
     types.ts              Values, displayed graphs, and program results
   document/
@@ -121,6 +122,7 @@ src/
       selection.ts        CSS-pixel selection rectangles
       regions.ts          Shared closed polygon paths, even-odd fills, and selection outlines
       labels.ts           Shared object/slider labels, placement, and white outlines
+      degree-badges.ts    Temporary projective degree annotations
       paths.ts            Shared display paths and Canvas path commands
       hit-test.ts         Click and rectangle graph picking
   presentation/
@@ -167,6 +169,7 @@ src/
     projects.css          Project bar and thumbnail grid styles
   ui/images/index.ts      Uploaded, pasted, and dropped image imports and reader cleanup
   ui/comments/            Sticky-note DOM overlays, editing, dragging, and KaTeX previews
+  ui/moving-points/       Degree-analysis sidebar controls and result presentation
   utils/
     format-number.ts      Compact and scientific notation formatting
     rounding.ts           Textbox rounding policies for tags and dragged coordinates

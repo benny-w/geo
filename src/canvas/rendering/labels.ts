@@ -72,7 +72,7 @@ function isVisible(point: ScreenPoint, view: View): boolean {
     point.x >= 0 && point.x <= view.width && point.y >= 0 && point.y <= view.height
 }
 
-function labelAnchor(geometry: Exclude<Geometry, Angle>, view: View): ScreenPoint | undefined {
+export function labelAnchor(geometry: Exclude<Geometry, Angle>, view: View): ScreenPoint | undefined {
   if (geometry.kind === 'point') return toScreen(geometry.point, view)
   if (geometry.kind === 'region') {
     const anchor = regionAnchor(geometry)

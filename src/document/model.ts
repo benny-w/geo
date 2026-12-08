@@ -40,6 +40,7 @@ import { uncommented } from '../language/comments'
 import { restrictionContinuation } from './restriction-continuation'
 import { validCanvasComment, type CanvasComment, type CommentChange } from './comments'
 import { validCanvasImage, validImagePlacement, type CanvasImage, type ImagePlacement } from './images'
+import { getMovingPointDrivers, analyzeMovingPoints } from '../language/moving-points'
 
 export interface SliderInput { id: number; value: number }
 
@@ -870,6 +871,8 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
     },
     get source() { return sourceLines.join('\n') },
     get result() { return result },
+    get movingPointDrivers() { return getMovingPointDrivers(lines, result) },
+    analyzeMovingPoints(row: number, degree: number) { return analyzeMovingPoints(lines, result, row, degree) },
     get translationTargets() { return translationTargets(lines, result) },
     get placementCurves() { return placementCurves(sourceLines, result) },
     get sliders() { return result.sliders.map(slider => ({ ...slider, id: lineSliders.get(slider.row)!.id })) },

@@ -15,8 +15,10 @@ import { drawLabels, type ScreenLabel, type LabelOptions } from './labels'
 import { drawPreview } from './preview'
 import { drawSelectionBox } from './selection'
 import { drawConicFills } from './conic-fills'
+import { drawDegreeBadges } from './degree-badges'
 
 export interface DiagramObject {
+  degreeBadge?: string
   constructionColors?: readonly string[]
   row?: number
   trace?: string
@@ -36,6 +38,7 @@ export function draw(ctx: CanvasRenderingContext2D, view: View, objects: Diagram
   else if (traces) ctx.drawImage(traces, 0, 0, view.width, view.height)
   drawGeometry(ctx, view, objects, selected, highlighted, preview)
   drawLabels(ctx, view, objects, screenLabels, labels)
+  drawDegreeBadges(ctx, view, objects)
   if (selectionBox) drawSelectionBox(ctx, selectionBox)
 }
 

@@ -255,6 +255,7 @@ The **Wizards** menu also contains:
 | --- | --- |
 | Configuration | Enter conditions, search for satisfying configurations, and choose a result to display. |
 | Inversion | Compare a drawing and its inverse in two live panes, then optionally create an independent inverted project. |
+| Method of Moving Points | Choose a point on a fixed path and calculate animation degree bounds for its construction. |
 | Asymptote | Frame and format a figure for export as `.asy` source. |
 
 Restrictions and configuration searches use numerical methods. They may miss
@@ -265,6 +266,14 @@ For detailed options, see [Restrictions](language.md#restrictions-and-conditions
 [Configuration wizard](interactions.md#configuration-wizard), and
 [Inversion wizard](interactions.md#inversion-wizard). Asymptote options are in the
 [Asymptote reference](interactions.md#asymptote-wizard).
+
+For **Method of Moving Points**, choose an existing `Point(curve)` or select it
+and click **Use selected point**. The degree defaults to 1 for a line or segment,
+and 2 for a nondegenerate conic. Click **Compute**; click a result to select its
+object. Toggle fixed objects or canvas badges as needed. Editing or dragging
+clears the results so you can recompute for the updated construction. See the
+[degree analysis reference](moving-points.md) for supported constructions and
+how `Restrict()` affects results.
 
 ## Customize the app
 
@@ -310,6 +319,7 @@ and **M** for Midpoint or center. Related tools use Shift or Alt.
 | --- | --- |
 | Fit all / toggle axes | F / Shift+G |
 | Configuration / inversion / Asymptote wizard | Shift+W / Shift+I / Shift+E |
+| Method of Moving Points wizard | Shift+M |
 | Create note / insert image file | Shift+O / Shift+U |
 | Paste an image | Ctrl+V / ⌘V, with the canvas focused |
 | Rename selected object | Enter |

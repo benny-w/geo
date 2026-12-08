@@ -1,0 +1,21 @@
+/* Compact read-only degree controls and selectable construction results. */
+.moving-points-wizard { flex: 0 0 320px; min-width: 0; max-width: 45vw; padding: 12px; border-left: 1px solid #ccc; overflow: auto; font-size: 13px; }
+.moving-points-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 16px; }
+.moving-points-wizard form { display: flex; flex-direction: column; gap: 8px; }
+.moving-points-controls { display: flex; gap: 6px; }
+.moving-points-driver { width: 100%; min-width: 0; }
+.moving-points-degree { width: 100%; min-width: 0; }
+.moving-points-wizard input[type='number'], .moving-points-wizard select { font: inherit; padding: 6px; }
+.moving-points-wizard input[aria-invalid='true'] { outline: 1px solid #b42c2c; }
+.moving-points-wizard button { color: inherit; font: inherit; padding: 6px 8px; border: 1px solid #bbb; border-radius: 3px; background: white; cursor: pointer; }
+.moving-points-wizard button:hover { background: #edf2fa; }
+.moving-points-wizard button:disabled { opacity: 0.5; cursor: default; }
+.moving-points-check { display: flex; align-items: center; gap: 4px; margin-top: 8px; }
+.moving-points-path, .moving-points-detail { color: #65717d; overflow-wrap: anywhere; }
+.moving-points-status { display: block; margin: 12px 0; overflow-wrap: anywhere; }
+.moving-points-results { display: flex; flex-direction: column; gap: 6px; }
+.moving-points-result { text-align: left; }
+.moving-points-result-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; overflow-wrap: anywhere; }
+.moving-points-value { flex-shrink: 0; color: #5146a4; }
+.moving-points-detail { display: block; margin-top: 4px; }
+.moving-points-wizard :focus-visible { outline: 2px solid #527ec4; outline-offset: 1px; }

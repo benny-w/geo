@@ -43,6 +43,7 @@ import { bindImageImport } from './ui/images/index'
 import { createCanvasComments } from './ui/comments/index'
 
 import { createInversionWizard } from './ui/inversion/index'
+import { createMovingPointsWizard, degreeText } from './ui/moving-points/index'
 import { chooseInversionRadius, prepareInvertedDocument, invertedPointLabel, inversionPositions, invertedLineDisplay, invertedAttributes } from './presentation/inversion'
 import { createLinkedInversion } from './document/inversion'
 
@@ -112,6 +113,9 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
   let asymptoteSession: { history: typeof history; initial: AppSnapshot } | undefined
   let wizard: ReturnType<typeof createConfigurationWizard> | undefined
   let asymptote: ReturnType<typeof createAsymptoteWizard> | undefined
+  let movingPoints: ReturnType<typeof createMovingPointsWizard> | undefined
+  let movingPointsResult: ProgramResult | undefined
+  let movingPointBadges = new Map<number, string>()
   let configurationResult: ProgramResult | undefined
   let configurations: DocumentSnapshot[] = []
   let inversionUI: ReturnType<typeof createInversionWizard>
@@ -172,6 +176,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
           lineDisplayGeometry(graph.equation, value.lineExtent, pointsOnLine(document.result, graph.equation)) : graph.equation
         const displayed = equation.kind === 'line' || equation.kind === 'conic' ? invertedLineDisplay(equation, value?.lineExtent, document.result) : equation
         return { ...graph, constructionColors: constructionHighlights.get(graph.row), equation: displayed, sourceEquation: graph.equation, regionOutline: !polygon,
+          degreeBadge: movingPointBadges.get(graph.row),
           parameterization: graph.equation.kind === 'line' || graph.equation.kind === 'conic' ? frames.get(graph.equation) : undefined,
           labelKey: edge ? `edge:${graph.name ?? ''}` : undefined, attributes: edge && value ? { ...value, label: undefined } : value }
       })
@@ -703,7 +708,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
   const wizardToggle = root.querySelector<HTMLButtonElement>('.configuration-open')
   if (wizardElement?.querySelector('.configuration-conditions') && wizardToggle) {
     wizard = createConfigurationWizard(wizardElement, wizardToggle, {
-      open() { asymptote?.close(); cancelDrags(); construction.cancel(); popup.close() },
+      open() { movingPoints?.close(false); asymptote?.close(); cancelDrags(); construction.cancel(); popup.close() },
       async search(source, symmetries, cancelled, onProgress) {
         cancelDrags()
         construction.cancel()
@@ -743,6 +748,25 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     })
   }
 
+  const movingPointsElement = root.querySelector<HTMLElement>('.moving-points-wizard')
+  const movingPointsToggle = root.querySelector<HTMLButtonElement>('.moving-points-open')
+  if (movingPointsElement?.querySelector('.moving-points-driver') && movingPointsToggle) {
+    movingPoints = createMovingPointsWizard(movingPointsElement, movingPointsToggle, {
+      open() {
+        asymptote?.close(); wizard?.close(); cancelDrags(); construction.cancel(); popup.close(); canvasMenu?.close()
+        movingPointsResult = document.result
+      },
+      drivers: () => document.movingPointDrivers,
+      selectedRows: () => [...selectedRows].map(row => document.result.editablePoints.get(row) ?? row),
+      analyze: (row, degree) => document.analyzeMovingPoints(row, degree),
+      select(row) { selectObjects([row]) },
+      badges(entries) {
+        movingPointBadges = new Map(entries.map(entry => [entry.row, degreeText(entry)]))
+        viewport.invalidate()
+      },
+    })
+  }
+
   const asymptoteElement = root.querySelector<HTMLElement>('.asymptote-wizard')
   const asymptoteToggle = root.querySelector<HTMLButtonElement>('.asymptote-open')
   const asymptoteBadge = root.querySelector<HTMLElement>('.asymptote-preview-badge')
@@ -750,7 +774,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     asymptote = createAsymptoteWizard(asymptoteElement, asymptoteToggle, asymptoteBadge, {
       open(settings) {
         idlePreparation?.cancel()
-        cancelDrags(); construction.cancel(); popup.close(); canvasMenu?.close(); wizard?.close()
+        cancelDrags(); construction.cancel(); popup.close(); canvasMenu?.close(); wizard?.close(); movingPoints?.close(false)
         const initial = snapshot()
         history.replaceCurrent(initial)
         asymptoteSession = { history, initial }
@@ -814,7 +838,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
       const radius = chooseInversionRadius(document.result, center.point)
       const transform = { center: center.point, power: radius * radius }
       const prepared = prepareInvertedDocument(document.snapshot(), document.result, name, radius, attributes.rows, true)
-      asymptote?.close(); wizard?.close(); cancelDrags(); construction.reset(); popup.close()
+      movingPoints?.close(false); asymptote?.close(); wizard?.close(); cancelDrags(); construction.reset(); popup.close()
       const initial = snapshot()
       history.replaceCurrent(initial)
       const session = createLinkedInversion(document, prepared, name, radius)
@@ -974,7 +998,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     }
     const controls: Record<string, string> = {
       settings: '.settings-open', projects: '.projects-open', configuration: '.configuration-open',
-      inversion: '.inversion-open', asymptote: '.asymptote-open',
+      inversion: '.inversion-open', asymptote: '.asymptote-open', 'moving-points': '.moving-points-open',
       image: '.image-insert', fit: '.fit-all', axes: '.axes-toggle',
     }
     if (controls[id]) { root.querySelector<HTMLButtonElement>(controls[id])?.click(); return }
@@ -1263,6 +1287,10 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
   }
 
   function present() {
+    if (movingPointsResult !== document.result) {
+      movingPointsResult = document.result
+      movingPoints?.invalidate()
+    }
     if (configurationResult && configurationResult !== document.result) {
       wizard?.invalidate()
       configurations = []
@@ -1332,6 +1360,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     imageImport.dispose()
     canvasMenu?.dispose()
     wizard?.dispose()
+    movingPoints?.dispose()
     asymptote?.dispose()
     inversionUI?.dispose()
     cancelDrags()

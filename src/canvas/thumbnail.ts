@@ -34,7 +34,7 @@ export function createThumbnail(document: Document, view: View, objects: Diagram
   const pointEmphasis = Math.max(1.5, 2 / (defaultAttributes.thickness * ratio))
   const simplified = visible.map(object => {
     const attributes = object.attributes ?? (object.equation.kind === 'angle' ? defaultAngleAttributes : defaultAttributes)
-    return { ...object, attributes: { ...attributes, labelVisible: false, lineStyle: 'solid' as const,
+    return { ...object, degreeBadge: undefined, attributes: { ...attributes, labelVisible: false, lineStyle: 'solid' as const,
       thickness: 0.7 * Math.max(2 / ratio, attributes.thickness * 1.5),
       size: 0.5 * Math.max(3 / ratio, attributes.size * pointEmphasis) } }
   })

@@ -236,5 +236,5 @@ Details: [Sliders](language.md#sliders), [Traces](language.md#traces),
 [Trigonometry](language.md#trigonometric-and-hyperbolic-functions),
 [Arithmetic and graph equations](language.md#arithmetic-and-graph-equations).
 
-Project management, image insertion, and the three wizards are covered in the
+Project management, image insertion, and the wizards are covered in the
 [user guide](user-guide.md).

@@ -67,7 +67,7 @@ test('new and relabeled controls receive tips on hover and focus, and disposal r
 test('workspace, wizards, insertion, view and object controls expose shortcut metadata in the GUI', () => {
  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
  const controls = [...html.matchAll(/<(?:button|input|select)\b[^>]*>/g)].map(match => match[0])
- for (const name of ['projects','settings','configuration','inversion','asymptote','note','image','fit','axes','rename','color','labels','visibility','lock','extent','attributes']) {
+ for (const name of ['projects','settings','configuration','inversion','moving-points','asymptote','note','image','fit','axes','rename','color','labels','visibility','lock','extent','attributes']) {
   assert.ok(controls.some(control => control.includes(`data-shortcut-action="action:${name}"`)), name)
  }
  for (const key of ['c','x','v']) assert.ok(controls.some(control => control.includes(`data-shortcut-keys="Mod+${key}"`)))

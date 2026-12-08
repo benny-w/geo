@@ -185,6 +185,7 @@
           <div id="wizard-menu-popup" class="wizard-menu-popup tool-menu" role="menu" aria-label="Wizards" hidden>
             <button type="button" role="menuitem" class="configuration-open" data-shortcut-action="action:configuration" aria-controls="configuration-wizard" aria-expanded="false">Configuration wizard</button>
             <button type="button" role="menuitem" class="inversion-open" data-shortcut-action="action:inversion" aria-haspopup="dialog" aria-controls="inversion-prompt inversion-pane" aria-expanded="false">Inversion wizard</button>
+            <button type="button" role="menuitem" class="moving-points-open" data-shortcut-action="action:moving-points" aria-controls="moving-points-wizard" aria-expanded="false">Method of Moving Points</button>
             <button type="button" role="menuitem" class="asymptote-open" data-shortcut-action="action:asymptote" aria-controls="asymptote-wizard" aria-expanded="false">Asymptote wizard</button>
           </div>
         </div>
@@ -266,6 +267,27 @@
             <output role="status"></output>
           </footer>
         </section>
+        <aside id="moving-points-wizard" class="moving-points-wizard" aria-label="Method of Moving Points wizard" hidden>
+          <div class="moving-points-header">
+            <span>Method of Moving Points</span>
+            <button type="button" class="moving-points-close icon-close" aria-label="Close Method of Moving Points wizard" title="Close Method of Moving Points wizard"><span aria-hidden="true">×</span></button>
+          </div>
+          <form>
+            <label for="moving-points-driver">Animated point on a fixed path</label>
+            <select id="moving-points-driver" class="moving-points-driver" aria-describedby="moving-points-path"></select>
+            <button type="button" class="moving-points-selected">Use selected point</button>
+            <div id="moving-points-path" class="moving-points-path"></div>
+            <label for="moving-points-degree">Animation degree</label>
+            <div class="moving-points-controls">
+              <input id="moving-points-degree" class="moving-points-degree" type="number" min="1" max="10000" step="1" value="1" required />
+              <button type="submit" class="moving-points-compute">Compute</button>
+            </div>
+          </form>
+          <label class="moving-points-check"><input type="checkbox" class="moving-points-fixed" /> Show fixed objects (degree 0)</label>
+          <label class="moving-points-check"><input type="checkbox" class="moving-points-badges" checked /> Show degrees on canvas</label>
+          <output class="moving-points-status" role="status" aria-live="polite"></output>
+          <div class="moving-points-results" role="group" aria-label="Moving point degrees"></div>
+        </aside>
         <aside id="configuration-wizard" class="configuration-wizard" aria-label="Configuration wizard" hidden>
           <div class="configuration-header">
             <span>Configuration wizard</span>

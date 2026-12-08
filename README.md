@@ -65,6 +65,12 @@ with undo, cancellation, and saved projects preserving those distances.
 To explore an existing drawing, open **Projects** and choose one of the included
 editable demos. Use **New** there to start a separate drawing.
 
+**Wizards → Method of Moving Points** analyzes a point on a fixed line or conic.
+Choose the point and its animation degree, then compute construction degree
+bounds, with optional canvas badges. `≤` marks an upper bound; unsupported
+operations and objects controlled by `Restrict()` show **Unknown**. See the
+[degree analysis reference](docs/moving-points.md) for the mathematics and limits.
+
 ## Prefer typing?
 
 The editor and canvas show the same construction. You can edit what the tools
