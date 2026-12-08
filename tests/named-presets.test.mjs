@@ -53,7 +53,7 @@ test('cloning built-in and custom presets preserves their styles without changin
  updateSettings(defaultSettings())
  const doc=editorFixture().panel.ownerDocument,{canvas}=canvasFixture()
  canvas.ownerDocument=doc
- const selectors=['list','new-default','project-default','project-name','name','fields','create','clone','apply-all']
+ const selectors=['list','new-default','project-default','project-name','name','fields','create','clone','delete','apply-all']
  const elements=Object.fromEntries(selectors.map(key=>[`.settings-style-${key}`,doc.createElement('div')]))
  elements['.settings-style-preview canvas']=canvas
  elements['.settings-style-fields'].querySelectorAll=()=>[]
@@ -222,7 +222,7 @@ test('all preset color pickers preview edits and explicitly save to the current 
   root.dataset.appearanceColor = key
   return root
  })
- const selectors = ['list', 'new-default', 'project-default', 'project-name', 'name', 'fields', 'create', 'clone', 'apply-all']
+ const selectors = ['list', 'new-default', 'project-default', 'project-name', 'name', 'fields', 'create', 'clone', 'delete', 'apply-all']
  const elements = Object.fromEntries(selectors.map(key => [`.settings-style-${key}`, doc.createElement('div')]))
  elements['.settings-style-preview canvas'] = canvas
  elements['.settings-style-fields'].querySelectorAll = selector => selector === '[data-appearance-color]' ? roots : []
@@ -278,7 +278,7 @@ test('creating a custom style on the first visit selects it as the editable new-
  browserFixture(t); updateSettings(defaultSettings()); t.after(() => updateSettings(defaultSettings()))
  const doc = editorFixture().panel.ownerDocument, { canvas } = canvasFixture()
  canvas.ownerDocument = doc
- const elements = Object.fromEntries(['list','new-default','project-default','project-name','name','fields','create','clone','apply-all'].map(key => [`.settings-style-${key}`, doc.createElement('div')]))
+ const elements = Object.fromEntries(['list','new-default','project-default','project-name','name','fields','create','clone','delete','apply-all'].map(key => [`.settings-style-${key}`, doc.createElement('div')]))
  elements['.settings-style-preview canvas'] = canvas
  elements['.settings-style-fields'].querySelectorAll = () => []
  elements['.settings-style-name'].select = () => {}
@@ -291,4 +291,33 @@ test('creating a custom style on the first visit selects it as the editable new-
  assert.equal(elements['.settings-style-fields'].disabled, false)
  assert.equal(elements['.settings-style-new-default'].value, custom.id)
  panel.dispose()
+})
+
+test('deleting custom Canvas presets protects built-ins and keeps saved project appearance independent', t => {
+ browserFixture(t); updateSettings(named()); t.after(() => updateSettings(defaultSettings()))
+ const doc = editorFixture().panel.ownerDocument, { canvas } = canvasFixture(); canvas.ownerDocument = doc
+ const elements = Object.fromEntries(['list','new-default','project-default','project-name','name','fields','create','clone','delete','apply-all']
+  .map(key => [`.settings-style-${key}`, doc.createElement('div')]))
+ elements['.settings-style-preview canvas'] = canvas
+ elements['.settings-style-fields'].querySelectorAll = () => []
+ const project = { name: 'Saved project', appearance: { ...named().appearance }, presetId: 'custom:mine' }
+ const before = structuredClone(project)
+ const panel = createAppearanceSettings({ ownerDocument: doc, querySelector: selector => elements[selector] },
+  { current: () => project, colorToolkit: () => undefined, apply: () => assert.fail('Deleting a library preset must preserve saved projects') }, updateSettings, () => {})
+ t.after(() => panel.dispose()); panel.render()
+ const remove = elements['.settings-style-delete'], library = elements['.settings-style-list']
+ assert.equal(remove.disabled, false)
+ emit(remove, 'click')
+ assert.deepEqual(getSettings().customPresets, [])
+ assert.equal(getSettings().defaultPresetId, 'builtin:Sketch')
+ assert.deepEqual(getSettings().appearance, appearancePresets.Sketch)
+ assert.deepEqual(project, before)
+ assert.equal(remove.disabled, true)
+ emit(remove, 'click'); assert.equal(library.children.length, Object.keys(appearancePresets).length)
+ emit(elements['.settings-style-clone'], 'click')
+ assert.equal(getSettings().customPresets.length, 1)
+ assert.equal(remove.disabled, false)
+ emit(remove, 'click')
+ assert.equal(getSettings().defaultPresetId, 'builtin:Sketch', 'deleting a nondefault preset leaves the default alone')
+ assert.deepEqual(getSettings().customPresets, [])
 })

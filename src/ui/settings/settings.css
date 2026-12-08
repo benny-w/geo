@@ -97,7 +97,7 @@
   .settings-style-workspace { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .settings-style-library { position: static; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
   .settings-style-list { min-height: 84px; height: 84px; }
-  .settings-style-library .settings-style-list { grid-row: span 3; }
+  .settings-style-library .settings-style-list { grid-row: span 4; }
   .settings-style-preview canvas { height: 180px; }
   .settings-style-project-name { max-width: 150px; }
 }
@@ -132,7 +132,3 @@
   .settings-alias-row { grid-template-columns: 1fr; gap: 4px; padding-bottom: 8px; border-bottom: 1px solid #ddd; }
 }
 .settings-dialog.is-welcome .settings-style-workspace { grid-template-columns: 1fr; }
-
-.settings-asymptote-fields { position: relative; display: grid; gap: 12px; min-width: 0; margin: 0; padding: 0; border: 0; }
-.settings-asymptote-fields:disabled { opacity: 0.65; }
-.settings-asymptote-name { width: 65%; }

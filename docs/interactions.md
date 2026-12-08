@@ -564,10 +564,13 @@ construction and persists after closing. While open, Ctrl/Command+Z and redo
 use a separate history for point drags and document edits, stopping at the
 opening state. Closing forgets that history and groups its retained document
 changes into one main-editor undo step.
-In **Appearance**, choose an **Asymptote style** to apply export sizing, typography,
-and a copied temporary Canvas appearance together. The built-in **Default** uses
+In **Appearance**, choose an **Asymptote style** to apply image width, height, and
+export typography. Width and height support independent physical units; applying
+a preset retains the wizard’s `unitsize`, diagram center, and temporary Canvas appearance. The built-in **Default** uses
 8pt labels. Create or clone export presets and choose the default for new wizard
-sessions in **Settings → Asymptote styles**. Canvas default presets do not select
+sessions in **Settings → Asymptote styles**, using the same list, live preview, and
+editor layout as Canvas styles. Both libraries allow deleting custom presets; saved
+drawings retain their styling. Canvas default presets do not select
 export presets. Choose **Temporary Canvas appearance** to override object styling
 for this preview and export while retaining dotted and dashed strokes and export
 font settings. Closing restores project styling. The `unitsize` field is also in

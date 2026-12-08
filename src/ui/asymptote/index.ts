@@ -2,7 +2,7 @@
 import { initialUnitSize, type AsymptoteAxes, type AsymptoteSettings } from '../../presentation/asymptote'
 import type { Bounds } from '../../geometry/types'
 import { wizardAnchor } from '../toolbar/wizards'
-import { applyDefaultSizing, listAsymptotePresets } from '../../settings/asymptote'
+import { applyDefaultSizing, createAsymptoteSettings, listAsymptotePresets } from '../../settings/asymptote'
 import { getSettings } from '../../settings/model'
 import { bindExportDimensions } from './dimensions'
 import { setDiagramBounds, diagramBounds, type AsymptoteLayout } from '../../presentation/asymptote-layout'
@@ -44,7 +44,7 @@ export function createAsymptoteWizard(element: HTMLElement, toggle: HTMLButtonEl
   let presets: AppearancePreset[] = []
   const generate = find<HTMLButtonElement>('.asymptote-generate'), download = find<HTMLButtonElement>('.asymptote-download')
   let labelEvents = new AbortController(), generation = 0, initialized = false
-  let settings: AsymptoteSettings = structuredClone(actions.initial ?? getSettings().asymptote.style)
+  let settings: AsymptoteSettings = structuredClone(actions.initial ?? createAsymptoteSettings(getSettings().asymptote))
   let lastPreview: AsymptoteEditorSnapshot | undefined
   const editorSnapshot = (): AsymptoteEditorSnapshot => structuredClone({ settings })
   const labelInputs = new Map<string, HTMLInputElement>()
@@ -95,13 +95,14 @@ export function createAsymptoteWizard(element: HTMLElement, toggle: HTMLButtonEl
       const option = element.ownerDocument.createElement('option')
       option.value = entry.id; option.textContent = entry.name; option.disabled = !entry.id; return option
     }))
-    stylePreset.value = entries.some(entry => entry.id === settings.stylePresetId) ? settings.stylePresetId! : ''
+    if (!entries.some(entry => entry.id === settings.stylePresetId)) settings.stylePresetId = undefined
+    stylePreset.value = settings.stylePresetId ?? ''
   }
   stylePreset.addEventListener('change', () => {
     const selected = listAsymptotePresets(getSettings().customAsymptotePresets).find(entry => entry.id === stylePreset.value)
     if (!selected) return
-    const { layout, clipBounds, unitSizeCm } = settings
-    settings = { ...structuredClone(selected.defaults.style), layout, clipBounds, unitSizeCm, stylePresetId: selected.id }
+    const { layout, clipBounds, unitSizeCm, appearance, presetId } = settings
+    settings = { ...createAsymptoteSettings(selected.defaults), layout, clipBounds, unitSizeCm, appearance, presetId, stylePresetId: selected.id }
     applyDefaultSizing(settings, selected.defaults)
     restore({ settings }, true)
   }, options)
@@ -185,12 +186,12 @@ export function createAsymptoteWizard(element: HTMLElement, toggle: HTMLButtonEl
   }
   toggle.addEventListener('click', () => {
     if (!element.hidden) { close(); return }
-    if (!initialized && !actions.initial) settings = { ...structuredClone(getSettings().asymptote.style), stylePresetId: getSettings().defaultAsymptotePresetId }
+    if (!initialized && !actions.initial) settings = { ...createAsymptoteSettings(getSettings().asymptote), stylePresetId: getSettings().defaultAsymptotePresetId }
     const view = actions.open(settings)
     settings.clipBounds = { ...view.clipBounds }
     invalidInputs.clear()
     if (!initialized && !actions.initial) {
-      if (!settings.layout && getSettings().asymptote.sizing === 'fit') settings.unitSizeCm = initialUnitSize(view.scale)
+      if (!settings.layout) settings.unitSizeCm = initialUnitSize(view.scale)
       applyDefaultSizing(settings, getSettings().asymptote)
       if (settings.layout) settings.clipBounds = diagramBounds(settings)
     }
@@ -257,7 +258,7 @@ export function createAsymptoteWizard(element: HTMLElement, toggle: HTMLButtonEl
     const value = valid(unitSize, 0.000001, 10000)
     if (value === undefined) return
     settings.unitSizeCm = value
-    renderCrop(); preview()
+    renderCrop(); preview(true, true)
   }, options)
   font.addEventListener('input', () => {
     const value = valid(font, 1, 144)
@@ -273,7 +274,7 @@ export function createAsymptoteWizard(element: HTMLElement, toggle: HTMLButtonEl
     const selected = presets.find(entry => entry.id === preset.value)
     settings.presetId = preset.value
     settings.appearance = selected ? { ...selected.appearance } : undefined
-    dimensions.render(); renderLabels(); preview()
+    dimensions.render(); renderLabels(); preview(true, true)
   }, options)
   element.addEventListener('keydown', event => {
     event.stopPropagation()
@@ -305,9 +306,12 @@ export function createAsymptoteWizard(element: HTMLElement, toggle: HTMLButtonEl
     setTimeout(() => URL.revokeObjectURL(url), 0)
   }, options)
   return { snapshot: editorSnapshot, restore, setLayout(layout: AsymptoteLayout, bounds: Bounds) {
+      const frame = settings.layout?.frame
+      if (frame && (Math.abs((frame.right - frame.left) - (layout.frame.right - layout.frame.left)) > 1e-10 ||
+        Math.abs((frame.top - frame.bottom) - (layout.frame.top - layout.frame.bottom)) > 1e-10)) settings.stylePresetId = undefined
       settings.layout = structuredClone(layout); settings.clipBounds = { ...bounds }; renderCrop(); preview(false)
     },
-    setUnitSize(unit: number) { settings.stylePresetId = undefined; settings.unitSizeCm = unit; renderCrop(); unitSize.value = concise(unit); invalidInputs.delete(unitSize); unitSize.setAttribute('aria-invalid', 'false'); preview(false) },
+    setUnitSize(unit: number) { settings.unitSizeCm = unit; renderCrop(); unitSize.value = concise(unit); invalidInputs.delete(unitSize); unitSize.setAttribute('aria-invalid', 'false'); preview(false) },
     setAxes(value: AsymptoteAxes) {
       settings.stylePresetId = undefined; settings.axes = structuredClone(value); renderAxes()
       for (const key of ['origin-x', 'origin-y']) { invalidInputs.delete(axisInputs[key]); axisInputs[key].setAttribute('aria-invalid', 'false') }

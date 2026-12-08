@@ -1,5 +1,5 @@
 /* Preset library editing, independent project defaults, and the live style preview. */
-import type { AppearanceSettings } from '../../presentation/appearance-defaults'
+import { appearancePresets, type AppearanceSettings } from '../../presentation/appearance-defaults'
 import { getSettings, type Settings } from '../../settings/model'
 import { listPresets, sameAppearance, type ListedPreset } from '../../settings/presets'
 import { createStylePreview } from './preview'
@@ -25,6 +25,7 @@ export function createAppearanceSettings(root: HTMLElement, projects: ProjectApp
   const fields = find<HTMLFieldSetElement>('.settings-style-fields')
   const create = find<HTMLButtonElement>('.settings-style-create')
   const clone = find<HTMLButtonElement>('.settings-style-clone')
+  const remove = find<HTMLButtonElement>('.settings-style-delete')
   const applyAll = find<HTMLButtonElement>('.settings-style-apply-all')
   const preview = createStylePreview(find<HTMLCanvasElement>('.settings-style-preview canvas'))
   const colorRoots = Array.from(fields.querySelectorAll<HTMLElement>('[data-appearance-color]'))
@@ -70,6 +71,7 @@ export function createAppearanceSettings(root: HTMLElement, projects: ProjectApp
     renderDefaults(listed)
     applyAll.disabled = !projects.current()
     if (!keepDraft || doc.activeElement !== name) name.value = selected.name
+    remove.disabled = selected.builtin
     name.readOnly = selected.builtin
     fields.disabled = selected.builtin
     fields.title = selected.builtin ? 'Choose Clone preset to customize a copy.' : ''
@@ -143,6 +145,17 @@ export function createAppearanceSettings(root: HTMLElement, projects: ProjectApp
   clone.addEventListener('click', () => {
     const source = presets().find(preset => preset.id === selectedId)!
     copySelected(`${source.name.slice(0, 73)} (copy)`)
+  }, options)
+  remove.addEventListener('click', () => {
+    if (remove.disabled) return
+    const next = draft()
+    if (!next.customPresets.some(preset => preset.id === selectedId)) return
+    if (newDefaultId(presets()) === selectedId) {
+      next.appearance = { ...appearancePresets.Sketch }
+      next.defaultPresetId = 'builtin:Sketch'
+    }
+    next.customPresets = next.customPresets.filter(preset => preset.id !== selectedId)
+    if (commit(next)) { selectedId = ''; render() }
   }, options)
   name.addEventListener('keydown', event => {
     if (event.key === 'Enter') { event.preventDefault(); name.blur() }

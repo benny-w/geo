@@ -158,6 +158,9 @@ hide inherited captions. Individual label visibility choices still apply.
 For a consistent drawing style, open **Settings → Canvas default styles** and choose a
 preset for the current project. Individual overrides stay in place; **Apply to
 all objects** replaces them with the preset's styling. This change can be undone.
+Use **Delete preset** to remove custom presets from either library. Saved drawings
+retain their styles; deleting the browser default selects Sketch for Canvas or
+Default for Asymptote.
 The **Geogebra preset** keeps circle/conic interiors transparent, polygons lightly
 shaded, and white outlines around labels. Custom presets can control circle/conic
 shading separately from other shapes.
@@ -284,7 +287,7 @@ Open **Settings** with the gear in the top bar. Changes apply and save automatic
 | Section | What you can change |
 | --- | --- |
 | Canvas default styles | Project appearance, the default style for new projects, and your own named presets. |
-| Asymptote styles | Export presets, their temporary Canvas appearances, and the default for new wizard sessions. |
+| Asymptote styles | Export presets with image width, height, typography, and the default for new wizard sessions. |
 | Editor | Function suggestions, argument hints, missing-bracket previews, and automatic reference updates on rename. |
 | Point memory | Whether deleted names and partially edited rows remember their point positions. |
 | Navigation | Scroll zoom and zoom speed. |

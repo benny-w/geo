@@ -8,6 +8,10 @@ import { draw, type DiagramObject } from '../../canvas/rendering/renderer'
 import { toScreen } from '../../canvas/view'
 import { appearanceAttributes } from '../../settings/appearance'
 import type { AppearanceSettings } from '../../presentation/appearance-defaults'
+import { asymptoteObjects } from '../../canvas/asymptote/source'
+import { exportLabelOptions, type AsymptoteSettings } from '../../presentation/asymptote'
+import { diagramBounds } from '../../presentation/asymptote-layout'
+import { drawExportAxes } from '../../canvas/asymptote/axes'
 import type { AttributeTarget } from '../../presentation/attribute-store'
 
 const a = { x: -2.2, y: -1.1 }, b = { x: 0.7, y: -1.1 }, c = { x: -0.2, y: 1.4 }
@@ -38,6 +42,7 @@ export function previewObjects(appearance: AppearanceSettings): DiagramObject[] 
 
 export function createStylePreview(canvas: HTMLCanvasElement) {
   let appearance: AppearanceSettings | undefined
+  let exportSettings: AsymptoteSettings | undefined
   let disposed = false
   const context = canvas.getContext('2d')!
   function render() {
@@ -48,10 +53,26 @@ export function createStylePreview(canvas: HTMLCanvasElement) {
     canvas.width = Math.round(rect.width * ratio); canvas.height = Math.round(rect.height * ratio)
     const view = { width: rect.width, height: rect.height, center: { x: 0.8, y: 0.1 },
       scale: Math.min((rect.width - 40) / 7.4, (rect.height - 42) / 4.3) }
+    const frame = exportSettings?.layout?.frame
+    if (frame && exportSettings) view.scale = Math.min((rect.width - 24) / (frame.right - frame.left),
+      (rect.height - 24) / (frame.top - frame.bottom)) * exportSettings.unitSizeCm
     const labels = appearance.measurementLabels ? [{ text: '2.90', row: 20,
       anchor: toScreen({ x: -0.75, y: -1.65 }, view), color: appearance.curveColor }] : []
-    draw(context, view, previewObjects(appearance), new Set(), labels, new Set(), undefined, undefined, false, undefined,
-      { fontSize: appearance.labelSize, outline: appearance.labelOutline })
+    const objects = previewObjects(appearance)
+    const bounds = frame && exportSettings ? diagramBounds(exportSettings) : undefined
+    const corner = bounds ? toScreen({ x: bounds.left, y: bounds.top }, view) : undefined
+    draw(context, view, exportSettings ? asymptoteObjects(objects, exportSettings, view.scale) : objects,
+      new Set(), labels, new Set(), undefined, undefined, false, undefined,
+      exportSettings ? exportLabelOptions(exportSettings, view.scale) : { fontSize: appearance.labelSize, outline: appearance.labelOutline },
+      bounds && corner ? ctx => {
+        ctx.save(); ctx.beginPath(); ctx.rect(corner.x, corner.y, (bounds.right - bounds.left) * view.scale, (bounds.top - bounds.bottom) * view.scale); ctx.clip()
+        if (exportSettings?.axes) drawExportAxes(ctx, view, bounds, exportSettings.axes, exportSettings.unitSizeCm)
+      } : undefined)
+    if (bounds && corner) {
+      context.restore(); context.save(); context.strokeStyle = '#ddd'; context.lineWidth = 1
+      context.strokeRect(corner.x, corner.y, (bounds.right - bounds.left) * view.scale, (bounds.top - bounds.bottom) * view.scale)
+      context.restore()
+    }
   }
   const observer = new ResizeObserver(render)
   observer.observe(canvas)
@@ -59,6 +80,6 @@ export function createStylePreview(canvas: HTMLCanvasElement) {
   const fontReady = () => render()
   fonts?.addEventListener('loadingdone', fontReady)
   void fonts?.ready.then(fontReady)
-  return { update(value: AppearanceSettings) { appearance = { ...value }; render() },
+  return { update(value: AppearanceSettings, settings?: AsymptoteSettings) { appearance = { ...value }; exportSettings = settings && structuredClone(settings); render() },
     dispose() { disposed = true; observer.disconnect(); fonts?.removeEventListener('loadingdone', fontReady) } }
 }
