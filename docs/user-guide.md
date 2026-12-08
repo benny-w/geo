@@ -226,6 +226,8 @@ screen size. Drag the header to move a note. The header also supports arrow keys
 note's width, or focus that handle and use the left/right arrow keys.
 
 Use the two color swatches in the header to customize text and background colors.
+The chooser has soft sticky-note presets, the same HSB sliders and hex entry as
+object colors, and a shared color toolkit. The header stays darker than the body.
 While typing, **Ctrl+Z** / **⌘Z** undoes a typing burst; **Ctrl+Shift+Z** /
 **⌘Shift+Z** or **Ctrl+Y** redoes it. Pauses and cursor moves start a new burst,
 and pastes and deletions undo separately, just like the construction editor.

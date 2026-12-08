@@ -2,7 +2,7 @@
 import { createEditGrouping, type TextInput } from '../edit-grouping'
 
 export function bindCommentEditing(input: HTMLTextAreaElement, change: (text: string, group?: object) => void,
-  history: (direction: -1 | 1) => void, signal: AbortSignal, colorInputs: readonly HTMLInputElement[]) {
+  history: (direction: -1 | 1) => void, signal: AbortSignal, colorInputs: readonly HTMLButtonElement[]) {
   const grouping = createEditGrouping(), doc = input.ownerDocument, options = { signal }
   let pendingInput: TextInput | undefined, compositionGroup: object | undefined
   const reset = () => { grouping.reset(); pendingInput = undefined }

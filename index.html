@@ -715,6 +715,25 @@
         This website is currently in testing. Please <a href="https://forms.gle/d8zYVEjEm2NUrWm7A" target="_blank" rel="noopener noreferrer">report bugs and share feedback</a>.
       </footer>
       <div id="ui-tooltip" class="ui-tooltip" role="tooltip" hidden></div>
+      <div class="object-attributes comment-color-popup" role="dialog" aria-label="Note colors" hidden>
+        <div class="attributes-header"><strong class="comment-colors-title"></strong><button class="comment-colors-close" type="button" aria-label="Close note colors">×</button></div>
+        <div class="attributes-color-controls">
+          <div class="attributes-colors" role="group" aria-label="Note colors">
+            <button class="attributes-color attributes-color-picker-toggle" type="button" aria-label="Custom color" title="Custom color" aria-expanded="false"><span aria-hidden="true">+</span></button>
+          </div>
+          <div class="attributes-color-picker" hidden>
+            <div class="attributes-color-picker-menu">
+              <div class="attributes-color-preview" role="img" aria-label="Color preview"></div>
+              <label class="attributes-color-slider-row">Hue <input class="attributes-color-slider attributes-color-hue" type="range" min="0" max="360" step="1" aria-label="Hue" /></label>
+              <label class="attributes-color-slider-row">Saturation <input class="attributes-color-slider attributes-color-saturation" type="range" min="0" max="100" step="1" aria-label="Saturation" /></label>
+              <label class="attributes-color-slider-row">Brightness <input class="attributes-color-slider attributes-color-brightness" type="range" min="0" max="100" step="1" aria-label="Brightness" /></label>
+              <label class="attributes-custom-color-row">Hex <input class="attributes-custom-color" type="text" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Custom color" /></label>
+              <button class="attributes-color-add" type="button">Add to toolkit</button>
+              <div class="attributes-recent-colors" role="group" aria-label="Color toolkit" hidden></div>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

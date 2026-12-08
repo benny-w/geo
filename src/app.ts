@@ -555,7 +555,8 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     present()
     history.record(snapshot())
   }, client => viewport.worldPoint(client))
-  comments = createCanvasComments(root.querySelector<HTMLElement>('.canvas-comments'), root.querySelector<HTMLButtonElement>('.comment-insert'), {
+  comments = createCanvasComments(root.querySelector<HTMLElement>('.canvas-comments'), root.querySelector<HTMLButtonElement>('.comment-insert'),
+    root.querySelector<HTMLElement>('.comment-color-popup')!, recentColors, {
     insert(position) {
       if (inversionState) return
       cancelDrags(); construction.reset(); popup.close()

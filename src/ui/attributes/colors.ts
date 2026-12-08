@@ -3,7 +3,7 @@ import { colors } from '../../presentation/attributes'
 import { validColor, type RecentColors } from '../../presentation/recent-colors'
 import { createColorEditor } from './color-editor'
 
-export function createColorControls(root: HTMLElement, recent: RecentColors, onChange: (color: string) => void, region = false) {
+export function createColorControls(root: HTMLElement, recent: RecentColors, onChange: (color: string) => void, region = false, presets: readonly { name: string; value: string }[] = colors) {
   const doc = root.ownerDocument
   const palette = root.querySelector<HTMLElement>('.attributes-colors')!
   const picker = root.querySelector<HTMLElement>('.attributes-color-picker')!
@@ -39,13 +39,13 @@ export function createColorControls(root: HTMLElement, recent: RecentColors, onC
     element.addEventListener('click', () => choose(color), { signal })
     return element
   }
-  const presets = colors.map(color => ({ value: color.value, element: button(color.value, color.name, lifetime.signal) }))
+  const presetChoices = presets.map(color => ({ value: color.value, element: button(color.value, color.name, lifetime.signal) }))
   const special = region ? [
     { value: 'none', element: root.querySelector<HTMLButtonElement>('.attributes-color-none')! },
     { value: 'boundary', element: root.querySelector<HTMLButtonElement>('.attributes-color-boundary')! },
   ] : []
   for (const choice of special) choice.element.addEventListener('click', () => choose(choice.value), options)
-  const choices = [...special, ...presets]
+  const choices = [...special, ...presetChoices]
   palette.replaceChildren(...choices.map(choice => choice.element), toggle)
   palette.hidden = false
 

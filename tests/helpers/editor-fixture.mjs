@@ -243,6 +243,15 @@ export function editorFixture(source = '') {
   menuInput.className = 'attributes-custom-color'
   colorControls(menuColors, menuInput)
   menuElements.appearance.append(menuColors)
+  const commentColorPopup = doc.createElement('div'); commentColorPopup.className = 'comment-color-popup'; commentColorPopup.hidden = true
+  const commentColorRoot = doc.createElement('div'); commentColorRoot.className = 'attributes-color-controls'
+  const commentColorInput = doc.createElement('input'); commentColorInput.className = 'attributes-custom-color'
+  colorControls(commentColorRoot, commentColorInput)
+  for (const name of ['title', 'close']) {
+    const node = doc.createElement(name === 'close' ? 'button' : 'strong'); node.className = `comment-colors-${name}`
+    commentColorPopup.append(node)
+  }
+  commentColorPopup.append(commentColorRoot)
   const toolbar = doc.createElement('div')
   const commandDialog = doc.createElement('div'); commandDialog.hidden = true
   const commandForm = doc.createElement('form'); commandForm.className = 'command-form'
@@ -337,7 +346,7 @@ export function editorFixture(source = '') {
   panel.numberInput = numberInput
   return { panel, input, axesToggle, numberInput, numberForm, numberField, numberError, numberCancel, toggles, menus, choices, popup, popupElements, toolbar, tools,
     commandDialog, commandForm, commandFields, constructionFeedback,
-    canvasMenu, menuElements,
+    canvasMenu, menuElements, commentColorPopup,
     wizard, wizardToggle, wizardForm, wizardInput, wizardSubmit, wizardClose, wizardStatus, wizardProgress, wizardResults, wizardSymmetries,
     asymptote, asymptoteToggle, asymptoteBadge, asymptoteNodes,
     errors: elements['[role="status"]'], elements }
