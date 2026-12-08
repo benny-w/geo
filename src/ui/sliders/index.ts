@@ -1,13 +1,15 @@
 /* Presents numeric sliders, manages gestures, and supplies selector label anchors. */
 import type { DisplayedSlider } from '../../language/types'
 import type { ScreenLabel } from '../../canvas/rendering/labels'
-import { defaultAttributes, type ObjectAttributes } from '../../presentation/attributes'
+import { defaultAttributes, selectionColor, type ObjectAttributes } from '../../presentation/attributes'
 import { formatNumber } from '../../utils/format-number'
 import { clampPosition, placeSlider, sliderSize, type Position } from './layout'
 
 export interface SliderControl extends DisplayedSlider { id: number; attributes?: ObjectAttributes }
 interface SliderCallbacks {
   isBlocked?(): boolean
+  select?(row: number, toggle: boolean): void
+  contextMenu?(row: number, position: Position): void
   start(row: number): void
   move(value: number): void
   finish(cancelled: boolean): void
@@ -52,12 +54,17 @@ export function createSliders(layer: HTMLElement, canvas: HTMLCanvasElement, cal
       positionWidget(finished.widget)
     }
     if (finished.widget.element.hasPointerCapture(finished.id)) finished.widget.element.releasePointerCapture(finished.id)
-    if (finished.started) callbacks.finish(cancelled)
+    if (finished.value && finished.started) callbacks.finish(cancelled)
   }
 
   function startDrag(widget: Widget, event: PointerEvent) {
-    if (event.button !== 0 || gesture || callbacks.isBlocked?.()) return
+    if (event.defaultPrevented || event.button !== 0 || gesture || suspended || callbacks.isBlocked?.()) return
     event.preventDefault()
+    const additive = !!(event.shiftKey || event.ctrlKey || event.metaKey)
+    callbacks.select?.(widget.slider.row, additive)
+    if (event.target === widget.thumb) widget.thumb.focus({ preventScroll: true })
+    else canvas.focus({ preventScroll: true })
+    if (additive) return
     const bounds = canvas.getBoundingClientRect()
     const dotX = widget.position.x + selectorPosition(widget.slider).x
     gesture = {
@@ -66,16 +73,15 @@ export function createSliders(layer: HTMLElement, canvas: HTMLCanvasElement, cal
       value: event.target === widget.thumb, started: false,
     }
     widget.element.setPointerCapture(event.pointerId)
-    if (gesture.value) widget.thumb.focus({ preventScroll: true })
   }
 
   function moveDrag(widget: Widget, event: PointerEvent) {
     if (!gesture || gesture.widget !== widget || gesture.id !== event.pointerId) return
+    if (!gesture.started && Math.hypot(event.clientX - gesture.pointer.x, event.clientY - gesture.pointer.y) <= 4) return
+    const starting = !gesture.started
+    gesture.started = true
     if (gesture.value) {
-      if (!gesture.started) {
-        gesture.started = true
-        callbacks.start(widget.slider.row)
-      }
+      if (starting) callbacks.start(widget.slider.row)
       const bounds = canvas.getBoundingClientRect()
       const fraction = (event.clientX - bounds.left - widget.position.x - sliderSize.inset - gesture.offset) / sliderSize.track
       callbacks.move(widget.slider.min + Math.max(0, Math.min(1, fraction)) * (widget.slider.max - widget.slider.min))
@@ -89,8 +95,8 @@ export function createSliders(layer: HTMLElement, canvas: HTMLCanvasElement, cal
   }
 
   function adjustValue(widget: Widget, event: KeyboardEvent) {
-    if (callbacks.isBlocked?.()) return
-    if (event.ctrlKey || event.metaKey || event.altKey) return
+    if (event.defaultPrevented || event.isComposing || suspended || callbacks.isBlocked?.() ||
+      event.ctrlKey || event.metaKey || event.altKey) return
     const { min, max, value, increment } = widget.slider
     const index = Number(((value - min) / increment).toPrecision(15))
     let target: number
@@ -103,6 +109,8 @@ export function createSliders(layer: HTMLElement, canvas: HTMLCanvasElement, cal
     }
     event.preventDefault()
     finish(true)
+    callbacks.select?.(widget.slider.row, false)
+    widget.thumb.focus({ preventScroll: true })
     callbacks.start(widget.slider.row)
     callbacks.move(target)
     callbacks.finish(false)
@@ -135,6 +143,13 @@ export function createSliders(layer: HTMLElement, canvas: HTMLCanvasElement, cal
       }, options)
     }
     element.addEventListener('wheel', event => event.preventDefault(), { ...options, passive: false })
+    element.addEventListener('contextmenu', event => {
+      event.preventDefault()
+      if (suspended || callbacks.isBlocked?.()) return
+      finish(true)
+      const bounds = canvas.getBoundingClientRect()
+      callbacks.contextMenu?.(widget.slider.row, { x: event.clientX - bounds.left, y: event.clientY - bounds.top })
+    }, options)
     thumb.addEventListener('keydown', event => adjustValue(widget, event), options)
     layer.append(element)
     return widget
@@ -145,6 +160,7 @@ export function createSliders(layer: HTMLElement, canvas: HTMLCanvasElement, cal
     for (const [id, widget] of widgets) {
       if (active.has(id)) continue
       if (gesture?.widget === widget) finish(true)
+      if (widget.element.contains(layer.ownerDocument.activeElement)) canvas.focus({ preventScroll: true })
       widget.events.abort()
       widget.element.remove()
       widgets.delete(id)
@@ -158,7 +174,9 @@ export function createSliders(layer: HTMLElement, canvas: HTMLCanvasElement, cal
       widget.slider = slider
       const attributes = slider.attributes ?? { ...defaultAttributes, size: 14 }
       widget.element.hidden = attributes.hidden
+      if (attributes.hidden && widget.element.contains(layer.ownerDocument.activeElement)) canvas.focus({ preventScroll: true })
       widget.element.style.setProperty('--slider-color', attributes.color)
+      widget.element.style.setProperty('--slider-selection', selectionColor(attributes.color))
       widget.element.style.setProperty('--slider-thickness', `${attributes.thickness}px`)
       widget.thumb.style.width = `${attributes.size}px`
       widget.thumb.style.height = `${attributes.size}px`
@@ -182,8 +200,18 @@ export function createSliders(layer: HTMLElement, canvas: HTMLCanvasElement, cal
   observer.observe(canvas)
 
   return {
-    setSuspended(value: boolean) { finish(true); suspended = value; layer.hidden = value },
+    setSuspended(value: boolean) {
+      finish(true)
+      if (value && layer.contains(layer.ownerDocument.activeElement)) canvas.focus({ preventScroll: true })
+      suspended = value; layer.hidden = value
+    },
     render,
+    selectRows(rows: ReadonlySet<number>) {
+      for (const widget of widgets.values()) widget.element.classList.toggle('is-selected', rows.has(widget.slider.row))
+    },
+    contains(target: Node | null) {
+      return !suspended && [...widgets.values()].some(widget => !widget.element.hidden && widget.element.contains(target))
+    },
     getPositions: (): ReadonlyMap<number, Position> => new Map(positions),
     getLabels(): ScreenLabel[] {
       return [...widgets.values()].filter(widget => !widget.element.hidden &&

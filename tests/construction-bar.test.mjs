@@ -103,7 +103,7 @@ test('the bar follows line, circle, and numeric construction steps and resets fo
  assert.equal(app.tools.pointer.attributes['aria-pressed'], 'true')
 })
 
-for (const returnToSelect of [false, true]) test(`point creation confirms its name with return to Select ${returnToSelect}`, t => {
+for (const returnToSelect of [false, true]) test(`point creation keeps feedback only in a persistent tool with return to Select ${returnToSelect}`, t => {
  t.mock.timers.enable({ apis: ['setTimeout'] })
  const settings = defaultSettings(); settings.canvas.returnToSelect = returnToSelect
  const previous = getSettings()
@@ -111,25 +111,25 @@ for (const returnToSelect of [false, true]) test(`point creation confirms its na
  const app = pointApp(t, 'P=')
  emit(app.tools.point, 'click'); click(app, 500)
  assert.match(app.input.value, /P=\(0, 0\)/)
- assert.equal(app.commandDialog.hidden, false)
+ assert.equal(app.commandDialog.hidden, returnToSelect)
  assert.equal(app.constructionFeedback.parentElement, app.commandDialog)
  assert.equal(app.commandFields.step.hidden, returnToSelect)
- assert.equal(app.constructionFeedback.textContent, 'Point P created')
+ assert.equal(app.constructionFeedback.textContent, returnToSelect ? '' : 'Point P created')
  t.mock.timers.tick(60000)
  app.flush()
- assert.equal(app.constructionFeedback.textContent, 'Point P created')
- assert.equal(app.commandDialog.hidden, false)
+ assert.equal(app.constructionFeedback.textContent, returnToSelect ? '' : 'Point P created')
+ assert.equal(app.commandDialog.hidden, returnToSelect)
  app.drag(800, 860)
- assert.equal(app.constructionFeedback.textContent, 'Point P created', 'panning preserves confirmation')
+ assert.equal(app.constructionFeedback.textContent, returnToSelect ? '' : 'Point P created', 'panning preserves the feedback state')
  emit(app.tools.point, 'click'); click(app, 620)
- assert.equal(app.constructionFeedback.textContent, 'Point A created')
+ assert.equal(app.constructionFeedback.textContent, returnToSelect ? '' : 'Point A created')
  t.mock.timers.tick(1000)
- assert.equal(app.constructionFeedback.textContent, 'Point A created')
+ assert.equal(app.constructionFeedback.textContent, returnToSelect ? '' : 'Point A created')
  t.mock.timers.tick(60000)
- assert.equal(app.constructionFeedback.textContent, 'Point A created')
- assert.equal(app.commandDialog.hidden, false)
+ assert.equal(app.constructionFeedback.textContent, returnToSelect ? '' : 'Point A created')
+ assert.equal(app.commandDialog.hidden, returnToSelect)
  emit(app.tools.point, 'click'); click(app, 740)
- assert.equal(app.constructionFeedback.textContent, 'Point B created')
+ assert.equal(app.constructionFeedback.textContent, returnToSelect ? '' : 'Point B created')
  app.dispose()
  assert.equal(app.constructionFeedback.textContent, '')
  t.mock.timers.tick(3000)
@@ -146,7 +146,7 @@ for (const returnToSelect of [false, true]) {
   const app = pointApp(t, '')
   emit(app.toolbar.querySelector('[data-choice="point"]'), 'click'); click(app, 500)
   const source = app.input.value
-  assert.equal(app.constructionFeedback.textContent, 'Point A created')
+  assert.equal(app.constructionFeedback.textContent, returnToSelect ? '' : 'Point A created')
   emit(app.toolbar.querySelector(`[data-choice="${tool}"]`), 'click')
   assert.equal(app.constructionFeedback.textContent, '')
   assert.equal(app.commandDialog.hidden, tool === 'pointer')
@@ -175,19 +175,20 @@ test('confirmation persists until a repeated construction takes its first input'
  assert.equal(app.commandFields.step.textContent, 'Step 2')
 })
 
-test('completion-only feedback can be dismissed immediately', t => {
+test('returning to Select hides the command bar immediately and leaves the output undoable', t => {
  const previous = getSettings(), settings = defaultSettings(); settings.canvas.returnToSelect = true
  updateSettings(settings); t.after(() => updateSettings(previous))
  const app = pointApp(t, '')
  emit(app.tools.point, 'click'); click(app, 500)
- assert.equal(app.commandDialog.hidden, false)
+ assert.equal(app.commandDialog.hidden, true)
  assert.equal(app.commandFields.heading.hidden, true)
  assert.equal(app.commandFields.status.hidden, true)
  assert.equal(app.commandForm.hidden, true)
- emit(app.commandFields.cancel, 'click')
- assert.equal(app.commandDialog.hidden, true)
  assert.equal(app.constructionFeedback.textContent, '')
  assert.match(app.input.value, /A = \(0, 0\)/)
+ app.undo(); assertEditorSource(app.input, '')
+ app.undo(true); assert.match(app.input.value, /A = \(0, 0\)/)
+ assert.equal(app.commandDialog.hidden, true)
 })
 
 function catalogApp(t, command, source = '') {

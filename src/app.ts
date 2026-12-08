@@ -228,7 +228,10 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     cancel: construction.cancel,
     create: construction.place,
   }, { get labels() { return { fontSize: appearance.labelSize, outline: appearance.labelOutline } }, initialView: saved?.view, onViewChange: () => storage.schedule(),
-    onRender: view => comments?.render(document.comments, view, !inversionState),
+    onRender(view) {
+      comments?.render(document.comments, view, !inversionState)
+      sliders.selectRows(selectedRows)
+    },
     images: () => document.images,
     selectedImage: () => selectedImage,
     selectImage(id) {
@@ -250,24 +253,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     namedPoints: () => [...document.result.variables].flatMap(([name, value]) => value.kind === 'point' ? [{ name, point: value.point }] : []),
     traceKeys: () => new Set([...document.result.traces].filter(([row]) => !attributes.rows.get(row)?.hidden).map(([, key]) => key)),
     onViewStart: beginViewChange, onViewFinish: finishViewChange, axesVisible: () => axesVisible,
-    onContextMenu(point, rows) {
-      cancelDrags()
-      construction.cancel()
-      popup.close()
-      if (rows.length && !rows.some(row => selectedRows.has(row))) selectObjects([...rows])
-      const objects = [...selectedRows].filter(row => attributes.rows.has(row))
-      const value = objects.length ? { ...rowAttributes(objects[0]), hidden: objects.every(row => rowAttributes(row).hidden) } : undefined
-      const target = rows[0] ?? (objects.length === 1 ? objects[0] : undefined)
-      const object = target === undefined ? undefined : attributeObject(document.result, target)
-      renameObjectRow = !inversionState && object ? target : undefined
-      canvasMenu?.open(point, value, renameObjectRow === undefined || !object ? undefined : {
-        name: object.name ?? '', label: rowAttributes(object.row).label ?? object.defaultLabel,
-      }, { trace: !inversionState && !!object && ['point', 'curve'].includes(document.result.lineValues.get(object.row)?.kind ?? ''),
-        tracing: target !== undefined && document.traceRows(target).size > 0, objectCount: objects.length,
-        label: objects.some(row => !document.result.traces.has(row)),
-        lockable: !inversionState && objects.some(row => document.isPointLockable(row)),
-        locked: objects.filter(row => document.isPointLockable(row)).every(row => document.isPointLocked(row)) })
-    },
+    onContextMenu: openCanvasMenu,
     lineExtensionDragging: {
       start() { popup.close(); labelBefore = attributes.snapshot(); history.replaceCurrent(snapshot()) },
       move(row, lineExtent) {
@@ -328,7 +314,12 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     },
   })
   const sliders = createSliders(root.querySelector<HTMLElement>('.canvas-sliders')!, canvas, {
-    isBlocked: () => selectedRows.size > 1 || !!asymptote?.isOpen,
+    isBlocked: () => !!asymptote?.isOpen,
+    select(row, toggle) {
+      cancelDrags()
+      selectObjects([row], toggle ? 'toggle' : 'replace')
+    },
+    contextMenu(row, point) { openCanvasMenu(point, [row]) },
     change() { viewport.invalidate(); storage.schedule() },
     start(row) {
       idlePreparation?.cancel()
@@ -339,6 +330,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
       sliderDrag = document.beginSliderMove(row)
       if (sliderDrag) { inverseBeforeSourceMove = inversionState?.session.document.snapshot(); history.replaceCurrent(snapshot()) }
       selectedRows = new Set([row])
+      editor.selectRows([row])
     },
     move(value) {
       if (sliderDrag?.move(value)) present()
@@ -354,6 +346,25 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
       present()
     },
   }, saved?.sliderPositions)
+
+  function openCanvasMenu(point: ScreenPoint, rows: readonly number[]) {
+    cancelDrags()
+    construction.cancel()
+    popup.close()
+    if (rows.length && !rows.some(row => selectedRows.has(row))) selectObjects([...rows])
+    const objects = [...selectedRows].filter(row => attributes.rows.has(row))
+    const value = objects.length ? { ...rowAttributes(objects[0]), hidden: objects.every(row => rowAttributes(row).hidden) } : undefined
+    const target = rows[0] ?? (objects.length === 1 ? objects[0] : undefined)
+    const object = target === undefined ? undefined : attributeObject(document.result, target)
+    renameObjectRow = !inversionState && object ? target : undefined
+    canvasMenu?.open(point, value, renameObjectRow === undefined || !object ? undefined : {
+      name: object.name ?? '', label: rowAttributes(object.row).label ?? object.defaultLabel,
+    }, { trace: !inversionState && !!object && ['point', 'curve'].includes(document.result.lineValues.get(object.row)?.kind ?? ''),
+      tracing: target !== undefined && document.traceRows(target).size > 0, objectCount: objects.length,
+      label: objects.some(row => !document.result.traces.has(row)),
+      lockable: !inversionState && objects.some(row => document.isPointLockable(row)),
+      locked: objects.filter(row => document.isPointLockable(row)).every(row => document.isPointLocked(row)) })
+  }
 
   function beginViewChange() {
     idlePreparation?.cancel()
@@ -640,7 +651,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
       history.record(snapshot())
     },
     error: message => canvasMenu?.error(message),
-    isActive: () => canvasMenu?.ownsClipboardFocus() ?? false,
+    isActive: () => sliders.contains(panel.ownerDocument.activeElement) || (canvasMenu?.ownsClipboardFocus() ?? false),
   })
   const menu = root.querySelector<HTMLElement>('.canvas-menu')
   if (menu?.querySelector('.canvas-menu-paste')) {
@@ -1163,8 +1174,16 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
       return
     }
     const focused = panel.ownerDocument.activeElement
-    const canvasFocused = focused === canvas || !!inversionUI && focused === inversionUI.canvas ||
+    const inverseFocused = !!inversionUI && focused === inversionUI.canvas
+    const sliderFocused = sliders.contains(focused)
+    const canvasFocused = focused === canvas || inverseFocused || sliderFocused ||
       !!comments?.contains(focused) && !isTextInput(focused)
+    if (!event.defaultPrevented && !event.isComposing && !event.ctrlKey && !event.metaKey && !event.altKey &&
+      event.key === 'Escape' && canvasFocused && sliders.isDragging) {
+      event.preventDefault()
+      cancelDrags()
+      return
+    }
     if (!event.defaultPrevented && !event.isComposing && !event.ctrlKey && !event.metaKey && !event.altKey &&
       event.key === 'Escape' && construction.active &&
       (focused === canvas || focused === panel.querySelector('textarea') ||
@@ -1182,9 +1201,9 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
       return
     }
     if (!event.defaultPrevented && !event.isComposing && !event.ctrlKey && !event.metaKey && !event.altKey &&
-      canvasFocused && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key) &&
+      canvasFocused && !sliderFocused && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key) &&
       selectedRows.size === 1 && !construction.active) {
-      if (nudgePoint(event.key, event.shiftKey, focused !== canvas)) event.preventDefault()
+      if (nudgePoint(event.key, event.shiftKey, inverseFocused)) event.preventDefault()
       return
     }
     if (!event.defaultPrevented && !event.isComposing && (event.ctrlKey || event.metaKey) && !event.altKey &&
@@ -1199,10 +1218,10 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
       event.preventDefault()
       cancelDrags()
       construction.cancel()
-      const result = focused === canvas ? document.result : inversionState?.result ?? document.result
+      const result = inverseFocused ? inversionState!.result : document.result
       selectObjects([...result.graphs, ...result.sliders, ...result.measurements]
         .filter(object => !attributes.rows.get(object.row)?.hidden).map(object => object.row))
-      if (focused !== canvas) inversionUI?.canvas.focus({ preventScroll: true })
+      if (inverseFocused) inversionUI?.canvas.focus({ preventScroll: true })
       return
     }
     if (panel.ownerDocument.activeElement === canvas && construction.pending && !event.defaultPrevented && !event.isComposing && !event.ctrlKey && !event.metaKey && !event.altKey &&
@@ -1214,7 +1233,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     }
     if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey ||
       (event.key !== 'Delete' && event.key !== 'Backspace') || !selectedRows.size ||
-      panel.ownerDocument.activeElement !== canvas) return
+      !(focused === canvas || sliderFocused)) return
     event.preventDefault()
     deleteSelection()
   }, { signal: events.signal })

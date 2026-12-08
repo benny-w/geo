@@ -116,7 +116,7 @@ for (const modifier of ['ctrlKey', 'metaKey']) {
     const doc = app.input.ownerDocument
     for (const focused of [
       ...Object.values(app.tools), app.toolbar, app.panel, app.elements['.editor-toggle'],
-      app.elements['.editor-line-numbers'], app.sliderLayer.children[0].children[1],
+      app.elements['.editor-line-numbers'],
       app.popup, app.field('label'), app.field('size'),
       doc.createElement('textarea'), doc.createElement('input'),
       Object.assign(doc.createElement('div'), { isContentEditable: true }), null,
@@ -358,7 +358,7 @@ test('line completion selects only new endpoints and the line, allowing group de
   assertEditorSource(app.input, 'P=(0,0)\nA = (2, 2)\na = Line(P, A)')
 })
 
-test('multi-selection prevents slider gestures but permits shared appearance edits', t => {
+test('a slider can replace a multi-selection and still permits shared appearance edits', t => {
   const app = attributeApp(t, 'A=(0,0)\nB=(2,0)\ns=Slider(0,10)')
   click(app, 500)
   click(app, 620, 320, { shiftKey: true })
@@ -370,6 +370,8 @@ test('multi-selection prevents slider gestures but permits shared appearance edi
   const widget = app.sliderLayer.children[0]
   const thumb = widget.children[1]
   emit(thumb, 'keydown', { key: 'End' })
+  assert.equal(thumb.attributes['aria-valuenow'], '10')
+  assert.deepEqual(selected(app), [3])
   emit(widget, 'pointerdown', { button: 0, pointerId: 3, clientX: 100, clientY: 100 })
   emit(widget, 'pointermove', { pointerId: 3, clientX: 200, clientY: 100 })
   emit(widget, 'pointerup', { pointerId: 3, clientX: 200, clientY: 100 })

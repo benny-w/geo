@@ -189,12 +189,14 @@ function controls(t) {
   })
   const { panel } = editorFixture()
   const layer = panel.ownerDocument.createElement('div')
+  const canvas = panel.ownerDocument.createElement('canvas')
   const bounds = { left: 100, top: 20, width: 800, height: 600 }
+  canvas.getBoundingClientRect = () => bounds
   const events = []
   let changes = 0
   const document = createDocument('a=Slider(0,1,0.3)\nSlider(-1,1)')
   let move
-  const ui = createSliders(layer, { getBoundingClientRect: () => bounds }, {
+  const ui = createSliders(layer, canvas, {
     change() { changes++ },
     start(row) { events.push(['start', row]); move = document.beginSliderMove(row) },
     move(value) { move.move(value); ui.render(document.sliders) },
@@ -205,7 +207,7 @@ function controls(t) {
   const thumb = widget.children[1]
   const pointer = (type, x, y = 77, id = 1, target = thumb) => emit(widget, type, { button: 0, pointerId: id, clientX: x, clientY: y }, target)
   t.after(() => ui.dispose())
-  return { ui, document, layer, widget, thumb, pointer, events, bounds, observer, get changes() { return changes } }
+  return { ui, document, layer, canvas, widget, thumb, pointer, events, bounds, observer, get changes() { return changes } }
 }
 
 test('controls update numbers only from dot dragging, preserve grab offsets, and release pointer capture', t => {
@@ -292,6 +294,44 @@ test('keyboard visits adjacent steps including the shorter last interval and exp
   assert.equal(number(document), 0)
   assert.equal(thumb.attributes['aria-valuemin'], '0')
   assert.equal(thumb.attributes['aria-valuemax'], '1')
+})
+
+test('small pointer jitter leaves slider values, control positions, and history alone', t => {
+  const { document, widget, thumb, pointer, events } = controls(t)
+  for (const target of [thumb, widget]) {
+    pointer('pointerdown', 128, 77, 1, target)
+    pointer('pointermove', 130, 79)
+    pointer('pointerup', 130, 79)
+    assert.equal(number(document), 0)
+    assert.deepEqual([widget.style.left, widget.style.top], ['16px', '16px'])
+    assert.equal(widget.captured.size, 0)
+  }
+  assert.deepEqual(events, [])
+})
+
+test('slider keyboard input respects composition, handled events, modifiers, and suspension', t => {
+  const { ui, document, thumb, canvas, events } = controls(t)
+  for (const properties of [{ isComposing: true }, { ctrlKey: true }, { metaKey: true }, { altKey: true }]) {
+    assert.equal(emit(thumb, 'keydown', { key: 'End', ...properties }).defaultPrevented, false)
+  }
+  const handled = Object.assign(new Event('keydown', { cancelable: true }), { key: 'End' })
+  handled.preventDefault(); thumb.dispatchEvent(handled)
+  thumb.focus()
+  assert.equal(ui.contains(thumb), true)
+  ui.setSuspended(true)
+  assert.equal(thumb.ownerDocument.activeElement, canvas)
+  assert.equal(ui.contains(thumb), false)
+  assert.equal(emit(thumb, 'keydown', { key: 'End' }).defaultPrevented, false)
+  assert.equal(number(document), 0)
+  assert.deepEqual(events, [])
+  ui.setSuspended(false)
+  assert.equal(emit(thumb, 'keydown', { key: 'End' }).defaultPrevented, true)
+  assert.equal(number(document), 1)
+  ui.render([])
+  assert.equal(thumb.ownerDocument.activeElement, canvas)
+  assert.equal(ui.contains(thumb), false)
+  emit(thumb, 'keydown', { key: 'Home' })
+  assert.equal(number(document), 1, 'removed widgets release their listeners')
 })
 
 test('control positions stay canvas-relative, clamp on shrink, and placement skips dragged widgets', t => {

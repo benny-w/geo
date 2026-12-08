@@ -230,7 +230,7 @@ test('invalid conditions stay editable without moving points or recording a succ
  assert.equal(app.commandFields.step.textContent, 'Step 1')
 })
 
-test('comparison controls, summary, confirmation, cancellation, and undo stay in the construction bar', t => {
+test('comparison controls and summary hide on returning to Select, preserving cancellation and undo', t => {
  const app = appRestriction(t, 'P=(0,0)', true)
  click(app, 500); app.choose('X coordinate'); click(app, 500)
  assert.equal(app.commandFields.step.textContent, 'Step 4')
@@ -241,7 +241,8 @@ test('comparison controls, summary, confirmation, cancellation, and undo stay in
  assert.equal(app.commandFields.submit.textContent, 'Apply restriction')
  emit(app.commandForm, 'submit')
  assert.equal(app.errors.textContent, '')
- assert.equal(app.constructionFeedback.textContent, 'Restriction applied')
+ assert.equal(app.constructionFeedback.textContent, '')
+ assert.equal(app.commandDialog.hidden, true)
  assert.equal(app.classes.has('construction-mode'), false)
  app.undo(); assertEditorSource(app.input, 'P=(0,0)')
  app.undo(true); assert.match(app.input.value, /P.x >= \(2\)/)

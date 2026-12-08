@@ -145,6 +145,7 @@ export function createCommandDialog(root: HTMLElement, actions: CommandActions) 
     clearFeedback,
     confirm(message: string) {
       clearFeedback()
+      if (!active) return
       feedback.textContent = message
       refreshVisibility()
     },
