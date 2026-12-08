@@ -2,6 +2,8 @@
 const trigonometry = { Sin: 'sine', Cos: 'cosine', Tan: 'tangent', Sec: 'secant', Csc: 'cosecant', Cot: 'cotangent' }
 
 export const commandDescriptions: Readonly<Record<string, string>> = {
+  Triangle: 'Construct the perimeter edges and region of a triangle from exactly three points.',
+  BrocardPoint: 'Construct the first Brocard point of a triangle; an optional index of 1 or 2 selects either point in vertex order.',
   Circumcircle: 'Construct the circle through three points, equivalent to Circle(A,B,C).',
   Apollonius: 'Construct a circle tangent to three points, lines, or circles; an optional index selects another solution.',
   ApolloniusList: 'Return all circles tangent to three points, lines, or circles.',

@@ -250,6 +250,7 @@ export function commandPlans(command: string): CommandPlan[] {
         field.kind = 'side'
       }
       if (label === 'Sides') field.range = { min: 3, max: maximumPolygonSides }
+      if (command === 'BrocardPoint' && type === 'Integer') field.range = { min: 1, max: 2 }
       return field
     })
     return [{ label: fields.map(field => field.multiple ? 'Vertices' : field.type).join(', ') || 'Free point', fields,

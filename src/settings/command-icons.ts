@@ -1,6 +1,6 @@
 /* Reuse geometry icons and bundled Lucide symbols for related command families. */
 const families: readonly [string, readonly string[]][] = [
-  ['triangle', ['Circumcenter', 'Incenter', 'Excenter', 'Orthocenter', 'Centroid', 'Mittenpunkt', 'IsogonalConjugate',
+  ['triangle', ['Triangle', 'BrocardPoint', 'Circumcenter', 'Incenter', 'Excenter', 'Orthocenter', 'Centroid', 'Mittenpunkt', 'IsogonalConjugate',
     'TriangleCenter', 'IdentifyCenter', 'NinePointCenter', 'SymmedianPoint', 'GergonnePoint', 'NagelPoint',
     'SpiekerCenter', 'FeuerbachPoint', 'FirstIsogonicCenter', 'SecondIsogonicCenter', 'FirstIsodynamicPoint',
     'SecondIsodynamicPoint', 'FirstNapoleonPoint', 'SecondNapoleonPoint', 'ClawsonPoint', 'DeLongchampsPoint',

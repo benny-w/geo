@@ -165,7 +165,7 @@ export class Constructions {
       this.curve(value, key, through)
     } else if (value.kind === 'polygon') {
       value.edges.forEach((edge, i) => {
-        const through = name === 'Polygon' ? [args[i], args[(i + 1) % args.length]] :
+        const through = name === 'Polygon' || name === 'Triangle' ? [args[i], args[(i + 1) % args.length]] :
           name === 'RegularPolygon' ? [
             ...(i === 0 || i === value.edges.length - 1 ? [args[0]] : []),
             ...(i === 0 || i === 1 ? [args[1]] : []),

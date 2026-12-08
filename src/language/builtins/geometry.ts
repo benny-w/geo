@@ -81,7 +81,11 @@ export const geometryFunctions: Record<string, BuiltinFunction> = {
   },
   Polygon: {
     minArguments: 3, argumentError: errors.polygonArguments,
-    evaluate: polygonValue,
+    evaluate: args => polygonValue(args),
+  },
+  Triangle: {
+    arities: [3], argumentError: errors.triangleArguments,
+    evaluate: args => polygonValue(args, 'Triangle'),
   },
   Region: {
     minArguments: 3, argumentError: errors.regionArguments,

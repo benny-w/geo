@@ -144,6 +144,22 @@ export function triangleCenter(vertices: Triangle, index: number): Point | undef
   return construct(vertices, triangle => center(triangle, index))
 }
 
+export function brocardPoint(vertices: Triangle, index: 1 | 2): Point | undefined {
+  return construct(vertices, triangle => {
+    const [a2, b2, c2] = triangle.map((_, i) => {
+      const b = triangle[(i + 1) % 3], c = triangle[(i + 2) % 3]
+      return (b.x - c.x) ** 2 + (b.y - c.y) ** 2
+    })
+    // Barycentrics in vertex order: a²c² : a²b² : b²c², and a²b² : b²c² : a²c².
+    const weights = index === 1 ? [a2 * c2, a2 * b2, b2 * c2] : [a2 * b2, b2 * c2, a2 * c2]
+    const total = weights.reduce((sum, weight) => sum + weight, 0)
+    return {
+      x: triangle.reduce((sum, point, i) => sum + point.x * weights[i], 0) / total,
+      y: triangle.reduce((sum, point, i) => sum + point.y * weights[i], 0) / total,
+    }
+  })
+}
+
 export function excenter(vertices: Triangle): Point | undefined {
   return construct(vertices, ([a, b, c]) => {
     const atA = angleBisector(b, a, c), atB = angleBisector(a, b, c)

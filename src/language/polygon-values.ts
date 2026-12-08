@@ -4,15 +4,15 @@ import type { Region } from '../geometry/types'
 import type { Value } from './types'
 import { evaluateLine } from './builtins/lines'
 
-export function polygonValue(args: readonly Value[]): Extract<Value, { kind: 'polygon' }> {
+export function polygonValue(args: readonly Value[], name: 'Polygon' | 'Triangle' = 'Polygon'): Extract<Value, { kind: 'polygon' }> {
   const points = args.map(value => {
-    if (value.kind !== 'point') throw errors.polygonArguments()
+    if (value.kind !== 'point') throw name === 'Triangle' ? errors.triangleArguments() : errors.polygonArguments()
     return value.point
   })
   if (points.some((point, index) => {
     const next = points[(index + 1) % points.length]
     return point.x === next.x && point.y === next.y
-  })) throw errors.polygonEndpoints()
+  })) throw errors.polygonEndpoints(name)
   return { kind: 'polygon',
     edges: args.map((value, index) => evaluateLine([value, args[(index + 1) % args.length]], 'segment')),
     region: { kind: 'region', points },

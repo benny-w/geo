@@ -489,6 +489,10 @@ C = (0,1)
 c, a, b, region1 = Polygon(A,B,C)
 ```
 
+`Triangle(A, B, C)` is a separate command accepting exactly three point expressions.
+It produces the same edges and region as `Polygon(A, B, C)`, including single or
+multiple assignment, indexing, and translation through its free vertices.
+
 There must be exactly one edge name per vertex followed by one region name.
 Here `c=Segment(A,B)`, `a=Segment(B,C)`, `b=Segment(C,A)`, and
 `region1=Region(A,B,C)`. Edges are ordinary segment values usable by `Point`,
@@ -651,6 +655,16 @@ Nonvertex selectors, invalid argument types, repeated or collinear vertices,
 and numerically degenerate triangles produce row-local value errors.
 Excenters are fixed points; excircles support ordinary circle operations and
 update with the triangle's vertices.
+
+`BrocardPoint(A, B, C[, i])` and `BrocardPoint(t[, i])` construct the first
+Brocard point by default; the optional integer `i` must be 1 or 2. The input `t`
+can be a `Triangle`, polygon, or region with exactly three vertices. For the first
+point P, angles PAB, PBC, and PCA are equal; for the second point Q, angles QAC,
+QCB, and QBA are equal. Vertex order determines the choice: cycling vertices
+preserves each point, and swapping two vertices exchanges them. Both points are
+fixed constructions that update with their inputs. Repeated or collinear vertices
+produce a row-local value error. See the
+[Brocard point coordinates](https://faculty.evansville.edu/ck6/encyclopedia/BicentricPairs.html).
 
 `TriangleCenter(A, B, C, n)` constructs center X(n) in the
 [Encyclopedia of Triangle Centers](https://faculty.evansville.edu/ck6/encyclopedia/ETC.html).

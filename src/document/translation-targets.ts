@@ -32,7 +32,7 @@ export function translationTargets(lines: readonly ProgramLine[], result: Progra
         expression.left.kind === 'variable' && expression.right.kind === 'variable') {
         const first = points.get(expression.left.name), second = points.get(expression.right.name)
         if (first !== undefined && second !== undefined) origins = [...new Set([first, second])]
-      } else if (expression.kind === 'call' && ['Line', 'Segment', 'Ray', 'Polygon', 'Region', 'RegularPolygon', 'RegularPolygonByCenter'].includes(expression.name)) {
+      } else if (expression.kind === 'call' && ['Line', 'Segment', 'Ray', 'Polygon', 'Triangle', 'Region', 'RegularPolygon', 'RegularPolygonByCenter'].includes(expression.name)) {
         const inputs = expression.name === 'RegularPolygon' || expression.name === 'RegularPolygonByCenter' ?
           expression.arguments.slice(0, 2) : expression.arguments
         const vertices = inputs.map(argument => argument.kind === 'variable' ? points.get(argument.name) : undefined)

@@ -94,6 +94,9 @@ c = Circle(O, A)
 ```
 
 `Circumcircle(A, B, C)` is equivalent to the three-point `Circle(A, B, C)` form.
+`Triangle(A, B, C)` constructs polygon edges and a region from exactly three points.
+`BrocardPoint(A, B, C[, i])` or `BrocardPoint(t[, i])` returns Brocard point 1
+(the default) or 2, where `t` is a polygon or region with three vertices.
 
 Command names and aliases accept any capitalization, such as `circle`, `CIRCLE`,
 or `CiRcLe`. Variable names remain case-sensitive.

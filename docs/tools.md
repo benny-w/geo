@@ -94,6 +94,7 @@ Details: [Circles and conics](language.md#circles-and-conics),
 | Tool / command | Inputs and result |
 | --- | --- |
 | `Polygon(A,B,C,…)` | Ordered vertices → perimeter edges and a region. With the Polygon tool, click the first vertex again to finish. |
+| `Triangle(A,B,C)` | Exactly three points → triangle perimeter edges and a region. |
 | `Region(A,B,C,…)` | Ordered vertices → one polygonal region without separate edge objects. |
 | `RegularPolygon(A,B,n[,direction])` | Two consecutive vertices and side count → regular polygon. |
 | `RegularPolygonByCenter(O,A,n[,direction])` | Center, first vertex, and side count → regular polygon. |
@@ -128,6 +129,7 @@ skipped; unfinished assignments keep the names you entered.
 | `NinePointCenter` | Center of the nine-point circle. |
 | `SymmedianPoint` | Intersection of the symmedians. |
 | `FermatPoint` | Point minimizing the sum of distances to the vertices. |
+| `BrocardPoint(A,B,C[,i])` or `BrocardPoint(triangle[,i])` | First Brocard point by default; index 1 or 2 selects either point using vertex order. |
 | `TriangleCenter(A,B,C,n)` or `TriangleCenter(triangle,n)` | ETC center X(n); indices 1–200 are supported except X(30). |
 | `IdentifyCenter(P,A,B,C)` or `IdentifyCenter(P,triangle)` | Numerically test which supported ETC center a point's construction matches. This is not a proof. |
 

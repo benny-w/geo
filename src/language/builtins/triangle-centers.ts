@@ -1,6 +1,6 @@
 /* Validates triangle-center and triangle-radius overloads. */
 import { errors } from '../../errors'
-import { excenter, fermatPoint, supportedTriangleCenters, triangleCenter } from '../../geometry/triangle-centers'
+import { brocardPoint, excenter, fermatPoint, supportedTriangleCenters, triangleCenter } from '../../geometry/triangle-centers'
 import { triangleRadius } from '../../geometry/triangle-radii'
 import type { Triangle } from '../../geometry/types'
 import type { BuiltinFunction } from '../builtins'
@@ -63,6 +63,19 @@ function radiusFunction(name: 'Inradius' | 'Circumradius'): BuiltinFunction {
 }
 
 export const triangleCenterFunctions: Record<string, BuiltinFunction> = {
+  BrocardPoint: {
+    arities: [1, 2, 3, 4],
+    argumentError: errors.brocardPointArguments,
+    evaluate(args) {
+      const argumentError = errors.brocardPointArguments
+      const indexed = args.length === 2 || args.length === 4
+      const index = indexed ? numberValue(args[args.length - 1])?.value : 1
+      if (index !== 1 && index !== 2) throw argumentError()
+      const point = brocardPoint(triangleArguments(indexed ? args.slice(0, -1) : args, argumentError), index)
+      if (!point) throw errors.geometryUndefined('BrocardPoint')
+      return { kind: 'point', point }
+    },
+  },
   IdentifyCenter: {
     arities: [2, 4], argumentError: errors.identifyCenterArguments,
     evaluateCall(call, context) {
