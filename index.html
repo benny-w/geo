@@ -312,13 +312,13 @@
         </aside>
         <aside id="asymptote-wizard" class="asymptote-wizard" aria-label="Asymptote wizard" hidden>
           <div class="asymptote-header"><span>Asymptote wizard</span><button type="button" class="asymptote-close icon-close" aria-label="Close Asymptote wizard" title="Close Asymptote wizard"><span aria-hidden="true">×</span></button></div>
-          <label>unitsize (cm)<input class="asymptote-unitsize" type="number" min="0.000001" max="10000" step="0.05" /></label>
           <details><summary>Appearance</summary>
-            <div class="asymptote-actions"><button type="button" class="asymptote-reset">Reset styles to default</button><button type="button" class="asymptote-save-default">Save as default</button></div>
-            <label>Temporary appearance<select class="asymptote-preset" aria-label="Temporary appearance"></select></label>
+            <label>Asymptote style<select class="asymptote-style-preset" aria-label="Asymptote style" title="Manage presets in Settings → Asymptote styles"></select></label>
+            <label>unitsize (cm)<input class="asymptote-unitsize" type="number" min="0.000001" max="10000" step="0.05" /></label>
+            <label>Temporary Canvas appearance<select class="asymptote-preset" aria-label="Temporary Canvas appearance"></select></label>
             <label>Dot size<span class="asymptote-dimension"><input class="asymptote-point-scale" type="number" min="0.000001" max="1000000" step="any" value="100" aria-label="Dot size" /><select class="asymptote-point-unit" aria-label="Dot size unit"><option value="%">%</option><option value="px">px (app)</option><option value="pt">pt</option><option value="bp">bp</option><option value="pc">pc</option><option value="mm">mm</option><option value="cm">cm</option><option value="in">in</option></select></span></label>
             <label>Curve width<span class="asymptote-dimension"><input class="asymptote-stroke-scale" type="number" min="0.000001" max="1000000" step="any" value="100" aria-label="Curve width" /><select class="asymptote-stroke-unit" aria-label="Curve width unit"><option value="%">%</option><option value="px">px (app)</option><option value="pt">pt</option><option value="bp">bp</option><option value="pc">pc</option><option value="mm">mm</option><option value="cm">cm</option><option value="in">in</option></select></span></label>
-            <label>All labels (pt)<input class="asymptote-font" type="number" min="1" max="144" step="0.5" value="10.5" /></label>
+            <label>All labels (pt)<input class="asymptote-font" type="number" min="1" max="144" step="0.5" value="8" /></label>
             <label><span>Automatic label positions</span><input class="asymptote-automatic" type="checkbox" /></label>
             <label><span>White label outlines</span><input class="asymptote-outline" type="checkbox" checked /></label>
             <label><span>Hide shaded backgrounds</span><input class="asymptote-hide-shading" type="checkbox" /></label>
@@ -335,7 +335,7 @@
             <label>Style<select class="asymptote-axis-style"><option value="arrows">Arrows</option><option value="plain">Plain</option><option value="dashed">Dashed</option></select></label>
             <label>Horizontal label<input class="asymptote-axis-x" type="text" value="x" aria-label="Horizontal axis label" /></label>
             <label>Vertical label<input class="asymptote-axis-y" type="text" value="y" aria-label="Vertical axis label" /></label>
-            <label>Labels (pt)<input class="asymptote-axis-font" type="number" min="1" max="144" step="0.5" value="10" /></label>
+            <label>Labels (pt)<input class="asymptote-axis-font" type="number" min="1" max="144" step="0.5" value="8" /></label>
             <label>Origin x<input class="asymptote-origin-x" type="number" step="any" value="0" /></label>
             <label>Origin y<input class="asymptote-origin-y" type="number" step="any" value="0" /></label>
           </details>
@@ -511,8 +511,8 @@
         </div>
         <div class="settings-body">
           <nav class="settings-nav" aria-label="Settings sections">
-            <button type="button" data-settings-tab="appearance" aria-pressed="true">Default styles</button>
-            <button type="button" data-settings-tab="asymptote" aria-pressed="false">Asymptote defaults</button>
+            <button type="button" data-settings-tab="appearance" aria-pressed="true">Canvas default styles</button>
+            <button type="button" data-settings-tab="asymptote" aria-pressed="false">Asymptote styles</button>
             <button type="button" data-settings-tab="editor" aria-pressed="false">Editor</button>
             <button type="button" data-settings-tab="memory" aria-pressed="false">Point memory</button>
             <button type="button" data-settings-tab="navigation" aria-pressed="false">Navigation</button>
@@ -524,8 +524,8 @@
             <button type="button" data-settings-tab="search" aria-pressed="false">Search settings</button>
           </nav>
           <div class="settings-content">
-            <section data-settings-section="appearance" class="settings-appearance" aria-label="Default styles">
-              <h2>Default styles</h2>
+            <section data-settings-section="appearance" class="settings-appearance" aria-label="Canvas default styles">
+              <h2>Canvas default styles</h2>
               <p class="settings-welcome" hidden>Choose your default style for new projects.</p>
               <div class="settings-style-defaults">
                 <label class="setting-row"><span>Default for new projects</span><select class="settings-style-new-default" aria-label="Default preset for new projects"></select></label>
@@ -611,19 +611,25 @@
                 </div>
               </div>
             </section>
-            <section data-settings-section="asymptote" aria-label="Asymptote defaults" hidden>
-              <h2>Default Asymptote wizard style</h2>
-              <label class="setting-row"><span>Sizing</span><select data-asymptote-default="sizing"><option value="fit">Fit diagram automatically</option><option value="unit">Unitsize (cm per coordinate unit)</option><option value="width">Image width</option><option value="height">Image height</option></select></label>
-              <label class="setting-row"><span>Size (cm)</span><input data-asymptote-default="sizeCm" type="number" min="0.000001" max="10000" step="any" /></label>
-              <label class="setting-row"><span>Appearance</span><select class="settings-asymptote-preset" aria-label="Default export appearance"></select></label>
-              <label class="setting-row"><span>Dot size</span><span class="asymptote-dimension"><input class="asymptote-point-scale" type="number" min="0.000001" max="1000000" step="any" aria-label="Default dot size" /><select class="asymptote-point-unit" aria-label="Default dot size unit"><option value="%">%</option><option value="px">px</option><option value="pt">pt</option><option value="bp">bp</option><option value="pc">pc</option><option value="mm">mm</option><option value="cm">cm</option><option value="in">in</option></select></span></label>
-              <label class="setting-row"><span>Curve width</span><span class="asymptote-dimension"><input class="asymptote-stroke-scale" type="number" min="0.000001" max="1000000" step="any" aria-label="Default curve width" /><select class="asymptote-stroke-unit" aria-label="Default curve width unit"><option value="%">%</option><option value="px">px</option><option value="pt">pt</option><option value="bp">bp</option><option value="pc">pc</option><option value="mm">mm</option><option value="cm">cm</option><option value="in">in</option></select></span></label>
-              <label class="setting-row"><span>Label size (pt)</span><input data-asymptote-default="style.fontSizePt" type="number" min="1" max="144" step="any" /></label>
-              <label class="setting-row"><span>Label outline</span><input data-asymptote-default="style.labelOutline" type="checkbox" /></label>
-              <label class="setting-row"><span>Hide shading</span><input data-asymptote-default="style.hideShading" type="checkbox" /></label>
-              <label class="setting-row"><span>Show axes</span><input data-asymptote-default="style.axes.visible" type="checkbox" /></label>
-              <label class="setting-row"><span>Grid</span><input data-asymptote-default="style.axes.grid" type="checkbox" /></label>
-              <button type="button" class="settings-asymptote-reset">Reset Asymptote defaults</button>
+            <section data-settings-section="asymptote" aria-label="Asymptote styles" hidden>
+              <h2>Asymptote styles</h2>
+              <label class="setting-row"><span>Default for new wizard sessions</span><select class="settings-asymptote-default" aria-label="Default Asymptote style"></select></label>
+              <label class="setting-row"><span>Asymptote preset</span><select class="settings-asymptote-library" aria-label="Asymptote preset to edit"></select></label>
+              <div class="asymptote-actions"><button type="button" class="settings-asymptote-create">New preset</button><button type="button" class="settings-asymptote-clone">Clone preset</button></div>
+              <label class="setting-row"><span>Preset name</span><input class="settings-asymptote-name" maxlength="80" aria-label="Asymptote preset name" /></label>
+              <fieldset class="settings-asymptote-fields"><legend class="visually-hidden">Export settings</legend>
+                <label class="setting-row"><span>Sizing</span><select data-asymptote-default="sizing"><option value="fit">Fit diagram automatically</option><option value="unit">Unitsize (cm per coordinate unit)</option><option value="width">Image width</option><option value="height">Image height</option></select></label>
+                <label class="setting-row"><span>Size (cm)</span><input data-asymptote-default="sizeCm" type="number" min="0.000001" max="10000" step="any" /></label>
+                <label class="setting-row"><span>Temporary Canvas appearance</span><select class="settings-asymptote-preset" aria-label="Preset temporary Canvas appearance"></select></label>
+                <label class="setting-row"><span>Dot size</span><span class="asymptote-dimension"><input class="asymptote-point-scale" type="number" min="0.000001" max="1000000" step="any" aria-label="Default dot size" /><select class="asymptote-point-unit" aria-label="Default dot size unit"><option value="%">%</option><option value="px">px</option><option value="pt">pt</option><option value="bp">bp</option><option value="pc">pc</option><option value="mm">mm</option><option value="cm">cm</option><option value="in">in</option></select></span></label>
+                <label class="setting-row"><span>Curve width</span><span class="asymptote-dimension"><input class="asymptote-stroke-scale" type="number" min="0.000001" max="1000000" step="any" aria-label="Default curve width" /><select class="asymptote-stroke-unit" aria-label="Default curve width unit"><option value="%">%</option><option value="px">px</option><option value="pt">pt</option><option value="bp">bp</option><option value="pc">pc</option><option value="mm">mm</option><option value="cm">cm</option><option value="in">in</option></select></span></label>
+                <label class="setting-row"><span>Label size (pt)</span><input data-asymptote-default="style.fontSizePt" type="number" min="1" max="144" step="any" /></label>
+                <label class="setting-row"><span>Label outline</span><input data-asymptote-default="style.labelOutline" type="checkbox" /></label>
+                <label class="setting-row"><span>Hide shading</span><input data-asymptote-default="style.hideShading" type="checkbox" /></label>
+                <label class="setting-row"><span>Show axes</span><input data-asymptote-default="style.axes.visible" type="checkbox" /></label>
+                <label class="setting-row"><span>Grid</span><input data-asymptote-default="style.axes.grid" type="checkbox" /></label>
+                <label class="setting-row"><span>Automatic label positions</span><input data-asymptote-default="style.automatic" type="checkbox" /></label>
+              </fieldset>
             </section>
             <section data-settings-section="editor" aria-label="Editor" hidden>
               <h2>Editor</h2>

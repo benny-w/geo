@@ -68,12 +68,12 @@ test('native Asymptote output preserves hollow and blended points and their labe
  const scene={view,objects:objects('A=(0,0)\ng=Line((-1,0),(1,0))').map(object=>({...object,attributes:{...defaultAttributes,pointStyle:'adaptive'}}))}
  const settings={unitSizeCm:1,fontSizePt:10.5,labelSizes:{},automatic:false}
  const blended=asymptoteSource(canvas.getContext(),scene,settings)
- assert.match(blended,/dot\([^\n]+, A, [^\n]+linewidth\(0\*px\)\)/)
+ assert.match(blended,/dotLabel\([^\n]+, A, [^\n]+linewidth\(0\*px\)\)/)
  scene.objects[0].attributes.pointStyle='ring'
  assert.match(blended,/dotfilltype=NoFill;/)
  const hollow=asymptoteSource(canvas.getContext(),scene,settings)
  assert.match(hollow,/dotfilltype=Fill\(white1\);/)
- assert.match(hollow,/dot\([^\n]+, A, [^\n]+linewidth\(1.76\*px\)/)
+ assert.match(hollow,/dotLabel\([^\n]+, A, [^\n]+linewidth\(1.76\*px\)/)
 })
 
 

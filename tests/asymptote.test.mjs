@@ -39,6 +39,18 @@ function scene(source) {
 }
 const exportSource = (source, options = settings) => asymptoteSource(measureContext(), scene(source), options)
 
+function drawingCommands(source) {
+  const pens = new Map([...source.matchAll(/^pen (\w+) = ([^;]+);$/gm)].map(match => [match[1], match[2]]))
+  const drawing = source.slice(source.indexOf('// Drawing'))
+  return drawing.split('\n').map(line => {
+    const command = line.replace(/; \/\/.*$/, ';')
+    return command.replace(/\b[A-Za-z_]\w*\b/g, name => {
+      const expression = pens.get(name)
+      return expression && !expression.startsWith('rgb(') ? expression : name
+    })
+  }).join('\n')
+}
+
 test('angle caption precision fits its picking bounds and reaches the export unchanged', () => {
   for (const [digits, caption] of [[0, '27'], [2, '26.57'], [8, '26.56505118'], [15, '26.565051177077990']]) {
     const drawing = scene('a=Angle((1,0),(0,0),(2,1))')
@@ -58,7 +70,7 @@ test('equality marks export alongside their segments and angles with solid decor
     markerSize: 12, lineStyle: 'dashed', labelVisible: false,
   } }))
   const source = asymptoteSource(measureContext(), drawing, settings)
-  const strokes = source.split('\n').filter(line => line.startsWith('draw('))
+  const strokes = drawingCommands(source).split('\n').filter(line => line.startsWith('draw('))
   assert.equal(strokes.length, 10, 'one segment, six cross strokes, and three angle arcs')
   assert.equal(strokes.filter(line => line.includes('linetype(')).length, 2)
   assert.equal((source.match(/^path a(?:_\d+)? = arc\(/gm) ?? []).length, 3)
@@ -77,7 +89,7 @@ test('exported dot diameters and stroke widths have fixed physical sizes across 
   const options={...settings,unitSizeCm,pointScale:1.5,strokeScale:0.5}
   const source=asymptoteSource(measureContext(),{...drawing,view:{...view,scale}},options)
   assert.match(source,/real px = 0.75pt;/)
-  assert.match(source,/dot\([^\n]+linewidth\(12\*px\)/)
+  assert.match(drawingCommands(source),/dotLabel\([^\n]+linewidth\(12\*px\)/)
   assert.match(source,/draw\([^\n]+linewidth\(1\*px\)/)
   const preview=asymptoteObjects(drawing.objects,options,scale)
   const pointsPerPixel=unitSizeCm*72/2.54/scale
@@ -96,7 +108,7 @@ test('dotted curves export the denser spacing in fixed physical pixels across zo
     for (const scale of [20, 150]) for (const unitSizeCm of [0.5, 3]) {
       const source = asymptoteSource(measureContext(), { ...drawing, view: { ...view, scale } }, { ...settings, unitSizeCm, strokeScale })
       assert.match(source, /real px = 0.75pt;/)
-      const patterns = [...source.matchAll(/linetype\(new real\[\] \{([^}]+)\}, scale=false, adjust=false\)/g)]
+      const patterns = [...drawingCommands(source).matchAll(/linetype\(new real\[\] \{([^}]+)\}, scale=false, adjust=false\)/g)]
       assert.deepEqual(patterns.map(match => match[1]), Array(3).fill(`0*px, ${spacing}*px`))
     }
   }
@@ -117,7 +129,7 @@ test('temporary appearance presets retain solid, dotted, and dashed strokes in p
     assert.equal(preview[0].attributes.color, appearance.curveColor)
     assert.equal(preview[1].attributes.color, appearance.conicColor)
     const source = asymptoteSource(measureContext(), drawing, options)
-    const patterns = [...source.matchAll(/linetype\(new real\[\] \{([^}]+)\}, scale=false, adjust=false\)/g)]
+    const patterns = [...drawingCommands(source).matchAll(/linetype\(new real\[\] \{([^}]+)\}, scale=false, adjust=false\)/g)]
       .map(match => match[1].split(', ').map(value => Number(value.replace('*px', ''))))
     assert.equal(patterns.length, 4, 'both retained and current dotted/dashed curves keep their patterns')
     for (const index of [0, 2]) {
@@ -174,8 +186,8 @@ test('points combine dots and labels with directional offsets; ordinary paths st
   assert.match(source, /draw\(A--B, /)
   assert.match(source, /draw\(circle\(A, 2\), /)
   assert.match(source, /draw\(A--B--C--cycle, /)
-  assert.match(source, /dot\(outlinedLabel\("\$A\$", black1\), A, [\d.]+\*dir\([-\d.]+\), black1\+linewidth\(8\*px\)\);/)
-  assert.ok(source.includes('dot(outlinedLabel("$A$", black1)'))
+  assert.match(drawingCommands(source), /dotLabel\("\$A\$", A, [\d.]+\*dir\([-\d.]+\), black1\+linewidth\(8\*px\)\);/)
+  assert.ok(source.includes('dotLabel("$A$", A, '))
   assert.doesNotMatch(source, /^path /m)
   assert.doesNotMatch(source, /^label\([^\n]+\{\$[ABC]\$\}/m, 'point labels are part of dot(), not separate calls')
   assert.doesNotMatch(source, /mask|outlines|controls|new path\[\]|import graph;/)
@@ -237,8 +249,8 @@ test('compact point labels retain native TeX scripts, primes, and individual fon
   const drawing = scene('A=(0,0)\nB=(2,1)')
   drawing.objects[0].attributes = { ...defaultAttributes, label: "A_{52}^2'" }
   const source = asymptoteSource(measureContext(), drawing, { ...settings, labelSizes: { '1:': 18 } })
-  assert.match(source, /^dot\([^\n]+, A, [^\n]+\+fontsize\(18\)\);/m)
-  assert.match(source, /^dot\(outlinedLabel\("\$B\$", black1\), B, [^\n]+\);/m)
+  assert.match(drawingCommands(source), /^dotLabel\([^\n]+, A, [^\n]+\+fontsize\(18\)\);/m)
+  assert.match(source, /^dotLabel\("\$B\$", B, [^\n]+\);/m)
   assert.match(source, /defaultpen\([^\n]+fontsize\(12\)\)/)
 })
 
@@ -246,7 +258,7 @@ test('contour labels default on and can be disabled in both export and preview',
   const drawing = scene('A=(0,0)')
   const outlined = asymptoteSource(measureContext(), drawing, settings)
   assert.ok(outlined.includes('usepackage("contour");'))
-  assert.ok(outlined.includes('dot(outlinedLabel("$A$", black1)'))
+  assert.ok(outlined.includes('dotLabel("$A$", A, '))
   const plain = asymptoteSource(measureContext(), drawing, { ...settings, labelOutline: false })
   assert.doesNotMatch(plain, /contour/)
   assert.ok(plain.includes('dot("$A$", A, '))
@@ -428,7 +440,7 @@ test('hollow points use compact native dots with white fill and physical border 
     drawing.view = { ...view, scale }
     drawing.objects[0].attributes = { ...defaultAttributes, pointStyle: 'ring', size: 20 }
     const source = asymptoteSource(measureContext(), drawing, settings)
-    assert.match(source, /^dot\(outlinedLabel\("\$A\$", black1\), A, [^\n]+black1\+linewidth\(4.4\*px\)\);/m)
+    assert.match(drawingCommands(source), /^dotLabel\("\$A\$", A, [^\n]+black1\+linewidth\(4.4\*px\)\);/m)
     assert.match(source, /dotfactor=1\/0.22;/)
     assert.match(source, /^dotfilltype=Fill\(white1\);$/m)
     assert.match(source, /^pen white1 = rgb\(1, 1, 1\);/m)
@@ -501,9 +513,9 @@ test('plain exports use string labels and short directional alignments in one do
     attributes: { ...defaultAttributes, labelVisible: index < 3, pointStyle: ['dot', 'ring', 'adaptive'][index] },
   }))
   const source = asymptoteSource(measureContext(), drawing, { ...settings, labelOutline: false })
-  assert.match(source, /^dot\("\$A\$", A, [\d.]+\*dir\([-\d.]+\), black1\+linewidth\(8\*px\)\);$/m)
-  assert.match(source, /^dot\("\$B\$", B, [^\n]+filltype=Fill\(white1\)\);$/m)
-  assert.match(source, /^dot\("\$C\$", C, [^\n]+linewidth\(0\*px\), filltype=NoFill\);$/m)
+  assert.match(drawingCommands(source), /^dot\("\$A\$", A, [\d.]+\*dir\([-\d.]+\), black1\+linewidth\(8\*px\)\);$/m)
+  assert.match(drawingCommands(source), /^dot\("\$B\$", B, [^\n]+filltype=Fill\(white1\)\);$/m)
+  assert.match(drawingCommands(source), /^dot\("\$C\$", C, [^\n]+linewidth\(0\*px\), filltype=NoFill\);$/m)
   assert.doesNotMatch(source, /\bLabel\(|\bshift\(|^label\(|filldraw\(circle/m)
   assert.equal((source.match(/^dot\(/gm) ?? []).length, 3)
 })
@@ -518,7 +530,7 @@ test('centered and overlapping point-label placements produce finite compact ali
   } } } }
   drawing.objects[1].attributes = { ...defaultAttributes, labelPlacements: { '': { offset: { x: 1, y: 1 } } } }
   const source = asymptoteSource(measureContext(), drawing, { ...settings, labelOutline: false })
-  assert.match(source, /^dot\("\$A\$", A, \(0,0\), /m)
+  assert.match(drawingCommands(source), /^dot\("\$A\$", A, \(0,0\), /m)
   assert.doesNotMatch(source, /NaN|Infinity|\bLabel\(|\bshift\(/)
 })
 
@@ -567,7 +579,7 @@ test('common hollow fills are declared once while solid exceptions retain their 
   assert.match(source, /^dotfilltype=Fill\(white1\);$/m)
   assert.equal((source.match(/Fill\(white1\)/g) ?? []).length, 1)
   assert.doesNotMatch(source, /^dot\([^\n]+, [ABC], [^\n]+filltype=/m)
-  assert.match(source, /^dot\("\$D\$", D, [^\n]+filltype=Fill\);$/m)
+  assert.match(drawingCommands(source), /^dot\("\$D\$", D, [^\n]+filltype=Fill\);$/m)
   assert.ok(source.indexOf('pen white1 =') < source.indexOf('dotfilltype='))
 })
 
@@ -577,8 +589,8 @@ test('trace samples share the common dot fill without repeated per-dot arguments
     attributes: { ...defaultAttributes, pointStyle: 'ring' } }])
   const source = asymptoteSource(measureContext(), drawing, settings)
   assert.equal((source.match(/Fill\(white1\)/g) ?? []).length, 1)
-  assert.match(source, /^dot\(\(-2, 1\), black1\+linewidth\(1.76\*px\)\);$/m)
-  assert.match(source, /^dot\(outlinedLabel\([^\n]+, A, [^\n]+filltype=Fill\);$/m)
+  assert.match(drawingCommands(source), /^dot\(\(-2, 1\), black1\+linewidth\(1.76\*px\)\);$/m)
+  assert.match(drawingCommands(source), /^dotLabel\([^\n]+, A, [^\n]+filltype=Fill\);$/m)
 })
 
 test('custom axes export within the crop with independent spacing, origins, grid and TeX labels', () => {
@@ -589,9 +601,9 @@ test('custom axes export within the crop with independent spacing, origins, grid
   const source = asymptoteSource(measureContext(), drawing, { ...settings, axes, clipBounds: crop })
   assert.match(source, /draw\(\(-2, 2\)--\(4, 2\)/)
   assert.match(source, /draw\(\(1, -3\)--\(1, 5\)/)
-  assert.match(source, /draw\(\(3, -3\)--\(3, 5\), .*linewidth\(0.3pt\)/)
+  assert.match(drawingCommands(source), /draw\(\(3, -3\)--\(3, 5\), .*linewidth\(0.3pt\)/)
   assert.match(source, /linetype\(new real\[\] \{3pt, 2pt\}/)
-  assert.match(source, /label\("\$u_\{1\}\$".*fontsize\(9\)/)
+  assert.match(drawingCommands(source), /label\("\$u_\{1\}\$".*fontsize\(9\)/)
   assert.doesNotMatch(source, /label\("\$[0-9-]+\$"/)
   assert.match(source, /clip\(currentpicture, box\(\(-2, -3\), \(4, 5\)\)\)/)
   const offscreen = asymptoteSource(measureContext(), drawing, { ...settings, axes: { ...axes, grid: false, origin: { x: 100, y: 100 } }, clipBounds: crop })
@@ -601,7 +613,7 @@ test('custom axes export within the crop with independent spacing, origins, grid
 test('axes percentage scales coordinates and tick spacing without changing printed pens or type', () => {
   const drawing = scene('A=(0,0)'), axes = { ...defaultAsymptoteAxes(), visible: true, grid: true, scalePercent: 200 }
   const source = asymptoteSource(measureContext(), drawing, { ...settings, axes, clipBounds: { left: -5, right: 5, bottom: -5, top: 5 } })
-  assert.match(source, /draw\(\(2, -5\)--\(2, 5\), .*linewidth\(0.3pt\)/)
+  assert.match(drawingCommands(source), /draw\(\(2, -5\)--\(2, 5\), .*linewidth\(0.3pt\)/)
   assert.match(source, /label\("\$1\$", \(2, /)
   assert.match(source, /linewidth\(0.6pt\)/)
   assert.match(source, /fontsize\(10\)/)
@@ -621,4 +633,43 @@ test('outermost line exports and temporary presets retain the extended shaft and
   assert.match(lines[0], /-0\.07\*\(4, 0\)/); assert.match(lines[0], /1\.07\*\(4, 0\)/)
   assert.match(lines[1], /--.*--/); assert.match(lines[2], /--.*--/)
  }
+})
+
+test('repeated drawing styles appear once and each command identifies its geometry', () => {
+  const source = exportSource('A=(0,0)\nB=(3,0)\nC=(0,3)\ns=Segment(A,B)\nt=Segment(B,C)\nc=Circle(A,2)')
+  assert.equal((source.match(/linewidth\(2\*px\)/g) ?? []).length, 1)
+  assert.equal((source.match(/linewidth\(8\*px\)/g) ?? []).length, 1)
+  assert.match(source, /^pen curvePen = black1\+linewidth\(2\*px\);$/m)
+  assert.match(source, /^pen pointPen = black1\+linewidth\(8\*px\);$/m)
+  assert.match(source, /^draw\(A--B, curvePen\); \/\/ Segment s$/m)
+  assert.match(source, /^draw\(circle\(A, 2\), curvePen\); \/\/ Circle c$/m)
+  assert.match(source, /^dotLabel\("\$A\$", A, .*, pointPen\); \/\/ Point A$/m)
+  assert.equal((source.match(/dot\(outlinedLabel\(/g) ?? []).length, 1, 'outline boilerplate lives in the helper')
+  const commands = source.slice(source.indexOf('// Drawing')).split('\n').filter(line => /^(draw|fill|filldraw|dot|dotLabel|label)\(/.test(line))
+  assert.ok(commands.every(command => /; \/\/ (?:Label )?(Segment|Circle|Point) /.test(command)))
+})
+
+test('shared pens and label helpers avoid collisions with construction identifiers', () => {
+  const source = exportSource('curvePen=(0,0)\npointPen=(2,0)\ndotLabel=(0,2)\na=Segment(curvePen,pointPen)\nb=Segment(pointPen,dotLabel)')
+  assert.match(source, /^pair curvePen =/m)
+  assert.match(source, /^pen curvePen_2 =/m)
+  assert.match(source, /^pen pointPen_2 =/m)
+  assert.match(source, /^void dotLabel_2\(/m)
+  assert.match(source, /^dotLabel_2\("\$dotLabel\$", dotLabel, /m)
+  assert.doesNotMatch(source, /[\u0001\u0002]/)
+})
+
+test('outermost arrows are slightly larger and symmetric at both ends', async () => {
+  const { lineArrowPaths } = await import(moduleUrl('src/canvas/rendering/line-arrows.ts'))
+  const geometry = { kind: 'line', line: { a: 0, b: 1, c: 0 }, inequality: { axis: 'x', min: -2, max: 2 } }
+  for (const [thickness, size] of [[1.25, 7], [2, 8]]) {
+    const paths = lineArrowPaths(geometry, view, { ...defaultAttributes, thickness, lineExtent: { mode: 'outermost' } })
+    assert.equal(paths.length, 2)
+    for (const path of paths) {
+      const [a, tip, b] = path.points
+      assert.ok(Math.abs(Math.abs(a.x - tip.x) * view.scale - size) < 1e-12)
+      assert.ok(Math.abs(Math.abs(a.y - tip.y) * view.scale - size * 0.45) < 1e-12)
+      assert.equal(a.x, b.x); assert.equal(a.y, -b.y)
+    }
+  }
 })

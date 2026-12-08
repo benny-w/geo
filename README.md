@@ -44,10 +44,16 @@ intersection to position them. Clipping coordinates use geometry units; linked i
 coordinate and physical units. Resizing keeps the geometry center fixed, updating both opposing
 clipping coordinates. Ctrl+Z / ⌘Z undoes wizard settings and geometry edits; Ctrl+Shift+Z / ⌘Shift+Z
 (or Ctrl+Y) redoes them. Wizard preferences save with each diagram. Settings →
-Asymptote defaults selects automatic fitting or one default unitsize, image width,
-or image height. Use **Save as default** in the wizard to retain its style for new
-wizard sessions, and **Reset styles to default** to restore those saved defaults. **Geogebra preset** is available in appearance settings and in
-the wizard's temporary appearance menu.
+Asymptote styles manages named export presets with their own sizing, typography,
+ink dimensions, and temporary Canvas appearance. One **Default** preset is included,
+with 8pt labels; create or clone presets for other rendering needs and select the
+default for new wizard sessions. In the wizard's **Appearance** section, choose an
+**Asymptote style**, adjust `unitsize`, or override the **Temporary Canvas appearance**.
+Canvas default styles remain separate; changing them does not select an Asymptote
+style or change export typography. Presets copy their temporary appearance so later
+Canvas preset edits do not silently change exports. Generated source shares repeated
+pens, uses compact labeled-point calls, and identifies drawing commands with comments.
+**Geogebra preset** is available among Canvas styles and temporary appearances.
 
 On your first visit, choose a default style (Sketch is preselected), or create and
 edit a custom preset, then continue

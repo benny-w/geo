@@ -19,7 +19,9 @@ export function validateAsymptoteSettings(value: unknown): AsymptoteSettings | u
     const size = value[key]
     if (size !== undefined && (!record(size) || !range(size.value, 1e-6, 1e6) || !sizeUnits.includes(size.unit as never))) return
   }
-  if (value.presetId !== undefined && (typeof value.presetId !== 'string' || value.presetId.length > 128)) return
+  for (const key of ['presetId', 'stylePresetId']) {
+    if (value[key] !== undefined && (typeof value[key] !== 'string' || value[key].length > 128)) return
+  }
   if (value.appearance !== undefined && !validateAppearance(value.appearance)) return
   if (value.clipBounds !== undefined && !bounds(value.clipBounds)) return
   const layout = value.layout

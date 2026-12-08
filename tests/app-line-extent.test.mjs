@@ -17,8 +17,8 @@ function linePaths(app) {
 }
 const outermostPaths = (left, right) => [
   [[left - 14, 300], [right + 14, 300]],
-  [[left - 7, 296.85], [left - 14, 300], [left - 7, 303.15]],
-  [[right + 7, 303.15], [right + 14, 300], [right + 7, 296.85]],
+  [[left - 6, 296.4], [left - 14, 300], [left - 6, 303.6]],
+  [[right + 6, 303.6], [right + 14, 300], [right + 6, 296.4]],
 ]
 const source = 'A=(-2,0)\nB=(2,0)\ng=Line(A,B)\nP=Point(g)\nQ=(4,0)'
 const select = (app, rows) => rows.forEach((row, index) =>

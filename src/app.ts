@@ -804,10 +804,6 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
         idlePreparation?.schedule()
       },
       initial: asymptoteState?.settings,
-      resetStyles() {
-        asymptoteAttributes.restore({ named: new Map(), byLine: new Map() })
-        resolveAttributes()
-      },
       defaultAppearance: () => appearance,
       history: stepHistory,
       changed(before) {

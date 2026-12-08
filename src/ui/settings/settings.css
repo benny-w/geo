@@ -132,3 +132,7 @@
   .settings-alias-row { grid-template-columns: 1fr; gap: 4px; padding-bottom: 8px; border-bottom: 1px solid #ddd; }
 }
 .settings-dialog.is-welcome .settings-style-workspace { grid-template-columns: 1fr; }
+
+.settings-asymptote-fields { position: relative; display: grid; gap: 12px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.settings-asymptote-fields:disabled { opacity: 0.65; }
+.settings-asymptote-name { width: 65%; }

@@ -108,6 +108,7 @@ export function createSettingsUI(root: HTMLElement, projects: ProjectAppearanceA
     for (const section of dialog.querySelectorAll<HTMLElement>('[data-settings-section]')) section.hidden = section.dataset.settingsSection !== name
     dialog.querySelector('.settings-content')!.scrollTop = 0
     if (name === 'appearance') appearance.render()
+    if (name === 'asymptote') asymptote.render()
     if (name === 'search') { search.render(); search.focus() }
   }
   for (const tab of dialog.querySelectorAll<HTMLButtonElement>('[data-settings-tab]')) {

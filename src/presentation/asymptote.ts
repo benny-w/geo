@@ -27,7 +27,8 @@ export function defaultAsymptoteAxes(): AsymptoteAxes {
 
 export interface AsymptoteSettings {
   layout?: AsymptoteLayout
-  presetId?: string
+  presetId?: string // Copied Canvas appearance.
+  stylePresetId?: string // Selected Asymptote preset; cleared after export overrides.
   pointSize?: ExportSize
   strokeWidth?: ExportSize
   axes?: AsymptoteAxes

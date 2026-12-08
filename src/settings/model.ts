@@ -7,12 +7,14 @@ import { defaultShortcuts, previousDefaultShortcuts, legacyDefaultShortcuts, sho
 import { appearancePresets, validateAppearance, type AppearanceSettings } from '../presentation/appearance-defaults'
 import { listPresets, sameAppearance, validateCustomPresets, type AppearancePreset } from './presets'
 import { defaultToolbar, toolbarButton, upgradeDefaultToolbar, validateToolbar, type ToolbarSection } from './toolbar'
-import { defaultAsymptoteDefaults, validateAsymptoteDefaults, type AsymptoteDefaults } from './asymptote'
+import { defaultAsymptoteDefaults, validateAsymptoteDefaults, listAsymptotePresets, sameAsymptoteDefaults, validateAsymptotePresets, type AsymptoteDefaults, type AsymptotePreset } from './asymptote'
 export { appearancePresets, type AppearanceSettings } from '../presentation/appearance-defaults'
 export type CurveOverlapStyle = 'bands' | 'blend' | 'layered'
 
 export interface Settings {
   asymptote: AsymptoteDefaults
+  customAsymptotePresets: AsymptotePreset[]
+  defaultAsymptotePresetId?: string
   appearance: AppearanceSettings
   customPresets: AppearancePreset[]
   defaultPresetId?: string
@@ -26,7 +28,8 @@ export interface Settings {
 }
 
 export function defaultSettings(): Settings {
-  return { asymptote: defaultAsymptoteDefaults(), appearance: { ...appearancePresets.Sketch }, customPresets: [],
+  return { asymptote: defaultAsymptoteDefaults(), customAsymptotePresets: [], defaultAsymptotePresetId: 'builtin:Default',
+    appearance: { ...appearancePresets.Sketch }, customPresets: [],
     editor: { selectOnFocus: true, suggestions: true, bracketPreview: true, requireClosedRestrict: true, renameReferences: true },
     memory: { deletedNames: true, lineHistory: true },
     canvas: { curveOverlap: 'bands', returnToSelect: false, wheelZoom: true, zoomSpeed: 1, labelDragging: true, measurementLabels: true, constructionPreview: true, snapCurves: true, snapIntersections: true, snapRadius: 6, tooltips: true },
@@ -53,6 +56,16 @@ export function validateSettings(value: unknown): Settings | undefined {
     const defaults = validateAsymptoteDefaults(value.asymptote)
     if (!defaults) return
     next.asymptote = defaults
+  }
+  const exportPresets = validateAsymptotePresets(value.customAsymptotePresets === undefined ? [] : value.customAsymptotePresets)
+  if (!exportPresets) return
+  next.customAsymptotePresets = exportPresets
+  next.defaultAsymptotePresetId = undefined
+  if (value.defaultAsymptotePresetId !== undefined) {
+    if (typeof value.defaultAsymptotePresetId !== 'string') return
+    const preset = listAsymptotePresets(exportPresets).find(preset => preset.id === value.defaultAsymptotePresetId)
+    if (!preset) return
+    if (sameAsymptoteDefaults(preset.defaults, next.asymptote)) next.defaultAsymptotePresetId = preset.id
   }
   for (const section of ['editor', 'memory', 'canvas'] as const) {
     const input = value[section]

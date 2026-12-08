@@ -564,9 +564,14 @@ construction and persists after closing. While open, Ctrl/Command+Z and redo
 use a separate history for point drags and document edits, stopping at the
 opening state. Closing forgets that history and groups its retained document
 changes into one main-editor undo step.
-Choose **Temporary appearance** to immediately override custom object styling
-for this preview and export, retaining dotted and dashed line styles;
-closing restores project styling.
+In **Appearance**, choose an **Asymptote style** to apply export sizing, typography,
+and a copied temporary Canvas appearance together. The built-in **Default** uses
+8pt labels. Create or clone export presets and choose the default for new wizard
+sessions in **Settings → Asymptote styles**. Canvas default presets do not select
+export presets. Choose **Temporary Canvas appearance** to override object styling
+for this preview and export while retaining dotted and dashed strokes and export
+font settings. Closing restores project styling. The `unitsize` field is also in
+**Appearance**.
 **Dot size** and **Curve width** select export-only dimensions. Unit selectors
 support percentages of each object's current default, app pixels (0.75bp), TeX
 points (`pt`, 72.27 per inch), PostScript points (`bp`, 72 per inch), picas (`pc`),

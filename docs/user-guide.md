@@ -155,7 +155,7 @@ Angle and distance attributes include a **Decimal places** field for captions.
 Turn off **Settings → Labels & display → Show angle and distance labels by default** to
 hide inherited captions. Individual label visibility choices still apply.
 
-For a consistent drawing style, open **Settings → Default styles** and choose a
+For a consistent drawing style, open **Settings → Canvas default styles** and choose a
 preset for the current project. Individual overrides stay in place; **Apply to
 all objects** replaces them with the preset's styling. This change can be undone.
 The **Geogebra preset** keeps circle/conic interiors transparent, polygons lightly
@@ -194,7 +194,9 @@ aliases. Transfer those settings too if a drawing uses your custom aliases.
 
 Open **Wizards → Asymptote wizard** to prepare a figure and download `.asy` source.
 Set the scale and label sizes, drag the clipping box to frame the drawing, and
-adjust preview labels. You can keep your styling or use temporary export styling.
+adjust preview labels. Choose an **Asymptote style** in **Appearance**, or override its
+**Temporary Canvas appearance**. Create export presets in **Settings → Asymptote styles**;
+Canvas defaults stay independent.
 Render the downloaded source with an Asymptote installation, for example:
 
 ```sh
@@ -281,7 +283,8 @@ Open **Settings** with the gear in the top bar. Changes apply and save automatic
 
 | Section | What you can change |
 | --- | --- |
-| Default styles | Project appearance, the default style for new projects, and your own named presets. |
+| Canvas default styles | Project appearance, the default style for new projects, and your own named presets. |
+| Asymptote styles | Export presets, their temporary Canvas appearances, and the default for new wizard sessions. |
 | Editor | Function suggestions, argument hints, missing-bracket previews, and automatic reference updates on rename. |
 | Point memory | Whether deleted names and partially edited rows remember their point positions. |
 | Navigation | Scroll zoom and zoom speed. |
