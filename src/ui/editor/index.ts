@@ -21,7 +21,7 @@ import { revealCaret } from './scrolling'
 import { bindSelectionScrolling } from './selection-scrolling'
 import { bindEditorResize } from './resize'
 import { toggleComments } from './comments'
-import { createEditGrouping, type TextInput } from './edit-grouping'
+import { createEditGrouping, type TextInput } from '../edit-grouping'
 
 // The editor emits source text and presents results supplied by the application.
 export function createEditor(panel: HTMLElement, onSourceChange: (source: string, edit?: SourceEdit, historyGroup?: object) => void, onToggleVisibility: (row: number) => void, onHistory?: (direction: -1 | 1) => void, onAttributes?: (row: number, button: HTMLButtonElement) => void, onSelectRow?: (row: number, mode: RowSelectionMode) => void) {

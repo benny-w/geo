@@ -837,6 +837,7 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
       const next = { ...current, ...change, position: { ...change.position ?? current.position } }
       if (!validCanvasComment(next)) return false
       if (next.text === current.text && next.width === current.width && next.minimized === current.minimized &&
+        next.color === current.color && next.backgroundColor === current.backgroundColor &&
         next.position.x === current.position.x && next.position.y === current.position.y) return false
       comments = comments.map(comment => comment.id === id ? next : comment)
       return true

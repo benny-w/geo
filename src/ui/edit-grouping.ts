@@ -1,5 +1,5 @@
 /* Groups adjacent typing/deletion events, with explicit boundaries for other edits. */
-import { changedRange } from '../../document/input-history'
+import { changedRange } from '../document/input-history'
 
 export interface TextInput {
   source: string

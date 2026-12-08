@@ -4,20 +4,25 @@ import type { Point } from '../geometry/types'
 export interface CanvasComment {
   readonly id: string
   readonly text: string
+  readonly color?: string
+  readonly backgroundColor?: string
   readonly width?: number // CSS pixels; the anchor alone uses world coordinates.
   readonly position: Readonly<Point>
   readonly minimized: boolean
 }
-export type CommentChange = Partial<Pick<CanvasComment, 'text' | 'width' | 'position' | 'minimized'>>
+export type CommentChange = Partial<Pick<CanvasComment, 'text' | 'width' | 'position' | 'minimized' | 'color' | 'backgroundColor'>>
 export const maxCommentLength = 10_000
 export const defaultCommentWidth = 260
 export const minCommentWidth = 180
 export const maxCommentWidth = 1200
 
+const validColor = (value: unknown) => value === undefined || typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)
+
 export function validCanvasComment(value: unknown): value is CanvasComment {
   if (!value || typeof value !== 'object') return false
   const comment = value as CanvasComment
   return typeof comment.id === 'string' && comment.id.length > 0 && comment.id.length <= 128 &&
+    validColor(comment.color) && validColor(comment.backgroundColor) &&
     typeof comment.text === 'string' && comment.text.length <= maxCommentLength &&
     (comment.width === undefined || typeof comment.width === 'number' && Number.isFinite(comment.width) &&
       comment.width >= minCommentWidth && comment.width <= maxCommentWidth) &&

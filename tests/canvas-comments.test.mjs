@@ -19,7 +19,7 @@ test('comments retain independent source, immutable snapshots, and saved history
   const state = workspace(), document = createDocument()
   document.restore(state.document)
   const position = { x: 5, y: 6 }
-  document.updateComment('comment-1', { position, width: 480, text: '$$\\frac{1}{2}$$', minimized: true })
+  document.updateComment('comment-1', { position, width: 480, color: '#123456', backgroundColor: '#abcdef', text: '$$\\frac{1}{2}$$', minimized: true })
   position.x = 99
   assert.deepEqual(document.comments[0].position, { x: 5, y: 6 })
   assert.deepEqual(state.document.comments[0].position, { x: 1, y: 2 })
@@ -30,7 +30,7 @@ test('comments retain independent source, immutable snapshots, and saved history
   assert.deepEqual(restored.document.comments, document.comments)
   assert.deepEqual(restored.history.entries[0].document.comments, state.document.comments)
   for (const change of [{ position: { x: Infinity, y: 0 } }, { text: 'x'.repeat(10001) }, { minimized: 'yes' },
-    { width: Infinity }, { width: 179 }, { width: 1201 }]) {
+    { width: Infinity }, { width: 179 }, { width: 1201 }, { color: 'red' }, { backgroundColor: '#fff' }, { color: 42 }]) {
     assert.equal(document.updateComment('comment-1', change), false)
   }
   assert.equal(document.insertComment({ x: NaN, y: 0 }), undefined)
@@ -44,7 +44,7 @@ test('comments retain independent source, immutable snapshots, and saved history
 test('invalid note data is rejected and old projects without notes still load', () => {
   const state = workspace()
   for (const change of [{ position: { x: 'bad', y: 0 } }, { text: 5 }, { id: '' }, { minimized: 1 },
-    { width: '480' }, { width: -1 }]) {
+    { width: '480' }, { width: -1 }, { color: 'red' }, { backgroundColor: 'url(evil)' }, { color: null }]) {
     const raw = JSON.parse(encodeWorkspace(state))
     Object.assign(raw.document.comments[0], change)
     assert.throws(() => decodeWorkspace(JSON.stringify(raw)), /comments/)
@@ -78,7 +78,7 @@ function noteApp(t, initial = workspace()) {
   const note = () => app.commentLayer.children[0]
   const field = name => note().querySelector(`.comment-${name}`)
   const click = name => { emit(field(name), 'click'); app.browser.flush() }
-  return { ...app, current, note, field, click }
+  return { ...app, current, note, field, click, saved() { app.flush(); return saved } }
 }
 
 test('new notes open for editing, render formulas, minimize, delete, and undo as independent edits', t => {
@@ -88,7 +88,10 @@ test('new notes open for editing, render formulas, minimize, delete, and undo as
   assert.equal(app.field('input').hidden, false)
   assert.equal(app.field('input').ownerDocument.activeElement, app.field('input'))
   for (const text of ['Area', 'Area: $a^2$']) {
-    app.field('input').value = text
+    const input = app.field('input')
+    input.selectionStart = input.selectionEnd = (input.value ?? '').length
+    emit(input, 'beforeinput', { inputType: 'insertText' })
+    input.value = text; input.selectionStart = input.selectionEnd = text.length
     emit(app.field('input'), 'input'); app.browser.flush()
   }
   app.click('edit')
@@ -110,6 +113,186 @@ test('new notes open for editing, render formulas, minimize, delete, and undo as
   assert.equal(app.current(), undefined)
   app.undo(); app.browser.flush()
   assert.equal(app.current().text, 'Area: $a^2$')
+})
+
+function replaceNote(app, text, inputType = 'insertText', start, end) {
+  const input = app.field('input')
+  start ??= input.selectionStart ?? input.value.length
+  end ??= input.selectionEnd ?? start
+  input.selectionStart = inputType === 'deleteContentBackward' ? end : start
+  input.selectionEnd = inputType === 'deleteContentForward' ? start : end
+  emit(input, 'beforeinput', { inputType, data: text })
+  input.value = input.value.slice(0, start) + text + input.value.slice(end)
+  input.selectionStart = input.selectionEnd = start + text.length
+  emit(input, 'input', { inputType, data: text }); app.browser.flush()
+}
+function typeNote(app, text) {
+  for (const character of text) {
+    replaceNote(app, character)
+    emit(app.input.ownerDocument, 'selectionchange')
+    emit(app.field('input'), 'keyup', { key: character })
+  }
+}
+function noteHistory(app, redo = false, meta = false) {
+  emit(app.input.ownerDocument, 'keydown', { key: 'z', ctrlKey: !meta, metaKey: meta, shiftKey: redo })
+  app.browser.flush()
+}
+function editingApp(t) {
+  const initial = workspace(); initial.document.comments[0] = { ...initial.document.comments[0], text: '' }
+  const app = noteApp(t, initial)
+  app.click('edit'); app.field('input').selectionStart = app.field('input').selectionEnd = 0
+  return app
+}
+
+test('note shortcuts undo typing bursts and preserve editing focus for redo and new branches', t => {
+  let time = 1000
+  t.mock.method(Date, 'now', () => time)
+  const app = editingApp(t), input = app.field('input')
+  typeNote(app, 'First burst')
+  time += 500
+  typeNote(app, ' second burst')
+  noteHistory(app)
+  assert.equal(app.current().text, 'First burst')
+  assert.equal(input.ownerDocument.activeElement, input)
+  assert.equal(input.hidden, false)
+  noteHistory(app, true, true)
+  assert.equal(app.current().text, 'First burst second burst')
+  noteHistory(app)
+  input.selectionStart = input.selectionEnd = input.value.length
+  typeNote(app, ' revised')
+  noteHistory(app, true)
+  assert.equal(app.current().text, 'First burst revised')
+  noteHistory(app)
+  assert.equal(app.current().text, 'First burst')
+  noteHistory(app)
+  assert.equal(app.current().text, '')
+})
+
+for (const boundary of ['navigation', 'pointerdown', 'blur', 'selectionchange']) {
+  test(`note ${boundary} separates typing groups`, t => {
+    t.mock.method(Date, 'now', () => 1000)
+    const app = editingApp(t), input = app.field('input')
+    typeNote(app, 'first')
+    if (boundary === 'navigation') emit(input, 'keydown', { key: 'ArrowLeft' })
+    else if (boundary === 'selectionchange') {
+      input.selectionStart = input.selectionEnd = 0
+      emit(input.ownerDocument, 'selectionchange')
+      input.selectionStart = input.selectionEnd = 5
+      emit(input.ownerDocument, 'selectionchange')
+    } else emit(input, boundary)
+    typeNote(app, 'second')
+    noteHistory(app)
+    assert.equal(app.current().text, 'first')
+    noteHistory(app)
+    assert.equal(app.current().text, '')
+  })
+}
+
+test('note paste, newlines, deletion, and composition form separate undo chunks', t => {
+  t.mock.method(Date, 'now', () => 1000)
+  const app = editingApp(t), input = app.field('input')
+  typeNote(app, 'first')
+  replaceNote(app, ' pasted', 'insertFromPaste')
+  replaceNote(app, '\n', 'insertLineBreak')
+  typeNote(app, 'second')
+  for (let i = 0; i < 3; i++) replaceNote(app, '', 'deleteContentBackward', input.selectionStart - 1, input.selectionEnd)
+  noteHistory(app)
+  assert.equal(app.current().text, 'first pasted\nsecond')
+  noteHistory(app)
+  assert.equal(app.current().text, 'first pasted\n')
+  noteHistory(app)
+  assert.equal(app.current().text, 'first pasted')
+  noteHistory(app)
+  assert.equal(app.current().text, 'first')
+  emit(input, 'compositionstart')
+  replaceNote(app, 'a', 'insertCompositionText', 5, 5)
+  replaceNote(app, 'あ', 'insertCompositionText', 5, 6)
+  emit(input, 'compositionend')
+  noteHistory(app)
+  assert.equal(app.current().text, 'first')
+  noteHistory(app, true)
+  assert.equal(app.current().text, 'firstあ')
+  emit(input, 'beforeinput', { inputType: 'historyUndo' }); app.browser.flush()
+  assert.equal(app.current().text, 'first')
+  emit(input, 'beforeinput', { inputType: 'historyRedo' }); app.browser.flush()
+  assert.equal(app.current().text, 'firstあ')
+})
+
+test('saved note history retains typing chunks and color changes through refresh', t => {
+  let time = 1000
+  t.mock.method(Date, 'now', () => time)
+  const app = editingApp(t)
+  typeNote(app, 'first')
+  time += 500
+  typeNote(app, ' second')
+  const color = app.field('color')
+  color.value = '#123456'; emit(color, 'change'); app.browser.flush()
+  const saved = decodeWorkspace(encodeWorkspace(app.saved()))
+  app.dispose()
+  const restored = noteApp(t, saved)
+  restored.click('edit')
+  noteHistory(restored)
+  assert.equal(restored.current().color, undefined)
+  noteHistory(restored)
+  assert.equal(restored.current().text, 'first')
+  noteHistory(restored)
+  assert.equal(restored.current().text, '')
+  noteHistory(restored, true)
+  assert.equal(restored.current().text, 'first')
+  restored.dispose()
+})
+
+test('note undo removes a new empty note and leaves focus available for project redo', t => {
+  const app = noteApp(t, emptyWorkspace())
+  emit(app.commentInsert, 'click'); app.browser.flush()
+  typeNote(app, 'whole burst')
+  noteHistory(app)
+  assert.equal(app.current().text, '')
+  noteHistory(app)
+  assert.equal(app.current(), undefined)
+  assert.equal(app.input.ownerDocument.activeElement, app.canvas)
+  noteHistory(app, true)
+  assert.equal(app.current().text, '')
+})
+
+test('note text and background colors update, undo together per picker, and survive saving', t => {
+  const app = editingApp(t)
+  typeNote(app, 'before')
+  const text = app.field('color'), background = app.field('background-color')
+  assert.equal(text.value, '#222222'); assert.equal(background.value, '#fff3ab')
+  for (const value of ['#123456', '#234567', '#345678']) {
+    text.value = value; emit(text, 'input'); app.browser.flush()
+  }
+  emit(text, 'change'); text.focus()
+  assert.equal(app.current().color, '#345678')
+  assert.equal(app.note().style['--comment-color'], '#345678')
+  noteHistory(app)
+  assert.equal(app.current().color, undefined)
+  assert.equal(text.value, '#222222')
+  noteHistory(app, true)
+  assert.equal(app.current().color, '#345678')
+  background.value = '#abcdef'; emit(background, 'change'); app.browser.flush()
+  assert.equal(app.note().style['--comment-background'], '#abcdef')
+  const saved = decodeWorkspace(encodeWorkspace(app.saved()))
+  assert.equal(saved.document.comments[0].color, '#345678')
+  assert.equal(saved.document.comments[0].backgroundColor, '#abcdef')
+  app.field('input').focus()
+  app.field('input').selectionStart = app.field('input').selectionEnd = app.field('input').value.length
+  typeNote(app, 'after')
+  noteHistory(app)
+  assert.equal(app.current().text, 'before')
+  noteHistory(app)
+  assert.equal(app.current().backgroundColor, undefined)
+  noteHistory(app)
+  assert.equal(app.current().color, undefined)
+  noteHistory(app)
+  assert.equal(app.current().text, '')
+  const restored = noteApp(t, saved)
+  assert.equal(restored.field('color').value, '#345678')
+  assert.equal(restored.field('background-color').value, '#abcdef')
+  restored.click('toggle')
+  assert.equal(restored.field('color').hidden, true)
+  restored.dispose()
 })
 
 test('notes drag in world coordinates, suppress held zoom, and roll back on capture loss and disposal', t => {

@@ -518,7 +518,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     updateAttributes(row, { hidden: !current.hidden })
   }, stepHistory, openAttributes, selectEditorRow)
 
-  function stepHistory(direction: -1 | 1, keepConstruction = false) {
+  function stepHistory(direction: -1 | 1, keepConstruction = false, keepCommentFocus = false) {
     const commentFocused = comments?.contains(panel.ownerDocument.activeElement)
     cancelDrags()
     if (!keepConstruction && construction.cancel()) return
@@ -537,7 +537,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     selectedImage = undefined
     present()
     if (keepConstruction) construction.restart()
-    if (commentFocused) canvas.focus({ preventScroll: true })
+    if (commentFocused && !keepCommentFocus) canvas.focus({ preventScroll: true })
   }
 
   const popup = createAttributes(root.querySelector<HTMLElement>('.object-attributes')!, updateAttributeChanges, recentColors)
@@ -593,6 +593,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
       commentBefore = undefined
       present()
     },
+    history: direction => stepHistory(direction, false, true),
     worldPoint: client => viewport.worldPoint(client),
     focusCanvas: () => canvas.focus({ preventScroll: true }),
   })

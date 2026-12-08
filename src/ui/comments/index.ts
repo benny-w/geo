@@ -4,6 +4,7 @@ import type { View } from '../../canvas/view'
 import { toScreen } from '../../canvas/view'
 import { defaultCommentWidth, minCommentWidth, maxCommentWidth, maxCommentLength,
   type CanvasComment, type CommentChange } from '../../document/comments'
+import { bindCommentEditing } from './editing'
 import { commentMarkup } from './math'
 
 interface CommentActions {
@@ -15,6 +16,7 @@ interface CommentActions {
   finishDrag(cancelled: boolean): void
   worldPoint(client: Point): Point
   focusCanvas(): void
+  history(direction: -1 | 1): void
 }
 
 export function createCanvasComments(layer: HTMLElement | null, insert: HTMLButtonElement | null, actions: CommentActions) {
@@ -43,20 +45,35 @@ export function createCanvasComments(layer: HTMLElement | null, insert: HTMLButt
     body.className = 'comment-body'; preview.className = 'comment-preview'; input.className = 'comment-input'
     input.setAttribute('aria-label', 'Comment text'); input.setAttribute('placeholder', 'Comment… ($…$ for LaTeX)')
     input.maxLength = maxCommentLength; input.spellcheck = false
-    header.append(handle, edit, toggle, remove); body.append(preview, input); element.append(header, body, resize)
-    let current = comment, editing = false, group: object | undefined, rendered: string | undefined
+    const colors = (['color', 'backgroundColor'] as const).map(property => {
+      const control = doc.createElement('input')
+      control.type = 'color'; control.className = property === 'color' ? 'comment-color' : 'comment-background-color'
+      control.setAttribute('aria-label', property === 'color' ? 'Note text color' : 'Note background color')
+      control.title = property === 'color' ? 'Text color' : 'Background color'
+      return { property, control }
+    })
+    header.append(handle, ...colors.map(({ control }) => control), edit, toggle, remove); body.append(preview, input); element.append(header, body, resize)
+    let current = comment, editing = false, rendered: string | undefined
     const on = (target: HTMLElement, type: string, listener: EventListener) => target.addEventListener(type, listener, { signal: noteEvents.signal })
+    const resetGrouping = bindCommentEditing(input, (text, group) => actions.change(current.id, { text }, group),
+      actions.history, noteEvents.signal, colors.map(({ control }) => control))
 
     function update(next: CanvasComment) {
       current = next
-      for (const control of [handle, toggle, edit, remove, input, resize]) control.disabled = !enabled
-      if (next.minimized) { editing = false; group = undefined }
+      for (const control of [handle, toggle, edit, remove, input, resize, ...colors.map(({ control }) => control)]) control.disabled = !enabled
+      if (next.minimized) { editing = false; resetGrouping() }
       element.classList.toggle('minimized', next.minimized)
       body.hidden = next.minimized
       resize.hidden = next.minimized
       element.style.width = next.minimized || next.width === undefined ? '' : `${next.width}px`
       input.hidden = !editing; preview.hidden = editing
-      if (input.value !== next.text) input.value = next.text
+      if (input.value !== next.text) { resetGrouping(); input.value = next.text }
+      element.style.setProperty('--comment-color', next.color ?? '')
+      element.style.setProperty('--comment-background', next.backgroundColor ?? '')
+      for (const { property, control } of colors) {
+        control.value = next[property] ?? (property === 'color' ? '#222222' : '#fff3ab')
+        control.hidden = next.minimized
+      }
       if (rendered !== next.text) {
         preview.innerHTML = commentMarkup(next.text)
         rendered = next.text
@@ -71,16 +88,25 @@ export function createCanvasComments(layer: HTMLElement | null, insert: HTMLButt
     }
     function startEditing() {
       if (!enabled || current.minimized) return
-      editing = true; group = {}; update(current); input.focus()
+      editing = true; resetGrouping(); update(current); input.focus()
     }
     function finishEditing() {
-      editing = false; group = undefined; update(current); actions.focusCanvas()
+      editing = false; resetGrouping(); update(current); actions.focusCanvas()
     }
     on(edit, 'click', () => editing ? finishEditing() : startEditing())
     on(preview, 'dblclick', startEditing)
     on(toggle, 'click', () => { cancelDrag?.(); actions.change(current.id, { minimized: !current.minimized }) })
     on(remove, 'click', () => { cancelDrag?.(); actions.remove(current.id); actions.focusCanvas() })
-    on(input, 'input', () => actions.change(current.id, { text: input.value }, group))
+    for (const { property, control } of colors) {
+      let colorGroup: object | undefined
+      const changeColor = () => {
+        resetGrouping(); colorGroup ??= {}
+        actions.change(current.id, { [property]: control.value }, colorGroup)
+      }
+      on(control, 'input', changeColor)
+      on(control, 'change', () => { changeColor(); colorGroup = undefined })
+      on(control, 'blur', () => { colorGroup = undefined })
+    }
     const editKey = (event: Event) => {
       const key = event as KeyboardEvent
       if (key.key === 'Escape' || (key.ctrlKey || key.metaKey) && key.key === 'Enter') {
@@ -149,7 +175,10 @@ export function createCanvasComments(layer: HTMLElement | null, insert: HTMLButt
     // Wheel gestures over a note must not move the underlying diagram.
     on(element, 'wheel', event => event.stopPropagation())
     layer!.append(element); update(comment)
-    return { element, update, startEditing, dispose() { noteEvents.abort(); element.remove() } }
+    return { element, update, startEditing, dispose() {
+      if (element.contains(doc.activeElement)) actions.focusCanvas()
+      noteEvents.abort(); element.remove()
+    } }
   }
 
   function startInsert(position?: Point) {

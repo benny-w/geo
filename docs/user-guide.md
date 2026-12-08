@@ -225,8 +225,13 @@ screen size. Drag the header to move a note. The header also supports arrow keys
 (Shift for larger steps). Drag the bottom-right handle horizontally to change a
 note's width, or focus that handle and use the left/right arrow keys.
 
+Use the two color swatches in the header to customize text and background colors.
+While typing, **Ctrl+Z** / **⌘Z** undoes a typing burst; **Ctrl+Shift+Z** /
+**⌘Shift+Z** or **Ctrl+Y** redoes it. Pauses and cursor moves start a new burst,
+and pastes and deletions undo separately, just like the construction editor.
+
 Use **−** to minimize a note to a narrower header and **+** to open it again.
-**×** deletes it. Note creation, text edits, resizing, movement, minimization, and deletion
+**×** deletes it. Note creation, text edits, colors, resizing, movement, minimization, and deletion
 support undo/redo and are saved in project files.
 
 Write inline formulas with `$…$` or `\(…\)`, and display formulas with `$$…$$`
