@@ -39,6 +39,78 @@ Read [AGENTS.md](../AGENTS.md) for project conventions and required checks, and
 user-facing documentation organized by task: the README introduces the app, the
 user guide explains workflows, and the tool and language references hold details.
 
+## Edit layout and styles by hand
+
+Run `npm run dev` and keep the `/geo/` page open while editing. Vite applies CSS
+edits immediately and reloads the page when `index.html` changes. Browser developer
+tools are useful for trying styles and inspecting elements; copy changes back
+into the source files to keep them.
+
+| What to change | Source |
+| --- | --- |
+| Static HTML structure, wrappers, and control placement | [`index.html`](../index.html) |
+| Global typography and the overall app/workspace layout | [`src/style.css`](../src/style.css) |
+| Drawing toolbar, menus, search, and construction bar styles | [`src/ui/toolbar/toolbar.css`](../src/ui/toolbar/toolbar.css) |
+| Editor panel styles | [`src/ui/editor/editor.css`](../src/ui/editor/editor.css) |
+| Project header and project browser styles | [`src/ui/projects/projects.css`](../src/ui/projects/projects.css) |
+| Other component styles | The corresponding `src/ui/<component>/*.css` file |
+| Toolbar panels generated after a layout change | `makePanel()` and `render()` in [`src/ui/toolbar/index.ts`](../src/ui/toolbar/index.ts) |
+| Default drawing tools, labels, icons, and sections | [`src/settings/toolbar.ts`](../src/settings/toolbar.ts) |
+
+App-owned CSS uses two-space indentation, one declaration per line, a separate
+line for each comma-separated selector, and blank lines between rules. Keep rule
+and property order when formatting: later declarations can override earlier ones.
+`src/style.css` imports most component styles; comment styles and KaTeX's bundled
+stylesheet are imported separately in `src/main.ts`. Leave dependency files in
+`node_modules/` and generated files in `dist/` alone.
+
+For example, to group the **Insert image** and **Insert comment** buttons:
+
+1. Find `.image-insert` and `.comment-insert` inside `.toolbar` in `index.html`.
+2. Move those two complete button elements, including their image/SVG children,
+   into a new wrapper at the same position:
+
+   ```html
+   <div class="toolbar-insert-actions">
+     <!-- Place the existing .image-insert button here, unchanged. -->
+     <!-- Place the existing .comment-insert button here, unchanged. -->
+   </div>
+   ```
+
+3. Add the wrapper's styles to `src/ui/toolbar/toolbar.css`:
+
+   ```css
+   .toolbar-insert-actions {
+     display: flex;
+     align-items: center;
+     gap: 6px;
+     flex-shrink: 0;
+   }
+   ```
+
+The toolbar is a flex container, so the wrapper becomes one flex item. Giving the
+wrapper its own `display: flex` and `gap` keeps the buttons arranged side by side.
+These buttons' behavior is bound by their existing classes, so this example needs
+only HTML and CSS edits. Keep existing IDs, classes, `data-*`, and accessibility
+attributes unless you also update the code that uses them. A CSS selector with
+`>` depends on a direct parent/child relationship and may need adjusting after
+adding a wrapper.
+
+The drawing-tool panels (`.tool-panel`) need extra care. Their default markup is
+in `index.html`, but `createToolbar()` rebuilds them when the saved construction
+menu differs from the default or changes in Settings. Edit `makePanel()` too when
+changing an individual panel's structure. To put all drawing-tool panels inside
+a shared wrapper, add that wrapper in `index.html` and update `render()` to insert
+new panels into it: its insertion anchor must come from the wrapper, and
+`insertBefore()` must run on that wrapper. Otherwise regenerated panels appear
+outside it. Use Settings → Construction menu for changes to the displayed tool
+list; editing default HTML alone does not change saved layouts.
+
+HTML controls the interface around the drawing. Points, curves, axes, and labels
+inside the canvas are drawn by TypeScript in `src/canvas/rendering/`; they are not
+HTML elements. Some UI positions and sizes are also set at runtime, such as popup
+placement and the editor's `--editor-width` variable.
+
 ## Publish to GitHub Pages
 
 The hosted app is configured for [benny-w.github.io/geo](https://benny-w.github.io/geo/)

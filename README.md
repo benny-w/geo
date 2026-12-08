@@ -132,5 +132,6 @@ data removes local projects, so export files you want to keep.
 | Look up arguments, formulas, or graph syntax | [Language reference](docs/language.md) |
 | Check detailed selection, dragging, or appearance behavior | [Interaction reference](docs/interactions.md) |
 | Run locally, contribute, or publish the app | [Developer guide](docs/development.md) |
+| Edit the HTML layout or CSS by hand | [Layout and styling guide](docs/development.md#edit-layout-and-styles-by-hand) |
 
 [Icon credits](public/icons/CREDITS.txt) · [Font credits](public/fonts/CREDITS.txt)
