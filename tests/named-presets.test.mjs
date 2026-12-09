@@ -259,6 +259,26 @@ test('all preset color pickers preview edits and explicitly save to the current 
  assert.equal(roots[0].querySelector('.attributes-recent-colors').children.length, 0)
 })
 
+test('circle and conic shading is independent of polygon shading in previews and exports', async () => {
+ const {hasFill}=await import(moduleUrl('src/presentation/attributes.ts'))
+ const {asymptoteObjects}=await import(moduleUrl('src/canvas/asymptote/source.ts'))
+ for (const fill of [false,true]) for (const fillConics of [false,true]) {
+  const appearance={...appearancePresets.Classic,fill,fillConics}
+  const objects=previewObjects(appearance)
+  const exported=asymptoteObjects(previewObjects(appearancePresets.Color),{appearance,unitSizeCm:1,fontSizePt:12,labelSizes:{},automatic:false})
+  for (const diagram of [objects,exported]) {
+   assert.ok(diagram.some(object=>object.equation.kind==='conic'))
+   assert.ok(diagram.filter(object=>object.equation.kind==='conic').every(object=>hasFill(object.attributes)===fillConics))
+   assert.ok(diagram.filter(object=>object.equation.kind==='region').every(object=>hasFill(object.attributes)===fill))
+   assert.ok(diagram.filter(object=>object.equation.kind==='angle').every(object=>hasFill(object.attributes)))
+  }
+  const legacy={...appearance};delete legacy.fillConics
+  assert.equal(validateSettings({...defaultSettings(),appearance:legacy}).appearance.fillConics,fill)
+ }
+ for (const name of ['Classic','Sketch']) assert.equal(appearancePresets[name].fillConics,false)
+ for (const name of ['Olympiad','Color']) assert.equal(appearancePresets[name].fillConics,true)
+})
+
 test('Geogebra keeps polygon shading while circle and conic interiors remain transparent with outlined labels', async () => {
  const {hasFill}=await import(moduleUrl('src/presentation/attributes.ts'))
  const {asymptoteObjects}=await import(moduleUrl('src/canvas/asymptote/source.ts'))

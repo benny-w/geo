@@ -14,6 +14,6 @@ export function appearanceAttributes(settings: AppearanceSettings, target: Attri
     pointStyle: point ? settings.pointStyle : undefined,
     size: target.kind === 'slider' ? 14 : settings.pointSize,
     thickness: settings.thickness, opacity: settings.opacity,
-    fillColor: settings.fill && (!target.conic || settings.fillConics) || target.kind === 'angle' ? 'boundary' : 'none', labelVisible: labels,
+    fillColor: (target.conic ? settings.fillConics : settings.fill) || target.kind === 'angle' ? 'boundary' : 'none', labelVisible: labels,
   }
 }

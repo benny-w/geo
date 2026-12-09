@@ -167,7 +167,8 @@ retain their styles; deleting the browser default selects Sketch for Canvas or
 Default for Asymptote.
 The **Geogebra preset** keeps circle/conic interiors transparent, polygons lightly
 shaded, and white outlines around labels. Custom presets can control circle/conic
-shading separately from other shapes.
+shading separately from polygons and regions. **Shade circles and conics** works
+independently of **Shade polygons and regions**.
 
 See [Appearance and labels](interactions.md#appearance-and-labels) for the full
 attribute behavior.
