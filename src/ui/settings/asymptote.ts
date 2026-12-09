@@ -11,7 +11,6 @@ export function createAsymptoteDefaultsUI(root: HTMLElement, commit: (next: Sett
   message: (text: string, error?: boolean) => void, signal: AbortSignal, previewAppearance: () => AppearanceSettings = () => getSettings().appearance) {
   const find = <T extends HTMLElement>(selector: string) => root.querySelector<T>(selector)!
   const library = find<HTMLSelectElement>('.settings-asymptote-library')
-  const fresh = find<HTMLSelectElement>('.settings-asymptote-default')
   const name = find<HTMLInputElement>('.settings-asymptote-name')
   const fields = find<HTMLFieldSetElement>('.settings-asymptote-fields')
   const preview = createStylePreview(find<HTMLCanvasElement>('.settings-style-preview canvas'))
@@ -27,15 +26,11 @@ export function createAsymptoteDefaultsUI(root: HTMLElement, commit: (next: Sett
     }
     return listed
   }
-  function defaultId(listed: ListedAsymptotePreset[]) {
-    return getSettings().defaultAsymptotePresetId ?? listed.find(preset => sameAsymptoteDefaults(preset.defaults, getSettings().asymptote))!.id
-  }
   function save(edit: (preset: Settings['customAsymptotePresets'][number]) => void) {
     const next: Settings = structuredClone(getSettings())
     const preset = next.customAsymptotePresets.find(entry => entry.id === selectedId)
     if (!preset) return false
     edit(preset)
-    if (next.defaultAsymptotePresetId === preset.id) next.asymptote = structuredClone(preset.defaults)
     const accepted = commit(next)
     if (accepted) updatePreview(presets().find(preset => preset.id === selectedId)!.defaults)
     return accepted
@@ -57,9 +52,9 @@ export function createAsymptoteDefaultsUI(root: HTMLElement, commit: (next: Sett
   function render(checkboxesOnly = false, keepDraft = false) {
     if (checkboxesOnly) return
     const listed = presets()
-    if (!listed.some(preset => preset.id === selectedId)) selectedId = defaultId(listed)
+    if (!listed.some(preset => preset.id === selectedId)) selectedId = listed[0].id
     const selected = listed.find(preset => preset.id === selectedId)!
-    setSelectOptions(library, listed, selectedId); setSelectOptions(fresh, listed, defaultId(listed))
+    setSelectOptions(library, listed, selectedId)
     if (!keepDraft || root.ownerDocument.activeElement !== name) name.value = selected.name
     remove.disabled = selected.builtin
     name.readOnly = selected.builtin; fields.disabled = selected.builtin
@@ -95,14 +90,6 @@ export function createAsymptoteDefaultsUI(root: HTMLElement, commit: (next: Sett
     return true
   }
   library.addEventListener('change', () => { selectedId = library.value; render() }, { signal })
-  fresh.addEventListener('change', () => {
-    const selected = presets().find(entry => entry.id === fresh.value)
-    if (!selected) return
-    const next: Settings = structuredClone(getSettings())
-    next.asymptote = structuredClone(selected.defaults)
-    next.defaultAsymptotePresetId = selected.id === 'saved:defaults' ? undefined : selected.id
-    if (commit(next)) render()
-  }, { signal })
   const imageDimensions = (['width', 'height'] as const).map(key => {
     const input = find<HTMLInputElement>(`.settings-asymptote-${key}`), unit = find<HTMLSelectElement>(`.settings-asymptote-${key}-unit`)
     input.addEventListener('input', () => {
@@ -141,7 +128,7 @@ export function createAsymptoteDefaultsUI(root: HTMLElement, commit: (next: Sett
     if (remove.disabled) return
     const next: Settings = structuredClone(getSettings())
     if (!next.customAsymptotePresets.some(preset => preset.id === selectedId)) return
-    if (defaultId(presets()) === selectedId) {
+    if (next.defaultAsymptotePresetId === selectedId) {
       next.asymptote = defaultAsymptoteDefaults()
       next.defaultAsymptotePresetId = 'builtin:Default'
     }

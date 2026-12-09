@@ -45,7 +45,8 @@ export function createAsymptoteWizard(element: HTMLElement, toggle: HTMLButtonEl
   let presets: AppearancePreset[] = []
   const generate = find<HTMLButtonElement>('.asymptote-generate'), download = find<HTMLButtonElement>('.asymptote-download')
   let labelEvents = new AbortController(), generation = 0, initialized = false
-  let settings: AsymptoteSettings = structuredClone(actions.initial ?? createAsymptoteSettings(getSettings().asymptote))
+  const firstPreset = () => listAsymptotePresets(getSettings().customAsymptotePresets)[0]
+  let settings: AsymptoteSettings = structuredClone(actions.initial ?? createAsymptoteSettings(firstPreset().defaults))
   let lastPreview: AsymptoteEditorSnapshot | undefined
   const editorSnapshot = (): AsymptoteEditorSnapshot => structuredClone({ settings })
   const labelInputs = new Map<string, HTMLInputElement>()
@@ -180,13 +181,14 @@ export function createAsymptoteWizard(element: HTMLElement, toggle: HTMLButtonEl
   }
   toggle.addEventListener('click', () => {
     if (!element.hidden) { close(); return }
-    if (!initialized && !actions.initial) settings = { ...createAsymptoteSettings(getSettings().asymptote), stylePresetId: getSettings().defaultAsymptotePresetId }
+    const initialPreset = firstPreset()
+    if (!initialized && !actions.initial) settings = { ...createAsymptoteSettings(initialPreset.defaults), stylePresetId: initialPreset.id }
     const view = actions.open(settings)
     settings.clipBounds = { ...view.clipBounds }
     invalidInputs.clear()
     if (!initialized && !actions.initial) {
       if (!settings.layout) settings.unitSizeCm = initialUnitSize(view.scale)
-      applyDefaultSizing(settings, getSettings().asymptote)
+      applyDefaultSizing(settings, initialPreset.defaults)
       if (settings.layout) settings.clipBounds = diagramBounds(settings)
     }
     initialized = true

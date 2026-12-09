@@ -41,7 +41,7 @@ export function createSettingsUI(root: HTMLElement, projects: ProjectAppearanceA
     return true
   }
   const appearance = createAppearanceSettings(dialog.querySelector('[data-settings-section="appearance"]')!, projects, commit, message)
-  const asymptote = createAsymptoteDefaultsUI(dialog.querySelector('[data-settings-section="asymptote"]')!, commit, message, events.signal, () => projects.current()?.appearance ?? getSettings().appearance)
+  const asymptote = createAsymptoteDefaultsUI(dialog.querySelector('[data-settings-section="asymptote"]')!, commit, message, events.signal, () => getSettings().appearance)
   const toolbar = createToolbarSettings(dialog.querySelector('[data-settings-section="toolbar"]')!, commit)
   const aliases = createAliasSettings(dialog.querySelector('[data-settings-section="aliases"]')!, commit, message)
 

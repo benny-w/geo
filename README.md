@@ -47,8 +47,9 @@ clipping coordinates. Ctrl+Z / ⌘Z undoes wizard settings and geometry edits; C
 Asymptote styles manages named export presets with image width, image height,
 typography, and ink dimensions. Width and height have independent selectors for
 cm, mm, inches, px, and TeX units. One **Default** preset is included,
-with 8pt labels; create or clone presets for other rendering needs and select the
-default for new wizard sessions. In the wizard's **Appearance** section, choose an
+with 8pt labels; create or clone presets for other rendering needs. New wizard
+sessions use the first Asymptote style in the list. The settings preview uses the
+default Canvas style for new projects. In the wizard's **Appearance** section, choose an
 **Asymptote style**, adjust `unitsize`, or override the **Temporary canvas appearance**.
 Applying an export preset keeps the current `unitsize` and temporary canvas appearance,
 and resizes the clipping frame around its current center. Canvas default styles remain

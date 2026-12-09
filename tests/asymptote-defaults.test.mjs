@@ -11,6 +11,7 @@ const { diagramBounds } = await import(moduleUrl('src/presentation/asymptote-lay
 const { appearanceAttributes } = await import(moduleUrl('src/settings/appearance.ts'))
 const { validateAppearance, appearancePresets } = await import(moduleUrl('src/presentation/appearance-defaults.ts'))
 const { createAsymptoteDefaultsUI } = await import(moduleUrl('src/ui/settings/asymptote.ts'))
+const { createSettingsUI } = await import(moduleUrl('src/ui/settings/index.ts'))
 
 const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-10, `${actual} ≠ ${expected}`)
 
@@ -84,13 +85,13 @@ test('export library edits and previews copied presets, preserves sizes on unit 
   updateSettings(defaultSettings()); t.after(() => updateSettings(defaultSettings()))
   const doc = editorFixture().panel.ownerDocument, { canvas, calls } = canvasFixture(); canvas.ownerDocument = doc
   const controls = Object.fromEntries(['point-scale', 'point-unit', 'stroke-scale', 'stroke-unit'].map(key => [`.asymptote-${key}`, doc.createElement('input')]))
-  for (const key of ['library', 'default', 'name', 'fields', 'create', 'clone', 'delete', 'width', 'height', 'width-unit', 'height-unit']) controls[`.settings-asymptote-${key}`] = doc.createElement('input')
+  for (const key of ['library', 'name', 'fields', 'create', 'clone', 'delete', 'width', 'height', 'width-unit', 'height-unit']) controls[`.settings-asymptote-${key}`] = doc.createElement('input')
   controls['.settings-style-preview canvas'] = canvas
   const field = doc.createElement('input'); field.type = 'number'; field.dataset.asymptoteDefault = 'style.fontSizePt'
   const events = new AbortController(), errors = []
   const ui = createAsymptoteDefaultsUI({ ownerDocument: doc, querySelector: selector => controls[selector], querySelectorAll: () => [field] }, updateSettings, text => errors.push(text), events.signal)
   ui.render()
-  const library = controls['.settings-asymptote-library'], fresh = controls['.settings-asymptote-default'], width = controls['.settings-asymptote-width']
+  const library = controls['.settings-asymptote-library'], width = controls['.settings-asymptote-width']
   assert.equal(controls['.settings-asymptote-fields'].disabled, true)
   assert.equal(library.children.length, 1)
   assert.equal(controls['.settings-asymptote-delete'].disabled, true)
@@ -99,7 +100,6 @@ test('export library edits and previews copied presets, preserves sizes on unit 
   const id = library.value
   assert.ok(id.startsWith('custom:'))
   assert.equal(controls['.settings-asymptote-fields'].disabled, false)
-  assert.equal(fresh.value, 'builtin:Default')
   width.value = '12.5'; emit(width, 'input')
   const height = controls['.settings-asymptote-height']; height.value = '8'; emit(height, 'input')
   field.value = '18'; ui.edit(field, false)
@@ -113,17 +113,15 @@ test('export library edits and previews copied presets, preserves sizes on unit 
   assert.deepEqual(getSettings().customAsymptotePresets[0].defaults.style.pointSize, { value: 150, unit: '%' })
   assert.deepEqual(getSettings().asymptote, defaultSettings().asymptote)
   assert.deepEqual(getSettings().appearance, defaultSettings().appearance)
-  fresh.value = id; emit(fresh, 'change')
-  assert.equal(getSettings().defaultAsymptotePresetId, id)
   field.value = '9'; ui.edit(field, false)
-  assert.equal(getSettings().asymptote.style.fontSizePt, 9)
+  assert.equal(getSettings().customAsymptotePresets[0].defaults.style.fontSizePt, 9)
   width.value = '0'; emit(width, 'input')
-  close(imageSizeCm(getSettings().asymptote.width), 12.5)
+  close(imageSizeCm(getSettings().customAsymptotePresets[0].defaults.width), 12.5)
   assert.equal(width.getAttribute('aria-invalid'), 'true')
   emit(width, 'change'); assert.equal(width.getAttribute('aria-invalid'), 'false')
   library.value = 'builtin:Default'; emit(library, 'change')
   assert.equal(field.value, '8')
-  assert.equal(getSettings().asymptote.style.fontSizePt, 9)
+  assert.deepEqual(getSettings().asymptote, defaultSettings().asymptote)
   library.value = id; emit(library, 'change')
   assert.equal(controls['.settings-asymptote-delete'].disabled, false)
   emit(controls['.settings-asymptote-delete'], 'click')
@@ -134,6 +132,48 @@ test('export library edits and previews copied presets, preserves sizes on unit 
   dot.value = '40'; emit(dot, 'input'); browser.observers[0].callback()
   assert.equal(calls.length, count)
   assert.equal(browser.observers[0].disconnected, true)
+})
+
+test('the Asymptote settings preview follows the new-project Canvas default across project and default changes', t => {
+  browserFixture(t)
+  updateSettings(defaultSettings()); t.after(() => updateSettings(defaultSettings()))
+  const doc = editorFixture().panel.ownerDocument
+  function node() {
+    const element = doc.createElement('div'), children = new Map(); element.value = ''
+    element.querySelector = selector => {
+      if (!children.has(selector)) {
+        const child = selector === '.settings-style-preview canvas' ? canvasFixture().canvas : node()
+        child.ownerDocument = doc; children.set(selector, child)
+      }
+      return children.get(selector)
+    }
+    element.querySelectorAll = () => []
+    element.showModal = () => { element.open = true }
+    element.close = () => { element.open = false }
+    return element
+  }
+  const root = node(), dialog = root.querySelector('#settings-dialog')
+  let project = { name: 'Sketch project', appearance: { ...appearancePresets.Sketch } }
+  const ui = createSettingsUI(root, { current: () => project, apply: () => false, colorToolkit: () => undefined })
+  t.after(() => ui.dispose())
+  const canvas = dialog.querySelector('[data-settings-section="asymptote"]').querySelector('.settings-style-preview canvas')
+  const context = canvas.getContext('2d'), colors = []
+  context.stroke = () => colors.push(context.strokeStyle)
+  function preview() {
+    colors.length = 0
+    emit(root.querySelector('.settings-open'), 'click')
+    assert.ok(colors.includes(getSettings().appearance.curveColor))
+    assert.ok(!colors.includes(appearancePresets.Sketch.curveColor))
+  }
+  const next = defaultSettings()
+  next.appearance = { ...appearancePresets.Classic }
+  next.defaultPresetId = 'builtin:Classic'
+  assert.ok(updateSettings(next)); preview()
+  const custom = { ...next, appearance: { ...appearancePresets.Color, curveColor: '#123456' }, defaultPresetId: 'custom:canvas' }
+  custom.customPresets = [{ id: 'custom:canvas', name: 'Custom canvas', appearance: { ...custom.appearance } }]
+  assert.ok(updateSettings(custom)); preview()
+  project = { name: 'Other project', appearance: { ...appearancePresets.Olympiad } }; preview()
+  project = undefined; preview()
 })
 
 test('custom export dimensions and styles survive settings persistence without requiring Canvas appearance', t => {
@@ -154,9 +194,9 @@ test('custom export dimensions and styles survive settings persistence without r
   }
 })
 
-test('Asymptote settings use the Canvas library layout and expose no preset unitsize or Canvas selector', () => {
+test('Asymptote settings use the Canvas library layout without a wizard default, unitsize, or Canvas selector', () => {
   const html = readFileSync('index.html', 'utf8').split('data-settings-section="asymptote"')[1].split('</section>')[0]
   for (const name of ['settings-style-workspace', 'settings-style-library', 'settings-style-list', 'settings-style-editor', 'settings-style-preview', 'settings-style-fields']) assert.ok(html.includes(name), name)
   assert.match(html, /settings-asymptote-library" size="6"/)
-  assert.doesNotMatch(html, /settings-asymptote-preset|unitsize|sizeCm|data-asymptote-default="sizing"/i)
+  assert.doesNotMatch(html, /settings-asymptote-default|Default for new wizard sessions|settings-asymptote-preset|unitsize|sizeCm|data-asymptote-default="sizing"/i)
 })

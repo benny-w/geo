@@ -13,12 +13,13 @@ const { defaultAsymptoteAxes } = await import(moduleUrl('src/presentation/asympt
 const { emptyWorkspace } = await import(moduleUrl('src/project-storage.ts'))
 const { decodeWorkspace, encodeWorkspace } = await import(moduleUrl('src/workspace-storage.ts'))
 
-function fixture() {
+function fixture(initial) {
   const f = editorFixture()
   const sidebar = f.asymptote, toggle = f.asymptoteToggle, badge = f.asymptoteBadge, nodes = f.asymptoteNodes
   const previews = [], calls = []
   let resolveSource
   const wizard = createAsymptoteWizard(sidebar, toggle, badge, {
+    initial,
     open: () => { calls.push('open'); return { scale: 60, bounds: { left: -8, right: 8, bottom: -6, top: 6 }, clipBounds: { left: -8, right: 8, bottom: -6, top: 6 } } },
     close: () => calls.push('close'), preview: settings => previews.push(settings),
     labels: () => [{ id: '1:', text: 'A' }, { id: '2:', text: 'B' }],
@@ -27,6 +28,31 @@ function fixture() {
   const set = (key, value) => { nodes[key].value = String(value); emit(nodes[key], 'input') }
   return { wizard, sidebar, toggle, badge, nodes, previews, calls, set, finish: text => resolveSource(text) }
 }
+
+test('fresh wizards use the first export preset despite a former default, while saved sessions retain their style', t => {
+  updateSettings(defaultSettings()); t.after(() => updateSettings(defaultSettings()))
+  const next = defaultSettings(), defaults = structuredClone(next.asymptote)
+  defaults.width.value = 12; defaults.height.value = 6; defaults.style.fontSizePt = 17
+  next.customAsymptotePresets = [{ id: 'custom:print', name: 'Print', defaults }]
+  next.asymptote = defaults; next.defaultAsymptotePresetId = 'custom:print'
+  assert.ok(updateSettings(next))
+  const f = fixture(); t.after(() => f.wizard.dispose())
+  emit(f.toggle, 'click')
+  assert.equal(f.nodes['style-preset'].value, 'builtin:Default')
+  assert.equal(f.nodes.font.value, '8')
+  const settings = f.wizard.snapshot().settings
+  assert.ok(Math.abs((settings.clipBounds.right - settings.clipBounds.left) * settings.unitSizeCm - 14) < 1e-10)
+  assert.ok(Math.abs((settings.clipBounds.top - settings.clipBounds.bottom) * settings.unitSizeCm - 10) < 1e-10)
+  f.nodes['style-preset'].value = 'custom:print'; emit(f.nodes['style-preset'], 'change')
+  const saved = f.wizard.snapshot().settings
+  emit(f.nodes.close, 'click'); emit(f.toggle, 'click')
+  assert.equal(f.nodes['style-preset'].value, 'custom:print')
+  assert.equal(f.nodes.font.value, '17')
+  const restored = fixture(saved); t.after(() => restored.wizard.dispose())
+  emit(restored.toggle, 'click')
+  assert.equal(restored.nodes['style-preset'].value, 'custom:print')
+  assert.equal(restored.nodes.font.value, '17')
+})
 
 test('unitsize starts at the current zoom; all and individual label sizes preview without committing appearance', () => {
   const f = fixture()
