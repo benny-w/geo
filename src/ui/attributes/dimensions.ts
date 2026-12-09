@@ -9,7 +9,7 @@ import { numericInputValue } from '../numeric-input'
 
 export type { AttributeDimensions } from '../../presentation/objects'
 
-export function createDimensions(root: HTMLElement, onChange: (patch: Partial<ObjectAttributes>) => void, recent: RecentColors) {
+export function createDimensions(root: HTMLElement, onChange: (patch: Partial<ObjectAttributes>) => void, recent: RecentColors, canvas?: HTMLCanvasElement) {
   const lifetime = new AbortController()
   const options = { signal: lifetime.signal }
   const inputs = {
@@ -24,7 +24,7 @@ export function createDimensions(root: HTMLElement, onChange: (patch: Partial<Ob
   const fillStyle = root.querySelector<HTMLSelectElement>('.attributes-fill-style')!
   const fillSettings = root.querySelector<HTMLFieldSetElement>('.attributes-fill-settings')!
   const fillColors = createColorControls(root.querySelector<HTMLElement>('.attributes-fill-color-controls')!,
-    recent, fillColor => onChange({ fillColor }), true)
+    recent, fillColor => onChange({ fillColor }), true, undefined, canvas)
   const markers = createMarkerControls(root.querySelector<HTMLElement>('.attributes-marker-controls')!, onChange)
   let object: AttributeDimensions
   let attributes: ObjectAttributes

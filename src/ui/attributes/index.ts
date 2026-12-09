@@ -10,7 +10,7 @@ import { observePopup, placePopup } from '../popup'
 export type { AttributeChange, AttributeObject } from './types'
 export type AttributeAnchor = Pick<HTMLElement, 'getBoundingClientRect' | 'setAttribute' | 'contains' | 'focus'>
 
-export function createAttributes(popup: HTMLElement, onChange: (changes: readonly AttributeChange[]) => void, recent: RecentColors) {
+export function createAttributes(popup: HTMLElement, onChange: (changes: readonly AttributeChange[]) => void, recent: RecentColors, canvas?: HTMLCanvasElement) {
   const doc = popup.ownerDocument
   const title = popup.querySelector<HTMLElement>('.attributes-title')!
   const visible = popup.querySelector<HTMLInputElement>('.attributes-visible')!
@@ -30,14 +30,14 @@ export function createAttributes(popup: HTMLElement, onChange: (changes: readonl
   const options = { signal: lifetime.signal }
   let active: { object: AttributeObject; attributes: ObjectAttributes; anchor: AttributeAnchor; entries: AttributeEntry[] } | undefined
   let opened: AbortController | undefined
-  const dimensions = createDimensions(typeControls, change, recent)
+  const dimensions = createDimensions(typeControls, change, recent, canvas)
   const lines = createLineControls(lineRoot, (patch, entries) => change(patch, true, entries))
   const noLines: AttributeEntry[] = []
   let labelLines: AttributeEntry[] = []
   let grouped: { dimensions: ReturnType<typeof createDimensions>; lines: ReturnType<typeof createLineControls>;
     object: AttributeDimensions; entries: AttributeEntry[] }[] = []
 
-  const palette = createColorControls(popup.querySelector<HTMLElement>('.attributes-color-controls')!, recent, color => change({ color }))
+  const palette = createColorControls(popup.querySelector<HTMLElement>('.attributes-color-controls')!, recent, color => change({ color }), false, undefined, canvas)
 
   function sync(refreshLabel = true) {
     if (!active) return
@@ -180,7 +180,7 @@ export function createAttributes(popup: HTMLElement, onChange: (changes: readonl
         section.append(legend, content, lineContent)
         groups.append(section)
         grouped.push({ object: dimensions, entries,
-          dimensions: createDimensions(content, patch => change(patch, true, entries), recent),
+          dimensions: createDimensions(content, patch => change(patch, true, entries), recent, canvas),
           lines: createLineControls(lineContent, (patch, entries) => change(patch, true, entries)) })
       }
     }

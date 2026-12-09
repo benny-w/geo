@@ -36,7 +36,7 @@ export function createCanvasMenu(menu: HTMLElement, canvas: HTMLCanvasElement, r
   let renameTarget: { name: string; label: string } | undefined
   let position = { x: 0, y: 0 }
   let stopObserving: (() => void) | undefined
-  const palette = createColorControls(menu.querySelector<HTMLElement>('.attributes-color-controls')!, recent, color => change({ color }))
+  const palette = createColorControls(menu.querySelector<HTMLElement>('.attributes-color-controls')!, recent, color => change({ color }), false, undefined, canvas)
   const renameForm = createObjectRename(menu.querySelector<HTMLFormElement>('.object-rename')!, {
     submit: callbacks.rename,
     close: () => close(true),

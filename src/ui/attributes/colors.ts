@@ -2,20 +2,48 @@
 import { colors } from '../../presentation/attributes'
 import { validColor, type RecentColors } from '../../presentation/recent-colors'
 import { createColorEditor } from './color-editor'
+import { createCanvasColorPicker } from '../canvas-color-picker'
 
-export function createColorControls(root: HTMLElement, recent: RecentColors, onChange: (color: string) => void, region = false, presets: readonly { name: string; value: string }[] = colors) {
+export function createColorControls(root: HTMLElement, recent: RecentColors, onChange: (color: string) => void, region = false, presets: readonly { name: string; value: string }[] = colors, canvas?: HTMLCanvasElement) {
   const doc = root.ownerDocument
   const palette = root.querySelector<HTMLElement>('.attributes-colors')!
   const picker = root.querySelector<HTMLElement>('.attributes-color-picker')!
   const toggle = root.querySelector<HTMLButtonElement>('.attributes-color-picker-toggle')!
   const history = root.querySelector<HTMLElement>('.attributes-recent-colors')!
+  const menu = root.querySelector<HTMLElement>('.attributes-color-picker-menu')!
   const lifetime = new AbortController()
   const options = { signal: lifetime.signal }
   let current = '', disabled = false, boundaryColor = '#333333'
   let recentEvents = new AbortController()
   const editor = createColorEditor(root, color => choose(color, false), color => recent.remember(color))
+  let sampler: ReturnType<typeof createCanvasColorPicker> | undefined
+  let sampleButton: HTMLButtonElement | undefined
+  let sampleStatus: HTMLElement | undefined
+  if (canvas) {
+    sampleButton = root.querySelector<HTMLButtonElement>('.attributes-color-sample') ?? doc.createElement('button')
+    sampleButton.type = 'button'
+    sampleButton.className = 'attributes-color attributes-color-sample'
+    sampleButton.setAttribute('aria-label', 'Pick color from canvas')
+    sampleButton.dataset.tooltip = 'Pick color from canvas'
+    sampleButton.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 8-8 8-1 5 5-1 8-8M10 6l8 8M14 6l3-3a2.8 2.8 0 0 1 4 4l-3 3M5 16l3 3" /></svg>'
+    sampleButton.setAttribute('aria-pressed', 'false')
+    sampleStatus = root.querySelector<HTMLElement>('.attributes-color-sample-status') ?? doc.createElement('div')
+    sampleStatus.className = 'attributes-color-sample-status'
+    sampleStatus.setAttribute('role', 'status')
+    sampleStatus.hidden = true
+    menu.classList.add('has-canvas-color-picker')
+    menu.insertBefore(sampleButton, menu.querySelector('.attributes-color-preview'))
+    menu.insertBefore(sampleStatus, menu.querySelector('.attributes-color-add'))
+    sampler = createCanvasColorPicker(canvas, sampleButton, sampleStatus, color => {
+      if (disabled) return
+      choose(color, false)
+      recent.remember(color)
+    })
+    sampleButton.addEventListener('click', () => { if (!disabled) sampler!.open() }, options)
+  }
 
   function close() {
+    sampler?.close()
     picker.hidden = true
     toggle.setAttribute('aria-expanded', 'false')
   }
@@ -53,6 +81,7 @@ export function createColorControls(root: HTMLElement, recent: RecentColors, onC
     color = validColor(color) ? color.toLowerCase() : color
     current = color
     disabled = hidden
+    if (sampleButton) sampleButton.disabled = hidden
     boundaryColor = boundary
     const preview = validColor(color) ? color : boundary
     editor.sync(preview, hidden, recent.values.includes(preview))
@@ -87,6 +116,7 @@ export function createColorControls(root: HTMLElement, recent: RecentColors, onC
   toggle.addEventListener('click', () => {
     if (disabled) return
     picker.hidden = !picker.hidden
+    if (picker.hidden) sampler?.close()
     toggle.setAttribute('aria-expanded', String(!picker.hidden))
   }, options)
   root.addEventListener('keydown', event => {
@@ -106,6 +136,9 @@ export function createColorControls(root: HTMLElement, recent: RecentColors, onC
     close()
     lifetime.abort()
     editor.dispose()
+    sampleButton?.remove()
+    sampleStatus?.remove()
+    menu.classList.remove('has-canvas-color-picker')
     recentEvents.abort()
     unsubscribe()
     // Project switches reuse this markup; preserve the static region choices.

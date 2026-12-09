@@ -88,6 +88,12 @@ type: colors, point styles, dimensions, dashes, fills, labels, and marks.
 Locking a free point anchors its original input and aliases during dragging and
 solving; explicit coordinate edits still apply.
 
+In object or note color controls, open **Custom color** (+) and click the
+eyedropper beside the preview, then click a visible canvas color, including an
+imported image. The sampled color applies immediately and is saved to the toolkit
+automatically. Press Escape to cancel picking. Use **Add to toolkit** to save
+colors chosen with the sliders or hex field.
+
 Select an object, then drag its label. Names support scripts such as `A_{1}^2`;
 custom labels also support LaTeX, including `$\frac{a}{b}$` or bare `\alpha_1`.
 Invalid math stays visible for correction. Measurement labels have decimal-place

@@ -27,7 +27,7 @@ export function commentTextColor(background: string): string {
 }
 
 export function createCommentColors(popup: HTMLElement, recent: RecentColors,
-  change: (id: string, patch: CommentChange, group?: object) => void, history: (direction: -1 | 1) => void) {
+  change: (id: string, patch: CommentChange, group?: object) => void, history: (direction: -1 | 1) => void, canvas?: HTMLCanvasElement) {
   const doc = popup.ownerDocument, events = new AbortController(), options = { signal: events.signal }
   const root = popup.querySelector<HTMLElement>('.attributes-color-controls')!
   const title = popup.querySelector<HTMLElement>('.comment-colors-title')!
@@ -37,7 +37,7 @@ export function createCommentColors(popup: HTMLElement, recent: RecentColors,
     if (active) {
       group ??= {}; change(active.id, { backgroundColor: color }, group); controls.sync(color, false)
     }
-  }, false, noteColors)
+  }, false, noteColors, canvas)
   function position() {
     if (!active) return
     const rect = active.anchor.getBoundingClientRect()

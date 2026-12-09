@@ -241,6 +241,13 @@ drafts preview live; rejected committed drafts restore the last accepted value.
 Defaults, dimensions, ranges, and available controls are owned by the appearance
 model/UI rather than duplicated here.
 
+Object, region, and note color choosers share canvas color sampling. Sampling
+uses the rendered pixel, including images and transparency against the white
+canvas background, without selecting or dragging the sampled content. Escape,
+closing the chooser, or disposal cancels sampling without a document edit.
+Eyedropper samples enter the shared toolkit automatically; manual selector colors
+still use **Add to toolkit**. Toolkit entries persist independently of color undo.
+
 ### Fill and line extent
 
 Fill can be absent, linked to boundary color, or independently colored. Disabling

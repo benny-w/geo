@@ -118,3 +118,7 @@ canvas.resize-nwse {
 canvas.resize-nesw {
   cursor: nesw-resize;
 }
+
+canvas.picking-color {
+  cursor: crosshair;
+}

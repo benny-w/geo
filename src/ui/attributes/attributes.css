@@ -108,6 +108,7 @@
 }
 
 .attributes-color-picker-menu {
+  position: relative;
   margin-top: 6px;
   padding: 8px;
   border: 1px solid var(--ui-divider);
@@ -125,6 +126,32 @@
 .attributes-color-add {
   width: 100%;
   margin-top: 10px;
+}
+
+.attributes-color-sample-status {
+  margin-top: 10px;
+  color: var(--ui-muted);
+  font-size: 12px;
+}
+
+.attributes-color-sample {
+  position: absolute;
+  top: 15px;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--ui-border);
+  background: var(--ui-surface);
+  color: var(--ui-text);
+}
+
+.has-canvas-color-picker > .attributes-color-preview {
+  width: calc(100% - 34px);
+}
+
+.attributes-color-sample:hover {
+  background: var(--ui-hover);
 }
 
 .attributes-color-picker-menu .attributes-custom-color-row {

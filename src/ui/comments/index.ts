@@ -22,7 +22,7 @@ interface CommentActions {
   history(direction: -1 | 1): void
 }
 
-export function createCanvasComments(layer: HTMLElement | null, insert: HTMLButtonElement | null, colorPopup: HTMLElement | null, recent: RecentColors, actions: CommentActions) {
+export function createCanvasComments(layer: HTMLElement | null, insert: HTMLButtonElement | null, colorPopup: HTMLElement | null, recent: RecentColors, actions: CommentActions, canvas?: HTMLCanvasElement) {
   const events = new AbortController()
   const notes = new Map<string, ReturnType<typeof createNote>>()
   let pendingEdit: string | undefined
@@ -30,7 +30,7 @@ export function createCanvasComments(layer: HTMLElement | null, insert: HTMLButt
   let enabled = true
   let currentView: View | undefined
   const colorChooser = colorPopup?.querySelector('.attributes-color-controls')
-    ? createCommentColors(colorPopup, recent, actions.change, actions.history) : undefined
+    ? createCommentColors(colorPopup, recent, actions.change, actions.history, canvas) : undefined
 
   function createNote(comment: CanvasComment) {
     const doc = layer!.ownerDocument, noteEvents = new AbortController()

@@ -564,7 +564,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     if (commentFocused && !keepCommentFocus) canvas.focus({ preventScroll: true })
   }
 
-  const popup = createAttributes(root.querySelector<HTMLElement>('.object-attributes')!, updateAttributeChanges, recentColors)
+  const popup = createAttributes(root.querySelector<HTMLElement>('.object-attributes')!, updateAttributeChanges, recentColors, canvas)
   const imageImport = bindImageImport(root, canvas, (source, name, width, height, position) => {
     if (inversionState) return
     cancelDrags()
@@ -621,7 +621,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     history: direction => stepHistory(direction, false, true),
     worldPoint: client => viewport.worldPoint(client),
     focusCanvas: () => canvas.focus({ preventScroll: true }),
-  })
+  }, canvas)
   const clipboard = createCanvasClipboard(canvas, {
     pasteImage: imageImport.importFile,
     capture() {
