@@ -1,36 +1,27 @@
 # Language reference
 
-[README](../README.md) · [User guide](user-guide.md) · [Tool catalog](tools.md) · [Interaction reference](interactions.md)
+[Documentation map](../README.md#documentation-map) · [Tool index](tools.md) · [Interaction contracts](interactions.md)
 
-- [Program syntax](#program-syntax)
-- [Traces](#traces)
-- [Lists and indexing](#lists-and-indexing)
-- [Sliders](#sliders)
-- [Points](#points)
-- [Restrictions and conditions](#restrictions-and-conditions)
-- [Point/vector arithmetic](#pointvector-arithmetic)
-- [Rotation and translation](#rotation-and-translation)
-- [Lines](#lines)
-- [Regions and polygons](#regions-and-polygons)
-- [Point and line constructions](#point-and-line-constructions)
-- [Triangle centers](#triangle-centers)
-- [Radii](#radii)
-- [Isogonal conjugates](#isogonal-conjugates)
-- [Angles](#angles)
-- [Segments](#segments)
-- [Rays](#rays)
-- [Circles and conics](#circles-and-conics)
-- [Intersections](#intersections)
-- [Tangents](#tangents)
-- [Polarity](#polarity)
-- [Absolute values](#absolute-values)
-- [Trigonometric and hyperbolic functions](#trigonometric-and-hyperbolic-functions)
-- [Arithmetic and graph equations](#arithmetic-and-graph-equations)
-- [Circle inversion](#circle-inversion)
+This reference owns syntax, signatures, and mathematical semantics. Read sections
+selectively; UI workflows and persistent state belong in the linked guides.
+
+- [Program syntax](#program-syntax), [lists](#lists-and-indexing), [traces](#traces)
+- [Sliders](#sliders), [points](#points), [restrictions and conditions](#restrictions-and-conditions)
+- [Vectors and ratios](#pointvector-arithmetic), [rotation/translation](#rotation-and-translation)
+- [Lines](#lines), [polygons](#regions-and-polygons), [point/line constructions](#point-and-line-constructions)
+- [Triangle centers](#triangle-centers), [radii](#radii), [isogonal conjugates](#isogonal-conjugates)
+- [Angles](#angles), [segments](#segments), [rays](#rays), [circles/conics](#circles-and-conics)
+- [Intersections](#intersections), [Apollonius circles](#apollonius-circles), [tangents](#tangents), [polarity](#polarity)
+- [Absolute values](#absolute-values), [trig/hyperbolic functions](#trigonometric-and-hyperbolic-functions)
+- [Arithmetic and graph equations](#arithmetic-and-graph-equations), [circle inversion](#circle-inversion)
 
 ## Program syntax
 
-Each nonempty line is an assignment or a standalone expression (including function calls):
+Each nonempty line is an assignment or standalone expression. Define each name
+once, before ordinary uses; restriction conditions may refer forward. `//` starts
+a comment. Duplicate definitions fail on every conflicting row. Failed definitions
+invalidate dependent rows; independent rows continue. Names `x`, `y`, `xy`, and
+built-in function names are reserved.
 
 ```text
 a = 5
@@ -38,174 +29,115 @@ b = 2a^2
 Graph("x^2+y^2=10b")
 ```
 
-Function names, including default and custom aliases, are case-insensitive:
-`Circle`, `circle`, and `CiRcLe` call the same function. Alias settings reject
-names that differ only by capitalization. Variable names remain case-sensitive.
+Variables are case-sensitive; functions/default/custom aliases are case-insensitive.
+Names begin with a letter or underscore and contain letters, digits, underscores,
+apostrophes, and scripts. Examples: `B'`, `B''`, `B'1`, `B'_{1}`, `B_{1}'`.
+Strings require double quotes, including `Graph("y=B'.x")`; apostrophes are not
+string delimiters. Alias settings reject capitalization-only collisions. Built-in alternatives include
+`Dist` (Distance), `LiesOn` (IsOn), `LieOnOppositeSidesOf` (IsSeparated), and
+`MeasuredAngle` (DirectedAngle); Settings can disable or override aliases.
 
-Names start with a letter or underscore and may contain letters, digits,
-underscores, and apostrophes, such as `B'`, `B''`, or `B'1`. Apostrophes also
-work beside scripts, as in `B'_{1}` and `B_{1}'`. Strings require double quotation
-marks, as in `Graph("y=B'.x")`; apostrophes cannot delimit strings.
+Braced scripts are part of a name: `A_{52}^2=(1,2)`, `B^{2}=(3,4)`;
+references use the same spelling. Script contents are letters/digits/underscores.
+After a braced script, a single-character script may omit braces. Ordinary `a^2`
+is exponentiation; `a^{2}` is a name, and `(a_{1})^2` squares a scripted variable.
+Custom label formatting is independent of identifier syntax.
 
-Names can include braced subscripts and superscripts, such as `A_{52}^2=(1,2)`
-or `B^{2}=(3,4)`. Use the same spelling in references, for example
-`Line(A_{52}^2,B^{2})`. Script contents in names use letters, digits, or underscores.
-After a braced script, a single-character script can omit braces, as in `A_{52}^2`.
-Canvas labels render the scripts beside the base letter. Ordinary `a^2` remains
-exponentiation; use `a^{2}` for a superscripted name, and `(a_{1})^2` to square
-the value of a scripted name. Custom label text supports scripts independently
-of the variable name.
+### Point-pair shorthand
 
-An unknown identifier can denote the line through two existing point names:
-`A'B` means `Line(A',B)` if that split is unique. Point aliases and calculated
-points also qualify. Spaced names, such as `A' B`, work the same way when ordinary
-implicit multiplication is undefined. In numeric contexts, the shorthand falls
-back to `Distance(A',B)`, including arithmetic, coordinates, circle radii, graph
-equations, and conditions. Thus `g=AB` draws a line, `d=2AB` is twice the distance,
-and `Foot(P,AB)` projects onto the line. Aliases of shorthand lines retain the
-numeric fallback. Coincident points produce distance zero instead of a line.
-Valid numeric/vector multiplication, exact variable names, and failed definitions
-retain their ordinary meaning; explicit `A*B` does not become shorthand.
-Ambiguous splits require explicit `Line(A,B)` or `Distance(A,B)`. Dependencies,
-renames, and copy/paste preserve both interpretations.
+An unknown identifier with a unique split into existing point names denotes their
+line: `A'B` means `Line(A',B)`. Spaced names work when ordinary implicit multiplication
+is undefined. Numeric contexts use distance instead: `g=AB` draws a line,
+`d=2AB` doubles the distance, and `Foot(P,AB)` uses the line. This includes aliases,
+calculated points, coordinates, radii, graph equations, and conditions. Coincident
+points yield distance zero instead of a line. Exact identifiers, failed definitions,
+and valid numeric/vector multiplication keep their meaning; explicit `A*B` never
+becomes shorthand. Ambiguous splits require explicit calls. Dependency tracking,
+rename, and clipboard operations preserve both interpretations.
 
-Values are finite real numbers, conditions, points, curves, angles, regions, polygons, traces, or immutable lists. `Graph("equation")` constructs a curve
-representing a line or conic. A curve is displayed when it is the result of a standalone
-expression or assigned to a variable, including a curve alias such as `h=g`. Nested
-intermediate curves are not displayed. Strings are only accepted as the quoted argument to
-`Graph` or the condition argument to `Restrict`, not as variable values.
+### Shared value rules
 
-Find the full list of constructions, measurements, conditions, and numeric
-functions in the [tool catalog](tools.md). The sections below describe language
-semantics, argument conventions, and undefined cases.
+Values are finite real numbers, conditions, points, curves, angles, regions,
+polygons, traces, and immutable lists. Strings are accepted only by Graph and
+quoted Restrict conditions. Only top-level assigned/returned geometry draws;
+nested intermediates and list contents do not. Aliases/extractions can display
+values independently. Calculated/transformed/extracted points are fixed unless
+explicitly documented as editable; outputs update with dependencies.
 
-`RegularPolygon(A,B,n[,direction])` uses consecutive vertices;
-`RegularPolygonByCenter(O,A,n[,direction])` uses a center and first vertex.
-Both return the ordinary polygon value described below, with fixed generated vertices.
-The canvas tools also add named `Vertex(p,i)` definitions for generated vertices.
-After entering the side count, hover across the line through the selected inputs
-to preview either direction, then click a half-plane to finish. For the center-based
-tool, that half-plane contains the next vertex rather than the whole polygon.
-`direction` is 1 (counterclockwise, default) or −1 (clockwise); n is an integer from
-3 to 1000. `Vertex(p,i)` and `Side(p,i)` use one-based boundary indices, while ordinary
-list/polygon subscripts remain zero-based. `InteriorAngles(p)` returns numeric degrees,
-including concave angles. `ClosestPoint(P,curve)` respects path bounds and returns a
-fixed point; use `Point(curve)` for a draggable constrained point.
+Invalid argument types/counts, undefined or nonfinite results, and out-of-range
+indices produce row-local value errors. The sections below describe additional
+limits and degeneracies without repeating these rules for each function.
 
 ## Traces
 
-`Trace(object)` returns a visual trace of one point, curve (including bounded
-curves), polygon, region, or angle. Standalone traces, assigned traces, and aliases
-draw the current object and retain its earlier displayed positions as dependencies
-move. Nested traces inside lists draw only when extracted as a top-level result.
-Trace values are visual outputs, not inputs to geometry constructions. They start
-solid gray independently of project presets; trace points use solid dots. Traces
-have no labels or label attributes, including their current positions. Right-click
-a point or curve and choose **Trace** to add the corresponding source definition.
-
-Retained positions follow the world coordinates through panning, zooming,
-resizing, and changes in pixel density. Historical ink has no labels or hit targets;
-the original object remains draggable. Temporary value errors preserve the trail.
-Hiding or deleting a trace clears its ink. Trail ink is not saved in workspace
-storage or undo snapshots, so reloads and project changes start fresh trails.
+`Trace(object)` accepts a point, curve, polygon, region, or angle. Top-level traces
+and aliases draw the object and retain earlier world-space positions. Nested
+traces draw when extracted. Trace values cannot feed geometry constructions.
+They start solid gray, with solid trace dots and no labels, independent of presets.
+Retained ink has no hit targets; original objects remain draggable. Errors preserve
+ink; hide/delete clears it. Ink is excluded from snapshots/storage, so reload and
+project changes start fresh. Source trace definitions persist.
 
 ## Lists and indexing
 
-List literals use square brackets, such as `a=[1,2,3]` or `[]`.
-Elements may be expressions of any supported value type, including nested lists;
-strings remain restricted to `Graph` and restriction conditions. Access elements with zero-based indexing:
-`a[0]` returns `1`, `[1,2,3][0]` also returns `1`, and `[[1,2],[3]][0][1]`
-returns `2`. Indices may be numeric expressions, such as `a[i+1]`, and must
-evaluate to integers within the list's bounds. Negative and out-of-range indices
-are errors. Lists have no element assignment, slicing, properties, or list arithmetic.
-Aliases share the same immutable list value. Lists show result tags; contained
-points and curves draw only when extracted as a standalone or assigned result,
-such as `P=[(1,2)][0]`. Extracted points are fixed. Numeric elements can be used
-as constants inside graph equations, such as `Graph("y=a[0]*x")`.
+Lists use `[a,b,...]`, allow any supported values/nesting, and are immutable.
+Subscripts are zero-based integer expressions: `[[1,2],[3]][0][1]` is `2`.
+Negative/out-of-range indices fail. Lists have no assignment, slicing, properties,
+or arithmetic. Aliases share values. Extract geometry to display it, such as
+`P=IntersectList(a,b)[0]`; extracted points remain fixed. Numeric elements can
+supply graph constants. Function selectors such as `Intersect(a,b,1)` instead
+use one-based indices. Polygon indexing is defined below.
 
 ## Sliders
 
-`Slider(Min, Max, Increment)` constructs a real number, initially `Min`. The first
-two arguments are required; `Increment` is optional. All arguments accept numeric
-expressions. Bounds must satisfy `Min < Max` with a finite difference. The increment
-must be positive, finite, and large enough to change numbers at both bounds.
-When omitted, it targets about 1,000 steps, rounding the increment up to a power
-of ten, with a minimum step matching four significant digits at the range's
-magnitude. Dragging snaps to `Min + n*Increment`; both endpoints remain reachable
-even when the last interval is shorter. Explicit increments can request finer precision.
+`Slider(min,max[,increment])` is a real number initially equal to min.
+Arguments are numeric expressions; min<max with finite difference. Increment
+must be positive, finite, and representable at both bounds. When omitted, it
+targets about 1000 steps, rounded up to a power of ten, with a minimum matching
+four significant digits at the range's magnitude. Values snap to min+n*increment;
+both endpoints remain reachable even with a shorter final interval.
 
-A top-level call, such as `a=Slider(1,5)` or `Slider(-1,1,0.1)`, displays one
-fixed-length control over the canvas. Slider labels use the shared diagram label
-renderer, anchored to and moving with the circular selector, with an 8 CSS pixel
-default offset above and to the right. Enlarged points and slider selectors increase
-the label offset to keep their text clear. Assigned sliders show `name=value`; standalone sliders
-show the value alone, using up to 15 significant digits and compact scientific
-notation for very small or large values. Hover the selector for its full value;
-its current value is also exposed to screen readers. Drag the circular dot to change the
-number, or any other part of the control to move it. Focus the dot and use arrow
-keys for adjacent steps, or Home/End for the endpoints. New controls fill available
-space down the canvas's left side, then fall back to the bottom left when full.
-Positions use canvas-relative CSS pixels: panning and zooming do not move or scale
-controls. Resizing preserves their left offsets where possible and clamps them
-inside the canvas; canvases narrower than a control clip its fixed width.
+Only top-level Slider calls create controls. Aliases share the number without
+new controls; nested calls return min. Value drags reuse prepared evaluation and
+leave source unchanged. Changed bounds/increments clamp/resnap retained values;
+invalid bounds preserve the last valid state. Values use point-style name/line
+memory. See [input memory](interactions.md#precision-and-input-memory).
 
-Slider values are ordinary real numbers in arithmetic, lists, point coordinates,
-and graph equations. Aliases share the evaluated number without adding controls;
-nested calls evaluate to their minimum without creating a control. Numeric drags
-reuse the prepared program, update dependents immediately, leave source unchanged,
-and make one undo step. Cancellation, capture loss, or a resize during a drag rolls
-it back. Values use name and surviving-line caches like `Point()`, including
-temporary invalid source and name reuse. Changed bounds/increments clamp and resnap
-the saved number; invalid bounds preserve its last valid state. Snapshots and
-undo/redo retain numeric inputs. Control positions are presentation state and are
-not part of undo history. Local workspace saving retains both values and control
-positions across reloads.
+The selector supports arrows for steps and Home/End for bounds. Drag the rest to
+reposition the control. Controls use canvas-relative CSS pixels, unaffected by
+pan/zoom and clamped on resize. Numeric drags undo/cancel as one operation;
+resize during a drag cancels it. Control positions save outside undo history.
 
 ## Points
 
-`Point()` initially constructs a point at the origin, `(0, 0)`. A coordinate pair such as
-`a=(1,0)` constructs a point with the given finite real coordinates; each coordinate
-may be a numeric expression. `a.x` and `a.y` return real numbers and work in
-arithmetic or as coordinates of another point. Points support aliases such as
-`b=a`. Standalone points and assigned points are displayed as solid dots;
-nested intermediate points are not displayed. Use a coordinate pair for a point
-away from the origin. `Point(curve)` constructs a draggable point constrained to a
-line, ray, segment, circle, or other conic, for example `w=Circle((0,0),1)` followed by
-`P=Point(w)`. Its initial position is the closest point to the origin (ties are
-arbitrary). Empty curves report `Point() requires a curve with real points.`
-Point coordinates also work directly inside graph equations, such as
-`Graph("(x-a.x)^2+(y-a.y)^2=1")`.
+`Point()` starts at `(0,0)` unless retained input exists. Coordinate pairs accept
+finite numeric expressions; `A.x`, `A.y` access components, also inside Graph.
+Only literal pairs and top-level Point calls create editable inputs; calculations
+and extractions remain fixed. Aliases retain the original input's editability.
+
+`Point(curve)` creates an editable point on a line, ray, segment, circle, or conic,
+initially nearest the origin (arbitrary ties). Empty paths fail. Parameters,
+precision, locks, and recovery follow [dragging contracts](interactions.md#object-dragging).
+`ClosestPoint(P,curve)` instead returns a fixed nearest point, respecting bounds.
 
 ## Restrictions and conditions
 
-`Restrict(P, condition)` updates the original definition of a named editable point:
-`Point()`, a literal coordinate pair, or `Point(curve)`;
-aliases of that point are accepted. It is a standalone function call with no return
-value, geometry, or appearance controls. Its result tag shows satisfaction: 0% at
-the accepted error boundary, rising to 100% only for zero residuals (or satisfied
-inequalities). Multiple clauses use their worst residual; failed or undefined
-restrictions show 0%. It cannot be assigned or
-used inside an expression; use `Q=P` to make a point alias. Calculated points
-and points extracted from lists cannot be restricted.
+### Calls and operators
 
-Conditions accept numeric comparisons `==`, `!=`, `<`, `<=`, `>`, and `>=`, with
-arithmetic taking precedence. Equality conditions require `==`; `=` is reserved
-for definitions and `Graph` equations. Strict inequalities are treated as inclusive.
-Point equality and inequality use `A == B` and `A != B`; ordering comparisons
-require numbers. Chained comparisons such as `a == b == c` or `0 <= a <= 1`
-enforce every adjacent pair, including point equalities.
-Conditions display `true` or `false` and cannot be used as numbers. A condition
-can be written directly, stored in a variable, or quoted inside `Restrict`.
-Join conditions with `&&`, for example `Restrict(P, P.x >= 0 && P.y >= 0)`.
-Arithmetic and comparisons take precedence over `&&`; parentheses can group
-conditions. Both operands must be conditions, and every clause is evaluated and
-enforced together, just like separate restrictions on the same point.
-Negate a condition with `!`, for example `!IsCollinear(A,B,C)` or `!(a == b)`.
-It binds before `&&`; use parentheses around comparisons or conjunctions to negate
-them together. Its operand must be a condition. Negation in numerical searches
-uses a boolean test rather than a continuous residual.
-`a != b` is equivalent to `!(a == b)`, including the equality tolerance and
-boolean behavior during numerical searches.
+`Restrict(P,condition)` adjusts an original named editable point or alias: Point(),
+a literal pair, or Point(curve). It must be standalone and returns no assignable
+value or geometry. Calculated/list-extracted points cannot be targets. Only explicit
+targets move; unmentioned inputs retain definitions. All displayed results use
+solved positions, including rows above the call.
+
+Conditions support numeric `==`, `!=`, `<`, `<=`, `>`, `>=`; equality is `==`,
+while `=` defines names/Graph equations. Strict inequalities are inclusive.
+Point equality/inequality work; ordering requires numbers. Chains enforce adjacent
+pairs. Conditions are distinct from numbers, can be stored, and can be quoted in
+Restrict. Arithmetic/comparisons bind before `&&`; all clauses evaluate together.
+`!` negates a condition and binds before `&&`; parenthesize comparisons/conjunctions.
+`!=` means negated equality, including tolerance. Negation uses Boolean acceptance,
+with guides toward the complement during numerical search.
 
 ```text
 A = (2,0)
@@ -214,8 +146,9 @@ Restrict(P, d == 2)
 d = Distance(P,A)
 ```
 
-For a free point, an equality usually leaves a draggable locus; an inequality
-leaves a region. For example:
+Conditions may reference later definitions and reevaluate their dependent
+constructions at each trial. Ordinary definitions still require earlier inputs.
+A free-point equality can leave a locus; inequalities can leave a region:
 
 ```text
 A = (-2,0)
@@ -224,418 +157,213 @@ P = Point()
 Restrict(P, Distance(P,A) == Distance(P,B))
 ```
 
-Here `P` can move along the perpendicular bisector of `AB`. Multiple conditions
-can leave a region, a curve, isolated points, or no valid position.
+Multiple restrictions on one point solve together. Dependency-ordered groups solve
+in order; mutual dependencies form a simultaneous system of explicit original
+targets, including dependencies through supporting curves/calculated geometry.
+Each joint group supports at most eight editable points and 64 residuals. Oversized
+or unsolved groups fail locally, preserving saved inputs; unrelated groups continue.
+Locks keep their inputs fixed. Gesture/recovery/precision behavior belongs in
+[restricted dragging](interactions.md#restricted-and-locked-points).
 
-The condition is reevaluated at trial positions of `P`, including any constructions
-that depend on it. Restriction conditions may reference later definitions;
-ordinary definitions still require their inputs above them. All displayed geometry
-and values use the solved position, including results above the restriction row.
-
-For curve-constrained points, dragging refines solutions near the projected mouse target and compares them with
-other discovered valid positions, or moves continuously within valid intervals.
-Ties preserve the current solution. Moving other inputs first corrects a nearby
-solution around the retained curve parameter, preserving the current branch when
-the correction succeeds. If it fails, a broader search chooses the nearest
-discovered solution on the updated supporting curve.
-Free points instead project the mouse onto the condition's locus or feasible
-region, using bounded local corrections and tangent steps. Other input changes
-first correct the retained position to follow a nearby solution.
-`IsContained(P,region)` supplies a signed boundary distance so outside points can
-move into the region. For a region independent of `P`, dragging projects directly
-to the nearest edge or vertex when that position satisfies every condition.
-Equalities and inequalities solve together; satisfied inequalities leave the
-point free to move until their boundaries become active.
-If no valid position is found, the restriction row reports an error; the point and
-dependent results become unavailable while independent rows keep working. Its last
-saved position remains available for recovery. Parameters, aliases, undo, drag
-cancellation, and workspace saving use the original point's existing state.
-Solved restricted literals display four significant digits in source and retain
-their full-precision positions in the point input caches, including through edits,
-undo, and workspace refresh. Explicit coordinate edits replace that retained input.
-Removing the restriction leaves an ordinary point at the displayed coordinates.
-`Point()` keeps its source unchanged and stores its solved position internally.
-
-Multiple restrictions on one point are enforced together. Restrictions on different
-points solve in dependency order. Mutually dependent restrictions form a joint
-system: all their original editable points move simultaneously to satisfy all
-conditions. This includes dependencies through supporting curves and calculated
-geometry. Only explicitly restricted points may move to satisfy conditions.
-Unmentioned free points and calculated points retain their definitions. If the
-explicit targets cannot satisfy a condition, its row reports an error.
-
-```text
-P = Point(Line((0,0),(1,0)))
-Q = Point(Line((0,0),(0,1)))
-Restrict(P, P.x + Q.y == 3)
-Restrict(Q, P.x - Q.y == 1)
-```
-
-This solves `P=(2,0)` and `Q=(0,1)`. Free points and curve-constrained points can
-share a system. Dragging steers the joint solution toward the dragged point's
-mouse target, allowing the other restricted points to follow. If the target is
-infeasible, a nearby valid configuration is preferred, with the previous valid
-configuration retained as a fallback. Changes to other inputs correct the existing
-configuration locally. All solved inputs are applied together before updating the
-display; cancellation, undo/redo, and workspace saving retain the entire group.
+### Predicates
 
 | Condition | Meaning |
 | --- | --- |
-| `IsCoincident(A,B)` / `A == B` | The two points coincide within local coordinate tolerance, with a magnitude-dependent roundoff allowance. |
-| `IsIntersecting(s,t)` | Closed segments intersect, including shared endpoints and collinear overlap. |
-| `IsDistinct(A,B,...)` / `IsDistinct(A,B,...,s)` | Two or more points are pairwise separated beyond numerical tolerance, with optional real coincidence sensitivity `s`. |
-| `IsCollinear(A,B,C)` | The three points lie on one line; repeated points are allowed. |
-| `IsCyclic(A,B,C,D)` | Four distinct points lie on one finite circle. Repeated or wholly collinear points return false. |
-| `IsConvex(polygon)` / `IsConvex(A,B,C,...)` | The ordered boundary is convex, with distinct vertices and positive area; collinear boundary vertices are allowed. |
-| `IsOn(P,curve)` | The point lies on the curve, respecting segment endpoints and ray bounds. |
-| `IsContained(P,object)` | The point lies inside or on a curve, polygon, or region, respecting finite bounds. |
-| `IsSeparated(A,B,curve)` | The points lie in different connected components of the curve's complement. |
-| `IsConcurrent(g,h,k)` | Three supporting lines have a common finite point; coincident lines are allowed, distinct parallel lines do not concur. |
-| `IsParallel(g,h)` | Two supporting lines have parallel directions, including coincident lines and reversed directions. Segments and rays use their supporting lines. |
-| `IsPerpendicular(g,h)` | Two supporting lines have perpendicular directions. |
-| `IsTangent(a,b)` | Two curves have a finite contact with the same tangent direction, respecting segment, ray, and arc bounds. |
+| `IsCoincident(A,B)` / `A == B` | Same position within local coordinate tolerance and magnitude-dependent roundoff allowance |
+| `IsDistinct(A,B,...[,s])` | At least two points, pairwise separated beyond tolerance; optional sensitivity s |
+| `IsIntersecting(s,t)` | Closed segments intersect, including shared endpoints/collinear overlap |
+| `IsCollinear(A,B,C)` | Collinear; repeated points allowed |
+| `IsCyclic(A,B,C,D)` | Four distinct points on a finite circle; repeated/wholly collinear inputs are false |
+| `IsConvex(boundary)` / `IsConvex(A,B,C,...)` | Ordered convex boundary; see polygon rules |
+| `IsOn(P,curve)` | Incidence respecting segment/ray/arc bounds; polygon boundaries, region membership |
+| `IsContained(P,object)` | Inside/on a polygon/region or proper conic interior; other curves use incidence |
+| `IsSeparated(A,B,curve)` | Different connected components of the curve's complement |
+| `IsConcurrent(g,h,k)` | Supporting lines share a finite point; coincident lines allowed, distinct parallels false |
+| `IsParallel(g,h)`, `IsPerpendicular(g,h)` | Supporting directions; segments/rays use full lines, coincident lines are parallel |
+| `IsTangent(a,b)` | Finite common tangent contact within both curves' bounds |
 
-`IsTangent` accepts lines and conics in either order, including internally and
-externally tangent circles and general conics. It returns false for coincident or
-overlapping curves, asymptotes, empty curves, and singleton points. Real line
-components of degenerate conics can be tangent to proper conics. A contact may
-coexist with transverse intersections elsewhere. Line–conic and circle–circle
-tests retain continuous residuals for solving. General conics also use the
-discriminant of their conic pencil to guide searches before real contacts exist;
-finite common-tangent contacts still determine acceptance. Complex contacts,
-coincidences, and contacts at infinity cannot satisfy the predicate. Searches can
-still miss difficult branches within their finite trial budgets.
+IsDistinct defaults to `2e-8` world units plus `32*Number.EPSILON` times the largest
+absolute input coordinate. Sensitivity s changes the absolute term to `2e-8*10^s`;
+roundoff remains. Positive s broadens coincidence tolerance; extremes saturate to
+infinity/zero. Numeric expressions/sliders are accepted. Independent solves of the
+same point and signed zero count as coincident.
 
-`IsCyclic` removes repeated-point factors from its circle equation so convergence
-to a triangle vertex cannot masquerade as a cyclic quadrilateral. Pair separation
-must exceed `2e-8` of the local point scale, and a noncollinear triple must exist.
-This relative check also supports very small circles. These exclusions apply to
-the four predicate inputs; ordinary points can still coincide elsewhere.
+IsCyclic removes repeated-point factors and requires pair separation beyond `2e-8`
+of local scale plus a noncollinear triple, supporting small circles without
+accepting collapsed quadrilaterals. These exclusions apply to predicate inputs,
+not unrelated coincidences.
 
-Solving uses floating-point, scale-normalized tests. Corrections aim for residuals
-around `1e-12` while accepting residuals up to `2e-8` to avoid rejecting small
-floating-point discrepancies. `IsDistinct` and cyclicity exclusions retain a tighter
-`1e-10` companion-equation check so search error cannot create separated roots.
-Frozen differentiation scales guide the search without tightening the acceptance
-threshold. Coupled corrections balance equations by their local sensitivity so
-angle and distance equations can share a solve. All geometric predicates retain
-numerical feedback: coordinate/angle equations, signed containment and separation
-distances, convex supporting half-planes, or contact defects. `IsDistinct`,
-`IsConvex`, and nondegenerate cyclicity keep explicit truth checks separate from
-their continuous search guides. Negation and `!=` retain guides toward the
-complement of a condition, including negated conjunctions. A guide never permits
-a point configuration that fails its Boolean check. Singular constructions can
-still require alternate starts; a continuous guide does not guarantee convergence.
-Satisfaction is `100 * max(0, 1 - worstError / tolerance)`; inequalities
-contribute only their positive violations. The percentage measures residual
-accuracy, not a probability or a proof of mathematical equality. Bounded, damped Gauss-Newton
-corrections track nearby solutions without a full scan. Candidate steps must improve
-the condition residuals; undefined constructions cannot be accepted as solutions.
-For curve-constrained points, sign-change refinement and local minimum searches provide a broader fallback,
-discovering multiple roots, including touching roots, and feasible inequality
-intervals. Undefined samples receive extra one-sided sampling so that roots near
-them remain discoverable. Conic poles and degenerate components are searched separately.
-Searches are bounded: unbounded line parameters initially cover at least
-`[-1e12,1e12]` (rays use the nonnegative half), expanding for retained parameters.
-Narrow intervals, tightly clustered roots, extreme scales, and distant solutions
-can be missed; a no-valid-position error is a numerical search result, not a proof
-that no mathematical solution exists.
+IsTangent accepts lines/conics in either order. Coincident/overlapping, empty,
+singleton, asymptotic, infinite, and complex contacts fail. Real degenerate line
+components may contact proper conics; transverse crossings elsewhere do not
+invalidate a finite tangent contact. Bounds include endpoints.
 
-Free-point solves share a hard budget of 192 condition evaluations, including
-finite differences, backtracking, and at most eight fallback seeds. They retain
-no plane grid or contour mesh. This favors responsive dragging over exhaustive
-search: another component, a singularity, a narrow region, or the globally nearest
-solution can be missed. Work per condition trial still depends on the size and
-cost of its dependent construction.
+### Numerical semantics
 
-Each mutually dependent group supports at most eight editable points and 64
-condition residuals (each comparison or predicate can contribute one or more).
-Its damped simultaneous correction shares a hard budget of 256 condition trials
-across finite differences, mouse-target fitting, backtracking, and up to four
-fallback seeds. The solver reuses invariant expressions and retains no grid or
-growing trial history. Curve parameters follow their current family and degenerate
-component during a solve; components are not exhaustively enumerated. Segment and
-ray trials stay within their parameter bounds; fallback starts explore the segment
-interior when local correction stalls, sharing the same evaluation budget. Supporting
-curves must initially have a valid parameterization. Difficult, singular, or distant
-solutions can be missed. An oversized or unsolved group produces row-local errors
-and preserves its last saved inputs for recovery; unrelated groups keep working.
+Tests use scale-normalized floating-point residuals, ordinarily accepted up to
+`2e-8`, with correction targets around `1e-12`. Distinctness/cyclicity exclusions
+also check tighter companion equations. Continuous guides include signed boundary
+distances, supporting half-planes, and contact defects, but never override a
+predicate's Boolean truth. Satisfied inequalities contribute no violation.
+Satisfaction is `100*max(0,1-worstError/tolerance)`: residual accuracy, not probability
+or proof. Failed/undefined restrictions show zero.
 
-After 250 ms without interaction, the app can prepare finite-difference derivatives
-at the current solution for up to four coupled groups. Preparation yields between
-condition trials and stops when interaction resumes or the tab becomes hidden.
-Failed restrictions receive priority: up to 512 additional trials explore
-deterministic starts with a yield before every trial. Retries vary only explicitly
-restricted inputs.
-Rejected damped steps reuse their derivatives until the trial position changes.
-A recovered solution is
-validated through normal document evaluation and applied atomically only when it
-reduces errors without breaking previously working rows. It joins the current undo
-step and is saved normally. No intermediate trial updates the document.
-Each idle pass is capped at 640 callbacks and 64 ms of active work, checked after
-each trial. A browser without idle callbacks uses spaced timer callbacks.
-Derivative preparation only fills temporary caches and leaves document state
-unchanged. Source edits and restored documents discard these caches. Nearby drags may reuse a cached initial correction, verifying it against
-the updated conditions and reverting to fresh derivatives when it fails to improve
-them. Large point movements and curve-family changes use fresh derivatives.
+Local damped correction, curve-root refinement, and bounded fallback starts can
+miss narrow intervals, clustered roots, singularities, other components, or distant
+solutions. Undefined constructions cannot count as solutions. Curve trials respect
+segment/ray bounds and retained families/components. No-solution errors describe a
+bounded numerical search. Both live restrictions and Configuration use these truth
+rules and shared numerical primitives, with different search policies; see
+[engine ownership](architecture.md#restrictions-and-configuration-discovery).
 
 ## Point/vector arithmetic
 
-Points double as vectors with the existing `(x,y)` syntax and point value type.
-Add and subtract two points componentwise with `A+B` and `A-B`. Multiply a point
-by a real number in either order (`3A`, `3*A`, or `A*3`), divide it by a nonzero
-real number (`A/2`), and apply unary signs (`-A`, `+A`). Ordinary operator precedence
-and implicit multiplication apply.
+Points also serve as vectors: `A+B`, `A-B`, scalar multiplication (`3A`, `A*3`),
+nonzero scalar division (`A/2`), and unary signs work componentwise. Precedence
+and implicit multiplication apply. Point products/division, powers, and scalar
+addition are unsupported. Results remain points, with no separate arrow type;
+use `.x/.y` for numeric Graph constants.
 
-```text
-A = (2,3)
-B = (3,5)
-C = 3A+B
-```
+| Function | Result / constraints |
+| --- | --- |
+| `Dot(u,v)`, `Cross(u,v)` | `ux*vx+uy*vy`, `ux*vy-uy*vx`; point vectors required |
+| `UnitVector(u)` | Unit direction; zero vector undefined |
+| `PerpendicularVector(u)` | `(-uy,ux)`, same length, 90° counterclockwise |
+| `AffineRatio(A,B,C)` | Signed t in C=A+t(B−A); collinear, A≠B |
+| `RatioPoint(A,B,t)` | A+t(B−A), including extrapolation |
+| `CrossRatio(A,B,C,D)` | Directed AC·BD/(BC·AD); collinear, denominator nonzero |
+| `HarmonicConjugate(A,B,C)` | D with cross ratio −1; C differs from A, B, and their midpoint |
 
-This gives `C=(9,14)`. Use the result anywhere a point is accepted, including
-construction calls, lists, and coordinate access such as `(B-A).x`. Calculated
-points and their aliases are fixed; dragging their free inputs updates the result.
-Only top-level results draw. Points still render as dots, with no separate vector
-literal or arrow type. Point-point multiplication/division, point powers, and
-adding a scalar to a point are unsupported. Nonfinite results and division by zero
-produce row-local value errors. Graph polynomials remain numeric; access point
-coordinates to use vector calculations as equation constants.
+UnitVector/PerpendicularVector also accept a line/ray/segment's retained direction.
+Vector/ratio point outputs are fixed and follow inputs.
 
 ## Rotation and translation
 
-`Rotate(object,angle,center)` rotates an object around a center point. Numeric
-angles are in degrees; positive values turn counterclockwise and negative values
-turn clockwise. Angles can be numeric expressions, slider values, or angle objects.
-`Angle(...)` uses the smaller angle in `[0°,180°]`;
-`DirectedAngle(...)` and `MeasuredAngle(...)` use `[0°,180°)`. Canvas display
-settings do not change the rotation.
-
-`Translate(object,vector)` shifts an object by a point's coordinates. For example,
-`Translate(A,B-A)` has the position of `B`; scaled and calculated vectors are accepted.
-
-Both functions accept points, lines, rays, segments, circles, general conics,
-polygons, regions, and angle markers, including aliases and list-extracted objects.
-They preserve the input type, segment endpoints, ray direction, polygon edge order,
-and angle magnitude. Transformed polygons retain indexing and multiple assignment.
-Lists themselves and numeric values are not geometric object arguments.
-
-Transformed points and their aliases are fixed, and transformed shapes cannot be
-independently dragged. Results update as their source, vector, angle, or rotation
-center changes. Curves carry both the transformed Cartesian equation and the
-transformed original parameterization, so `Point(transformedCurve)` remains
-draggable and follows its saved source parameter through later transformations.
-Empty and degenerate curves retain their curve families. Only top-level returned
-geometry draws; nested intermediates stay undisplayed. Invalid arguments and
-nonfinite results produce row-local errors without blocking independent rows.
+`Rotate(object,angle,center)` uses degrees, positive counterclockwise.
+`Translate(object,vector)` adds point-valued coordinates, such as B−A.
+Both accept points, lines/rays/segments, conics, polygons/regions, and angle markers,
+including aliases/extractions, but not lists/numbers. They preserve type, bounds,
+polygon order/indexing, angle magnitude, and explicit transformed parameterizations.
+Thus Point(transformedCurve) follows the original saved parameter through changes.
+Empty/degenerate families remain represented. Outputs cannot be dragged independently;
+move their inputs. Angle display settings do not change the rotation's numeric value.
 
 ## Lines
 
-`Line(A, B)` returns the infinite line through two points, including horizontal and
-vertical lines. Arguments can be point variables or coordinate pairs, such as
-`Line((1,2), (3,4))`. Assigned lines and standalone calls are displayed as curves;
-aliases also work. Coincident points report `Line() requires two distinct points.`
-Lines update when their input points move.
-
-`IsDistinct(A,B,...)` accepts two or more points and returns a condition displayed
-as `true` if every pair is separated by more than the numerical distance tolerance,
-or `false` if any pair coincides within that tolerance. The default tolerance is `2e-8`
-world units plus `32 * Number.EPSILON` times the largest absolute coordinate of
-the two points. Independent numerical solves of the same point and positive and
-negative zero count as coincident. An optional final finite real number `s`, as in
-`IsDistinct(A,B,s)` or `IsDistinct(A,B,C,s)`, changes the distance tolerance to
-`2e-8 * 10^s` world units while keeping the roundoff allowance. The default is `0`.
-Positive values catch more near-coincident points: `1` widens the tolerance tenfold,
-`-1` narrows it tenfold, and `0.5` widens it by about `3.16`. Numeric expressions,
-variables, and sliders are accepted. At extreme settings the distance tolerance
-saturates to infinity or zero; the roundoff allowance always remains.
-The same test applies inside `Restrict` and the
-Configuration wizard. Aliases, coordinate pairs, point
-expressions, and individual points extracted from lists are accepted. The function
-updates when its inputs move and supports `&&`. Invalid arguments or fewer than
-two points produce row-local errors.
+`Line(A,B)` requires distinct points and returns their infinite line.
+`Line(P,g)` is ParallelLine(P,g). Supporting-line operations accept segments/rays
+as specified below; display extent is presentation only.
 
 ## Regions and polygons
 
-`Region(A, B, C, ...)` shades the polygon enclosed by at least three point inputs,
-connecting them in order and closing the last vertex back to the first. Inputs
-may be point variables, coordinate pairs, or expressions returning points. Regions
-update when their inputs move. Assigned regions, standalone regions, aliases, and
-list-extracted regions are displayed; nested intermediate regions are not.
-A region is a filled area, with no additional edge or vertex objects. Its fill
-draws beneath curves and points. It has color, opacity (20% by default), visibility,
-and label controls. Labels start hidden; enabling one uses the variable name or
-custom text, centered at an interior world-space anchor. The area centroid is
-used when it lies inside; otherwise an interior span supplies an anchor in a
-filled part of a concave or self-intersecting polygon. Empty regions have no label.
+### Constructors and outputs
 
-Self-intersections use the standard **even-odd** fill rule: crossing an edge
-alternates between outside and inside. This fills both lobes of a bow tie and
-leaves the central pentagon of a pentagram unfilled, independently of traversal
-direction. Picking uses the same rule and closed path. Point hits retain priority;
-region and curve hits can select together, and dragging a region pans the view.
-Repeated vertices and collinear polygons are allowed; a collapsed or fully retraced
-polygon may have no filled area. Regions are distinct from curves and cannot be
-passed to `Point(curve)` or `IntersectList`.
+`Region(A,B,C,...)` fills an ordered closed boundary with at least three point
+expressions, without separate edge/vertex objects. Repeated/collinear vertices
+are allowed; collapsed/retraced paths may have no fill. The even-odd rule fills
+self-intersections, independent of winding. Regions are not curves for Point or
+IntersectList.
 
-`Polygon(A, B, C, ...)` constructs the same filled area as `Region`, together with
-the segments joining consecutive vertices and the final vertex back to the first.
-It accepts at least three point expressions. Name its outputs with multiple assignment:
+`Polygon(A,B,C,...)` adds a segment for each consecutive pair and last-to-first.
+Adjacent vertices must differ; do not repeat the first at the end.
+`Triangle(A,B,C)` accepts exactly three points with the same polygon output rules.
 
 ```text
 A = (-1,0)
 B = (1,0)
 C = (0,1)
-c, a, b, region1 = Polygon(A,B,C)
+c,a,b,r = Polygon(A,B,C)
 ```
 
-`Triangle(A, B, C)` is a separate function accepting exactly three point expressions.
-It produces the same edges and region as `Polygon(A, B, C)`, including single or
-multiple assignment, indexing, and translation through its free vertices.
+Multiple assignment requires one name per edge followed by a region name:
+c=Segment(A,B), a=Segment(B,C), b=Segment(C,A), r=Region(A,B,C).
+A failed row invalidates all its outputs. Ordinary lists do not unpack this way.
+Standalone/single-assigned polygons display fill/edges together and can later
+unpack, alias, or enter lists. The final multi-assignment output is only a region.
+For n vertices, zero-based polygon subscripts return edges at 0…n−1 and region
+at n. Appearance groups outputs by source row; separately displayed aliases have
+independent attributes. Translation rules are in [Interactions](interactions.md#free-points-and-groups).
 
-There must be exactly one edge name per vertex followed by one region name.
-Here `c=Segment(A,B)`, `a=Segment(B,C)`, `b=Segment(C,A)`, and
-`region1=Region(A,B,C)`. Edges are ordinary segment values usable by `Point`,
-`IntersectList`, and other curve constructions. All outputs update when the
-vertices move. Every name participates in the usual single-definition, reserved-name,
-and dependency rules. A syntax or value error fails the entire row and makes all
-its outputs unavailable; independent rows still evaluate. Multiple assignment
-requires a polygon value and does not unpack ordinary lists.
+`RegularPolygon(A,B,n[,direction])` uses consecutive vertices;
+`RegularPolygonByCenter(O,A,n[,direction])` uses center/first vertex.
+Inputs must differ; n is an integer 3…1000, direction is 1 (counterclockwise,
+default) or −1. Generated vertices are fixed, following input changes.
 
-Polygon result tags show only the numerical area, with the usual tag rounding
-and a full-precision tooltip. The area is the absolute value of the shoelace sum:
-clockwise and counterclockwise vertex orders give the same nonnegative area,
-including for concave polygons. For self-intersecting polygons, signed contributions
-can cancel, so this value can differ from the even-odd filled area (a symmetric
-bow tie has area zero). Tags update as the vertices move.
+### Boundary queries
 
-The polygon row has one visibility circle and one appearance popup. Color and
-visibility apply to its fill and every edge; thickness controls the edges and
-opacity controls the fill. Labels start hidden. Enabling labels displays each
-output's name; custom label text replaces only the region label. Appearance is
-remembered by the region name and surviving row. Separately displayed edge or
-region aliases have independent appearance controls. Picking any edge or the
-interior selects the polygon's source row; deleting it removes all its definitions.
+| Function | Result |
+| --- | --- |
+| `Vertex(p,i)`, `Side(p,i)` | Vertex or segment at a **one-based** boundary index; final side closes to first vertex |
+| `Area(p)` | Absolute shoelace area |
+| `SignedArea(p)` | Oriented shoelace area |
+| `Perimeter(p)`, `Semiperimeter(p)` | Sum of edge lengths / half that sum |
+| `InteriorAngles(p)` | Numeric degree list in boundary order, including reflex angles |
+| `IsConvex(p)` | Convex simple ordered boundary |
+| `IsContained(P,p)` | Inside/on edges or vertices using even-odd membership |
 
-Standalone `Polygon(...)` and a single assignment such as `p=Polygon(A,B,C)`
-display the fill and edges without defining separate edge names. A single assignment
-stores a polygon value, which can be aliased, stored in lists, or unpacked later
-with `c,a,b,r=p`. Top-level aliases and list extractions display the whole polygon;
-nested polygons are not displayed. The final output of multiple assignment is
-a region value, so an alias of `region1` displays only the fill.
+Here p is a polygon/region. Area and IsConvex additionally accept ordered point
+arguments or one point list of length≥3. Vertex results are fixed. InteriorAngles
+requires a simple nonzero-area boundary without repeated/backtracking edges;
+collinear forward edge vertices have 180° angles. Polygon tags display Area.
+Self-intersecting lobes can cancel before absolute area, so area can differ from
+even-odd visible fill (e.g. a bow tie can have zero area).
 
-Polygon outputs also support zero-based indexing in the same order as multiple
-assignment: `p[0]` is the first edge and `p[n]` is the region for an n-vertex
-polygon. This lets point placement reference edges without assigning extra names.
-Indices use the same integer and bounds checks as lists.
-
-Polygon fills use Region's even-odd rule, including self-intersections and empty
-collinear areas. Consecutive vertices must differ, including the last and first,
-because each edge must be a valid segment. Do not repeat the first vertex at the end.
-
-`Area(region)` and `Area(A,B,C,...)` return an ordinary nonnegative number using
-the same absolute shoelace sum as polygon tags, usable in arithmetic and comparisons.
-`IsConvex(region)` and `IsConvex(A,B,C,...)` return a condition displayed as `true`
-or `false`, checking the closed boundary in the supplied vertex order. Both functions
-also accept a whole polygon value or a single list of at least three points,
-including aliases and extracted values. Point arguments may be arbitrary point expressions.
-
-Convexity allows collinear vertices progressing along an edge, in either winding.
-Concave or self-intersecting boundaries, repeated vertices (including a repeated
-closing vertex), backtracking edges, and wholly collinear polygons return `false`.
-These remain valid inputs to `Area`; signed lobes of self-intersecting boundaries
-may cancel before the absolute value is taken. Inputs with fewer than three points
-or non-point elements produce a row-local value error. Both queries update when
-their defining points move and do not display intermediate geometry.
-
-`IsContained(P,region)` returns a condition displayed as `true` when point `P` lies
-strictly inside or on any edge or vertex of a polygonal region, and `false` outside.
-It accepts a `Region` or a whole `Polygon` value as the second argument, including
-aliases and values extracted from lists. Self-intersections use the canvas
-even-odd fill rule. Collapsed and retraced edges still count as boundary, even
-when they enclose no filled area. The result updates when the point or region
-vertices move, supports `&&`, and does not draw intermediate geometry. Incorrect
-argument counts or types produce row-local errors.
+IsConvex permits forward collinear boundary vertices in either winding, but rejects
+repeats, backtracking, self-intersections, concavity, and wholly collinear paths.
+These still work with Area. Containment includes collapsed/retraced boundary edges
+without filled area. Region label anchoring uses an interior fallback if the area
+centroid lies outside; `Center(region)` instead returns the actual centroid.
 
 ## Point and line constructions
 
-`ParallelLine(P, g)` returns the infinite line through point `P` parallel to a line,
-ray, or segment `g`. `Line(P, g)` is the same construction. `PerpendicularLine(P, g)`
-returns the infinite line through `P` perpendicular to `g`. Ray and segment inputs use
-their containing infinite lines, without endpoint restrictions. These calls accept
-line values from `Graph`, aliases, and list indexing; other conics are invalid arguments.
+| Function | Result / constraints |
+| --- | --- |
+| `ParallelLine(P,g)` / `Line(P,g)` | Full parallel through P |
+| `PerpendicularLine(P,g)` | Full perpendicular through P |
+| `Foot(P,g)` | Fixed perpendicular foot on the **supporting infinite line** |
+| `Midpoint(A,B)` / `Center(A,B)` | Midpoint, including coincident inputs |
+| `Midpoint(arc)` | ArcMidpoint(arc) |
+| `Center(segment)` | Midpoint of retained endpoints |
+| `Center(conic)` | Unique finite center, including central degenerate/empty conics; parabolas fail |
+| `Center(polygonOrRegion)` | Area centroid; zero area fails |
+| `PerpendicularBisector(A,B)` / `(segment)` | Perpendicular at midpoint; endpoints must differ |
+| `AngleBisector(A,B,C)` | Internal bisector at B, independent of arm lengths |
+| `ExternalAngleBisector(A,B,C)` | Perpendicular to internal bisector at B |
+| `Slope(g)` | Retained direction's rise/run; vertical undefined |
 
-`Foot(P, g)` returns the perpendicular projection of point `P` onto the infinite
-line containing line, ray, or segment `g`, even when the foot lies beyond a segment's
-endpoints. The resulting point and its aliases are fixed and update with their inputs.
+Here g is a line/ray/segment, including aliases, extractions, and Graph lines.
+Bisectors require A,C≠B. For straight arms the internal bisector is perpendicular
+to them, external along them; for coincident rays the reverse holds. Explicit
+anchors/direction scales used by Point(curve) are specified in
+[constrained dragging](interactions.md#constrained-points).
 
-`Distance(P, object)` returns the shortest Euclidean distance to a point or path.
-`Dist` is an alias for `Distance`, accepting the same arguments.
-Paths include lines, rays, segments, real conics (including degenerate conics), and
-the closed boundaries of polygons and regions. Segment endpoints and ray origins
-are respected. Points inside a circle or polygon measure to its boundary.
-`Distance(g, h)` accepts two infinite lines: intersecting or coincident lines give
-zero, while parallel lines give their perpendicular separation. This overload does
-not accept segments or rays. Distances are numeric values, update with dependencies,
-and can feed other functions. A returned or assigned distance also displays its value
-near the midpoint of the nearest gap. Distance aliases and list extractions retain
-that label; nested calls and numeric arithmetic do not display intermediate labels.
-Empty paths, nonfinite distances, and unsupported
-inputs produce row-local errors.
+### Distance
 
-`Midpoint(A, B)` returns the midpoint of two points; coincident inputs return that
-same position. Its result and aliases are fixed and update when their inputs move.
-`Midpoint(arc)` returns the point halfway along that arc, equivalent to `ArcMidpoint(arc)`.
+`Distance(P,object)` / `Dist(P,object)` measures the shortest distance to another
+point, a bounded/unbounded curve (including real degenerate conics), or a closed
+polygon/region boundary. Interior points measure to the boundary, not zero.
+`Distance(g,h)` accepts two **infinite lines**: intersecting/coincident gives zero,
+parallel gives perpendicular separation; rays/segments are not accepted here.
+Empty paths fail. Top-level distance values/aliases/extractions retain a caption
+near the nearest gap midpoint; nested arithmetic does not add captions.
 
-`Center(A, B)` returns the same midpoint. `Center(segment)` uses the segment's
-retained construction endpoints, including through aliases or list extraction.
-`Center(conic)` returns the unique finite center of its quadratic equation, including
-circles, ellipses, hyperbolas, and central degenerate or empty conics. Parabolas and
-conics without a unique center produce a row-local error.
-`Center(polygon)` and `Center(region)` return the area centroid of a straight-sided
-boundary, including the center of a regular polygon. Zero-area boundaries produce
-a row-local error. All center outputs are fixed and update with their inputs.
+`Length(object)` measures a vector magnitude, segment length, circle circumference,
+or circular arc length. `ArcLength(arc)` and `SectorArea(arc)` use its absolute
+sweep in radians, giving r*sweep and r²*sweep/2.
 
-`Reflect(object, mirror)` reflects a point, curve, polygon, region, or angle about a
-point, line, ray, or segment. A point mirror gives central symmetry (`P` maps to `2*mirror-P`); a line
-mirror gives perpendicular reflection. A ray or segment mirror uses its containing infinite
-line without endpoint restrictions. Curve inputs include lines, rays, segments, circles,
-and all other conics, including degenerate and empty curves. Reflected segments keep
-their endpoints and length; reflected rays keep their origin and forward direction.
-Reflected points and their aliases are fixed; results update when either the object or mirror changes.
+### Reflection
 
-Reflected curves carry the transformed equation and the transformed source
-parameterization. `Point(reflectedCurve)` is draggable and retains the same source
-parameter as the object or mirror moves. Curve anchors/foci are reflected as points,
-and directions/axes as vectors; angles, ratios, and component selectors are preserved.
-Nested reflection intermediates are not displayed.
-
-`PerpendicularBisector(A, B)` returns the infinite perpendicular bisector of two
-distinct points, constructed as `PerpendicularLine(Midpoint(A,B), Line(A,B))`.
-Coincident inputs report `Line() requires two distinct points.`
-`PerpendicularBisector(segment)` uses a single segment, with the same midpoint
-and rotated construction direction.
-`AngleBisector(A, B, C)` returns the infinite line through `B` bisecting the internal
-angle ABC, using ray directions independently of arm lengths. A straight angle
-returns the perpendicular to the arms through `B`; coincident rays return their
-containing line. If `A` or `C` equals `B`, it reports
-`AngleBisector() requires A and C to differ from B.` All constructions update when
-their input points move. Their output lines have explicit construction-relative
-parameterizations when used with `Point(curve)`: parallel lines anchor at `P` and
-inherit the source line's parameter direction and scale; perpendicular lines rotate
-that direction by 90 degrees. Perpendicular bisectors anchor at the midpoint with
-direction equal to `B-A` rotated by 90 degrees. Angle bisectors anchor at `B` with
-a unit direction along the internal bisector (the perpendicular to the first arm
-at a straight angle).
-
-`ExternalAngleBisector(A, B, C)` returns the infinite external angle bisector
-through `B`, perpendicular to `AngleBisector(A, B, C)`. Its parameterization
-anchors at `B` with the internal bisector's unit direction rotated 90 degrees.
-For straight angles it returns the arms' containing line; for coincident rays it
-returns their perpendicular through `B`. An arm endpoint equal to `B` reports
-`ExternalAngleBisector() requires A and C to differ from B.`
+`Reflect(object,mirror)` accepts a point, curve, polygon, region, or angle and a
+point or supporting line/ray/segment mirror. Point reflection gives 2*mirror−P;
+line reflection uses the full line. Circle mirrors use inversion as described
+[below](#circle-inversion). Reflection preserves bounded domains, lengths,
+parameter frames, and degenerate/empty curves. Anchors/foci transform as points,
+axes/directions as vectors; saved angles/ratios/components persist. Reflected
+outputs are fixed, but Point(reflectedCurve) retains its source parameter.
 
 ## Triangle centers
+
+### Triangle circles and Brocard points
 
 `Incircle(A, B, C)` and `Incircle(t)` construct a triangle's inscribed circle,
 where `t` is a three-vertex polygon or region. The construction is
@@ -665,6 +393,8 @@ preserves each point, and swapping two vertices exchanges them. Both points are
 fixed constructions that update with their inputs. Repeated or collinear vertices
 produce a row-local value error. See the
 [Brocard point coordinates](https://faculty.evansville.edu/ck6/encyclopedia/BicentricPairs.html).
+
+### ETC centers
 
 `TriangleCenter(A, B, C, n)` constructs center X(n) in the
 [Encyclopedia of Triangle Centers](https://faculty.evansville.edu/ck6/encyclopedia/ETC.html).
@@ -725,18 +455,11 @@ lists work. The last output of a multiple-assignment polygon is a region, so
 Three-vertex `Region(A,B,C)` values are also accepted; point lists and polygons
 or regions with other vertex counts are invalid arguments.
 
-The geometric constructions reuse the geometry behind `Line`, `Intersect`, `Midpoint`,
-`AngleBisector`, `PerpendicularBisector`, `PerpendicularLine`, `Foot`, and `Reflect`.
-Excenters use one internal bisector and another vertex's perpendicular (external)
-bisector. X(13)
-and X(14) add equilateral-apex coordinate arithmetic: for side endpoints P,Q,
-the apex is `Midpoint(P,Q) ± sqrt(3)/2 * (-(Q.y-P.y), Q.x-P.x)`, choosing the
-sign according to the triangle's orientation and the inward/outward construction.
-Other centers use the ETC's homogeneous barycentric or trilinear coordinates,
-converted to world coordinates in a translated, scaled triangle frame.
-Reciprocal coordinate formulas are multiplied through their denominators where
-needed so a single zero denominator can still give a finite center, including
-right-triangle X(19), X(24), and X(25), and a 150° vertex for X(17).
+Calculations use normalized triangle frames and homogeneous coordinates. A zero
+coordinate denominator alone need not imply an infinite result; right-triangle
+X(19), X(24), X(25), and 150°-vertex X(17) can remain finite.
+
+### Special configurations and identification
 
 `FermatPoint(A,B,C)` and `FermatPoint(t)` return the point minimizing the sum of
 distances to the vertices. If any angle is at least 120°, this is that vertex;
@@ -775,9 +498,9 @@ constraint family, rather than a symbolic proof or a search of the entire ETC.
 
 ## Radii
 
-`Radius(conic)` returns a real circle's radius as a number. Constructed,
-three-point, five-point fitted, implicit, and rigidly transformed circles are supported, including
-zero-radius circles. An ellipse, hyperbola, parabola, empty conic, or degenerate
+`Radius(conic)` and `Diameter(conic)` return a real circle's radius and diameter.
+Constructed, three-point, five-point fitted, implicit, and rigidly transformed
+circles are supported, including zero-radius circles. An ellipse, hyperbola, parabola, empty conic, or degenerate
 line pair has no single circle radius and produces a row-local error.
 
 `Inradius(A,B,C)` and `Circumradius(A,B,C)` return the radii of a triangle's
@@ -814,6 +537,8 @@ is undefined, while a quadrilateral vertex can map to its opposite vertex.
 
 ## Angles
 
+### Ordinary angles
+
 `Angle(A,B,C)` measures the smaller angle between `BA` and `BC` in `[0,180]`
 degrees. The middle point is the vertex. A clockwise or counterclockwise quarter
 turn has value 90°, a straight angle 180°, and coincident arms 0°. Either outside point
@@ -829,6 +554,8 @@ Directions are retained through aliases, lists, and line constructions.
 Coincident supporting lines use the second input's parameter origin as the vertex
 and give 0° or 180°. Distinct parallel lines produce a row-local value error.
 
+### Directed angles
+
 `DirectedAngle(A,B,C)` constructs the counterclockwise angle from supporting line
 `BA` to `BC`, as an equivalence class modulo 180°. `MeasuredAngle` is an alias
 with both the three-point and two-line overloads. Replacing either arm by its
@@ -841,22 +568,12 @@ This follows the convention in [Evan Chen's directed-angle handout](https://web.
 Its vertex is the supporting intersection, even outside bounded inputs.
 Parallel or coincident supports give 0°, anchored at the second line's origin.
 
-Assigned and standalone angles draw a smooth circular arc, shaded sector, and
-nearby plain degree label, updating with their inputs. The **Angle** appearance
-control selects **Smaller angle** (the default) or **Counterclockwise angle**. For
-`Angle()`, a clockwise quarter turn has value 90° and displays a clockwise 90°
-sector in smaller mode, or a counterclockwise reflex 270° sector with an arrowhead in directional mode.
-Directed angles display their representative below 180° with an arrowhead in
-both modes. Canvas labels follow the displayed sector; editor annotations show
-the numeric value. Neither includes modulo notation. Display settings affect
-neither arithmetic nor rotation and persist across undo/redo and refresh.
+### Display and numeric use
 
-Fill opacity, thickness, color, and label visibility are adjustable in the
-appearance popup. Aliases and list-extracted angles display normally; angles
-inside lists remain undisplayed until extracted. Angle objects are not
-independently draggable. Rotations, translations, and point reflections preserve
-their value. Line reflection preserves ordinary angle values and negates directed
-angles modulo 180°.
+Angles display a marker/caption; [appearance settings](interactions.md#labels-and-renaming)
+change the sector independently of the canonical numeric value. Rotations,
+translations, and point reflections preserve angle values. Line reflection
+preserves ordinary angles and negates directed angles modulo 180°.
 
 Arithmetic, numeric comparisons, and real-valued arguments automatically use the
 degree value: `[0,180]` for `Angle`, `[0,180)` for
@@ -897,6 +614,23 @@ line equation and its one-sided coordinate bound.
 
 ## Circles and conics
 
+### Circles
+
+`Circle(P, r)` returns a circle centered at point `P` with nonnegative real radius
+`r`. `Circle(P, Q)` returns a circle centered at `P` passing through point `Q`.
+A zero radius, including coincident points in the two-point form, draws the center
+as a point. Negative radii report `Circle() requires a nonnegative radius.`
+`Circle(A, B, C)` returns the circle through three points.
+`Circumcircle(A, B, C)` uses the same construction and accepts exactly three points.
+Point arguments can be
+variables or coordinate pairs; radii can be numeric expressions. Three distinct
+collinear points return the infinite line through them. If any two points in the
+three-point form coincide, it reports
+`Circle() requires three distinct points.` Assigned and standalone results are
+displayed as curves, support aliases, and update when their input points move.
+
+### Circular arcs
+
 `Arc(A,B,C)` returns the circular arc starting at `A`, ending at `C`, and
 passing through `B`, in either orientation. `ComplementArc(A,B,C)` returns
 the rest of `Circle(A,B,C)`, retaining the endpoints `A` and `C`.
@@ -923,18 +657,7 @@ move, clamping to the nearest endpoint when that angle leaves the arc without
 overwriting the saved angle. Coincident arcs with positive-length overlap have
 infinitely many intersections; complementary arcs intersect at their two endpoints.
 
-`Circle(P, r)` returns a circle centered at point `P` with nonnegative real radius
-`r`. `Circle(P, Q)` returns a circle centered at `P` passing through point `Q`.
-A zero radius, including coincident points in the two-point form, draws the center
-as a point. Negative radii report `Circle() requires a nonnegative radius.`
-`Circle(A, B, C)` returns the circle through three points.
-`Circumcircle(A, B, C)` uses the same construction and accepts exactly three points.
-Point arguments can be
-variables or coordinate pairs; radii can be numeric expressions. Three distinct
-collinear points return the infinite line through them. If any two points in the
-three-point form coincide, it reports
-`Circle() requires three distinct points.` Assigned and standalone results are
-displayed as curves, support aliases, and update when their input points move.
+### Focal conics
 
 `Ellipse(F, G, P)` uses the two foci and a point on the ellipse. Its sum of
 focal distances equals `|P-F|+|P-G|`. Coincident foci give the circle centered at
@@ -956,6 +679,18 @@ explicit angular parameterizations, so points constrained to them retain their
 angles during input changes. The supplied point `P` on an ellipse/hyperbola has
 proven incidence; the foci are not treated as points on the conic.
 
+### Five-point conics
+
+`Conic(A, B, C, D, E)` returns the conic through five points. Arguments may be
+point variables or coordinate pairs. Results support aliases and update when
+their input points move. Degenerate conics consisting of two lines are supported.
+Repeated points or other configurations that do not determine a unique conic
+(including four collinear points) report
+`Conic() requires five points that determine a unique conic.` Nearly ambiguous
+configurations and extreme coordinate scales are subject to numerical precision limits.
+
+### Foci
+
 `FocusList(c)` returns an immutable list of distinct focus points for a conic,
 including implicit, five-point, transformed, aliased, and list-extracted conics.
 Ellipses and hyperbolas return two points; parabolas return one. Circles and
@@ -968,6 +703,8 @@ while updating with their dependencies, and gain no point-on-conic incidence.
 focus, equivalent to `FocusList(c)[i-1]`. Noninteger or out-of-range indices
 produce row-local errors. Lists are not drawn; extract an item to display it.
 
+### Similitude centers
+
 `Exsimilicenter(a, b)` and `Insimilicenter(a, b)` accept two real circles and
 return their external/internal homothety centers as fixed points. Aliases,
 list-extracted circles, graph circles, and transformed circles are accepted.
@@ -976,6 +713,8 @@ For centers `A,B` and radii `r,s`, the results are `(s*A-r*B)/(s-r)` and
 center; their internal center is the midpoint. With one zero radius, both
 centers are the zero-radius circle's center. Two zero radii have no unique
 center. Non-circle inputs, undefined centers, and nonfinite results fail locally.
+
+### Radical axis and center
 
 `RadicalAxis(c1, c2)` returns the infinite line of points with equal power to two
 circles: squared distance to a center minus squared radius. It is defined for
@@ -998,18 +737,9 @@ Other conics and lines are invalid arguments.
 Results update with their inputs. Radical-axis lines have an explicit
 parameterization and support ordinary line operations and constrained `Point` calls.
 
-`Conic(A, B, C, D, E)` returns the conic through five points. Arguments may be
-point variables or coordinate pairs. Results support aliases and update when
-their input points move. Degenerate conics consisting of two lines are supported.
-Repeated points or other configurations that do not determine a unique conic
-(including four collinear points) report
-`Conic() requires five points that determine a unique conic.` Nearly ambiguous
-configurations and extreme coordinate scales are subject to numerical precision limits.
-
 ## Intersections
 
-The list function is named `IntersectList`; the former name `IntersectionList`
-is no longer a built-in function.
+### Lists and incidence
 
 `IntersectList(curveA, curveB)` returns an immutable list of all distinct real
 intersection points of two lines, rays, line segments, or quadratic curves. It supports tangencies and
@@ -1035,6 +765,8 @@ Duplicate positions occur only once. Points inside a list become definitions
 when extracted as top-level results. Evaluation remains top to bottom: later
 definitions do not retroactively reorder an earlier list value.
 
+### Branch tracking
+
 Other intersections follow their remembered branches. During dragging, each new
 set is matched to the previous set by minimizing total squared movement. Missing
 branches retain positions relative to the curve pair, helping them return in the
@@ -1055,6 +787,8 @@ Nearly coincident curves, other near-tangent conics, and extreme coordinate scal
 remain subject to numerical precision limits. Intersection points are fixed
 and update when their input curves change. Extract points to display them, for
 example `points=IntersectList(a,b)` followed by `P=points[0]`.
+
+### Selectors and filters
 
 `Intersect(curveA, curveB)` returns the first nontrivial intersection point. If
 every intersection is trivial, it returns the first point. An optional integer
@@ -1103,6 +837,8 @@ Infinitely many solutions produce a row-local value error.
 
 ## Tangents
 
+### Through a point
+
 `TangentList(point,curve)` returns an immutable list of distinct real lines
 through the supplied point tangent to the curve. It accepts lines, rays, segments,
 circles, and general conics, including curves from `Graph` or `Conic`.
@@ -1126,6 +862,8 @@ As with other lists, extract a line to display it, for example
 Tangent lines and aliases update with their inputs and are not independently
 movable by dragging.
 
+### Common tangents
+
 `TangentList(conicA,conicB)` returns their common tangent lines, and
 `Tangent(conicA,conicB)` or `Tangent(conicA,conicB,i)` selects the first or i-th
 line with the same one-based indexing. Both arguments must be conics; circles
@@ -1139,6 +877,8 @@ the existing branches. Coincident proper real conics report
 have no tangents. Degenerate conics contribute only real line components that
 are also tangent to the other conic. Asymptotes and the line at infinity are
 excluded; contacts must be finite on both conics.
+
+### Circle subsets
 
 `ExternalTangentList(circleA,circleB)` returns common tangents with both centers
 on the same side of the line. `InternalTangentList(circleA,circleB)` returns
@@ -1154,6 +894,8 @@ indices report `List index is out of range.` Lists preserve the order of the ful
 tracked `TangentList`, sharing history through aliases and reversed arguments.
 Coincident positive-radius circles have infinitely many external
 tangents (the usual infinite-tangent error) and no internal tangents.
+
+### Contact tracking
 
 For proper conics, contact points are intersections with the point's polar line.
 Contacts reuse the intersection branch tracker, minimizing squared motion and
@@ -1179,6 +921,9 @@ Rays and segments use their entire supporting line. Point and line aliases, list
 and nested constructions are accepted; the second argument must have a quadratic
 conic equation. Results display directly and update with their inputs. Poles and
 their aliases are fixed points; polar lines cannot be independently dragged.
+
+A proven point-on-conic relationship remains incidence when its polar is a tangent;
+coordinate overlap alone does not establish that relationship.
 
 Polarity may produce a line or point at infinity, which the app cannot display.
 For example, a circle's center has no finite polar line, and a line through its
@@ -1235,14 +980,8 @@ and scientific notation. Powers associate to the right: `2^3^2` means `2^(3^2)`.
 Exponentiation takes precedence over unary minus: `-2^2` means `-(2^2)`.
 Implicit multiplication works for `2a`, `2(a+1)`, and `(a+1)(a-1)`. An identifier
 followed by `(` is a function call; use `a*(b+1)` for a variable times a group.
-Variable names are case-sensitive and may contain letters, digits, and underscores,
-with a letter or underscore first. Adjacent letters form one name: `ab` is a
-variable, not `a*b`.
-
-Ordinary definitions are evaluated from top to bottom. Variables must be defined before
-use. Each name may be defined only once; duplicate definitions are errors on
-all conflicting rows. `x`, `y`, `xy`, and every built-in function name listed above
-are reserved names.
+Adjacent letters form one name: `ab` is a variable, not `a*b`.
+Names/definition rules are described in [Program syntax](#program-syntax).
 
 Inside graph strings, `x` and `y` are coordinate symbols, `xy` means `x*y`, and
 other names reference existing numeric variables. Point coordinates such as
@@ -1251,16 +990,6 @@ are supported, including `(x-1)^2+(y+2)^2=r^2`. Graph expressions must be
 polynomials of degree at most two; coordinate expressions cannot be used as
 divisors or raised to powers other than 0, 1, or 2. Constant expressions may
 use any power that produces a finite real number.
-
-A failed definition makes dependent rows fail; independent rows continue to evaluate and display.
-
-```text
-a = 1/0
-Graph("x^2+y^2=1")
-b = a+1
-```
-
-This reports errors on rows 1 and 3 and still displays the circle from row 2.
 
 ## Circle inversion
 

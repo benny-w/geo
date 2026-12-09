@@ -1,90 +1,69 @@
 # Method of Moving Points
 
-[README](../README.md) · [User guide](user-guide.md) · [Architecture](architecture.md)
+[Documentation map](../README.md#documentation-map) · [Wizard overview](user-guide.md#use-restrictions-and-wizards)
 
-Open **Wizards → Method of Moving Points**, choose an existing `Point(curve)`,
-and click **Compute**. **Use selected point** chooses an eligible selected point.
-The analysis holds other independent inputs fixed and assigns the chosen point
-a projective animation parameter. It does not move the drawing, run the solver,
-or change source, stored point parameters, branch history, or undo history.
+Choose an existing `Point(curve)` in **Wizards → Method of Moving Points** and
+click **Compute**. **Use selected point** picks an eligible selection. The analysis
+holds other independent inputs fixed without changing source, positions, solver
+state, branch history, or undo history.
 
-The default animation degree is 1 on a line or segment and 2 on a nondegenerate
-conic. Higher degrees must be positive integer multiples of that base, up to
-10000. Segments use their supporting projective line. A conic is fixed with
-degree 0 as an object even though its spatial equation is quadratic.
+Driver degree defaults to 1 on a line/segment and 2 on a nondegenerate conic.
+Higher degrees are positive integer multiples of that base, at most 10000.
+Segments use the supporting projective line. A fixed conic has object degree 0,
+regardless of its quadratic spatial equation.
 
-Results show the driver degree, fixed degree 0, construction bounds **≤ d**, or
-**Unknown** with a reason. Click a result to select its object. Fixed objects are
-hidden initially; canvas badges can be toggled independently. Editing, dragging,
-or undoing a construction clears results. Recompute after such changes.
+Results are fixed degree 0, upper bounds **≤ d**, or **Unknown** with a reason.
+Click a result to select it; fixed results start hidden, and canvas badges toggle
+independently. Editing, dragging, or history navigation clears stale results.
 
 ## Mathematical basis and feasibility
 
-For a moving point, write homogeneous coordinates as
-`(X(t) : Y(t) : Z(t))`, remove common polynomial factors, then take the largest
-coordinate degree. Lines use the same definition in dual coordinates. Joining
-points and intersecting lines gives degree at most the sum of input degrees;
-coincidences can cancel factors. Degree measures algebraic dependence, rather
-than speed or the app's stored angular parameter. These definitions and the
-proof method are in Chroman, Goel, and Mudgal's
+Write homogeneous point coordinates `(X(t):Y(t):Z(t))`, cancel common polynomial
+factors, and take the largest coordinate degree; lines use dual coordinates.
+Joins/intersections have degree at most the sum of input degrees, with possible
+cancellations. Degree measures algebraic dependence, not speed or the stored
+angular parameter. See Chroman, Goel, and Mudgal,
 [The Method of Animation (2019)](https://services.artofproblemsolving.com/download.php?id=YXR0YWNobWVudHMvOS80L2MxYTVkYmU5MGRlZWRjNGExYzhkYmQxOTU3NWNhYTU4OGYxMDhhLnBkZg==&rn=QW5pbWF0aW9uLnBkZg==).
 
-The implementation follows construction rules with conservative upper bounds.
-It uses the evaluator's proven incidence for supported cancellations, including
-a driver joined to a fixed point on its path and the join of two perpendicular
-feet whose fixed lines meet at a known point of the driver's path. The latter
-recovers **≤ 3** for a Simson line when its driver has degree 2. Coordinate
-coincidences in the current drawing alone cannot justify a cancellation.
+The implementation propagates conservative construction bounds, using proven
+incidence for supported cancellations, never sampled polynomial fits or current
+coordinate coincidence. For example, joining two perpendicular feet on fixed
+lines meeting on a driver's path recovers **≤ 3** for its Simson line at driver
+degree 2. Unrecognized common factors may leave a loose bound. Results do not
+prove a theorem or count verification cases; cancelled special cases need separate
+treatment in a proof.
 
-This makes useful analysis feasible without a computer algebra system. It does
-not compute every common factor, so a bound may be larger than the actual
-degree. The analyzer never estimates degrees from sampled positions or a
-floating-point polynomial fit. The wizard does not prove a theorem or count
-special cases. Cases used to cancel factors need separate treatment in a proof;
-the handout cautions against counting them again as ordinary verification cases.
-
-For moving conics, degree refers to their homogeneous coefficient vector, as
-developed in Molnár-Szabó's
-[Moving conics in the Method of Moving Points](https://www.researchgate.net/publication/398054957_Moving_conics_in_the_Method_of_Moving_Points).
-The implementation bounds these coefficients for supported circle and conic
-constructors. A fixed conic therefore receives degree 0.
+Moving-conic degree uses the homogeneous coefficient vector, following
+Molnár-Szabó's [Moving conics in the Method of Moving Points](https://www.researchgate.net/publication/398054957_Moving_conics_in_the_Method_of_Moving_Points).
+Supported constructors propagate bounds for those coefficients.
 
 ## Supported scope
 
-Supported rules include point joins, line intersections, perpendicular feet,
-parallel/perpendicular lines, affine midpoints and centroids, perpendicular
-bisectors, circumcenters and orthocenters, circles and five-point conics, polarity,
-fixed transformations, and rational numeric coordinate expressions. Aliases and
-fixed list indexing preserve supported analysis. Independent objects can be
-fixed even when their construction would be unsupported if it moved.
+Rules cover joins, line intersections, feet, parallel/perpendicular lines,
+affine midpoints/centroids, perpendicular bisectors, circumcenters/orthocenters,
+circles/five-point conics, polarity, fixed transformations, and rational numeric
+coordinate expressions. Aliases/fixed indexing preserve analysis. An unsupported
+construction can still be fixed if independent of the driver.
 
-General conic intersections, general tangent branches, variable square roots,
-angle bisectors, and other operations without a supported rational rule receive
-**Unknown**. Collections have no single projective degree; extract their points
-or curves to inspect them. A stored point on a moving curve or moving construction
-frame is also unsupported:
-its Cartesian parameterization need not be rational in the chosen driver.
-Degenerate or empty conics cannot be chosen as driver paths.
+General conic intersections/tangents, variable square roots, angle bisectors,
+and operations without a rational rule are **Unknown**. Collections have no single
+degree; extract an object. A stored point on a moving path/frame is unsupported
+because its Cartesian parameterization need not be rational in the driver.
+Degenerate/empty conics cannot be driver paths.
 
-The screenshot's half-degree option is deliberately absent. Molnár-Szabó's
-[Polynomial moving points and lines on the plane and an olympiad geometry problem solving method](https://doi.org/10.13140/RG.2.2.19001.63844)
-extends the theory to square-root conjugate pairs. That requires tracking the
-pair's algebraic structure; assigning a half-degree to an arbitrary selected
-intersection branch would not implement that theory. Such branches remain
-unknown here.
+Half-degrees for square-root conjugate pairs require tracking their algebraic
+structure, as in Molnár-Szabó's
+[Polynomial moving points and lines on the plane and an olympiad geometry problem solving method](https://doi.org/10.13140/RG.2.2.19001.63844).
+Assigning a half-degree to an arbitrary intersection branch would not implement
+that theory; such branches remain unknown.
 
 ## Restrict policy
 
-Every explicit `Restrict()` target, its aliases, and its downstream objects are
-**Unknown**. A point whose path depends on any such target is ineligible as a
-driver. Unaffected constructions still receive results. This policy also uses
-declared targets when a restriction currently fails, so temporary solver failures
-cannot make a controlled point appear fixed.
+Every explicit `Restrict` target, alias, and downstream object is **Unknown**.
+Paths depending on such targets are ineligible drivers, even when the restriction
+currently fails. Unaffected constructions still receive results.
 
-The numerical solver can move targets against source dependency order, switch
-solution branches, or preserve several degrees of freedom. Holding their current
-coordinates fixed would analyze a different construction. This version therefore
-excludes them rather than inferring a polynomial motion from a successful solve.
-Potential future support would require proving that a restriction only trims a
-known parameter domain, or replacing a target's numerical solve with an explicit
-supported rational construction. Neither is inferred from sampled motion.
+Numerical solving may change branches or preserve freedoms independently of
+source dependency order. Freezing solved coordinates would analyze a different
+construction. Support would require a proven parameter-domain restriction or
+explicit rational replacement, not an inference from sampled motion.
