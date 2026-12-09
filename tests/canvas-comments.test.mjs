@@ -81,6 +81,17 @@ function noteApp(t, initial = workspace()) {
   return { ...app, current, note, field, click, saved() { app.flush(); return saved } }
 }
 
+test('note headers omit hover tips and retain their accessible move label', t => {
+  const app = noteApp(t)
+  for (const minimized of [false, true]) {
+    const handle = app.field('handle')
+    assert.equal(handle.getAttribute('aria-label'), 'Move note')
+    assert.ok(!handle.title)
+    assert.ok(!handle.dataset.tooltip)
+    if (!minimized) app.click('toggle')
+  }
+})
+
 test('new notes open for editing, render formulas, minimize, delete, and undo as independent edits', t => {
   const app = noteApp(t, emptyWorkspace())
   emit(app.commentInsert, 'click'); app.browser.flush()

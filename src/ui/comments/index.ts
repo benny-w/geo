@@ -37,7 +37,7 @@ export function createCanvasComments(layer: HTMLElement | null, insert: HTMLButt
     header.className = 'comment-header'
     const handle = doc.createElement('button')
     handle.type = 'button'; handle.className = 'comment-handle'; handle.textContent = 'Note'
-    handle.setAttribute('aria-label', 'Move note'); handle.title = 'Drag to move; arrow keys to nudge'
+    handle.setAttribute('aria-label', 'Move note')
     const toggle = doc.createElement('button'), edit = doc.createElement('button'), remove = doc.createElement('button')
     for (const button of [toggle, edit, remove]) button.type = 'button'
     toggle.className = 'comment-toggle'; edit.className = 'comment-edit'; remove.className = 'comment-delete'
