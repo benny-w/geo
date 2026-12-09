@@ -23,7 +23,7 @@ export function createToolSearch(element: HTMLElement,
   let items: HTMLButtonElement[] = []
   const catalog = [...menuToolbarButtons].sort((a, b) => a.label.localeCompare(b.label))
   input.placeholder = `Search tools (${formatShortcut('Mod+K')})`
-  input.title = `Search construction tools (${formatShortcut('Mod+K')})`
+  input.title = `Search tools (${formatShortcut('Mod+K')})`
   input.setAttribute('aria-keyshortcuts', ariaShortcut('Mod+K'))
 
   function close() {

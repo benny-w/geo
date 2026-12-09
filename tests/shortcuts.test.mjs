@@ -166,7 +166,7 @@ test('recording accepts plain and formerly blocked keys and explains each reject
  }
  for (const [event, reason] of [
   [{ key:'c', metaKey:true }, /Copy/], [{ key:'z', ctrlKey:true }, /Undo/],
-  [{ key:'k', metaKey:true }, /Search construction tools/],
+  [{ key:'k', metaKey:true }, /Search tools/],
   [{ key:'t', metaKey:true }, /browser tabs/], [{ key:'F5' }, /reloading/],
   [{ key:'i', metaKey:true, altKey:true }, /developer tools/],
   [{ key:'q', metaKey:true, altKey:true, shiftKey:true }, /logging out/],
@@ -308,9 +308,9 @@ test('hidden function shortcuts start canvas picking from the textbox and preser
 
 test('shortcut settings use the same readable names as the construction menu', t => {
  const f = settingsFixture(t)
- f.search.value = 'Radical Axis'; emit(f.search, 'input')
+ f.search.value = 'Radical axis'; emit(f.search, 'input')
  assert.equal(f.list.descendants().filter(row => row.className === 'settings-shortcut-row' && !row.hidden).length, 1)
- assert.equal(f.field('command:RadicalAxis').attributes['aria-label'], 'Shortcut for Radical Axis')
+ assert.equal(f.field('command:RadicalAxis').attributes['aria-label'], 'Shortcut for Radical axis')
  assert.equal(f.field('center').attributes['aria-label'], 'Shortcut for Midpoint or center')
  assert.equal(f.field('command:Arcsinh'), null)
 })
@@ -319,7 +319,7 @@ test('shortcut categories start collapsed, preserve disclosure state while editi
  const f = settingsFixture(t)
  assert.ok(f.list.children.length > 5)
  assert.ok(f.list.children.every(group => group.tag === 'details' && !group.open))
- const tools = () => f.list.children.find(group => group.firstElementChild.textContent === 'Construction tools')
+ const tools = () => f.list.children.find(group => group.firstElementChild.textContent === 'Tools')
  const wizards = () => f.list.children.find(group => group.firstElementChild.textContent === 'Wizards')
  tools().open = true
  emit(f.field('command:Orthocenter'), 'keydown', { key: 'j' })
@@ -345,7 +345,7 @@ test('settings-wide search opens a collapsed shortcut category before focusing i
  const input = doc.createElement('input'); input.value = 'Orthocenter'; input.className = 'settings-search'
  const results = doc.createElement('div'); results.className = 'settings-search-results'
  f.root.append(input, results)
- const group = f.list.children.find(group => group.firstElementChild.textContent === 'Construction tools')
+ const group = f.list.children.find(group => group.firstElementChild.textContent === 'Tools')
  const binding = f.field('command:Orthocenter'), row = binding.parentElement.parentElement.parentElement
  const section = doc.createElement('section'); section.dataset.settingsSection = 'shortcuts'; section.setAttribute('aria-label', 'Shortcuts')
  section.querySelectorAll = () => [row]

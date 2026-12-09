@@ -9,7 +9,7 @@ export const actionShortcutTargets = [
   { id: 'action:inversion', label: 'Inversion wizard', group: 'Wizards', description: 'Open the inversion wizard for an existing center point.' },
   { id: 'action:moving-points', label: 'Method of Moving Points', group: 'Wizards', description: 'Calculate animation degree bounds for a point on a fixed path.' },
   { id: 'action:asymptote', label: 'Asymptote wizard', group: 'Wizards', description: 'Open the Asymptote preview and export wizard.' },
-  { id: 'action:note', label: 'Create note', group: 'Notes & images', description: 'Create a canvas comment and start editing its text.' },
+  { id: 'action:note', label: 'Insert note', group: 'Notes & images', description: 'Insert a canvas note and start editing its text.' },
   { id: 'action:image', label: 'Insert image', group: 'Notes & images', description: 'Choose an image file to insert into the canvas.' },
   { id: 'action:rename', label: 'Rename object', group: 'Object attributes', description: 'Rename the selected object and update its references.' },
   { id: 'action:labels', label: 'Toggle labels', group: 'Object attributes', description: 'Show or hide labels for the selected objects.' },
@@ -23,7 +23,7 @@ export const actionShortcutTargets = [
 ]
 export const shortcutTargets = [
   ...actionShortcutTargets,
-  ...[...menuToolbarButtons].sort((a, b) => a.label.localeCompare(b.label)).map(tool => ({ ...tool, group: 'Construction tools' })),
+  ...[...menuToolbarButtons].sort((a, b) => a.label.localeCompare(b.label)).map(tool => ({ ...tool, group: 'Tools' })),
 ].map(target => ({ command: undefined as string | undefined, ...target }))
 export function shortcutTarget(id: string) { return shortcutTargets.find(target => target.id === id) }
 
@@ -72,8 +72,8 @@ export const standardShortcuts = [
   { group: 'Editing & clipboard', label: 'Copy / cut objects', keys: 'Mod+c / Mod+x' },
   { group: 'Editing & clipboard', label: 'Paste objects or images', keys: 'Mod+v' },
   { group: 'Editing & clipboard', label: 'Delete selection', keys: 'Backspace / Delete' },
-  { group: 'Navigation & construction', label: 'Search construction tools', keys: 'Mod+k' },
-  { group: 'Navigation & construction', label: 'Cancel / Select', keys: 'Escape' },
+  { group: 'Navigation & construction', label: 'Search tools', keys: 'Mod+k' },
+  { group: 'Navigation & construction', label: 'Reset construction / return to Move', keys: 'Escape' },
   { group: 'Navigation & construction', label: 'Nudge selected point', keys: 'Arrow keys' },
   { group: 'Navigation & construction', label: 'Nudge by finer steps', keys: 'Shift+Arrow keys' },
   { group: 'Editor', label: 'Accept function suggestion', keys: 'Tab' },
@@ -104,7 +104,7 @@ function reservedShortcutReason(keys: string): string | undefined {
       n: 'opening browser windows', l: 'the browser address bar', q: 'quitting or logging out',
     }
     if (actions[key]) return actions[key]
-    if (keys === 'Mod+k') return 'Search construction tools'
+    if (keys === 'Mod+k') return 'Search tools'
     if (!parts.includes('Shift') && key === '0') return 'resetting browser zoom'
     if (!parts.includes('Shift') && /^[1-9]$/.test(key)) return 'browser tab navigation'
     if (parts.includes('Shift') && ['3', '4', '5'].includes(key)) return 'screen capture on macOS'

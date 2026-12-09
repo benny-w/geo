@@ -144,7 +144,7 @@ export function createToolbar(element: HTMLElement, onChange: (mode: ToolMode, k
     panels.forEach((entry, index) => {
       const section = sections[index]
       entry.toggle.hidden = entry.tools.length < 2
-      entry.toggle.setAttribute('aria-label', `${section.name} tools`)
+      entry.toggle.setAttribute('aria-label', `${section.name} menu`)
       entry.toggle.setAttribute('aria-haspopup', 'menu')
       entry.toggle.setAttribute('aria-controls', entry.menu.id || `tool-menu-${index}`)
       entry.menu.setAttribute('aria-label', section.name)

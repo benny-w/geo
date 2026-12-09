@@ -1,4 +1,4 @@
-/* Construction menu catalog, default sections, and saved-layout validation. */
+/* Toolbar catalog, default sections, and saved-layout validation. */
 import { commandInstructions, constructionTools, toolInstructions, type ToolMode } from '../construction-tools'
 import { isMenuFunction } from '../language/function-catalog'
 import { canonicalFunctionNames } from '../language/builtins'
@@ -43,7 +43,7 @@ function canonicalButtonId(id: string): string {
 }
 export function toolbarButton(id: string): ToolbarButton | undefined { return catalog.get(canonicalButtonId(id)) }
 export function functionTooltip(name: string): string {
-  return toolbarButtons.filter(button => button.command === name).map(button => button.description).join('\n\n') || commandDescriptions[name] || ''
+  return commandDescriptions[name] ?? ''
 }
 
 export function defaultToolbar(): ToolbarSection[] {

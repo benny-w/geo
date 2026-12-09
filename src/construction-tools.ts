@@ -3,6 +3,7 @@ import type { Geometry } from './geometry/types'
 import { maximumPolygonSides } from './geometry/regular-polygons'
 import { functionOverloads } from './language/signatures'
 import { restrictionPlans, type RestrictionDefinition, type RestrictionInput } from './restriction-tools'
+import { commandName } from './settings/command-names'
 
 interface ToolDefinition {
   label: string
@@ -17,7 +18,7 @@ const definitions = {
   pointer: { label: 'Move', icon: 'pointer' },
   point: { label: 'Point', icon: 'point' },
   intersect: { label: 'Intersect', icon: 'intersect', command: 'Intersect' },
-  center: { label: 'Midpoint or center', icon: 'midpoint', command: 'Center' },
+  center: { label: commandName('Center'), icon: 'midpoint', command: 'Center' },
   line: { label: 'Line', icon: 'line', command: 'Line', reusePoints: true, closesAtFirst: true },
   segment: { label: 'Segment', icon: 'segment', command: 'Segment', closesAtFirst: true },
   segmentLength: { label: 'Segment with given length', icon: 'segment-fixed', numberInput: { label: 'Length', positive: true } },
@@ -25,22 +26,22 @@ const definitions = {
   perpendicular: { label: 'Perpendicular line', icon: 'perpendicular', command: 'PerpendicularLine' },
   parallel: { label: 'Parallel line', icon: 'parallel', command: 'ParallelLine' },
   perpendicularBisector: { label: 'Perpendicular bisector', icon: 'line-bisector', command: 'PerpendicularBisector' },
-  angleBisector: { label: 'Internal angle bisector', icon: 'angle-bisector', command: 'AngleBisector' },
+  angleBisector: { label: commandName('AngleBisector'), icon: 'angle-bisector', command: 'AngleBisector' },
   externalAngleBisector: { label: 'External angle bisector', icon: 'angle-bisector', command: 'ExternalAngleBisector' },
-  tangent: { label: 'Tangents', icon: 'tangent', command: 'Tangent' },
-  polar: { label: 'Polar or pole', icon: 'polar', command: 'Polar' },
+  tangent: { label: commandName('Tangent'), icon: 'tangent', command: 'Tangent' },
+  polar: { label: commandName('Polar'), icon: 'polar', command: 'Polar' },
   polygon: { label: 'Polygon', icon: 'polygon', command: 'Polygon', reusePoints: true, closesAtFirst: true },
-  circle: { label: 'Circle: center through point', icon: 'circle', command: 'Circle' },
+  circle: { label: 'Circle: center and point', icon: 'circle', command: 'Circle' },
   circleRadius: { label: 'Circle: center and radius', icon: 'circle-radius', command: 'Circle', numberInput: { label: 'Radius', positive: false } },
   circleThree: { label: 'Circle through three points', icon: 'circle-three', command: 'Circle' },
-  conic: { label: 'Conic through five points', icon: 'conic', command: 'Conic' },
+  conic: { label: commandName('Conic'), icon: 'conic', command: 'Conic' },
   ellipse: { label: 'Ellipse', icon: 'ellipse', command: 'Ellipse' },
   hyperbola: { label: 'Hyperbola', icon: 'hyperbola', command: 'Hyperbola' },
   parabola: { label: 'Parabola', icon: 'parabola', command: 'Parabola' },
   angle: { label: 'Angle', icon: 'angle', command: 'Angle' },
   distance: { label: 'Distance', icon: 'distance', command: 'Distance' },
   reflect: { label: 'Reflect', icon: 'reflect', command: 'Reflect' },
-  foot: { label: 'Foot', icon: 'perpendicular', command: 'Foot' },
+  foot: { label: commandName('Foot'), icon: 'perpendicular', command: 'Foot' },
 } satisfies Record<string, ToolDefinition>
 
 export type ToolMode = keyof typeof definitions

@@ -59,7 +59,7 @@ export function createToolbarSettings(root: HTMLElement, commit: (next: Settings
       row.append(add, createHelpButton(doc, tool.label, tool.description))
       return row
     }))
-    if (!tools.length) available.textContent = query ? 'No matching commands.' : 'All commands are included.'
+    if (!tools.length) available.textContent = query ? 'No matching tools.' : 'All tools are included.'
   }
 
   function render(focus?: string) {
@@ -99,7 +99,7 @@ export function createToolbarSettings(root: HTMLElement, commit: (next: Settings
       })
       destination.value = String(selected)
       destination.hidden = true
-      const move = action('Move', `Move ${tool.label} to another panel`, () => {
+      const move = action('Move', `Move ${tool.label} to another section`, () => {
         destination.hidden = !destination.hidden
         move.setAttribute('aria-expanded', String(!destination.hidden))
         if (!destination.hidden) {

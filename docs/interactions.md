@@ -17,19 +17,19 @@ This reference describes detailed behavior.
 A 50px toolbar spans the editor and canvas, with eleven tool panels. Each panel's main
 button activates its remembered tool; its arrow opens the available choices.
 Arrow keys, Home/End, and Escape navigate and dismiss open menus. The initial tools
-are Move, Point, Line, Perpendicular line, Polygon, Circle through point, Conic
+are Move, Point, Line, Perpendicular line, Polygon, Circle: center and point, Conic
 through five points, Angle, and Reflect, with triangle centers and Restrictions also
 available. Restrictions has its own panel at the right. Move mode is selected initially and
 keeps the normal selection, point dragging, and panning behavior. Every construction
 tool shows a compact, full-width numbered next-step bar below the toolbar. Only the current
 selection prompt or value input is shown. All construction tools remain active after
-completion, clearing their inputs for the next object. **Settings → Construction menu → Return
-to Select after construction** switches to the Move tool after each completed
+completion, clearing their inputs for the next object. **Settings → Toolbar → Return
+to Move after construction** switches to the Move tool after each completed
 construction when enabled; it is off by default.
 **Back** appears from step 2 onward and returns to the previous input, removing only
 that input's provisional point or name. Earlier inputs and the current view remain.
 Escape from a later step resets the same tool to step 1; Escape at step 1 returns
-to Select. Ctrl/Command+Z during intermediate steps resets its inputs to step 1
+to Move. Ctrl/Command+Z during intermediate steps resets its inputs to step 1
 without navigating project history, including when no new points were needed.
 At step 1 immediately after completing a construction, Ctrl/Command+Z undoes that
 construction while keeping the same tool active. At a fresh step 1, it exits the
@@ -115,7 +115,7 @@ and keep inputs editable; successful ones confirm **Restriction applied** and fo
 one undo step. Intersect accepts a click near a crossing and chooses the branch there,
 or accepts two curves for the default intersection; it never requires typing an index.
 
-The other tools create the corresponding linked source commands:
+The other tools create the corresponding linked function calls:
 
 | Panel | Additional tools and inputs |
 | --- | --- |
@@ -316,7 +316,7 @@ The search moves original free-point definitions and curve-constrained point
 parameters together; aliases share their original input. Calculated and extracted
 points continue to follow their definitions. Sliders keep their current values.
 All editable point definitions can vary, including free points not mentioned in
-the conditions. Existing `Restrict` commands are solved jointly with the wizard's
+the conditions. Existing `Restrict` calls are solved jointly with the wizard's
 conditions and must also remain satisfied. Once a solution is found, the search
 explores its remaining freedoms and corrects nearby candidates back onto the
 conditions, helping fill the result list for continuous families.
@@ -384,7 +384,7 @@ editor annotations retain their usual precision. Labels clear the marker stroke 
 90° to at most 34 pixels near zero. Right and larger angles stay at 14 pixels;
 right angles use a square with its outer corner at that radius.
 The sector or square starts with a solid fill at 20% opacity. The **Angle** selector in
-the appearance popup switches between **Smaller angle** and **Directional angle**,
+the appearance popup switches between **Smaller angle** and **Counterclockwise angle**,
 which can display a reflex sector with an arrowhead. The canvas label follows the
 displayed sector; editor annotations and rotation use the angle's canonical numeric
 value. Angle labels and annotations show degrees without modulo notation.
@@ -435,7 +435,7 @@ Opening the panel of an already selected object preserves the selection. The pan
 shows controls shared by every selected object first, followed by sections for
 each object type's remaining controls. A dimension supported by some selected
 types appears separately in each applicable section, and changes there affect
-only selected objects of that type. Size affects points and sliders; thickness
+only selected objects of that type. Point diameter affects points and slider handles; curve width
 affects curves, polygons, sliders, and angles; opacity affects regions, polygons,
 conics, and angle sectors. Color, visibility, and label visibility changes apply across
 the selection. Label text can only be edited with a single object selected;
@@ -448,7 +448,7 @@ editable; hiding all selected objects disables the remaining controls until show
 Choose from seven colors or expand the **Custom color** menu. That menu contains
 the color picker and the twelve most recently used colors, saved with the project.
 Recent swatches stay inside the menu in both appearance panels.
-Set fill opacity (0–100%), curve thickness (1–16 CSS pixels), or point diameter
+Set fill opacity (0–100%), curve width (1–16 CSS pixels), or point diameter
 (2–40 CSS pixels), and toggle or edit the label. Point and slider labels start enabled;
 disabling a label disables its text field. Custom label text replaces the automatic label,
 including slider value labels. For angles and distances, empty or whitespace-only
@@ -571,11 +571,11 @@ a preset retains the wizard’s `unitsize`, diagram center, and temporary Canvas
 sessions in **Settings → Asymptote styles**, using the same list, live preview, and
 editor layout as Canvas styles. Both libraries allow deleting custom presets; saved
 drawings retain their styling. Canvas default presets do not select
-export presets. Choose **Temporary Canvas appearance** to override object styling
+export presets. Choose **Temporary canvas appearance** to override object styling
 for this preview and export while retaining dotted and dashed strokes and export
 font settings. Closing restores project styling. The `unitsize` field is also in
 **Appearance**.
-**Dot size** and **Curve width** select export-only dimensions. Unit selectors
+**Point diameter** and **Curve width** select export-only dimensions. Unit selectors
 support percentages of each object's current default, app pixels (0.75bp), TeX
 points (`pt`, 72.27 per inch), PostScript points (`bp`, 72 per inch), picas (`pc`),
 `mm`, `cm`, and inches. Switching units converts the current size using the chosen
@@ -730,7 +730,7 @@ and numerical limitations.
 
 Deleting a selected restricted point removes its original definition, point aliases,
 and all attached `Restrict` rows together in one undo step. Editing the source
-or selecting a restriction's source row can remove that command alone. `Restrict`
+or selecting a restriction's source row can remove that call alone. `Restrict`
 has no assignable value, separate point, or appearance controls. Its result tag
 shows a satisfaction percentage, with zero at the accepted error boundary and
 100 only for exact residuals. Idle recovery can apply a missed solution after

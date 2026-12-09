@@ -44,13 +44,13 @@
         </dialog>
       </dialog>
       <!-- GeoGebra icons by Markus Hohenwarter and Michael Borcherds, CC BY-SA 3.0; see /icons/CREDITS.txt. -->
-      <div class="toolbar" role="group" aria-label="Drawing tools">
+      <div class="toolbar" role="group" aria-label="Toolbar">
         <div class="tool-panel" data-panel="0">
           <button type="button" class="tool-primary" data-mode="pointer" aria-label="Move" title="Move" aria-pressed="true">
             <img src="/icons/pointer.gif" alt="" width="32" height="32" draggable="false" />
           </button>
-          <button type="button" class="tool-toggle" aria-label="Move tools" aria-haspopup="menu" aria-expanded="false" aria-controls="tool-menu-0" hidden>▾</button>
-          <div class="tool-menu" id="tool-menu-0" role="menu" aria-label="Move tools" hidden>
+          <button type="button" class="tool-toggle" aria-label="Move menu" aria-haspopup="menu" aria-expanded="false" aria-controls="tool-menu-0" hidden>▾</button>
+          <div class="tool-menu" id="tool-menu-0" role="menu" aria-label="Move" hidden>
             <button type="button" role="menuitemradio" aria-checked="true" data-choice="pointer"><img src="/icons/pointer.gif" alt="" width="32" height="32" draggable="false" /><span>Move</span></button>
           </div>
         </div>
@@ -58,8 +58,8 @@
           <button type="button" class="tool-primary" data-mode="point" aria-label="Point" title="Point" aria-pressed="false">
             <img src="/icons/point.gif" alt="" width="32" height="32" draggable="false" />
           </button>
-          <button type="button" class="tool-toggle" aria-label="Point tools" aria-haspopup="menu" aria-expanded="false" aria-controls="tool-menu-1">▾</button>
-          <div class="tool-menu" id="tool-menu-1" role="menu" aria-label="Point tools" hidden>
+          <button type="button" class="tool-toggle" aria-label="Points menu" aria-haspopup="menu" aria-expanded="false" aria-controls="tool-menu-1">▾</button>
+          <div class="tool-menu" id="tool-menu-1" role="menu" aria-label="Points" hidden>
             <button type="button" role="menuitemradio" aria-checked="false" data-choice="point"><img src="/icons/point.gif" alt="" width="32" height="32" draggable="false" /><span>Point</span></button>
             <button type="button" role="menuitemradio" aria-checked="false" data-choice="intersect"><img src="/icons/intersect.gif" alt="" width="32" height="32" draggable="false" /><span>Intersect</span></button>
             <button type="button" role="menuitemradio" aria-checked="false" data-choice="center"><img src="/icons/midpoint.gif" alt="" width="32" height="32" draggable="false" /><span>Midpoint or center</span></button>
@@ -69,8 +69,8 @@
           <button type="button" class="tool-primary" data-mode="line" aria-label="Line" title="Line" aria-pressed="false">
             <img src="/icons/line.gif" alt="" width="32" height="32" draggable="false" />
           </button>
-          <button type="button" class="tool-toggle" aria-label="Line tools" aria-haspopup="menu" aria-expanded="false" aria-controls="tool-menu-2">▾</button>
-          <div class="tool-menu" id="tool-menu-2" role="menu" aria-label="Line tools" hidden>
+          <button type="button" class="tool-toggle" aria-label="Lines menu" aria-haspopup="menu" aria-expanded="false" aria-controls="tool-menu-2">▾</button>
+          <div class="tool-menu" id="tool-menu-2" role="menu" aria-label="Lines" hidden>
             <button type="button" role="menuitemradio" aria-checked="false" data-choice="line"><img src="/icons/line.gif" alt="" width="32" height="32" draggable="false" /><span>Line</span></button>
             <button type="button" role="menuitemradio" aria-checked="false" data-choice="segment"><img src="/icons/segment.gif" alt="" width="32" height="32" draggable="false" /><span>Segment</span></button>
             <button type="button" role="menuitemradio" aria-checked="false" data-choice="segmentLength"><img src="/icons/segment-fixed.gif" alt="" width="32" height="32" draggable="false" /><span>Segment with given length</span></button>
@@ -81,14 +81,14 @@
           <button type="button" class="tool-primary" data-mode="perpendicular" aria-label="Perpendicular line" title="Perpendicular line" aria-pressed="false">
             <img src="/icons/perpendicular.gif" alt="" width="32" height="32" draggable="false" />
           </button>
-          <button type="button" class="tool-toggle" aria-label="Perpendicular line tools" aria-haspopup="menu" aria-expanded="false" aria-controls="tool-menu-3">▾</button>
-          <div class="tool-menu" id="tool-menu-3" role="menu" aria-label="Perpendicular line tools" hidden>
+          <button type="button" class="tool-toggle" aria-label="Related lines menu" aria-haspopup="menu" aria-expanded="false" aria-controls="tool-menu-3">▾</button>
+          <div class="tool-menu" id="tool-menu-3" role="menu" aria-label="Related lines" hidden>
             <button type="button" role="menuitemradio" aria-checked="false" data-choice="perpendicular"><img src="/icons/perpendicular.gif" alt="" width="32" height="32" draggable="false" /><span>Perpendicular line</span></button>
             <button type="button" role="menuitemradio" aria-checked="false" data-choice="parallel"><img src="/icons/parallel.gif" alt="" width="32" height="32" draggable="false" /><span>Parallel line</span></button>
             <button type="button" role="menuitemradio" aria-checked="false" data-choice="perpendicularBisector"><img src="/icons/line-bisector.gif" alt="" width="32" height="32" draggable="false" /><span>Perpendicular bisector</span></button>
             <button type="button" role="menuitemradio" aria-checked="false" data-choice="angleBisector"><img src="/icons/angle-bisector.gif" alt="" width="32" height="32" draggable="false" /><span>Internal angle bisector</span></button>
             <button type="button" role="menuitemradio" aria-checked="false" data-choice="externalAngleBisector"><img src="/icons/angle-bisector.gif" alt="" width="32" height="32" draggable="false" /><span>External angle bisector</span></button>
-            <button type="button" role="menuitemradio" aria-checked="false" data-choice="tangent"><img src="/icons/tangent.gif" alt="" width="32" height="32" draggable="false" /><span>Tangents</span></button>
+            <button type="button" role="menuitemradio" aria-checked="false" data-choice="tangent"><img src="/icons/tangent.gif" alt="" width="32" height="32" draggable="false" /><span>Tangent</span></button>
             <button type="button" role="menuitemradio" aria-checked="false" data-choice="polar"><img src="/icons/polar.gif" alt="" width="32" height="32" draggable="false" /><span>Polar or pole</span></button>
           </div>
         </div>
@@ -96,30 +96,30 @@
           <button type="button" class="tool-primary" data-mode="reflect" aria-label="Reflect" title="Reflect" aria-pressed="false">
             <img src="/icons/reflect.gif" alt="" width="32" height="32" draggable="false" />
           </button>
-          <button type="button" class="tool-toggle" aria-label="Reflect tools" aria-haspopup="menu" aria-expanded="false" aria-controls="tool-menu-4">▾</button>
-          <div class="tool-menu" id="tool-menu-4" role="menu" aria-label="Reflect tools" hidden>
+          <button type="button" class="tool-toggle" aria-label="Transformations menu" aria-haspopup="menu" aria-expanded="false" aria-controls="tool-menu-4">▾</button>
+          <div class="tool-menu" id="tool-menu-4" role="menu" aria-label="Transformations" hidden>
             <button type="button" role="menuitemradio" aria-checked="false" data-choice="reflect"><img src="/icons/reflect.gif" alt="" width="32" height="32" draggable="false" /><span>Reflect</span></button>
-            <button type="button" role="menuitemradio" aria-checked="false" data-choice="foot"><img src="/icons/perpendicular.gif" alt="" width="32" height="32" draggable="false" /><span>Foot</span></button>
+            <button type="button" role="menuitemradio" aria-checked="false" data-choice="foot"><img src="/icons/perpendicular.gif" alt="" width="32" height="32" draggable="false" /><span>Perpendicular foot</span></button>
           </div>
         </div>
         <div class="tool-panel" data-panel="5">
           <button type="button" class="tool-primary" data-mode="polygon" aria-label="Polygon" title="Polygon" aria-pressed="false">
             <img src="/icons/polygon.gif" alt="" width="32" height="32" draggable="false" />
           </button>
-          <button type="button" class="tool-toggle" aria-label="Polygon tools" aria-haspopup="menu" aria-expanded="false" aria-controls="tool-menu-5">▾</button>
-          <div class="tool-menu" id="tool-menu-5" role="menu" aria-label="Polygon tools" hidden>
+          <button type="button" class="tool-toggle" aria-label="Polygons menu" aria-haspopup="menu" aria-expanded="false" aria-controls="tool-menu-5">▾</button>
+          <div class="tool-menu" id="tool-menu-5" role="menu" aria-label="Polygons" hidden>
             <button type="button" role="menuitemradio" aria-checked="false" data-choice="polygon"><img src="/icons/polygon.gif" alt="" width="32" height="32" draggable="false" /><span>Polygon</span></button>
-            <button type="button" role="menuitem" data-choice="command:RegularPolygon"><img src="/icons/lucide/triangle.svg" alt="" width="32" height="32" draggable="false" /><span>Regular Polygon</span></button>
-            <button type="button" role="menuitem" data-choice="command:RegularPolygonByCenter"><img src="/icons/lucide/triangle.svg" alt="" width="32" height="32" draggable="false" /><span>Regular Polygon By Center</span></button>
+            <button type="button" role="menuitem" data-choice="command:RegularPolygon"><img src="/icons/lucide/triangle.svg" alt="" width="32" height="32" draggable="false" /><span>Regular polygon</span></button>
+            <button type="button" role="menuitem" data-choice="command:RegularPolygonByCenter"><img src="/icons/lucide/triangle.svg" alt="" width="32" height="32" draggable="false" /><span>Regular polygon by center</span></button>
           </div>
         </div>
         <div class="tool-panel" data-panel="6">
-          <button type="button" class="tool-primary" data-mode="circle" aria-label="Circle: center through point" title="Circle: center through point" aria-pressed="false">
+          <button type="button" class="tool-primary" data-mode="circle" aria-label="Circle: center and point" title="Circle: center and point" aria-pressed="false">
             <img src="/icons/circle.gif" alt="" width="32" height="32" draggable="false" />
           </button>
-          <button type="button" class="tool-toggle" aria-label="Circle: center through point tools" aria-haspopup="menu" aria-expanded="false" aria-controls="tool-menu-6">▾</button>
-          <div class="tool-menu" id="tool-menu-6" role="menu" aria-label="Circle: center through point tools" hidden>
-            <button type="button" role="menuitemradio" aria-checked="false" data-choice="circle"><img src="/icons/circle.gif" alt="" width="32" height="32" draggable="false" /><span>Circle: center through point</span></button>
+          <button type="button" class="tool-toggle" aria-label="Circles menu" aria-haspopup="menu" aria-expanded="false" aria-controls="tool-menu-6">▾</button>
+          <div class="tool-menu" id="tool-menu-6" role="menu" aria-label="Circles" hidden>
+            <button type="button" role="menuitemradio" aria-checked="false" data-choice="circle"><img src="/icons/circle.gif" alt="" width="32" height="32" draggable="false" /><span>Circle: center and point</span></button>
             <button type="button" role="menuitemradio" aria-checked="false" data-choice="circleRadius"><img src="/icons/circle-radius.gif" alt="" width="32" height="32" draggable="false" /><span>Circle: center and radius</span></button>
             <button type="button" role="menuitemradio" aria-checked="false" data-choice="circleThree"><img src="/icons/circle-three.gif" alt="" width="32" height="32" draggable="false" /><span>Circle through three points</span></button>
           </div>
@@ -128,8 +128,8 @@
           <button type="button" class="tool-primary" data-mode="conic" aria-label="Conic through five points" title="Conic through five points" aria-pressed="false">
             <img src="/icons/conic.gif" alt="" width="32" height="32" draggable="false" />
           </button>
-          <button type="button" class="tool-toggle" aria-label="Conic through five points tools" aria-haspopup="menu" aria-expanded="false" aria-controls="tool-menu-7">▾</button>
-          <div class="tool-menu" id="tool-menu-7" role="menu" aria-label="Conic through five points tools" hidden>
+          <button type="button" class="tool-toggle" aria-label="Conics menu" aria-haspopup="menu" aria-expanded="false" aria-controls="tool-menu-7">▾</button>
+          <div class="tool-menu" id="tool-menu-7" role="menu" aria-label="Conics" hidden>
             <button type="button" role="menuitemradio" aria-checked="false" data-choice="conic"><img src="/icons/conic.gif" alt="" width="32" height="32" draggable="false" /><span>Conic through five points</span></button>
             <button type="button" role="menuitemradio" aria-checked="false" data-choice="ellipse"><img src="/icons/ellipse.gif" alt="" width="32" height="32" draggable="false" /><span>Ellipse</span></button>
             <button type="button" role="menuitemradio" aria-checked="false" data-choice="hyperbola"><img src="/icons/hyperbola.gif" alt="" width="32" height="32" draggable="false" /><span>Hyperbola</span></button>
@@ -140,8 +140,8 @@
           <button type="button" class="tool-primary" data-mode="angle" aria-label="Angle" title="Angle" aria-pressed="false">
             <img src="/icons/angle.gif" alt="" width="32" height="32" draggable="false" />
           </button>
-          <button type="button" class="tool-toggle" aria-label="Angle tools" aria-haspopup="menu" aria-expanded="false" aria-controls="tool-menu-8">▾</button>
-          <div class="tool-menu" id="tool-menu-8" role="menu" aria-label="Angle tools" hidden>
+          <button type="button" class="tool-toggle" aria-label="Measurements menu" aria-haspopup="menu" aria-expanded="false" aria-controls="tool-menu-8">▾</button>
+          <div class="tool-menu" id="tool-menu-8" role="menu" aria-label="Measurements" hidden>
             <button type="button" role="menuitemradio" aria-checked="false" data-choice="angle"><img src="/icons/angle.gif" alt="" width="32" height="32" draggable="false" /><span>Angle</span></button>
             <button type="button" role="menuitemradio" aria-checked="false" data-choice="distance"><img src="/icons/distance.gif" alt="" width="32" height="32" draggable="false" /><span>Distance</span></button>
           </div>
@@ -150,36 +150,36 @@
           <button type="button" class="tool-primary" data-mode="command:Circumcenter" aria-label="Circumcenter" title="Circumcenter" aria-pressed="false">
             <img src="/icons/lucide/triangle.svg" alt="" width="32" height="32" draggable="false" />
           </button>
-          <button type="button" class="tool-toggle" aria-label="Triangle centers tools" aria-haspopup="menu" aria-expanded="false" aria-controls="tool-menu-9">▾</button>
-          <div class="tool-menu" id="tool-menu-9" role="menu" aria-label="Triangle centers tools" hidden>
+          <button type="button" class="tool-toggle" aria-label="Triangle centers menu" aria-haspopup="menu" aria-expanded="false" aria-controls="tool-menu-9">▾</button>
+          <div class="tool-menu" id="tool-menu-9" role="menu" aria-label="Triangle centers" hidden>
             <button type="button" role="menuitem" data-choice="command:Circumcenter"><img src="/icons/lucide/triangle.svg" alt="" width="32" height="32" draggable="false" /><span>Circumcenter</span></button>
             <button type="button" role="menuitem" data-choice="command:Incenter"><img src="/icons/lucide/triangle.svg" alt="" width="32" height="32" draggable="false" /><span>Incenter</span></button>
             <button type="button" role="menuitem" data-choice="command:Excenter"><img src="/icons/lucide/triangle.svg" alt="" width="32" height="32" draggable="false" /><span>Excenter</span></button>
             <button type="button" role="menuitem" data-choice="command:Orthocenter"><img src="/icons/lucide/triangle.svg" alt="" width="32" height="32" draggable="false" /><span>Orthocenter</span></button>
-            <button type="button" role="menuitem" data-choice="command:TriangleCenter"><img src="/icons/lucide/triangle.svg" alt="" width="32" height="32" draggable="false" /><span>Triangle Center</span></button>
+            <button type="button" role="menuitem" data-choice="command:TriangleCenter"><img src="/icons/lucide/triangle.svg" alt="" width="32" height="32" draggable="false" /><span>Triangle center</span></button>
           </div>
         </div>
         <div class="tool-panel" data-panel="10">
           <button type="button" class="tool-primary" data-mode="command:Restrict" aria-label="Restrict" aria-pressed="false">
             <img src="/icons/lucide/scan.svg" alt="" width="32" height="32" draggable="false" />
           </button>
-          <button type="button" class="tool-toggle" aria-label="Restriction tools" aria-haspopup="menu" aria-expanded="false" aria-controls="tool-menu-10" hidden>▾</button>
-          <div class="tool-menu" id="tool-menu-10" role="menu" aria-label="Restriction tools" hidden>
+          <button type="button" class="tool-toggle" aria-label="Restrictions menu" aria-haspopup="menu" aria-expanded="false" aria-controls="tool-menu-10" hidden>▾</button>
+          <div class="tool-menu" id="tool-menu-10" role="menu" aria-label="Restrictions" hidden>
             <button type="button" role="menuitemradio" aria-checked="false" data-choice="command:Restrict"><img src="/icons/lucide/scan.svg" alt="" width="32" height="32" draggable="false" /><span>Restrict</span></button>
           </div>
         </div>
         <div class="tool-search">
           <label class="tool-search-field"><img src="/icons/lucide/search.svg" alt="" width="18" height="18" />
-            <input class="tool-search-input" type="search" role="combobox" aria-label="Search construction tools" aria-haspopup="dialog" aria-controls="tool-search-popup" aria-expanded="false" aria-autocomplete="list" placeholder="Search tools" autocomplete="off" spellcheck="false" />
+            <input class="tool-search-input" type="search" role="combobox" aria-label="Search tools" aria-haspopup="dialog" aria-controls="tool-search-popup" aria-expanded="false" aria-autocomplete="list" placeholder="Search tools" autocomplete="off" spellcheck="false" />
           </label>
-          <div id="tool-search-popup" class="tool-search-popup" role="dialog" aria-label="Construction tools" hidden>
+          <div id="tool-search-popup" class="tool-search-popup" role="dialog" aria-label="Tools" hidden>
             <div class="tool-search-results" role="group" aria-label="Matching tools"></div>
             <div class="tool-search-empty" role="status" hidden>No tools found.</div>
           </div>
         </div>
         <span class="toolbar-divider" role="separator" aria-orientation="vertical"></span>
         <button class="image-insert" data-shortcut-action="action:image" type="button" aria-label="Insert image" title="Insert image"><img src="/icons/lucide/image-plus.svg" alt="" width="22" height="22" /></button>
-        <button class="comment-insert" data-shortcut-action="action:note" type="button" aria-label="Insert comment" title="Insert comment"><svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-9M18 3v6m-3-3h6M7 9h5M7 13h10M7 17h7" /></svg></button>
+        <button class="comment-insert" data-shortcut-action="action:note" type="button" aria-label="Insert note" title="Insert note"><svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-9M18 3v6m-3-3h6M7 9h5M7 13h10M7 17h7" /></svg></button>
         <div class="wizard-menu">
           <button type="button" class="wizard-menu-toggle" data-tooltip="Wizards" aria-haspopup="menu" aria-controls="wizard-menu-popup" aria-expanded="false"><img src="/icons/lucide/wand-sparkles.svg" alt="" width="22" height="22" /><span>Wizards</span><span aria-hidden="true">▾</span></button>
           <div id="wizard-menu-popup" class="wizard-menu-popup tool-menu" role="menu" aria-label="Wizards" hidden>
@@ -190,14 +190,14 @@
           </div>
         </div>
       </div>
-      <div class="command-dialog construction-bar" role="group" aria-label="Construction" hidden>
+      <div class="command-dialog construction-bar" role="group" aria-label="Construction bar" hidden>
         <strong class="command-heading"></strong>
         <span class="command-divider command-name-divider" role="separator" aria-orientation="vertical" hidden></span>
         <output class="construction-feedback" role="status" aria-live="polite" aria-atomic="true"></output>
         <span class="command-step"></span>
         <span class="command-status" role="status" aria-live="polite"></span>
         <form class="command-form" novalidate hidden>
-          <select class="command-method" aria-label="Constraint" hidden></select>
+          <select class="command-method" aria-label="Restriction type" hidden></select>
           <div class="command-fields"></div>
           <button class="command-submit" type="submit" hidden>Next</button>
         </form>
@@ -244,7 +244,7 @@
         <main class="canvas-panel">
           <canvas aria-label="Coordinate plane" tabindex="0"></canvas>
           <div class="asymptote-preview-badge" role="status" hidden>Asymptote preview · Temporary appearance</div>
-          <div class="canvas-comments" role="group" aria-label="Diagram comments"></div>
+          <div class="canvas-comments" role="group" aria-label="Canvas notes"></div>
           <div class="canvas-sliders" role="group" aria-label="Sliders"></div>
           <div class="view-controls" role="group" aria-label="View controls">
             <button class="fit-all" data-shortcut-action="action:fit" type="button" title="Zoom to show all objects">Fit all</button>
@@ -315,13 +315,13 @@
           <details><summary>Appearance</summary>
             <label>Asymptote style<select class="asymptote-style-preset" aria-label="Asymptote style" title="Manage presets in Settings → Asymptote styles"></select></label>
             <label>unitsize (cm)<input class="asymptote-unitsize" type="number" min="0.000001" max="10000" step="0.05" /></label>
-            <label>Temporary Canvas appearance<select class="asymptote-preset" aria-label="Temporary Canvas appearance"></select></label>
-            <label>Dot size<span class="asymptote-dimension"><input class="asymptote-point-scale" type="number" min="0.000001" max="1000000" step="any" value="100" aria-label="Dot size" /><select class="asymptote-point-unit" aria-label="Dot size unit"><option value="%">%</option><option value="px">px (app)</option><option value="pt">pt</option><option value="bp">bp</option><option value="pc">pc</option><option value="mm">mm</option><option value="cm">cm</option><option value="in">in</option></select></span></label>
+            <label>Temporary canvas appearance<select class="asymptote-preset" aria-label="Temporary canvas appearance"></select></label>
+            <label>Point diameter<span class="asymptote-dimension"><input class="asymptote-point-scale" type="number" min="0.000001" max="1000000" step="any" value="100" aria-label="Point diameter" /><select class="asymptote-point-unit" aria-label="Point diameter unit"><option value="%">%</option><option value="px">px (app)</option><option value="pt">pt</option><option value="bp">bp</option><option value="pc">pc</option><option value="mm">mm</option><option value="cm">cm</option><option value="in">in</option></select></span></label>
             <label>Curve width<span class="asymptote-dimension"><input class="asymptote-stroke-scale" type="number" min="0.000001" max="1000000" step="any" value="100" aria-label="Curve width" /><select class="asymptote-stroke-unit" aria-label="Curve width unit"><option value="%">%</option><option value="px">px (app)</option><option value="pt">pt</option><option value="bp">bp</option><option value="pc">pc</option><option value="mm">mm</option><option value="cm">cm</option><option value="in">in</option></select></span></label>
-            <label>All labels (pt)<input class="asymptote-font" type="number" min="1" max="144" step="0.5" value="8" /></label>
+            <label>Label size (pt)<input class="asymptote-font" type="number" min="1" max="144" step="0.5" value="8" /></label>
             <label><span>Automatic label positions</span><input class="asymptote-automatic" type="checkbox" /></label>
             <label><span>White label outlines</span><input class="asymptote-outline" type="checkbox" checked /></label>
-            <label><span>Hide shaded backgrounds</span><input class="asymptote-hide-shading" type="checkbox" /></label>
+            <label><span>Hide shading</span><input class="asymptote-hide-shading" type="checkbox" /></label>
             <details><summary>Individual label sizes (pt)</summary><div class="asymptote-labels"></div></details>
           </details>
           <label><span>Axes</span><input class="asymptote-axes" type="checkbox" /></label>
@@ -335,7 +335,7 @@
             <label>Style<select class="asymptote-axis-style"><option value="arrows">Arrows</option><option value="plain">Plain</option><option value="dashed">Dashed</option></select></label>
             <label>Horizontal label<input class="asymptote-axis-x" type="text" value="x" aria-label="Horizontal axis label" /></label>
             <label>Vertical label<input class="asymptote-axis-y" type="text" value="y" aria-label="Vertical axis label" /></label>
-            <label>Labels (pt)<input class="asymptote-axis-font" type="number" min="1" max="144" step="0.5" value="8" /></label>
+            <label>Label size (pt)<input class="asymptote-axis-font" type="number" min="1" max="144" step="0.5" value="8" /></label>
             <label>Origin x<input class="asymptote-origin-x" type="number" step="any" value="0" /></label>
             <label>Origin y<input class="asymptote-origin-y" type="number" step="any" value="0" /></label>
           </details>
@@ -417,16 +417,16 @@
           </div>
           <div class="attributes-type-controls">
             <div class="attributes-dimensions">
-              <label class="attributes-thickness-row">Thickness <input class="attributes-thickness" type="number" min="1" max="16" step="1" /></label>
+              <label class="attributes-thickness-row">Curve width (px) <input class="attributes-thickness" type="number" min="1" max="16" step="1" /></label>
               <label class="attributes-point-style-row">Point style <select class="attributes-point-style"><option value="dot">Dot</option><option value="ring">Hollow</option><option value="adaptive">Blend into curves</option></select></label>
-              <label class="attributes-size-row">Size <input class="attributes-size" type="number" min="2" max="40" step="1" /></label>
+              <label class="attributes-size-row">Point diameter (px) <input class="attributes-size" type="number" min="2" max="40" step="1" /></label>
               <label class="attributes-line-style-row attributes-select-row">Line style
                 <select class="attributes-line-style"><option value="solid">Solid</option><option value="dotted">Dotted</option><option value="dashed">Dashed</option></select>
               </label>
               <label class="attributes-angle-row" hidden>Angle
                 <select class="attributes-angle-display" aria-label="Angle display">
                   <option value="smaller">Smaller angle</option>
-                  <option value="directional">Directional angle</option>
+                  <option value="directional">Counterclockwise angle</option>
                 </select>
               </label>
               <label class="attributes-precision-row" hidden>Decimal places <input class="attributes-precision" type="number" min="0" max="15" step="1" placeholder="Auto" aria-label="Decimal places" /></label>
@@ -470,7 +470,7 @@
           </div>
           <div class="attributes-line-controls" hidden>
             <div class="attributes-extent" hidden>
-              <label class="attributes-extent-row">Extent
+              <label class="attributes-extent-row">Line extent
                 <select class="attributes-extent-mode" data-shortcut-action="action:extent" aria-label="Line extent">
                   <option value="screen">Entire screen</option>
                   <option value="points">Between points</option>
@@ -518,7 +518,7 @@
             <button type="button" data-settings-tab="navigation" aria-pressed="false">Navigation</button>
             <button type="button" data-settings-tab="display" aria-pressed="false">Labels &amp; display</button>
             <button type="button" data-settings-tab="construction" aria-pressed="false">Construction &amp; snapping</button>
-            <button type="button" data-settings-tab="toolbar" aria-pressed="false">Construction menu</button>
+            <button type="button" data-settings-tab="toolbar" aria-pressed="false">Toolbar</button>
             <button type="button" data-settings-tab="shortcuts" aria-pressed="false">Shortcuts</button>
             <button type="button" data-settings-tab="aliases" aria-pressed="false">Function aliases</button>
             <button type="button" data-settings-tab="search" aria-pressed="false">Search settings</button>
@@ -544,7 +544,7 @@
                   <label class="setting-row"><span>Preset name</span><input class="settings-style-name" maxlength="80" aria-label="Preset name" /></label>
                   <div class="settings-style-preview"><canvas aria-label="Style preview with points, lines, circles, ellipse, region, angle, and distance"></canvas></div>
                   <fieldset class="settings-style-fields"><legend class="visually-hidden">Preset appearance</legend>
-                    <label class="setting-row"><span>Line extension</span><select data-appearance="lineExtent"><option value="screen">Across screen</option><option value="outermost">Outermost points</option></select></label>
+                    <label class="setting-row"><span>Line extent</span><select data-appearance="lineExtent"><option value="screen">Entire screen</option><option value="outermost">Outermost points</option></select></label>
                     <div class="settings-style-color attributes-color-controls" data-appearance-color="pointColor">
                       <span>Point color</span>
                       <div class="attributes-colors" role="group" aria-label="Point color">
@@ -599,15 +599,15 @@
                     <label class="setting-row"><span>Point style</span><select data-appearance="pointStyle"><option value="dot">Dot</option><option value="ring">Hollow</option><option value="adaptive">Blend into curves</option></select></label>
                     <button type="button" class="settings-help" aria-label="Blend into curves hides the marker wherever a visible line, segment, or curve passes through it. Its own color cannot cover the curve. The label and selection handle remain available." data-tooltip="Blend into curves hides the marker wherever a visible line, segment, or curve passes through it. Its own color cannot cover the curve. The label and selection handle remain available.">?</button>
                     <label class="setting-row"><span>Point diameter (px)</span><input type="number" data-appearance="pointSize" min="2" max="40" step="1" /></label>
-                    <label class="setting-row"><span>Stroke thickness (px)</span><input type="number" data-appearance="thickness" min="1" max="16" step="0.25" /></label>
+                    <label class="setting-row"><span>Curve width (px)</span><input type="number" data-appearance="thickness" min="1" max="16" step="0.25" /></label>
                     <label class="setting-row"><span>Shade shapes by default</span><input type="checkbox" data-appearance="fill" /></label>
                     <label class="setting-row"><span>Shade circles and conics</span><input type="checkbox" data-appearance="fillConics" /></label>
-                    <label class="setting-row"><span>Fill opacity</span><input type="number" data-appearance="opacity" min="0" max="1" step="0.05" /></label>
+                    <label class="setting-row"><span>Fill opacity (%)</span><input type="number" data-appearance="opacity" min="0" max="1" step="0.05" /></label>
                     <label class="setting-row"><span>Show point labels</span><input type="checkbox" data-appearance="pointLabels" /></label>
                     <label class="setting-row"><span>Show curve and region labels</span><input type="checkbox" data-appearance="curveLabels" /></label>
-                    <label class="setting-row"><span>Show angle and distance captions</span><input type="checkbox" data-appearance="measurementLabels" /></label>
+                    <label class="setting-row"><span>Show angle and distance labels</span><input type="checkbox" data-appearance="measurementLabels" /></label>
                     <label class="setting-row"><span>Label size (px)</span><input type="number" data-appearance="labelSize" min="8" max="36" step="1" /></label>
-                    <label class="setting-row"><span>White outlines around labels</span><input type="checkbox" data-appearance="labelOutline" /></label>
+                    <label class="setting-row"><span>White label outlines</span><input type="checkbox" data-appearance="labelOutline" /></label>
                   </fieldset>
                 </div>
               </div>
@@ -628,13 +628,13 @@
                   <fieldset class="settings-style-fields settings-asymptote-fields"><legend class="visually-hidden">Export settings</legend>
                     <label class="setting-row"><span>Image width</span><span class="asymptote-dimension"><input class="settings-asymptote-width" type="number" min="0.000001" max="1000000" step="any" aria-label="Preset image width" /><select class="settings-asymptote-width-unit" aria-label="Preset image width unit"><option value="cm" selected>cm</option><option value="mm">mm</option><option value="in">in</option><option value="px">px</option><option value="pt">pt</option><option value="bp">bp</option><option value="pc">pc</option></select></span></label>
                     <label class="setting-row"><span>Image height</span><span class="asymptote-dimension"><input class="settings-asymptote-height" type="number" min="0.000001" max="1000000" step="any" aria-label="Preset image height" /><select class="settings-asymptote-height-unit" aria-label="Preset image height unit"><option value="cm" selected>cm</option><option value="mm">mm</option><option value="in">in</option><option value="px">px</option><option value="pt">pt</option><option value="bp">bp</option><option value="pc">pc</option></select></span></label>
-                    <label class="setting-row"><span>Dot size</span><span class="asymptote-dimension"><input class="asymptote-point-scale" type="number" min="0.000001" max="1000000" step="any" aria-label="Default dot size" /><select class="asymptote-point-unit" aria-label="Default dot size unit"><option value="%">%</option><option value="px">px</option><option value="pt">pt</option><option value="bp">bp</option><option value="pc">pc</option><option value="mm">mm</option><option value="cm">cm</option><option value="in">in</option></select></span></label>
+                    <label class="setting-row"><span>Point diameter</span><span class="asymptote-dimension"><input class="asymptote-point-scale" type="number" min="0.000001" max="1000000" step="any" aria-label="Default point diameter" /><select class="asymptote-point-unit" aria-label="Default point diameter unit"><option value="%">%</option><option value="px">px</option><option value="pt">pt</option><option value="bp">bp</option><option value="pc">pc</option><option value="mm">mm</option><option value="cm">cm</option><option value="in">in</option></select></span></label>
                     <label class="setting-row"><span>Curve width</span><span class="asymptote-dimension"><input class="asymptote-stroke-scale" type="number" min="0.000001" max="1000000" step="any" aria-label="Default curve width" /><select class="asymptote-stroke-unit" aria-label="Default curve width unit"><option value="%">%</option><option value="px">px</option><option value="pt">pt</option><option value="bp">bp</option><option value="pc">pc</option><option value="mm">mm</option><option value="cm">cm</option><option value="in">in</option></select></span></label>
                     <label class="setting-row"><span>Label size (pt)</span><input data-asymptote-default="style.fontSizePt" type="number" min="1" max="144" step="any" /></label>
-                    <label class="setting-row"><span>Label outline</span><input data-asymptote-default="style.labelOutline" type="checkbox" /></label>
+                    <label class="setting-row"><span>White label outlines</span><input data-asymptote-default="style.labelOutline" type="checkbox" /></label>
                     <label class="setting-row"><span>Hide shading</span><input data-asymptote-default="style.hideShading" type="checkbox" /></label>
                     <label class="setting-row"><span>Show axes</span><input data-asymptote-default="style.axes.visible" type="checkbox" /></label>
-                    <label class="setting-row"><span>Grid</span><input data-asymptote-default="style.axes.grid" type="checkbox" /></label>
+                    <label class="setting-row"><span>Gridlines</span><input data-asymptote-default="style.axes.grid" type="checkbox" /></label>
                     <label class="setting-row"><span>Automatic label positions</span><input data-asymptote-default="style.automatic" type="checkbox" /></label>
                   </fieldset>
                 </div>
@@ -642,7 +642,7 @@
             </section>
             <section data-settings-section="editor" aria-label="Editor" hidden>
               <h2>Editor</h2>
-              <label class="setting-row"><span>Switch to select mode when focusing the editor</span><input type="checkbox" data-setting="editor.selectOnFocus" /></label>
+              <label class="setting-row"><span>Switch to Move when focusing the editor</span><input type="checkbox" data-setting="editor.selectOnFocus" /></label>
               <label class="setting-row"><span>Function suggestions in editor</span><input type="checkbox" data-setting="editor.suggestions" /></label>
               <button type="button" class="settings-help" aria-label="Shows matching function names and accepted argument types outside the source. Use arrows to choose a name and Tab or click to insert." data-tooltip="Shows matching function names and accepted argument types outside the source. Use arrows to choose a name and Tab or click to insert.">?</button>
               <label class="setting-row"><span>Preview missing closing brackets</span><input type="checkbox" data-setting="editor.bracketPreview" /></label>
@@ -685,10 +685,10 @@
               <button type="button" class="settings-help" aria-label="Prefers nearby intersections of visible curves over a single-curve projection." data-tooltip="Prefers nearby intersections of visible curves over a single-curve projection.">?</button>
               <label class="setting-row"><span>Snap distance (px)</span><input type="number" data-setting="canvas.snapRadius" min="2" max="20" step="1" /></label>
             </section>
-            <section data-settings-section="toolbar" aria-label="Construction menu" hidden>
-              <h2>Construction menu</h2>
-              <label class="setting-row"><span>Return to Select after construction</span><input type="checkbox" data-setting="canvas.returnToSelect" /></label>
-              <button type="button" class="settings-help" aria-label="Return to Select after construction help" data-tooltip="Returns to Select after completing a construction. Turn off to keep the chosen tool active for repeated constructions. Tools chosen through Search always run once.">?</button>
+            <section data-settings-section="toolbar" aria-label="Toolbar" hidden>
+              <h2>Toolbar</h2>
+              <label class="setting-row"><span>Return to Move after construction</span><input type="checkbox" data-setting="canvas.returnToSelect" /></label>
+              <button type="button" class="settings-help" aria-label="Return to Move after construction help" data-tooltip="Returns to Move after completing a construction. Turn off to keep the chosen tool active for repeated constructions. Tools chosen through Search tools always run once.">?</button>
               <hr class="settings-divider" />
               <div class="settings-toolbar-layout">
                 <div class="settings-toolbar-sections">
@@ -704,12 +704,12 @@
                 <div class="settings-toolbar-editor">
                   <label class="setting-row"><span>Section name</span><input class="settings-toolbar-name" maxlength="80" aria-label="Section name" /></label>
                   <div class="settings-toolbar-buttons" aria-label="Buttons in section"></div>
-                  <h3>Available commands</h3>
-                  <input type="search" class="settings-toolbar-search" aria-label="Filter construction commands" placeholder="Filter commands" />
-                  <div class="settings-toolbar-available" aria-label="Available commands"></div>
+                  <h3>Available tools</h3>
+                  <input type="search" class="settings-toolbar-search" aria-label="Filter tools" placeholder="Filter tools" />
+                  <div class="settings-toolbar-available" aria-label="Available tools"></div>
                 </div>
               </div>
-              <button type="button" class="settings-toolbar-reset">Restore construction menu</button>
+              <button type="button" class="settings-toolbar-reset">Restore toolbar</button>
             </section>
             <section data-settings-section="shortcuts" aria-label="Shortcuts" hidden>
               <h2>Shortcuts</h2>
@@ -723,7 +723,7 @@
               <h2>Function aliases</h2>
               <p class="settings-note">Edit or remove aliases in each field, separated by commas. Aliases must be unique; function names are reserved.</p>
               <input type="search" class="settings-alias-search" aria-label="Filter functions" placeholder="Filter functions" />
-              <div class="settings-alias-header"><span>Function name</span><span>Default command</span><span>Additional aliases</span></div>
+              <div class="settings-alias-header"><span>Name</span><span>Function</span><span>Aliases</span></div>
               <div class="settings-aliases">
               </div>
             </section>

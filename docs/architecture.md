@@ -211,7 +211,7 @@ does not prevent editing. Restoration reevaluates source with its saved inputs a
 branch history. Up to 20 recent undo/redo steps are restored with the current
 snapshot; selection remains session-only.
 
-Canvas comments store immutable note text, minimization state, and world-space
+Canvas notes store immutable note text, minimization state, and world-space
 anchors in `src/document/comments.ts` and document snapshots. The comments UI
 owns its DOM layer above the canvas, editing, drag capture, and KaTeX previews;
 viewport render callbacks keep anchors aligned with pan, zoom, and resizing.

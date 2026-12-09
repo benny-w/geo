@@ -8,7 +8,11 @@ shown in code. The construction bar asks for inputs in order; you can select
 objects on the canvas without typing their names. Hover or focus **?** beside a
 search result for instructions.
 
-This catalog covers the canvas tools and searchable commands, grouped by purpose.
+Tools act on the canvas; functions are typed in the editor. **Move** is a tool
+without a corresponding function. Readable tool labels can describe a particular
+overload, such as **Circle: center and radius** for `Circle(O,r)`.
+
+This catalog covers the canvas tools and their functions, grouped by purpose.
 The linked language sections describe full signatures, overloads, and undefined
 cases. `A`, `B`, `C`, `P`, `O`, `F`, and `G` denote points; `g` and `h` denote
 lines; `c` denotes a circle or conic; `p` denotes a polygon or region.
@@ -25,7 +29,7 @@ lines; `c` denotes a circle or conic; `p` denotes a polygon or region.
 
 ## Points and basic drawing
 
-| Tool / command | Inputs and result |
+| Tool / function | Inputs and result |
 | --- | --- |
 | **Move** | Select objects, drag movable geometry, or pan empty space. |
 | **Point** / `Point()` | Click empty space for a free point, a curve for a sliding point, or an intersection for a fixed dependent point. Typed `Point(curve)` creates a sliding point. |
@@ -43,7 +47,7 @@ Details: [Points](language.md#points), [Lines](language.md#lines),
 
 ## Related lines, intersections, and tangents
 
-| Tool / command | Inputs and result |
+| Tool / function | Inputs and result |
 | --- | --- |
 | `PerpendicularLine(P,g)` | Line through P perpendicular to g. |
 | `ParallelLine(P,g)` | Line through P parallel to g. |
@@ -52,14 +56,14 @@ Details: [Points](language.md#points), [Lines](language.md#lines),
 | `ExternalAngleBisector(A,B,C)` | Bisects the external angle with vertex B. |
 | `Foot(P,g)` | Perpendicular projection onto the supporting line. |
 | **Intersect** / `Intersect` | Click a crossing for one intersection, or select two curves for all intersections. Typed `Intersect(a,b)` chooses the first nontrivial point; an optional one-based index selects a branch. |
-| **Tangents** / `Tangent` | Point and conic → tangents through the point; two conics → common tangents. The tool creates all results; a typed call selects one, optionally by one-based index. |
+| **Tangent** / `Tangent` | Point and conic → tangents through the point; two conics → common tangents. The tool creates all results; a typed call selects one, optionally by one-based index. |
 | `ExternalTangent(a,b)` | Common tangents of two circles with both centers on the same side. |
 | `InternalTangent(a,b)` | Common tangents of two circles with centers on opposite sides. |
 | **Polar or pole** / `Polar` | Point and conic → polar line; line and conic → pole point. |
 | `RadicalAxis(a,b)` | Equal-power line of two circles; points can stand for zero-radius circles. |
 | `RadicalCenter(a,b,c)` | Equal-power point of three circles; also accepts points. |
 
-List commands return values whose individual items can be extracted in the editor:
+List functions return values whose individual items can be extracted in the editor:
 `IntersectList`, `TangentList`, `ExternalTangentList`, and `InternalTangentList`.
 The tangent list variants are available in the language; the canvas uses the
 corresponding selectors to create separate lines.
@@ -70,9 +74,9 @@ Details: [Point and line constructions](language.md#point-and-line-constructions
 
 ## Circles, arcs, and conics
 
-| Tool / command | Inputs and result |
+| Tool / function | Inputs and result |
 | --- | --- |
-| **Circle: center through point** / `Circle(O,A)` | Center, then a point on the circumference. |
+| **Circle: center and point** / `Circle(O,A)` | Center, then a point on the circumference. |
 | **Circle: center and radius** / `Circle(O,r)` | Center, then a nonnegative numeric radius. |
 | **Circle through three points** / `Circle(A,B,C)` or `Circumcircle(A,B,C)` | Three circumference points; collinear inputs can produce their supporting line. |
 | `Incircle` | Three vertices or a triangle → inscribed circle. |
@@ -91,7 +95,7 @@ Details: [Circles and conics](language.md#circles-and-conics),
 
 ## Polygons and boundary queries
 
-| Tool / command | Inputs and result |
+| Tool / function | Inputs and result |
 | --- | --- |
 | `Polygon(A,B,C,…)` | Ordered vertices → perimeter edges and a region. With the Polygon tool, click the first vertex again to finish. |
 | `Triangle(A,B,C)` | Exactly three points → triangle perimeter edges and a region. |
@@ -110,7 +114,7 @@ Details: [Regions and polygons](language.md#regions-and-polygons).
 
 ## Triangle centers
 
-Most center commands accept either three vertices or an existing triangular
+Most center functions accept either three vertices or an existing triangular
 polygon/region. `Excenter` uses the first of three vertices as its opposite
 vertex, or accepts a triangle and the desired opposite vertex.
 
@@ -119,7 +123,7 @@ and orthocenters `H`, `H_1`, `H_2`, …. Excenters use `I_a`, `J_a`, `K_a`, …,
 with the opposite vertex's lowercase name as the subscript. Occupied names are
 skipped; unfinished assignments keep the names you entered.
 
-| Command | Result |
+| Function | Result |
 | --- | --- |
 | `Circumcenter` | Center of the circle through the vertices. |
 | `Incenter` | Intersection of the internal angle bisectors. |
@@ -135,7 +139,7 @@ skipped; unfinished assignments keep the names you entered.
 
 Additional named center tools are all searchable:
 
-| Family | Commands |
+| Family | Functions |
 | --- | --- |
 | Triangle circle contacts | `GergonnePoint`, `NagelPoint`, `Mittenpunkt`, `SpiekerCenter`, `FeuerbachPoint` |
 | Isogonic, isodynamic, and Napoleon | `FirstIsogonicCenter`, `SecondIsogonicCenter`, `FirstIsodynamicPoint`, `SecondIsodynamicPoint`, `FirstNapoleonPoint`, `SecondNapoleonPoint` |
@@ -145,7 +149,7 @@ Details and definitions: [Triangle centers](language.md#triangle-centers).
 
 ## Measurements
 
-| Command | Measures |
+| Function | Measures |
 | --- | --- |
 | `Distance` | Shortest distance from a point to another point, curve, or polygon boundary; also distance between infinite lines. |
 | `Angle(A,B,C)` or `Angle(g,h)` | Smaller angle, with B as the point-input vertex, or between two supporting lines. |
@@ -168,7 +172,7 @@ Details: [Angles](language.md#angles), [Radii](language.md#radii),
 
 ## Transformations, vectors, and ratios
 
-| Command | Inputs and result |
+| Function | Inputs and result |
 | --- | --- |
 | `Reflect(object,mirror)` | Reflection in a point or supporting line; a circular mirror performs inversion for supported objects. |
 | `Rotate(object,angle,O)` | Counterclockwise rotation by degrees about O. |
@@ -199,7 +203,7 @@ Details: [Point/vector arithmetic](language.md#pointvector-arithmetic),
 These queries return conditions that can be displayed, combined, or used in
 restrictions and the Configuration wizard.
 
-| Command | Tests |
+| Function | Tests |
 | --- | --- |
 | `IsCoincident(A,B)` | Same point position. |
 | `IsDistinct(A,B,…)` | Pairwise distinct point positions; optional final sensitivity number. |
@@ -223,13 +227,13 @@ Details: [Restrictions and conditions](language.md#restrictions-and-conditions).
 
 ## Numbers, equations, and traces
 
-| Command | Use |
+| Function | Use |
 | --- | --- |
 | `Slider(min,max[,increment])` | Adjustable number, initially min, with an optional step size. |
 | `Graph("equation")` | Line or conic from a polynomial equation of degree at most two. |
 | `Trace(object)` | Retain earlier positions while an object moves. Right-click a point or curve to toggle tracing. Trail ink clears on reload or project switch. |
 | `sqrt(n)`, `abs(n)` | Square root or absolute value; `|expression|` also gives absolute value in the editor. |
-| `Sin`, `Cos`, `Tan`, `Sec`, `Csc`, `Cot` | Trigonometric functions of degrees. `Tan` appears as **Tangent** in search; use **Tangents** for geometric tangent lines. |
+| `Sin`, `Cos`, `Tan`, `Sec`, `Csc`, `Cot` | Trigonometric functions of degrees. `Tan` appears as **Tangent** in search; use **Tangent** for geometric tangent lines. |
 | `Arcsin`, `Arccos`, `Arctan`, `Arcsec`, `Arccsc`, `Arccot` | Inverse trigonometric functions, returning degrees. |
 | `Sinh`, `Cosh`, `Tanh`, `Sech`, `Csch`, `Coth` | Hyperbolic functions. |
 | `Arcsinh`, `Arccosh`, `Arctanh`, `Arcsech`, `Arccsch`, `Arccoth` | Inverse hyperbolic functions. |

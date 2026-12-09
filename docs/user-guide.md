@@ -36,7 +36,11 @@ follows both curves. Hover highlights show where snapping will occur.
 Use **Back** to revise a construction's previous input. Escape resets an
 unfinished tool to its first step; Escape there returns to **Move**. Toolbar
 tools normally stay active for repeated use, while a tool chosen through Search
-runs once. Change this in **Settings → Construction menu → Return to Select after construction**.
+runs once. Change this in **Settings → Toolbar → Return to Move after construction**.
+
+Removing **Move** from the toolbar hides its button. The app still starts in Move
+mode and can return to it after construction or editor focus. Use **V** (the
+default shortcut) or **Search tools → Move** to activate it with the button hidden.
 You can pan by dragging empty space during a construction without placing a point.
 
 ## Move around and select objects
@@ -141,7 +145,7 @@ it to move it again. Locks support undo/redo and saving; typed coordinate edits
 still take effect. Calculated and curve-constrained points keep their existing
 movement rules.
 
-Depending on the object, you can change color, point style, size, line thickness
+Depending on the object, you can change color, point style, point diameter, curve width
 and dashes, fill pattern and opacity, labels, and angle or segment marks. Use the
 custom color button for hex input and color sliders. **Add to toolkit** saves a
 color for reuse.
@@ -185,7 +189,7 @@ Open **Projects** to:
 - **Export** a project as a `.geometry` file, or **Import** one as a new project.
 
 Project files preserve the editable construction, embedded images, and canvas
-comments. Browser storage is local to this site and browser; there is no automatic device sync.
+notes. Browser storage is local to this site and browser; there is no automatic device sync.
 Clearing site data removes local projects. Keep exported files as independent
 backups, and use Export/Import to transfer drawings between browsers or devices.
 
@@ -198,7 +202,7 @@ aliases. Transfer those settings too if a drawing uses your custom aliases.
 Open **Wizards → Asymptote wizard** to prepare a figure and download `.asy` source.
 Set the scale and label sizes, drag the clipping box to frame the drawing, and
 adjust preview labels. Choose an **Asymptote style** in **Appearance**, or override its
-**Temporary Canvas appearance**. Create export presets in **Settings → Asymptote styles**;
+**Temporary canvas appearance**. Create export presets in **Settings → Asymptote styles**;
 Canvas defaults stay independent.
 Render the downloaded source with an Asymptote installation, for example:
 
@@ -206,7 +210,7 @@ Render the downloaded source with an Asymptote installation, for example:
 asy -f pdf diagram.asy
 ```
 
-Image overlays, canvas comments, and patterned fills are omitted from Asymptote
+Image overlays, canvas notes, and patterned fills are omitted from Asymptote
 output. Temporary export appearance and label edits stay separate from the drawing; geometry edits
 made in the wizard persist after closing it.
 
@@ -220,9 +224,9 @@ Images sit behind the geometry and follow pan and zoom. Select one to drag it;
 drag its bottom-right handle to resize it proportionally. Delete or Backspace
 removes the selected image. Images are included in project files and undo/redo.
 
-## Add a canvas comment
+## Add a canvas note
 
-Click **Insert comment** between Insert image and Wizards, or press **Shift+O**
+Click **Insert note** between Insert image and Wizards, or press **Shift+O**
 to place a note at the mouse pointer (clamped to the canvas). Type the note and click
 **Done** to display it; **Edit** reopens its text. Notes look like sticky notes
 above the figures. Their anchors follow pan and zoom, while notes keep the same
@@ -293,9 +297,9 @@ Open **Settings** with the gear in the top bar. Changes apply and save automatic
 | Navigation | Scroll zoom and zoom speed. |
 | Labels & display | Measurement labels, label dragging, and overlapping curve display. |
 | Construction & snapping | Snapping, snap distance, previews, and tooltips. |
-| Construction menu | Tool panels, names, order, and whether tools repeat. A tool can appear in multiple panels. |
+| Toolbar | Tool panels, names, order, and whether tools repeat. A tool can appear in multiple panels. |
 | Shortcuts | Search for an action and assign or remove keyboard bindings. |
-| Function aliases | Function names, default commands, and additional aliases. |
+| Function aliases | Readable names, function spellings, and editable aliases. |
 | Search settings | Find a setting and jump to its control. |
 
 Settings apply across projects except for each project's saved appearance. Export
@@ -326,7 +330,7 @@ and **M** for Midpoint or center. Related tools use Shift or Alt.
 | Fit all / toggle axes | F / Shift+G |
 | Configuration / inversion / Asymptote wizard | Shift+W / Shift+I / Shift+E |
 | Method of Moving Points wizard | Shift+M |
-| Create note / insert image file | Shift+O / Shift+U |
+| Insert note / insert image | Shift+O / Shift+U |
 | Paste an image | Ctrl+V / ⌘V, with the canvas focused |
 | Rename selected object | Enter |
 | Toggle selected labels / visibility / point locks | Shift+L / Shift+H / Shift+X |
@@ -335,7 +339,7 @@ and **M** for Midpoint or center. Related tools use Shift or Alt.
 | Open settings / Projects | Alt+S / Alt+O |
 
 **Settings → Shortcuts** groups workspace actions, wizards, notes and images,
-attributes, view controls, construction tools, and standard editing commands.
+attributes, view controls, tools, and standard editing commands.
 Click a category to expand its shortcuts; searching expands matching categories.
 Tool and action bindings are editable. Button tooltips show their current bindings.
 Unmodified, Shift, and Alt bindings stay inactive while typing. Custom Command/Ctrl bindings can run from the editor.
@@ -354,8 +358,8 @@ apply.
 | A row has an error | Hover or focus the colored line number. Check spelling, argument order, earlier definitions, and duplicate names. Independent rows continue working. |
 | An equation will not graph | Use `Graph("…")` with double quotes and a polynomial equation of degree at most two. |
 | A list of points does not draw | Extract individual items, such as `P = IntersectList(a, b)[0]`, or use the Intersect tool. Lists use zero-based indexing; `Intersect(a, b, 1)` uses a one-based selector. |
-| A tool keeps creating objects | Choose **Move**, or enable **Return to Select after construction** in Settings. |
+| A tool keeps creating objects | Choose **Move**, or enable **Return to Move after construction** in Settings. |
 | Saving fails or a project is missing on another device | Check the top-bar status. Projects stay in the original browser; export a `.geometry` backup while the drawing is available. |
 
-For exact command rules, use the [language reference](language.md). For detailed
+For exact function rules, use the [language reference](language.md). For detailed
 pointer, selection, and undo behavior, use the [interaction reference](interactions.md).

@@ -110,7 +110,7 @@ test('search accesses tools and command forms even with every construction panel
 test('intersection search lists one Intersect tool and a distinct list command', t => {
  const f = setup(t)
  emit(f.toggle, 'click'); f.query('Intersect')
- assert.deepEqual(f.items.map(item => item.textContent), ['Intersect', 'Intersect List', 'Is Intersecting'])
+ assert.deepEqual(f.items.map(item => item.textContent), ['Intersect', 'Intersect list', 'Is intersecting'])
  emit(f.items[0], 'click')
  assert.deepEqual(f.modes, [{ mode: 'intersect', keyboard: false, persistent: false }])
 })
@@ -172,7 +172,7 @@ for (const [platform, modifier, aria] of [['MacIntel', '⌘', 'Meta'], ['Win32',
   t.after(() => previous ? Object.defineProperty(globalThis, 'navigator', previous) : delete globalThis.navigator)
   const f = setup(t, [])
   const keys = platform === 'MacIntel' ? { ctrlKey: false, metaKey: true } : {}
-  assert.equal(f.toggle.title, `Search construction tools (${modifier}+K)`)
+  assert.equal(f.toggle.title, `Search tools (${modifier}+K)`)
   assert.equal(f.input.placeholder, `Search tools (${modifier}+K)`)
   assert.equal(f.toggle.attributes['aria-keyshortcuts'], `${aria}+K`)
   const editor = f.panel.querySelector('textarea'), canvas = f.doc.createElement('canvas')
@@ -322,9 +322,9 @@ test('search respects inversion mode and removes popup and result listeners on d
 test('readable command names and source spellings find the same tool', t => {
  const f = setup(t)
  emit(f.toggle, 'click')
- for (const query of ['Radical Axis', 'RadicalAxis']) {
+ for (const query of ['Radical axis', 'RadicalAxis']) {
   f.query(query)
-  assert.deepEqual(f.items.map(item => item.textContent), ['Radical Axis'])
+  assert.deepEqual(f.items.map(item => item.textContent), ['Radical axis'])
  }
  f.query('Inverse Hyperbolic Sine')
  assert.deepEqual(f.items.map(item => item.textContent), [])

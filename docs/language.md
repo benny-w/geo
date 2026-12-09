@@ -38,8 +38,8 @@ b = 2a^2
 Graph("x^2+y^2=10b")
 ```
 
-Command names, including default and custom aliases, are case-insensitive:
-`Circle`, `circle`, and `CiRcLe` call the same command. Alias settings reject
+Function names, including default and custom aliases, are case-insensitive:
+`Circle`, `circle`, and `CiRcLe` call the same function. Alias settings reject
 names that differ only by capitalization. Variable names remain case-sensitive.
 
 Names start with a letter or underscore and may contain letters, digits,
@@ -180,7 +180,7 @@ Point coordinates also work directly inside graph equations, such as
 
 `Restrict(P, condition)` updates the original definition of a named editable point:
 `Point()`, a literal coordinate pair, or `Point(curve)`;
-aliases of that point are accepted. It is a standalone command with no return
+aliases of that point are accepted. It is a standalone function call with no return
 value, geometry, or appearance controls. Its result tag shows satisfaction: 0% at
 the accepted error boundary, rising to 100% only for zero residuals (or satisfied
 inequalities). Multiple clauses use their worst residual; failed or undefined
@@ -489,7 +489,7 @@ C = (0,1)
 c, a, b, region1 = Polygon(A,B,C)
 ```
 
-`Triangle(A, B, C)` is a separate command accepting exactly three point expressions.
+`Triangle(A, B, C)` is a separate function accepting exactly three point expressions.
 It produces the same edges and region as `Polygon(A, B, C)`, including single or
 multiple assignment, indexing, and translation through its free vertices.
 
@@ -577,7 +577,7 @@ are respected. Points inside a circle or polygon measure to its boundary.
 `Distance(g, h)` accepts two infinite lines: intersecting or coincident lines give
 zero, while parallel lines give their perpendicular separation. This overload does
 not accept segments or rays. Distances are numeric values, update with dependencies,
-and can feed other commands. A returned or assigned distance also displays its value
+and can feed other functions. A returned or assigned distance also displays its value
 near the midpoint of the nearest gap. Distance aliases and list extractions retain
 that label; nested calls and numeric arithmetic do not display intermediate labels.
 Empty paths, nonfinite distances, and unsupported
@@ -671,10 +671,10 @@ produce a row-local value error. See the
 `TriangleCenter(t, n)` accepts a polygon or region with exactly three vertices.
 The index must be a positive integer. Unsupported indices report a value error.
 All indices from 1 through 200 are implemented except X(30), the Euler infinity
-point, which has no finite Cartesian position. The table lists named commands
+point, which has no finite Cartesian position. The table lists named functions
 and selected definitions; every supported index is available through `TriangleCenter`.
 
-| Index | Center / named command | Definition |
+| Index | Center / named function | Definition |
 | --- | --- | --- |
 | 1 | `Incenter` | Intersection of internal angle bisectors |
 | 2 | `Centroid` | Intersection of medians through side midpoints |
@@ -717,7 +717,7 @@ and selected definitions; every supported index is available through `TriangleCe
 | 182 | `BrocardCircleCenter` | Midpoint of circumcenter and symmedian point |
 | 187 | `SchouteCenter` | Inverse of the symmedian point in the circumcircle |
 
-Each named command accepts either `(A, B, C)` or `(t)`. For example,
+Each named function accepts either `(A, B, C)` or `(t)`. For example,
 `Incenter(A,B,C)` and `Incenter(Polygon(A,B,C))` both equal
 `TriangleCenter(A,B,C,1)`. Polygon and region aliases and values extracted from
 lists work. The last output of a multiple-assignment polygon is a region, so
@@ -757,10 +757,10 @@ numerically singular coordinate formulas.
 `IdentifyCenter(P,A,B,C)` and `IdentifyCenter(P,t)` return the ETC integer of a
 point construction relative to a triangle. The same polygon/region overloads,
 aliases, inline constructions, and list-extracted values are accepted.
-The command first finds supported centers matching the current point, then
+The function first finds supported centers matching the current point, then
 reevaluates the construction after perturbing its relevant original free points.
 Curve-constrained points move on their curves, and existing `Restrict` conditions
-are solved in every trial, including conditions written after the command.
+are solved in every trial, including conditions written after the call.
 Sliders retain their current inputs. Trials share prepared syntax but have isolated
 point state, restriction searches, and intersection/tangent branch history; source,
 displayed geometry, undo/redo, and saved inputs are unchanged.
@@ -843,7 +843,7 @@ Parallel or coincident supports give 0°, anchored at the second line's origin.
 
 Assigned and standalone angles draw a smooth circular arc, shaded sector, and
 nearby plain degree label, updating with their inputs. The **Angle** appearance
-control selects **Smaller angle** (the default) or **Directional angle**. For
+control selects **Smaller angle** (the default) or **Counterclockwise angle**. For
 `Angle()`, a clockwise quarter turn has value 90° and displays a clockwise 90°
 sector in smaller mode, or a counterclockwise reflex 270° sector with an arrowhead in directional mode.
 Directed angles display their representative below 180° with an arrowhead in
@@ -902,15 +902,15 @@ passing through `B`, in either orientation. `ComplementArc(A,B,C)` returns
 the rest of `Circle(A,B,C)`, retaining the endpoints `A` and `C`.
 `MinorArc(A,B,C)` selects the shorter of these arcs; `MajorArc(A,B,C)` selects
 the longer. When both are 180°, both selectors choose `ComplementArc(A,B,C)`.
-Every arc includes both endpoints. All four commands accept exactly three points,
+Every arc includes both endpoints. All four functions accept exactly three points,
 including inline point expressions, and require distinct noncollinear inputs;
-invalid geometry produces a row-local error. They are editor-only commands.
+invalid geometry produces a row-local error. They are functions available in tool search and the editor.
 
 `ArcMidpoint`, `ComplementArcMidpoint`, `MinorArcMidpoint`, and `MajorArcMidpoint`
 each accept one arc or three points and return a fixed point halfway along the
 selected arc. The three-point form uses exactly the corresponding arc constructor's
 rules: `ArcMidpoint(A,B,C)` equals `Midpoint(Arc(A,B,C))`, and likewise for the
-other three commands. With an arc input, `ArcMidpoint(arc)` uses that arc,
+other three functions. With an arc input, `ArcMidpoint(arc)` uses that arc,
 `ComplementArcMidpoint(arc)` uses the rest of its circle, and the minor/major
 variants select the shorter/longer arc between its endpoints. For a semicircle,
 both minor/major variants choose its complement, matching the constructors.
@@ -986,9 +986,9 @@ axis and produce a row-local value error.
 `RadicalCenter(c1, c2, c3)` returns the fixed intersection of the radical axes,
 with equal power to all three circles. Parallel or coincident axes and repeated
 or concentric input circles produce a row-local error when there is no unique
-finite center. Both commands accept real circles from `Circle`, `Incircle`,
+finite center. Both functions accept real circles from `Circle`, `Incircle`,
 `Graph`, three-point constructions, reflections, aliases, or list indexing.
-Either command also accepts points in any argument position, treating each as a
+Either function also accepts points in any argument position, treating each as a
 zero-radius circle. Points and circles can be freely mixed. `RadicalAxis(A,B)`
 is the perpendicular bisector of two distinct points, and `RadicalCenter(A,B,C)`
 is their circumcenter when the points are noncollinear. Point aliases, list
@@ -1089,7 +1089,7 @@ noncircular conics are rejected. Coincident circles are not tangent to themselve
 
 `Apollonius(a, b, c)` selects the first solution. `Apollonius(a, b, c, i)` selects
 solution `i`, using a one-based integer index. Only the selector appears in the
-tool catalog; the list command remains available in the editor. Three points
+tool catalog; the list function remains available in the editor. Three points
 produce their circumcircle when noncollinear; three triangle side lines produce
 the incircle and three excircles. Three circles can have up to eight solutions.
 

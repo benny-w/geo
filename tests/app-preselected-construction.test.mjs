@@ -11,6 +11,36 @@ function click(app, x, y = 320, add = false) {
 }
 const selected = app => app.elements['.editor-highlight-lines'].children.flatMap((row, i) => row.classList.contains('is-selected') ? [i + 1] : [])
 
+test('hiding Move preserves default selection, automatic returns, and its shortcut', t => {
+  const before = structuredClone(getSettings())
+  const settings = structuredClone(before)
+  settings.toolbar = [{ name: 'Points', buttons: ['point'] }]
+  settings.canvas.returnToSelect = true
+  settings.editor.selectOnFocus = true
+  updateSettings(settings); t.after(() => updateSettings(before))
+  const app = pointApp(t, 'A=(0,0)')
+  const point = () => app.toolbar.querySelector('[data-choice="point"]')
+  const move = () => app.toolbar.querySelector('[data-choice="pointer"]')
+  assert.equal(move(), null)
+  click(app, 500)
+  assert.deepEqual(selected(app), [1])
+  emit(point(), 'click'); click(app, 620)
+  const completed = app.input.value
+  assert.equal(app.commandDialog.hidden, true)
+  click(app, 500)
+  assert.deepEqual(selected(app), [1])
+  assert.equal(app.input.value, completed)
+  emit(point(), 'click')
+  app.input.focus(); emit(app.input, 'focus')
+  assert.equal(app.commandDialog.hidden, true)
+  emit(point(), 'click')
+  app.canvas.focus(); emit(app.input.ownerDocument, 'keydown', { key: 'v' })
+  assert.equal(app.commandDialog.hidden, true)
+  assert.equal(move(), null)
+  click(app, 500)
+  assert.deepEqual(selected(app), [1])
+})
+
 for (const tool of ['line', 'ray', 'circle', 'angleBisector', 'polygon']) {
   test(`${tool} uses selection order and completes with no bar as one undo step`, t => {
     const source = 'A=(0,0)\nB=(2,0)\nC=(1,2)'

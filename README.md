@@ -18,7 +18,7 @@ No installation is needed.
 4. Choose **Move** and drag a point. The segments and circle follow it.
 
 The **Related lines** menu includes internal and external angle bisectors.
-Use **Insert comment** between Insert image and Wizards to add a sticky note;
+Use **Insert note** between Insert image and Wizards to add a sticky note;
 notes support horizontal resizing, background colors, and inline `$…$`
 and display `$$…$$` LaTeX math. Notes share the object color chooser, with soft
 sticky-note presets, darker headers, and automatically chosen text colors. Note typing uses the same grouped undo/redo as the editor.
@@ -27,7 +27,7 @@ Use **Search tools** (Ctrl+K / ⌘K) to find a construction by name. The bar bel
 the toolbar tells you what to select next. Drag empty space to pan; scroll over
 the canvas to zoom. Selecting a construction tool uses the selected objects when
 they form its complete inputs, preserving selection order where possible. The Point
-tool always waits for a canvas click. Focusing the editor switches to select mode;
+tool always waits for a canvas click. Focusing the editor switches to Move mode;
 turn this off in Settings → Editor. Beside
 **Axes**, **Fit all** frames the visible objects, and
 the rotation arrows turn the view by 15°. Infinite curves use representative
@@ -37,8 +37,8 @@ The **Asymptote wizard** previews diagrams on portrait US Letter paper with fain
 10pt lorem ipsum text. Scroll inside the clipping box to change `unitsize` while
 keeping the frame fixed; drag empty space inside it to reposition the diagram.
 Drag or scroll outside to navigate the paper. Square handles resize the frame
-and keep the diagram centered; other edges move both together. Dot and curve
-sizes support percentages, app pixels, and physical TeX units. Export axes have
+and keep the diagram centered; other edges move both together. Point diameters and
+curve widths support percentages, app pixels, and physical TeX units. Export axes have
 settings for scale, gridlines, ticks, labels, and style; drag an axis or their
 intersection to position them. Clipping coordinates use geometry units; linked image width and height fields support
 coordinate and physical units. Resizing keeps the geometry center fixed, updating both opposing
@@ -49,8 +49,8 @@ typography, and ink dimensions. Width and height have independent selectors for
 cm, mm, inches, px, and TeX units. One **Default** preset is included,
 with 8pt labels; create or clone presets for other rendering needs and select the
 default for new wizard sessions. In the wizard's **Appearance** section, choose an
-**Asymptote style**, adjust `unitsize`, or override the **Temporary Canvas appearance**.
-Applying an export preset keeps the current `unitsize` and temporary Canvas appearance,
+**Asymptote style**, adjust `unitsize`, or override the **Temporary canvas appearance**.
+Applying an export preset keeps the current `unitsize` and temporary canvas appearance,
 and resizes the clipping frame around its current center. Canvas default styles remain
 separate. Both preset libraries share a list, live preview, and editor; custom presets
 can be deleted. Saved drawings keep their styling after a library preset is deleted. Generated source shares repeated
@@ -98,7 +98,7 @@ c = Circle(O, A)
 `BrocardPoint(A, B, C[, i])` or `BrocardPoint(t[, i])` returns Brocard point 1
 (the default) or 2, where `t` is a polygon or region with three vertices.
 
-Command names and aliases accept any capitalization, such as `circle`, `CIRCLE`,
+Function names and aliases accept any capitalization, such as `circle`, `CIRCLE`,
 or `CiRcLe`. Variable names remain case-sensitive.
 
 Choose **Move** and drag `A`, `B`, or `C` to explore the diagram.
@@ -108,7 +108,7 @@ all solutions and is available by typing. Restrictions adjust only their explici
 point targets. Custom object labels support LaTeX, including `$\frac{a}{b}$`.
 Lock a free point from its attributes or right-click menu to keep it anchored.
 See [Using the editor](docs/user-guide.md#using-the-editor) for the basics and
-[Language reference](docs/language.md) for command syntax and equations.
+[Language reference](docs/language.md) for function syntax and equations.
 
 `ArcMidpoint`, `ComplementArcMidpoint`, `MinorArcMidpoint`, and `MajorArcMidpoint`
 accept an arc or three points, using the corresponding arc constructor's rules.

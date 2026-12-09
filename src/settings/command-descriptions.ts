@@ -1,7 +1,28 @@
-/* Explanations for command buttons that do not have canvas input instructions. */
+/* Function results, shared by function help and the tool catalog. */
 const trigonometry = { Sin: 'sine', Cos: 'cosine', Tan: 'tangent', Sec: 'secant', Csc: 'cosecant', Cot: 'cotangent' }
 
 export const commandDescriptions: Readonly<Record<string, string>> = {
+  Point: 'Create a movable free point, or an editable point constrained to a curve.',
+  Center: 'Construct the midpoint of two points or a segment, the center of a conic, or the area centroid of a polygon.',
+  Line: 'Construct an infinite line through two points, or a parallel to a supporting line through a point.',
+  Segment: 'Construct the segment joining two endpoints.',
+  Ray: 'Construct a ray starting at the first point and passing through the second.',
+  PerpendicularLine: 'Construct a line through a point perpendicular to a supporting line.',
+  ParallelLine: 'Construct a line through a point parallel to a supporting line.',
+  PerpendicularBisector: 'Construct the perpendicular line through the midpoint of two points or a segment.',
+  AngleBisector: 'Construct the internal angle bisector at the middle of three points.',
+  ExternalAngleBisector: 'Construct the external angle bisector at the middle of three points.',
+  Polar: 'Construct a point’s polar line or a line’s pole with respect to a conic.',
+  Polygon: 'Construct perimeter edges and a polygonal region from ordered vertices.',
+  Circle: 'Construct a circle from a center and a point, a center and a nonnegative radius, or three points on the circle.',
+  Conic: 'Construct the conic through five points.',
+  Ellipse: 'Construct an ellipse from two foci and a point on the curve.',
+  Hyperbola: 'Construct a hyperbola from two foci and a point on the curve.',
+  Parabola: 'Construct a parabola from a focus and a directrix line.',
+  Angle: 'Measure the smaller angle at the middle of three points, or between two supporting lines, in degrees.',
+  Distance: 'Calculate the shortest distance from a point to another object, or between two infinite lines.',
+  Reflect: 'Reflect an object in a point or supporting line, or invert it in a circle.',
+  Foot: 'Construct the perpendicular projection of a point onto a supporting line.',
   Triangle: 'Construct the perimeter edges and region of a triangle from exactly three points.',
   BrocardPoint: 'Construct the first Brocard point of a triangle; an optional index of 1 or 2 selects either point in vertex order.',
   Circumcircle: 'Construct the circle through three points, equivalent to Circle(A,B,C).',

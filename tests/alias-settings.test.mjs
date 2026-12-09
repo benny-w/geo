@@ -61,12 +61,15 @@ test('only question marks provide function help while alias fields remain editab
   assert.equal(help.attributes['aria-description'], help.dataset.tooltip)
   assert.equal(row.dataset.tooltip, undefined)
  }
- assert.match(f.field('Distance').parentElement.querySelector('.settings-help').dataset.tooltip, /Calculate the shortest distance.*\nSelect a point/)
- assert.match(f.field('Orthocenter').parentElement.querySelector('.settings-help').dataset.tooltip, /intersection.*altitudes.*\nSelect objects on the canvas/)
+ assert.match(f.field('Distance').parentElement.querySelector('.settings-help').dataset.tooltip, /Calculate the shortest distance/)
+ assert.match(f.field('Orthocenter').parentElement.querySelector('.settings-help').dataset.tooltip, /intersection.*altitudes/)
  const circle = f.field('Circle').parentElement.querySelector('.settings-help').dataset.tooltip
- assert.match(circle, /Select the center, then a point/)
- assert.match(circle, /Select the center, then enter the radius/)
- assert.match(circle, /Select three points/)
+ assert.match(circle, /center and a point/)
+ assert.match(circle, /center and a nonnegative radius/)
+ assert.match(circle, /three points/)
+ for (const row of f.list.children) {
+  assert.doesNotMatch(row.querySelector('.settings-help').dataset.tooltip, /Select objects on the canvas|Click to|Step \d|Select the center/)
+ }
  assert.doesNotMatch(f.field('Distance').parentElement.querySelector('.settings-help').dataset.tooltip, /Aliases?:|Dist\b/)
  f.field('Distance').value = 'MetricDistance'; emit(f.field('Distance'), 'input')
  assert.equal(f.field('Distance').value, 'MetricDistance')

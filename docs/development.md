@@ -39,6 +39,21 @@ Read [AGENTS.md](../AGENTS.md) for project conventions and required checks, and
 user-facing documentation organized by task: the README introduces the app, the
 user guide explains workflows, and the tool and language references hold details.
 
+## Feature names
+
+Use **tool** for a canvas action and **function** for a callable expression in the
+editor. The **toolbar** contains tool buttons; the **construction bar** below it
+shows the current inputs. **Move** selects and moves objects and pans the view;
+it has no editor function. **Insert note** adds a canvas note; **comment** refers
+to `//` text in the editor.
+
+Use sentence case for interface labels, retaining mathematical proper names.
+Function labels come from `src/settings/command-names.ts`; specialized canvas
+variants have labels in `src/construction-tools.ts`. Reuse those names in search,
+settings, shortcuts, and construction headings, and keep the default markup and
+documentation in agreement. Function spellings, saved tool IDs, and storage keys
+are independent of visible labels and remain compatible when labels change.
+
 ## Edit layout and styles by hand
 
 Run `npm run dev` and keep the `/geo/` page open while editing. Vite applies CSS
@@ -64,7 +79,7 @@ and property order when formatting: later declarations can override earlier ones
 stylesheet are imported separately in `src/main.ts`. Leave dependency files in
 `node_modules/` and generated files in `dist/` alone.
 
-For example, to group the **Insert image** and **Insert comment** buttons:
+For example, to group the **Insert image** and **Insert note** buttons:
 
 1. Find `.image-insert` and `.comment-insert` inside `.toolbar` in `index.html`.
 2. Move those two complete button elements, including their image/SVG children,
@@ -97,13 +112,13 @@ attributes unless you also update the code that uses them. A CSS selector with
 adding a wrapper.
 
 The drawing-tool panels (`.tool-panel`) need extra care. Their default markup is
-in `index.html`, but `createToolbar()` rebuilds them when the saved construction
-menu differs from the default or changes in Settings. Edit `makePanel()` too when
+in `index.html`, but `createToolbar()` rebuilds them when the saved toolbar
+layout differs from the default or changes in Settings. Edit `makePanel()` too when
 changing an individual panel's structure. To put all drawing-tool panels inside
 a shared wrapper, add that wrapper in `index.html` and update `render()` to insert
 new panels into it: its insertion anchor must come from the wrapper, and
 `insertBefore()` must run on that wrapper. Otherwise regenerated panels appear
-outside it. Use Settings → Construction menu for changes to the displayed tool
+outside it. Use Settings → Toolbar for changes to the displayed tool
 list; editing default HTML alone does not change saved layouts.
 
 HTML controls the interface around the drawing. Points, curves, axes, and labels

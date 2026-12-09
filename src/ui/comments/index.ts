@@ -33,21 +33,21 @@ export function createCanvasComments(layer: HTMLElement | null, insert: HTMLButt
   function createNote(comment: CanvasComment) {
     const doc = layer!.ownerDocument, noteEvents = new AbortController()
     const element = doc.createElement('section'), header = doc.createElement('div')
-    element.className = 'canvas-comment'; element.setAttribute('aria-label', 'Comment')
+    element.className = 'canvas-comment'; element.setAttribute('aria-label', 'Note')
     header.className = 'comment-header'
     const handle = doc.createElement('button')
-    handle.type = 'button'; handle.className = 'comment-handle'; handle.textContent = 'Comment'
-    handle.setAttribute('aria-label', 'Move comment'); handle.title = 'Drag to move; arrow keys to nudge'
+    handle.type = 'button'; handle.className = 'comment-handle'; handle.textContent = 'Note'
+    handle.setAttribute('aria-label', 'Move note'); handle.title = 'Drag to move; arrow keys to nudge'
     const toggle = doc.createElement('button'), edit = doc.createElement('button'), remove = doc.createElement('button')
     for (const button of [toggle, edit, remove]) button.type = 'button'
     toggle.className = 'comment-toggle'; edit.className = 'comment-edit'; remove.className = 'comment-delete'
-    remove.textContent = '×'; remove.setAttribute('aria-label', 'Delete comment'); remove.title = 'Delete comment'
+    remove.textContent = '×'; remove.setAttribute('aria-label', 'Delete note'); remove.title = 'Delete note'
     const body = doc.createElement('div'), preview = doc.createElement('div'), input = doc.createElement('textarea')
     const resize = doc.createElement('button')
     resize.type = 'button'; resize.className = 'comment-resize'
-    resize.setAttribute('aria-label', 'Resize comment horizontally'); resize.title = 'Drag to resize; arrow keys to adjust width'
+    resize.setAttribute('aria-label', 'Resize note horizontally'); resize.title = 'Drag to resize; arrow keys to adjust width'
     body.className = 'comment-body'; preview.className = 'comment-preview'; input.className = 'comment-input'
-    input.setAttribute('aria-label', 'Comment text'); input.setAttribute('placeholder', 'Comment… ($…$ for LaTeX)')
+    input.setAttribute('aria-label', 'Note text'); input.setAttribute('placeholder', 'Note… ($…$ for LaTeX)')
     input.maxLength = maxCommentLength; input.spellcheck = false
     const background = doc.createElement('button')
     background.type = 'button'; background.className = 'comment-background-color'
@@ -80,12 +80,12 @@ export function createCanvasComments(layer: HTMLElement | null, insert: HTMLButt
         rendered = next.text
       }
       toggle.textContent = next.minimized ? '+' : '−'
-      toggle.setAttribute('aria-label', next.minimized ? 'Open comment' : 'Minimize comment')
+      toggle.setAttribute('aria-label', next.minimized ? 'Open note' : 'Minimize note')
       toggle.setAttribute('aria-expanded', String(!next.minimized))
-      toggle.title = next.minimized ? 'Open comment' : 'Minimize comment'
+      toggle.title = next.minimized ? 'Open note' : 'Minimize note'
       edit.hidden = next.minimized; edit.textContent = editing ? 'Done' : 'Edit'
-      edit.setAttribute('aria-label', editing ? 'Finish editing comment' : 'Edit comment')
-      handle.textContent = (next.minimized ? next.text.split('\n')[0].trim() : '') || 'Comment'
+      edit.setAttribute('aria-label', editing ? 'Finish editing note' : 'Edit note')
+      handle.textContent = (next.minimized ? next.text.split('\n')[0].trim() : '') || 'Note'
     }
     function startEditing() {
       if (!enabled || current.minimized) return
