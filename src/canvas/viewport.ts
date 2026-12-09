@@ -50,7 +50,7 @@ export interface ObjectDragging {
 
 export interface PointConstruction {
   isActive(): boolean
-  curves(): readonly PlacementCurve[]
+  curves(view: View): readonly PlacementCurve[]
   create(placement: PointPlacement): void
   acceptObject?(geometry: Geometry): boolean
   overlay?(): readonly Geometry[]
@@ -226,7 +226,7 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
       const [index] = hitTestEquations(context, view, eligible.map(graph => graph.equation), pointer, index => eligible[index].attributes, true, pointPriority(eligible))
       const object = index === undefined ? undefined : eligible[index]
       if (object) {
-        const placement = object.equation.kind === 'point' ? undefined : pointPlacement(pointer, view, construction.curves())
+        const placement = object.equation.kind === 'point' ? undefined : pointPlacement(pointer, view, construction.curves(view))
         return { point: object.equation.kind === 'point' ? object.equation.point : placement!.point,
           constraint: placement?.constraint, object: { ...object, equation: object.sourceEquation ?? object.equation }, ...(object.equation.kind === 'point' ? { existing: { row: object.row } } : {}) }
       }
@@ -236,7 +236,7 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
       const graph = index === undefined ? undefined : graphs[index]
       if (graph?.equation.kind === 'point') return { point: graph.equation.point, existing: { row: graph.row } }
     }
-    return pointPlacement(pointer, view, construction?.curves() ?? [])
+    return pointPlacement(pointer, view, construction?.curves(view) ?? [])
   }
 
   const renderFrame = () => {
@@ -290,7 +290,7 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
       constraint?.kind === 'intersection' ? [constraint.first, constraint.second] : []
     const highlighted = new Set(graphs.flatMap((graph, index) =>
       placement?.object?.equation === (graph.sourceEquation ?? graph.equation) || placement?.existing?.row === graph.row || targets.some(target =>
-        target.row === graph.row && target.equation === graph.equation) ? [index] : []))
+        target.row === graph.row && target.equation === (graph.sourceEquation ?? graph.equation)) ? [index] : []))
     const preview = getSettings().canvas.constructionPreview ? [
       ...(placement ? construction?.preview?.(placement) ?? [] : []),
       ...(construction?.overlay?.() ?? []),

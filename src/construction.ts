@@ -3,7 +3,7 @@ import type { createDocument, DocumentSnapshot } from './document/model'
 import type { createHistory } from './document/history'
 import { removeEditedRows, type SourceEdit } from './document/input-history'
 import { selectedToolInputs, selectedCommandInputs } from './construction-selection'
-import type { DisplayedGraph } from './language/types'
+import type { DisplayedGraph, ProgramResult } from './language/types'
 import type { PointPlacement } from './document/point-placement'
 import type { Geometry, Point } from './geometry/types'
 import { polygonDirection } from './geometry/regular-polygons'
@@ -34,6 +34,7 @@ interface ConstructionHost<T extends ConstructionSnapshot> {
   history(): ReturnType<typeof createHistory<T>>
   select(rows: number[]): void
   present(): void
+  preserveLineEnds?(before: ProgramResult, source: string): void
   focusCanvas(): void
   cancelSliderDrag(): void
   isBlocked(): boolean
@@ -219,8 +220,12 @@ export function createConstructionController<T extends ConstructionSnapshot>(doc
   // line cannot discard the appearance history of rows between the two edits.
   function editDocument<T>(change: () => T): T {
     const source = document.source
+    const before = document.result
     const result = change()
-    if (source !== document.source) attributes.reconcileConstruction(source, document.source)
+    if (source !== document.source) {
+      attributes.reconcileConstruction(source, document.source)
+      host.preserveLineEnds?.(before, source)
+    }
     return result
   }
 

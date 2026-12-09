@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { moduleUrl } from './helpers/load-source.mjs'
 
 const { createDocument } = await import(moduleUrl('src/document/model.ts'))
-const { pointsOnLine, lineDisplayGeometry } = await import(moduleUrl('src/presentation/line-extent.ts'))
+const { pointsOnLine, lineDisplayGeometry, lineExtentAfterPointChanges } = await import(moduleUrl('src/presentation/line-extent.ts'))
 const { curvePaths } = await import(moduleUrl('src/geometry/curves.ts'))
 const { hitTestRectangle, hitTestEquations } = await import(moduleUrl('src/canvas/rendering/hit-test.ts'))
 const { pointPlacement } = await import(moduleUrl('src/canvas/point-placement.ts'))
@@ -144,4 +144,29 @@ test('outermost arrows extend fourteen pixels at any zoom, share picking paths, 
   assert.equal(objectPaths(equation, view, { ...attributes, lineExtent: { mode: 'points' } }).length, 1)
   assert.equal(geometry.inequality, undefined)
  }
+})
+
+test('new outermost points consume extension distances in the line direction, including reversed and steep lines', async () => {
+  const { outermostLine } = await import(moduleUrl('src/canvas/rendering/line-arrows.ts'))
+  for (const source of ['A=(-2,0)\nB=(2,0)', 'A=(2,0)\nB=(-2,0)',
+    'A=(0,-2)\nB=(0,2)', 'A=(0,2)\nB=(0,-2)', 'A=(-1,-3)\nB=(1,3)', 'A=(3,-3)\nB=(-3,3)']) {
+    const doc = createDocument(`${source}\ng=Line(A,B)`)
+    const equation = doc.result.variables.get('g').equation
+    const before = pointsOnLine(doc.result, equation)
+    const extent = { mode: 'outermost', startExtension: 2, endExtension: 3 }
+    const tips = outermostLine(lineDisplayGeometry(equation, extent, before), view, { lineExtent: extent })
+    const after = [...before,
+      { reference: 'name:C', label: 'C', point: tips.a },
+      { reference: 'name:D', label: 'D', point: tips.b }]
+    const adjusted = lineExtentAfterPointChanges(equation, extent, before, after, 14 / view.scale)
+    const next = outermostLine(lineDisplayGeometry(equation, adjusted, after), view, { lineExtent: adjusted })
+    for (const key of ['a', 'b']) assert.ok(Math.hypot(next[key].x - tips[key].x, next[key].y - tips[key].y) < 1e-10)
+    assert.ok(adjusted.startExtension < 1e-10)
+    assert.ok(adjusted.endExtension < 1e-10)
+    assert.equal(equation.inequality, undefined)
+    assert.equal(lineExtentAfterPointChanges(equation, extent, before, before, 14 / view.scale), extent)
+    const removed = lineExtentAfterPointChanges(equation, adjusted, after, before, 14 / view.scale)
+    assert.ok(Math.abs(removed.startExtension - extent.startExtension) < 1e-10)
+    assert.ok(Math.abs(removed.endExtension - extent.endExtension) < 1e-10)
+  }
 })

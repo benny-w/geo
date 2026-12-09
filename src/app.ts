@@ -7,6 +7,7 @@
  */
 import { createViewport, type SelectionMode } from './canvas/viewport'
 import { createHistory } from './document/history'
+import { reconcileLineInputs, type SourceEdit } from './document/input-history'
 import { createDocument, type DocumentSnapshot, type PointMove, type SliderMove, type TranslationMove } from './document/model'
 import { createEditor, type RowSelectionMode } from './ui/editor/index'
 import { createSliders } from './ui/sliders/index'
@@ -22,7 +23,8 @@ import { createWorkspaceStorage, savedHistoryLimit, type WorkspaceSnapshot, type
 import { createNumberInput } from './ui/number-input/index'
 import { createConstructionController } from './construction'
 import { createAxesToggle, createViewActions } from './ui/view-controls/index'
-import { lineDisplayGeometry, pointsOnLine } from './presentation/line-extent'
+import { lineDisplayGeometry, lineExtentAfterPointChanges, pointsOnLine } from './presentation/line-extent'
+import { extendedLineGeometry } from './canvas/rendering/line-arrows'
 import { createConfigurationWizard } from './ui/configuration/index'
 import type { ProgramResult } from './language/types'
 import { viewContainingPoints, type ScreenPoint } from './canvas/view'
@@ -134,6 +136,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     history: () => history,
     select(rows) { selectedRows = new Set(rows); constructionSelection = selectedRows },
     present,
+    preserveLineEnds,
     focusCanvas() { canvas.focus({ preventScroll: true }) },
     cancelSliderDrag() { sliders.cancelDrag() },
     isBlocked: constructionBlocked,
@@ -215,11 +218,13 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     ...distanceLabels(includeUnlabeled),
   ], {
     isActive: () => construction.active && !constructionBlocked(),
-    curves: () => document.placementCurves.filter(curve => !attributes.rows.get(curve.row)?.hidden).map(curve => {
-      const extent = attributes.rows.get(curve.row)?.lineExtent
+    curves: view => document.placementCurves.filter(curve => !attributes.rows.get(curve.row)?.hidden).map(curve => {
+      const value = attributes.rows.get(curve.row)
+      const extent = value?.lineExtent
       if (!extent || extent.mode === 'screen' || curve.equation.kind !== 'line') return curve
-      return { ...curve, displayEquation: lineDisplayGeometry(curve.equation, extent,
-        pointsOnLine(document.result, curve.equation)) as typeof curve.equation }
+      const equation = lineDisplayGeometry(curve.equation, extent,
+        pointsOnLine(document.result, curve.equation)) as typeof curve.equation
+      return { ...curve, displayEquation: extendedLineGeometry(equation, view, value) }
     }),
     acceptObject: construction.accepts,
     reusePoints: () => construction.reusePoints,
@@ -521,11 +526,13 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     const prepared = construction.prepareSourceEdit(source, edit)
     construction.cancel()
     history.replaceCurrent(snapshot())
+    const previousResult = document.result, previousSource = document.source
     attributes.reconcile(document.source, prepared.source, prepared.edit)
     asymptoteAttributes.reconcile(document.source, prepared.source, prepared.edit)
     asymptoteAttributesSource = prepared.source
     const rename = document.updateSource(prepared.source, prepared.edit, true)
     if (rename) attributes.renameReferences(rename.previous, rename.next)
+    preserveLineEnds(previousResult, previousSource, prepared.edit)
     selectedRows = new Set()
     present()
     history.record(snapshot(), historyGroup)
@@ -1266,8 +1273,11 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     cancelDrags()
     construction.reset()
     history.replaceCurrent(snapshot())
+    const before = document.result
     const previousSource = document.source
-    attributes.deleteRows(document.deleteRows(selectedRows), previousSource)
+    const removed = document.deleteRows(selectedRows)
+    attributes.deleteRows(removed, previousSource)
+    preserveLineEnds(before, previousSource, undefined, removed)
     selectedRows = new Set()
     present()
     history.record(snapshot())
@@ -1287,6 +1297,32 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
       }
     } else asymptoteAttributes.reconcile(asymptoteAttributesSource, document.source)
     asymptoteAttributesSource = document.source
+  }
+
+  function preserveLineEnds(before: ProgramResult, previousSource: string, edit?: SourceEdit, removed?: ReadonlySet<number>) {
+    resolveAttributes()
+    const previousRows = previousSource.split('\n')
+    const rows = reconcileLineInputs(previousRows, document.source.split('\n'),
+      new Map(previousRows.map((_, index) => [index + 1, index + 1])), edit)
+    const surviving = removed ? new Map(previousRows.flatMap((_, index) => removed.has(index + 1) ? [] :
+      [[index + 1, index + 1 - [...removed].filter(row => row <= index).length]])) :
+      new Map([...rows].map(([row, previous]) => [previous, row]))
+    for (const graph of before.graphs) {
+      const row = surviving.get(graph.row)
+      if (row === undefined) continue
+      const value = attributes.rows.get(row)
+      if (graph.equation.kind !== 'line' || value?.lineExtent?.mode !== 'outermost') continue
+      const current = document.result.graphs.find(current => current.row === row && current.equation.kind === 'line')
+      if (!current || current.equation.kind !== 'line') continue
+      const previousPoints = pointsOnLine(before, graph.equation).map(point => {
+        if (!point.reference.startsWith('row:')) return point
+        const next = surviving.get(Number(point.reference.slice(4)))
+        return { ...point, reference: next === undefined ? `deleted:${point.reference}` : `row:${next}` }
+      })
+      const lineExtent = lineExtentAfterPointChanges(current.equation, value.lineExtent,
+        previousPoints, pointsOnLine(document.result, current.equation), 14 / viewport.view.scale)
+      if (lineExtent !== value.lineExtent) attributes.update(row, { ...value, lineExtent })
+    }
   }
 
   function resolveAttributes() {
