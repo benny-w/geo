@@ -55,6 +55,14 @@ test('proven conic incidence reduces joins and recovers the cubic Simson line bo
   check(doubled.get('a'), 2)
 })
 
+test('three-point feet propagate the same degree as feet on explicit lines', () => {
+  const { entries } = analyze('A=(0,0)\nB=(4,0)\nC=(0,3)\nl=Line(A,B)\nP=Point(l)\nF=Foot(P,A,C)\nE=Foot(P,Line(A,C))\nG=Foot(C,A,P)\nH=Foot(C,Line(A,P))\nI=Foot(B,P,C)\nJ=Foot(B,Line(P,C))', 1, {x:2,y:0})
+  for (const [short, explicit, degree] of [['F','E',1], ['G','H',0], ['I','J',2]]) {
+    check(entries.get(short), degree, degree === 0 ? 'exact' : 'bound')
+    check(entries.get(explicit), degree, degree === 0 ? 'exact' : 'bound')
+  }
+})
+
 test('coordinate overlap alone never grants an incidence cancellation', () => {
   const { entries } = analyze('A=(0,0)\nB=(4,0)\nC=(0,3)\nw=Circle(A,B,C)\nP=Point(w)\nD=(0,0)\na=Line(P,D)\nab=Line(D,B)\nac=Line(D,C)\nF=Foot(P,ab)\nG=Foot(P,ac)\ns=Line(F,G)', 2, { x: 4, y: 3 })
   check(entries.get('a'), 2)

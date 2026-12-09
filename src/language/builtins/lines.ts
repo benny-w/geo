@@ -69,11 +69,18 @@ export const lineFunctions: Record<string, BuiltinFunction> = {
   Ray: { arities: [2], argumentError: errors.rayArguments, evaluate: args => evaluateLine(args, 'ray') },
   ParallelLine: pointLineFunction('ParallelLine', (point, line) => curveValue(parallelLine(point, line))),
   PerpendicularLine: pointLineFunction('PerpendicularLine', (point, line) => curveValue(perpendicularLine(point, line))),
-  Foot: pointLineFunction('Foot', (point, line) => {
-    const foot = closestPoint({ kind: 'line', line: line.equation.line }, point)
-    if (!foot) throw errors.finiteNumber()
-    return pointValue(foot)
-  }),
+  Foot: {
+    arities: [2, 3], argumentError: errors.footArguments,
+    evaluate([first, second, third]) {
+      if (first.kind !== 'point' || third && (second.kind !== 'point' || third.kind !== 'point')) throw errors.footArguments()
+      const line = third ? evaluateLine([second, third], 'line') : second
+      const curve = lineCurve(line)
+      if (!curve) throw errors.footArguments()
+      const foot = closestPoint({ kind: 'line', line: curve.equation.line }, first.point)
+      if (!foot) throw errors.finiteNumber()
+      return pointValue(foot)
+    },
+  },
   PerpendicularBisector: {
     arities: [1, 2], argumentError: () => errors.bisectorArguments('PerpendicularBisector', 'two'),
     evaluate([first, second]) {

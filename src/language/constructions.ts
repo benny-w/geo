@@ -5,6 +5,7 @@
 import { circleWithRadius } from '../geometry/circles'
 import { apolloniusCircles } from '../geometry/apollonius'
 import { apolloniusObject } from './builtins/apollonius'
+import { evaluateLine } from './builtins/lines'
 import { intersectionPoints } from '../geometry/intersections'
 import { commonTangentLines } from '../geometry/common-tangents'
 import { tangentLines } from '../geometry/tangents'
@@ -173,7 +174,11 @@ export class Constructions {
         this.curve(edge, `${key}/edge${i}`, through)
       })
     } else if (value.kind === 'point') {
-      const on = name === 'Point' ? args[0] : name === 'Foot' || name === 'ClosestPoint' ? args[1] : undefined
+      let on = name === 'Point' ? args[0] : name === 'Foot' || name === 'ClosestPoint' ? args[1] : undefined
+      if (name === 'Foot' && args.length === 3) {
+        on = evaluateLine(args.slice(1), 'line')
+        this.curve(on, `${key}/line`, args.slice(1))
+      }
       this.point(value, on?.kind === 'curve' ? [on] : [])
       if (name === 'Point' && on?.kind === 'curve') {
         for (const pair of this.invertedCurves) {

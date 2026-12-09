@@ -70,6 +70,40 @@ test('Foot projects onto the containing infinite line, including outside segment
   assert.equal(result.lineValues.get(3).value, 4)
 })
 
+test('three-point Foot agrees with an explicit line, follows inputs, and recovers from coincident endpoints', () => {
+  for (const [p, a, b] of [
+    [[4,3], [0,0], [1,0]], [[-7,4], [2,-1], [2,1]],
+    [[6,2], [1,2], [4,6]], [[1,1], [0,0], [2,2]],
+    [[1,2], [0,0], [1e-100,2e-100]],
+  ]) for (const [first, second] of [[a,b], [b,a]]) {
+    assert.deepEqual(value(`Foot((${p}),(${first}),(${second}))`),
+      value(`Foot((${p}),Line((${first}),(${second})))`))
+  }
+  const source = 'P=(4,3)\nA=(0,0)\nB=(1,0)\nF=Foot(P,A,B)\nG=F\nE=Foot(P,Line(A,B))'
+  const document = createDocument(source)
+  const snapshot = document.snapshot()
+  assert.equal(document.beginPointMove(4), undefined)
+  assert.equal(document.beginPointMove(5), undefined)
+  assert.deepEqual(document.result.dependencyGraph.references.get(4), new Set(['P','A','B']))
+  for (const [row, position] of [[1,{x:6,y:4}], [2,{x:0,y:2}], [3,{x:2,y:3}]]) {
+    const movement = document.beginPointMove(row)
+    movement.move(position)
+    assert.deepEqual(document.result.errors, [])
+    assert.deepEqual(document.result.variables.get('F'), document.result.variables.get('E'))
+    assert.equal(document.result.variables.get('G'), document.result.variables.get('F'))
+    movement.cancel()
+    assert.deepEqual(document.snapshot(), snapshot)
+  }
+  const movement = document.beginPointMove(3)
+  movement.move({x:0,y:0})
+  assert.deepEqual(document.result.errors.map(error => error.row), [4,5,6])
+  movement.move({x:0,y:1})
+  assert.deepEqual(document.result.errors, [])
+  assert.deepEqual(document.result.variables.get('F').point, {x:0,y:3})
+  movement.cancel()
+  assert.deepEqual(document.snapshot(), snapshot)
+})
+
 test('perpendicular bisectors pass through the midpoint and give equal distances', () => {
   for (const [a, b] of [
     [[1, 2], [5, 6]], [[-4, 2], [6, 2]], [[2, -4], [2, 6]],
@@ -122,11 +156,16 @@ test('construction argument and degeneracy errors are row-local with dependent f
     ['AngleBisector((0,0),(0,0),(1,1))', 'AngleBisector() requires A and C to differ from B.'],
     ['AngleBisector((1,1),(0,0),(0,0))', 'AngleBisector() requires A and C to differ from B.'],
     ['Line((0,0),Circle((0,0),1))', 'Line() expects two points or a point and a line, ray, or segment.'],
+    ['Foot((1,2),(0,0),(0,0))', 'Line() requires two distinct points.'],
   ]
   for (const name of ['ParallelLine', 'PerpendicularLine', 'Foot']) {
-    const message = `${name}() expects a point and a line, ray, or segment.`
+    const message = name === 'Foot' ? 'Foot() expects a point and a line, ray, or segment, or three points.' :
+      `${name}() expects a point and a line, ray, or segment.`
     for (const args of ['', '(0,0)', '(0,0),Graph("x=0"),1', '1,Graph("x=0")',
       '(0,0),(1,1)', '(0,0),Circle((0,0),1)', 'Graph("x=0"),(0,0)']) cases.push([`${name}(${args})`, message])
+  }
+  for (const args of ['1,(0,0),(1,0)', '(0,0),1,(1,0)', '(0,0),(1,0),1', '(0,0),(1,0),(2,0),(3,0)']) {
+    cases.push([`Foot(${args})`, 'Foot() expects a point and a line, ray, or segment, or three points.'])
   }
   for (const [name, count] of [['PerpendicularBisector', 'two'], ['AngleBisector', 'three'], ['ExternalAngleBisector', 'three']]) {
     for (const args of ['', '(0,0)', '(0,0),1', '(0,0),(1,1),1', '(0,0),(1,1),(2,2),(3,3)']) {

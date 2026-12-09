@@ -13,6 +13,8 @@ test('every built-in has argument hints, including all triangle-center overloads
  assert.deepEqual(functionSignatures('Orthocenter'),[
   'Orthocenter(<Point>, <Point>, <Point>)','Orthocenter(<Region>)','Orthocenter(<Polygon>)'])
  assert.deepEqual(functionSignatures('Point'),['Point()','Point(<Curve>)'])
+ assert.deepEqual(functionSignatures('Foot'),[
+  'Foot(<Point>, <Line | Ray | Segment>)','Foot(<Point>, <Point>, <Point>)'])
  assert.deepEqual(functionSignatures('IsDistinct'),[
   'IsDistinct(<Point>, <Point>, [<Point>, …])',
   'IsDistinct(<Point>, <Point>, [<Point>, …], <Number>)'])

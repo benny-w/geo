@@ -36,6 +36,8 @@ test('incidence survives point/curve aliases, list extraction, constrained point
     'c=Circle((0,0),1)\nP=Point(c)\nQ=P\nitems=[c,Q]\ng=Line(items[1],(0,0))\nc2=items[0]',
     'P=(1,0)\nQ=P\nitems=[Q]\nc=Circle((0,0),items[0])\ng=Segment(Q,(-2,0))\nc2=c',
     'g=Graph("y=0")\nP=Foot((1,2),g)\nc2=Circle((0,0),P)',
+    'A=(0,0)\nB=(2,0)\nP=Foot((1,2),A,B)\ng=Line(A,B)\nc2=Circle((0,0),P)',
+    'A=(0,0)\nB=(2,0)\ng=Line(A,B)\nP=Foot((1,2),A,B)\nc2=Circle((0,0),P)',
     'P=(1,0)\nO=(0,0)\np=Polygon(P,(-2,0),(0,2))\ng=p[0]\nc2=Circle(O,P)',
   ]) {
     const result = runProgram(`${source}\nhits=IntersectList(c2,g)\nR=Intersect(c2,g)`)

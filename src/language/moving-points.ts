@@ -164,8 +164,11 @@ export function analyzeMovingPoints(program: string | ProgramLine[], result: Pro
         a?.kind === 'point' && b?.kind === 'line' ? output('line') : unsupported('This line form is not supported.')
     }
     if (node.name === 'ParallelLine' || node.name === 'PerpendicularLine') return output('line')
-    if (node.name === 'Foot') return { ...output('point', d[0]! + 2 * d[1]!),
-      ...(a?.driver && b?.degree === 0 && b.kind === 'line' ? { foot: { line: b } } : {}) }
+    if (node.name === 'Foot') {
+      const line = args.length === 3 ? join(b!, c!) : b!
+      return { ...output('point', d[0]! + 2 * line.degree!),
+        ...(a?.driver && line.degree === 0 && line.kind === 'line' ? { foot: { line } } : {}) }
+    }
     if (node.name === 'Midpoint') return args.length === 2 ? output('point') : unsupported('Arc midpoints can involve variable radicals.')
     if (node.name === 'PerpendicularBisector') return args.length === 2 ? output('line', 2 * sum) : unsupported('Use two points for bisector degree analysis.')
     if (node.name === 'Intersect' || node.name === 'IntersectList') {

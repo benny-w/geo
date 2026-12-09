@@ -87,6 +87,9 @@ export function bindSuggestions(input: HTMLTextAreaElement | HTMLInputElement, p
     const atLineEnd = caret === input.value.length || input.value[caret] === '\n'
     if (typeof input.selectionStart !== 'number' || !enabled() || composing || doc.activeElement !== input || identity() === dismissed ||
       typedAt !== identity() || input.selectionStart !== input.selectionEnd || !atLineEnd) { hide(); return }
+    const row = input.value.slice(input.value.lastIndexOf('\n', caret - 1) + 1, caret)
+    const opening = row.indexOf('(')
+    if (opening !== -1 && row.length > opening + 1) { hide(); return }
     const help = functionSignatureHelp(input.value, caret, input.selectionEnd ?? caret)
     matches = functionSuggestions(input.value, caret, input.selectionEnd ?? caret)
     itemEvents.abort()

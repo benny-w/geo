@@ -321,6 +321,7 @@ centroid lies outside; `Center(region)` instead returns the actual centroid.
 | `ParallelLine(P,g)` / `Line(P,g)` | Full parallel through P |
 | `PerpendicularLine(P,g)` | Full perpendicular through P |
 | `Foot(P,g)` | Fixed perpendicular foot on the **supporting infinite line** |
+| `Foot(P,A,B)` | Same as `Foot(P,Line(A,B))`; A and B must differ |
 | `Midpoint(A,B)` / `Center(A,B)` | Midpoint, including coincident inputs |
 | `Midpoint(arc)` | ArcMidpoint(arc) |
 | `Center(segment)` | Midpoint of retained endpoints |

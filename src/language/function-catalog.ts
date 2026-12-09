@@ -28,7 +28,7 @@ export const functionCatalog: Record<string, Overloads> = {
   ExternalAngleBisector: [[point, point, point]],
   PerpendicularLine: [[point, line]],
   ParallelLine: [[point, line]],
-  Foot: [[point, line]],
+  Foot: [[point, line], [point, point, point]],
   Circle: [[point, point], [point, 'Number'], [point, point, point]],
   Circumcircle: [[point, point, point]],
   Arc: [[point, point, point]],

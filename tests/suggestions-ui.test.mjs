@@ -63,10 +63,7 @@ test('signature hints list overloads without intercepting Tab or changing source
   'Orthocenter(<Point>, <Point>, <Point>)','Orthocenter(<Region>)','Orthocenter(<Polygon>)'])
  const tab=Object.assign(new Event('keydown',{cancelable:true}),{key:'Tab'})
  input.dispatchEvent(tab);assert.equal(tab.defaultPrevented,false);assert.equal(input.value,'Orthocenter(')
- type('Orthocenter(Cir');assert.equal(popup.attributes.role,'listbox')
- emit(popup.children[0],'pointerdown')
- assert.equal(input.value,'Orthocenter(Circle');assert.equal(popup.attributes.role,'note')
- assert.ok(popup.children[0].textContent.startsWith('Circle('))
+ type('Orthocenter(Cir');assert.equal(popup.hidden,true)
  type('Orthocenter(A,B,C)');assert.equal(popup.hidden,true)
 })
 
@@ -80,7 +77,8 @@ test('clicking or navigating existing text keeps tips hidden until typing at a l
  emit(input,'input');assert.equal(popup.hidden,true)
  input.setSelectionRange(input.value.length,input.value.length);emit(input,'keyup',{key:'End'})
  assert.equal(popup.hidden,true)
- type('Circle(A,');assert.equal(popup.hidden,false)
+ type('Circle(A,');assert.equal(popup.hidden,true)
+ type('Circle(');assert.equal(popup.hidden,false)
  input.setSelectionRange(3,3);emit(input,'keyup',{key:'ArrowLeft'})
  assert.equal(popup.hidden,true)
  input.setSelectionRange(input.value.length,input.value.length);emit(input,'keyup',{key:'End'})
@@ -97,7 +95,7 @@ test('typing at any logical line end shows tips, while edits before existing tex
  emit(circle,'pointerdown')
  assert.equal(input.value,'A=Circle\nB=(1,2)')
  assert.equal(popup.hidden,false);assert.equal(popup.attributes.role,'note')
- input.value='Circle(A,\nPoint()';input.setSelectionRange(9,9);emit(input,'input')
+ input.value='Circle(\nPoint()';input.setSelectionRange(7,7);emit(input,'input')
  assert.equal(popup.hidden,false);assert.ok(popup.children[0].textContent.startsWith('Circle('))
  input.value='Circle(A,B)';input.setSelectionRange(9,9);emit(input,'input')
  assert.equal(popup.hidden,true)
@@ -157,16 +155,21 @@ test('suggestions clamp to the screen even when the caret mirror lies far outsid
  assert.equal(popup.style.top,'8px')
 })
 
-test('typing triangle center indices displays names and updates or clears them as the index changes', t => {
+test('tips hide after any character following the first opening parenthesis and return after deletion', t => {
  const {input,popup,type}=fixture(t)
- type('TriangleCenter(A,B,C,3')
- assert.equal(popup.children[0].textContent,'X(3): Circumcenter')
- type('TriangleCenter(A,B,C,4)')
+ type('Foot(')
  assert.equal(popup.hidden,false)
- assert.equal(popup.children[0].textContent,'X(4): Orthocenter')
- assert.equal(input.value,'TriangleCenter(A,B,C,4)')
- type('TriangleCenter(A,B,C,400')
- assert.ok(popup.children.every(item=>!item.textContent.startsWith('X(')))
+ assert.deepEqual(popup.children.map(item=>item.textContent),[
+  'Foot(<Point>, <Line | Ray | Segment>)','Foot(<Point>, <Point>, <Point>)'])
+ for(const source of ['Foot(P','Foot( ', 'Foot((', 'Foot(P,', 'Foot(P,Line(',
+  'Foot(P,Line', 'Foot(P,Cir', 'TriangleCenter(A,B,C,3', 'TriangleCenter(A,B,C,4)', 'P=(0,0)+Foot(']) {
+  type(source)
+  assert.equal(popup.hidden,true,source)
+  assert.equal(input.value,source)
+ }
+ type('Foot(');assert.equal(popup.hidden,false)
+ type('Foot(P,A,B)\nFoot(');assert.equal(popup.hidden,false)
+ type('Foot(P,A,B)\nFoot(P');assert.equal(popup.hidden,true)
 })
 
 test('identification annotations display the ETC name and center results retain accessible tooltips', async t => {
@@ -206,6 +209,8 @@ test('construction expression inputs share completion, signature help, preferenc
  assert.equal(popup.children[0].textContent,'IsSeparated(<Point>, <Point>, <Curve>)')
  f.type('Distance(')
  assert.ok(popup.children.some(item=>item.textContent==='Distance(<Point>, <Curve>)'))
+ f.type('Distance(P');assert.equal(popup.hidden,true)
+ f.type('Distance(');assert.equal(popup.hidden,false)
  const settings=defaultSettings();settings.editor.suggestions=false;updateSettings(settings)
  t.after(()=>updateSettings(defaultSettings()))
  assert.equal(popup.hidden,true)

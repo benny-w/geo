@@ -188,6 +188,7 @@ export const errors = {
   isogonalUndefined: () => createError('IsogonalConjugate() has no unique finite conjugate for this polygon.'),
   reflectionArguments: () => createError('Reflect() expects a point or curve and a point, line, ray, or segment.'),
   pointLineArguments: (name: string) => createError(`${name}() expects a point and a line, ray, or segment.`),
+  footArguments: () => createError('Foot() expects a point and a line, ray, or segment, or three points.'),
   bisectorArguments: (name: string, count: string) => createError(`${name}() expects ${count} point arguments.`),
   angleArms: (name = 'AngleBisector') => createError(`${name}() requires A and C to differ from B.`),
   angleArguments: (name = 'Angle') => createError(`${name}() expects two lines, rays, or segments, or three points.`),

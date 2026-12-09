@@ -59,7 +59,9 @@ Define each name once, before use (restriction conditions can refer forward).
 Variable names are case-sensitive; functions and aliases are case-insensitive.
 Use `//` for comments. Results appear beside rows; hover for full precision.
 Colored line numbers expose errors: red for syntax, yellow for value errors.
-Independent rows keep working. Suggestions/argument hints assist typing.
+Independent rows keep working. Suggestions/argument hints assist typing until
+any character follows the current row's first opening parenthesis. Deleting back
+to that parenthesis shows hints again.
 Drag the editor edge to resize, or use its tab to collapse it.
 
 Rename through an object's context menu or Enter. References update together;
