@@ -200,7 +200,7 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
         const parameter = frame?.kind === 'line' && !frame.segment && !frame.ray ? parameterAt(frame, toWorld(origin, frameView)) : label.placement?.parameter
         const anchor = parameter && frame && parameter.kind === frame.kind ? toScreen(pointAt(frame, parameter)!, frameView) : label.anchor
         moved = true
-        dragging.move(row, label.key, { parameter, offset: limitLabelOffset({ x: origin.x - anchor.x, y: origin.y - anchor.y }) })
+        dragging.move(row, label.key, { parameter, offset: limitLabelOffset({ x: origin.x - anchor.x, y: origin.y - anchor.y }, label.fontSize) })
         invalidate()
       },
       finish(cancelled) { if (moved && cancelled) { dragging.move(row, label.key, before); invalidate() } },
@@ -467,11 +467,11 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
           if (line) {
             const parameter = parameterAt(line, toWorld(origin, view))
             const anchor = toScreen(pointAt(line, parameter)!, view)
-            dragging.move(row, label.key, { parameter, offset: limitLabelOffset({ x: origin.x - anchor.x, y: origin.y - anchor.y }) })
+            dragging.move(row, label.key, { parameter, offset: limitLabelOffset({ x: origin.x - anchor.x, y: origin.y - anchor.y }, label.fontSize) })
           } else {
             dragging.move(row, label.key, { ...label.placement, offset: limitLabelOffset({
               x: offset.x + position.x - pointer.x, y: offset.y + position.y - pointer.y,
-            }) })
+            }, label.fontSize) })
           }
         },
         finish(cancelled) { if (started) dragging.finish(cancelled) },

@@ -36,6 +36,7 @@ export interface ScreenLabel { text: string; anchor: ScreenPoint; offset?: numbe
 
 export interface LabelLayout {
   text: string
+  fontSize: number
   anchor: ScreenPoint
   origin: ScreenPoint
   bounds: ScreenRect
@@ -47,18 +48,19 @@ export interface LabelLayout {
   key: string
 }
 
-// Distance from the text origin to its attachment, independent of zoom and DPR.
-export function limitLabelOffset(offset: ScreenPoint): ScreenPoint {
+// Store offsets at the 14px reference font, with the displayed distance capped at 120px.
+export function limitLabelOffset(offset: ScreenPoint, fontSize = 14): ScreenPoint {
   const distance = Math.hypot(offset.x, offset.y)
-  const factor = distance > 120 ? 120 / distance : 1
+  const factor = (distance > 120 ? 120 / distance : 1) * 14 / fontSize
   return { x: offset.x * factor, y: offset.y * factor }
 }
 
 function placeLabel(layout: LabelLayout, placement: LabelPlacement | undefined, view: View): LabelLayout | undefined {
   if (placement) {
-    placement = { ...placement, offset: limitLabelOffset(placement.offset) }
-    const dx = layout.anchor.x + placement.offset.x - layout.origin.x
-    const dy = layout.anchor.y + placement.offset.y - layout.origin.y
+    const scale = layout.fontSize / 14
+    const offset = limitLabelOffset({ x: placement.offset.x * scale, y: placement.offset.y * scale })
+    const dx = layout.anchor.x + offset.x - layout.origin.x
+    const dy = layout.anchor.y + offset.y - layout.origin.y
     layout = { ...layout, placement, origin: { x: layout.origin.x + dx, y: layout.origin.y + dy },
       bounds: { left: layout.bounds.left + dx, right: layout.bounds.right + dx,
         top: layout.bounds.top + dy, bottom: layout.bounds.bottom + dy } }
@@ -108,15 +110,16 @@ export function labelAnchor(geometry: Exclude<Geometry, Angle>, view: View): Scr
 function screenLabelLayout(ctx: CanvasRenderingContext2D, view: View, label: ScreenLabel, keepVisible = false, centered = false, size = 14): LabelLayout | undefined {
   const { text, anchor, offset = 4, centered: centerAbove = false } = label
   if (!label.placement && !isVisible(anchor, view)) return
-  let x = anchor.x + offset, y = anchor.y - offset
+  const gap = offset * size / 14
+  let x = anchor.x + gap, y = anchor.y - gap
   const measured = measureLabelText(ctx, text, size), { width, bounds } = measured
   if (centerAbove) x = anchor.x - width / 2
-  if (centered) { x = anchor.x - width / 2; y = anchor.y + 7 }
+  if (centered) { x = anchor.x - width / 2; y = anchor.y + size / 2 }
   if (keepVisible) {
     x = Math.max(6 - bounds.left, Math.min(x, view.width - bounds.right - 6))
     y = Math.max(20, 6 - bounds.top, Math.min(y, view.height - bounds.bottom - 6))
   }
-  return placeLabel({ text, anchor, origin: { x, y }, bounds: {
+  return placeLabel({ text, fontSize: size, anchor, origin: { x, y }, bounds: {
     left: x + bounds.left, right: x + bounds.right,
     top: y + bounds.top, bottom: y + bounds.bottom,
   }, runs: measured.runs, baseline: 'bottom', color: label.color ?? defaultAttributes.color,
@@ -140,7 +143,7 @@ function angleLabelLayout(ctx: CanvasRenderingContext2D, view: View, angle: Angl
   const middle = angle.start + angle.sweep / 2 + (view.rotation ?? 0)
   const dx = Math.cos(middle), dy = -Math.sin(middle)
   // Keep the reserved label box just outside the arc in every quadrant.
-  const distance = angleMarkerOuterRadius(angle, attributes) + attributes.thickness / 2 + 2 + Math.abs(dx) * width / 2 + Math.abs(dy) * height / 2
+  const distance = angleMarkerOuterRadius(angle, attributes) + attributes.thickness / 2 + 2 * size / 14 + Math.abs(dx) * width / 2 + Math.abs(dy) * height / 2
   const vertex = toScreen(angle.vertex, view)
   const center = { x: vertex.x + distance * dx, y: vertex.y + distance * dy }
   const x = center.x - (right - left) / 2, y = center.y + (ascent - descent) / 2
@@ -148,7 +151,7 @@ function angleLabelLayout(ctx: CanvasRenderingContext2D, view: View, angle: Angl
   const inset = 3.5
   const labelX = Math.max(inset + left, Math.min(x, view.width - right - inset))
   const labelY = Math.max(inset + ascent, Math.min(y, view.height - descent - inset))
-  return placeLabel({ text: `${prefix}${degrees}`, anchor: vertex, origin: { x: labelX, y: labelY },
+  return placeLabel({ text: `${prefix}${degrees}`, fontSize: size, anchor: vertex, origin: { x: labelX, y: labelY },
     bounds: { left: labelX - left, right: labelX + right, top: labelY - ascent, bottom: labelY + descent },
     runs: [...(prefix ? measureLabelText(ctx, prefix, size).runs : []),
       { text: degrees, x: measured.width,
@@ -186,11 +189,11 @@ export function labelLayouts(ctx: CanvasRenderingContext2D, view: View, objects:
       const parameter = placement?.parameter
       const worldAnchor = parameter && frame?.kind === parameter.kind ? pointAt(frame, parameter) : undefined
       const anchor = parameter && frame?.kind === parameter.kind ? (worldAnchor && toScreen(worldAnchor, view)) : labelAnchor(object.equation, view)
-      const offset = object.equation.kind === 'point' ? Math.max(4, attributes.size / 2) : 4
+      const offset = object.equation.kind === 'point' ? Math.max(4, attributes.size / 2 * 14 / size) : 4
       if (anchor) layout = screenLabelLayout(ctx, view, { text: name, anchor, offset, placement },
         object.equation.kind === 'line' && !object.equation.inequality && (!infiniteLine || screenEdge), object.equation.kind === 'region', size)
       if (layout && frame && frame.kind !== 'empty' && placement?.parameter?.kind !== frame.kind) {
-        layout.placement = { offset: { x: layout.origin.x - layout.anchor.x, y: layout.origin.y - layout.anchor.y },
+        layout.placement = { offset: limitLabelOffset({ x: layout.origin.x - layout.anchor.x, y: layout.origin.y - layout.anchor.y }, size),
           parameter: parameterAt(frame, toWorld(layout.anchor, view)) }
       }
     }

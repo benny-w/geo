@@ -1036,7 +1036,6 @@ test('preset selection is one undo step and restores invalid fields and label ov
   assert.equal(nodes.font.value, '8')
 })
 
-
 test('deleted library presets leave saved wizard styling intact and reopen as custom or saved appearance', t => {
   updateSettings(defaultSettings()); t.after(() => updateSettings(defaultSettings()))
   const settings = defaultSettings(), defaults = structuredClone(settings.asymptote)
@@ -1059,4 +1058,27 @@ test('deleted library presets leave saved wizard styling intact and reopen as cu
   assert.deepEqual(restored.clipBounds, before.clipBounds)
   assert.equal(restored.unitSizeCm, before.unitSizeCm)
   f.wizard.dispose()
+})
+
+test('wizard font changes scale dragged offsets and preserve placement through undo and reopening', t => {
+  const app = previewApp(t, 'A=(0,0)')
+  const label = () => app.previewLabels().find(label => label.text === 'A')
+  const initial = label()
+  app.asymptoteNodes.font.value = '21'; emit(app.asymptoteNodes.font, 'input')
+  const large = label()
+  // This fixture uses a 14px font at 10.5pt and a frame centered at (400,300).
+  assert.ok(Math.abs(large.x - 400 - 2 * (initial.x - 400)) < 1e-10)
+  assert.ok(Math.abs(large.y - 300 - 2 * (initial.y - 300)) < 1e-10)
+  app.labelGesture(large, -30, 20)
+  const dragged = label()
+  assert.ok(Math.abs(dragged.x - large.x + 30) < 1e-10)
+  assert.ok(Math.abs(dragged.y - large.y - 20) < 1e-10)
+  app.asymptoteNodes.font.value = '10.5'; emit(app.asymptoteNodes.font, 'input')
+  const small = label()
+  assert.ok(Math.abs(small.x - 400 - (dragged.x - 400) / 2) < 1e-10)
+  assert.ok(Math.abs(small.y - 300 - (dragged.y - 300) / 2) < 1e-10)
+  app.undo()
+  assert.deepEqual(label(), dragged)
+  app.close(); app.reopen()
+  assert.deepEqual(label(), dragged)
 })

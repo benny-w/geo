@@ -2,7 +2,7 @@
 import type { CurveParameter, Point } from '../geometry/types'
 
 export interface LabelPlacement {
-  offset: Point // Text origin relative to its attachment, in CSS pixels.
+  offset: Point // Text origin relative to its attachment, in CSS pixels at a 14px font.
   parameter?: CurveParameter // Fixed attachment on a curve's construction frame.
 }
 

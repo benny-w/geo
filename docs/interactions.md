@@ -275,13 +275,16 @@ automatic label, while measurement captions use only their number. Label visibil
 and text are independent. Angle display sectors may be smaller or counterclockwise;
 this changes canvas sector/caption, not the canonical numeric angle used in source.
 
-Label anchors follow geometry, offsets use CSS pixels. Infinite-line labels can
-use a screen edge or a retained point on the full line. Curve anchors keep their
-construction parameter; offscreen anchors hide labels until they return. Selected
-labels drag individually without moving geometry, with offsets limited to 120 CSS
-pixels. Infinite-line label dragging relocates the attachment along the entire
-line and selects fixed-on-line mode. Completed label drags save and undo; cancelled
-ones restore placement. Unselected labels do not intercept drag gestures.
+Label anchors follow geometry. Default spacing and dragged offsets scale with each
+label’s font size, independently of zoom and display density. Saved offsets use
+CSS pixels at a 14px reference font. Point labels keep enough clearance for their
+marker size. Infinite-line labels can use a screen edge or a retained point on the
+full line. Curve anchors keep their construction parameter; offscreen anchors hide
+labels until they return. Selected labels drag individually without moving geometry,
+with offsets limited to 120 CSS pixels at the displayed font size. Infinite-line
+label dragging relocates the attachment along the entire line and selects
+fixed-on-line mode. Completed label drags save and undo; cancelled ones restore
+placement. Unselected labels do not intercept drag gestures.
 
 Rename uses the same reference-update operation from the canvas menu or Enter.
 The popup validates names, can update a custom label, and groups name/label changes

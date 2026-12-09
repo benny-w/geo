@@ -54,12 +54,12 @@ function outward(anchor: ScreenPoint, ink: readonly Ink[], view: View): ScreenPo
 
 function candidates({ layout, pointRadius, radial }: AutomaticLabel): LabelLayout[] {
   const middle = center(layout.bounds), { anchor } = layout
-  const result = [layout]
+  const result = [layout], scale = layout.fontSize / 14
   if (radial) {
     const direction = unit(middle.x - anchor.x, middle.y - anchor.y)
     // Keep angle captions near their bisector and beyond their marker.
     for (const extra of [0, 8, 16]) for (const side of [0, -10, 10, -20, 20]) {
-      result.push(shifted(layout, direction.x * extra - direction.y * side, direction.y * extra + direction.x * side))
+      result.push(shifted(layout, (direction.x * extra - direction.y * side) * scale, (direction.y * extra + direction.x * side) * scale))
     }
   } else {
     const width = (layout.bounds.right - layout.bounds.left) / 2
@@ -67,7 +67,7 @@ function candidates({ layout, pointRadius, radial }: AutomaticLabel): LabelLayou
     for (const extra of [0, 6, 14, 26]) for (let index = 0; index < 8; index++) {
       const angle = -Math.PI / 4 + index * Math.PI / 4
       const dx = Math.cos(angle), dy = Math.sin(angle)
-      const distance = (pointRadius ?? 0) + 4 + extra + Math.abs(dx) * width + Math.abs(dy) * height
+      const distance = (pointRadius ?? 0) + (4 + extra) * scale + Math.abs(dx) * width + Math.abs(dy) * height
       result.push(shifted(layout, anchor.x + dx * distance - middle.x, anchor.y + dy * distance - middle.y))
     }
   }

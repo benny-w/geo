@@ -526,7 +526,7 @@ test('centered and overlapping point-label placements produce finite compact ali
   const first = labelLayouts(measureContext(), view, drawing.objects, [], options)[0]
   const center = { x: (first.bounds.left + first.bounds.right) / 2, y: (first.bounds.top + first.bounds.bottom) / 2 }
   drawing.objects[0].attributes = { ...defaultAttributes, labelPlacements: { '': { offset: {
-    x: first.origin.x - center.x, y: first.origin.y - center.y,
+    x: (first.origin.x - center.x) * 14 / first.fontSize, y: (first.origin.y - center.y) * 14 / first.fontSize,
   } } } }
   drawing.objects[1].attributes = { ...defaultAttributes, labelPlacements: { '': { offset: { x: 1, y: 1 } } } }
   const source = asymptoteSource(measureContext(), drawing, { ...settings, labelOutline: false })
