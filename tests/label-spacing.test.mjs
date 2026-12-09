@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { moduleUrl } from './helpers/load-source.mjs'
 
-const { labelLayouts, hitTestLabels } = await import(moduleUrl('src/canvas/rendering/labels.ts'))
+const { labelLayouts, hitTestLabels, drawLabels } = await import(moduleUrl('src/canvas/rendering/labels.ts'))
 const { asymptoteObjects } = await import(moduleUrl('src/canvas/asymptote/source.ts'))
 const { defaultAttributes } = await import(moduleUrl('src/presentation/attributes.ts'))
 const { exportLabelOptions } = await import(moduleUrl('src/presentation/asymptote.ts'))
@@ -57,4 +57,19 @@ test('angle caption clearance grows with its font while the marker size stays fi
   const [small] = labelLayouts(context(), view, [angle], [], { fontSize: 14 })
   const [large] = labelLayouts(context(), view, [angle], [], { fontSize: 28 })
   near(large.bounds.left - small.bounds.left, 2)
+})
+
+test('export label outlines follow the printed font instead of growing with unitsize', () => {
+  for (const unitSizeCm of [0.2, 0.8, 3, 10, 20]) for (const fontSizePt of [1, 8, 21]) {
+    const settings = { unitSizeCm, fontSizePt, labelSizes: { '2:': fontSizePt / 2 }, automatic: false }
+    const ctx = context(), strokes = []
+    ctx.strokeText = text => strokes.push({ text, width: ctx.lineWidth })
+    ctx.fillText = () => {}
+    const options = exportLabelOptions(settings, view.scale)
+    drawLabels(ctx, view, [point, { ...point, row: 2, name: 'B' }], [], options)
+    assert.equal(strokes.length, 2)
+    const pixelsToPoints = unitSizeCm * 72 / 2.54 / view.scale
+    near(strokes[0].width * pixelsToPoints / fontSizePt, 3 / 14)
+    near(strokes[1].width, strokes[0].width / 2)
+  }
 })

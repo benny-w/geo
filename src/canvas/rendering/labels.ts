@@ -230,10 +230,10 @@ export function drawLabels(ctx: CanvasRenderingContext2D, view: View, objects: D
   ctx.textAlign = 'left'
   ctx.textBaseline = 'bottom'
   ctx.lineJoin = 'round'
-  ctx.lineWidth = 3
   ctx.strokeStyle = '#fff'
   ctx.fillStyle = defaultAttributes.color
   for (const layout of labelLayouts(ctx, view, objects, screenLabels, options)) {
+    ctx.lineWidth = 3 * layout.fontSize / 14
     ctx.fillStyle = layout.color
     ctx.textBaseline = layout.baseline
     for (const run of layout.runs) {

@@ -204,7 +204,7 @@ export function asymptoteSource(ctx: CanvasRenderingContext2D, scene: AsymptoteS
     '// Coordinates are in world units.',
     ...(usesGraph ? ['import graph;'] : []),
     ...(outline ? ['usepackage("contour");',
-      `texpreamble(${asyString(`\\contourlength{${number(1.5 * settings.unitSizeCm * 72 / 2.54 / view.scale)}bp}`)});`] : []),
+      `texpreamble(${asyString(`\\contourlength{${number(1.5 / 14)}em}`)});`] : []),
     `unitsize(${number(settings.unitSizeCm)}cm);`,
     'real px = 0.75pt;',
     `defaultpen(roundcap+roundjoin+fontsize(${number(settings.fontSizePt)}));`,

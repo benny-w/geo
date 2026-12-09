@@ -274,6 +274,18 @@ test('contour labels default on and can be disabled in both export and preview',
   assert.deepEqual(calls, ['outline', 'text'])
 })
 
+test('exported white contours follow font size independently of unitsize and reference view scale', () => {
+  for (const unitSizeCm of [0.2, 3, 20]) for (const scale of [30, 120]) {
+    const drawing = scene('A=(0,0)\nB=(2,0)')
+    drawing.view = { ...view, scale }
+    const source = asymptoteSource(measureContext(), drawing, { ...settings, unitSizeCm,
+      fontSizePt: 8, labelSizes: { '2:': 16 } })
+    assert.ok(source.includes('\\contourlength{0.10714em}'))
+    assert.doesNotMatch(source, /contourlength\{[^}]*bp\}/)
+    assert.match(drawingCommands(source), /^dotLabel\([^\n]+, B, [^\n]+\+fontsize\(16\)\);/m)
+  }
+})
+
 test('filldraw combines adjacent fill/stroke operations while preserving intervening layers', () => {
   const single = scene('A=(0,0)\nc=Circle(A,2)')
   single.objects[1].attributes = { ...defaultAttributes, fillColor: '#ff0000', opacity: 0.3 }

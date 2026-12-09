@@ -387,7 +387,8 @@ preferences, placement, units, labels, and paper navigation save with the projec
 
 Output preserves drawing order, named point coordinates, bounded paths, colors,
 solid fills, point styles, line styles, axes, and trace samples, using native
-Asymptote paths/text. White label outlines use LaTeX `contour`; they can be disabled.
+Asymptote paths/text. White label outlines follow font size in both the preview
+and LaTeX `contour` output, independently of unitsize; they can be disabled.
 Patterned fills, images, and notes are omitted; typography can differ from Canvas.
 See the [user guide](user-guide.md#export-a-figure-for-a-document) for rendering.
 
