@@ -33,9 +33,13 @@ export function startCropDrag(bounds: Bounds, limits: Bounds, view: View, pointe
         const horizontal = side === 'left' || side === 'right'
         const gap = Math.min(20 / view.scale, horizontal ? before.right - before.left : before.top - before.bottom)
         const delta = horizontal ? position.x - start.x : position.y - start.y
-        const min = side === 'right' ? before.left + gap : side === 'top' ? before.bottom + gap : limits[side]
-        const max = side === 'left' ? before.right - gap : side === 'bottom' ? before.top - gap : limits[side]
+        const low = horizontal ? 'left' : 'bottom', high = horizontal ? 'right' : 'top'
+        const center = (before[low] + before[high]) / 2
+        const positive = side === high
+        const min = positive ? center + gap / 2 : Math.max(limits[low], 2 * center - limits[high])
+        const max = positive ? Math.min(limits[high], 2 * center - limits[low]) : center - gap / 2
         next[side] = Math.max(min, Math.min(max, before[side] + delta))
+        next[positive ? low : high] = 2 * center - next[side]
       }
       change(next)
     },

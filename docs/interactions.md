@@ -378,7 +378,8 @@ of zoom and unitsize. Preview uses the same conversions.
 Inside the frame, scrolling scales the diagram within a fixed frame and empty-space
 dragging pans it without editing world coordinates. Outside, gestures navigate the
 paper only. The frame stays centered on the paper, including after resizing or
-restoring a saved layout. Handles resize it about the diagram center; dragging
+restoring a saved layout. Handles follow the pointer one-to-one while the opposite
+side mirrors the movement about the diagram center; dragging
 the rest of the border leaves it in place. Clipping fields describe diagram bounds
 in world units; physical width/height fields offer their own units. Paper/sample
 text/dimming/frame are preview-only. Export axes are separate from normal canvas axes; dragging them

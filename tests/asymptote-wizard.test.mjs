@@ -1082,3 +1082,21 @@ test('wizard font changes scale dragged offsets and preserve placement through u
   app.close(); app.reopen()
   assert.deepEqual(label(), dragged)
 })
+
+for (const [horizontal, vertical] of [[0, 0], [0.5, 0], [1, 0], [0, 0.5], [1, 0.5], [0, 1], [0.5, 1], [1, 1]]) {
+  test(`crop handle (${horizontal}, ${vertical}) follows pointer movement at full speed while staying centered`, t => {
+    const app = previewApp(t, 'A=(0,0)')
+    const before = app.previewMetrics(), scale = before.paper[2] / 21.59
+    const dx = horizontal === 0.5 ? 0 : horizontal === 0 ? 0.5 : -0.5
+    const dy = vertical === 0.5 ? 0 : vertical === 0 ? -0.5 : 0.5
+    app.resizeFrame(horizontal, vertical, dx, dy)
+    const after = app.previewMetrics()
+    const handle = metrics => [metrics.diagram[0] + metrics.diagramWidth * horizontal,
+      metrics.diagram[1] + metrics.diagramHeight * vertical]
+    const first = handle(before), last = handle(after)
+    assert.ok(Math.abs(last[0] - first[0] - dx * scale) < 1e-8)
+    assert.ok(Math.abs(last[1] - first[1] + dy * scale) < 1e-8)
+    assert.ok(Math.abs(after.diagram[0] + after.diagramWidth / 2 - before.diagram[0] - before.diagramWidth / 2) < 1e-8)
+    assert.ok(Math.abs(after.diagram[1] + after.diagramHeight / 2 - before.diagram[1] - before.diagramHeight / 2) < 1e-8)
+  })
+}
