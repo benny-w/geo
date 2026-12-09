@@ -65,6 +65,7 @@ into the source files to keep them.
 | --- | --- |
 | Static HTML structure, wrappers, and control placement | [`index.html`](../index.html) |
 | Global typography and the overall app/workspace layout | [`src/style.css`](../src/style.css) |
+| Shared colors, buttons, fields, focus states, popup surfaces, and wizard layouts | [`src/ui/controls.css`](../src/ui/controls.css) |
 | Drawing toolbar, menus, search, and construction bar styles | [`src/ui/toolbar/toolbar.css`](../src/ui/toolbar/toolbar.css) |
 | Editor panel styles | [`src/ui/editor/editor.css`](../src/ui/editor/editor.css) |
 | Project header and project browser styles | [`src/ui/projects/projects.css`](../src/ui/projects/projects.css) |
@@ -78,6 +79,35 @@ and property order when formatting: later declarations can override earlier ones
 `src/style.css` imports most component styles; comment styles and KaTeX's bundled
 stylesheet are imported separately in `src/main.ts`. Leave dependency files in
 `node_modules/` and generated files in `dist/` alone.
+
+Start with `src/ui/controls.css` when changing controls used in several places.
+Its `:root` variables define shared colors, borders, corner radii, shadows, and
+code typography. Component CSS keeps widths, placement, and special appearances.
+The reusable classes are:
+
+| Class | Use |
+| --- | --- |
+| `ui-controls` | A panel's ordinary buttons, text fields, selects, focus, and validation states |
+| `ui-button`, `ui-field` | An individual control outside a `ui-controls` container |
+| `icon-close`, `ui-icon-button` | Close buttons and compact icon actions |
+| `ui-popup`, `ui-menu`, `ui-menu-item` | Floating surfaces, menu lists, and individual menu choices |
+| `ui-dialog`, `ui-dialog-header` | Modal surface, backdrop, and heading layout |
+| `ui-sidebar`, `ui-panel-header`, `ui-stack` | Wizard panel, header, and stacked form layout |
+| `ui-code`, `code-input` | Source and expression typography, shared with the main editor |
+
+Keep existing component classes beside these shared classes. The shared control
+defaults use `:where()` so a simple component selector can override them. For a
+compact container, set `--ui-button-padding` or `--ui-field-padding`; set
+`--ui-sidebar-width` to change a wizard's width. Avoid copying entire shared rules
+into component CSS. Toolbar buttons, inline project names, color swatches, and
+sticky notes keep their purpose-specific styling. Dynamic controls should use
+the same shared classes as their static counterparts.
+
+Keyboard menu movement lives in `src/ui/menu-navigation.ts`; popup placement
+lives in `src/ui/popup.ts`. Canvas image and Asymptote resize handles share
+`src/canvas/rendering/resize-handles.ts`, including their size, color, hit area,
+and directional cursors. The image keeps its aspect ratio; the export frame
+keeps its own clipping behavior.
 
 For example, to group the **Insert image** and **Insert note** buttons:
 

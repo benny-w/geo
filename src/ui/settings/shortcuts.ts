@@ -87,14 +87,14 @@ export function createShortcutSettings(root: HTMLElement, commit: (next: Setting
         input.addEventListener('change', () => save(input.value), { signal: rowEvents.signal })
         field.append(input)
         if (binding || pending.has(target.id)) {
-          const button = doc.createElement('button'); button.type = 'button'; button.textContent = '×'; button.className = 'settings-shortcut-remove'
+          const button = doc.createElement('button'); button.type = 'button'; button.textContent = '×'; button.className = 'settings-shortcut-remove ui-icon-button'
           button.setAttribute('aria-label', `Remove ${binding ? formatShortcut(binding.keys) : 'new shortcut'} for ${target.label}`)
           button.addEventListener('click', remove, { signal: rowEvents.signal }); field.append(button)
         }
         fields.append(field)
       })
       if (assigned.length && !pending.has(target.id)) {
-        const add = doc.createElement('button'); add.type = 'button'; add.textContent = '+'; add.className = 'settings-shortcut-add'
+        const add = doc.createElement('button'); add.type = 'button'; add.textContent = '+'; add.className = 'settings-shortcut-add ui-icon-button'
         add.setAttribute('aria-label', `Add shortcut for ${target.label}`)
         add.dataset.tooltip = `Add shortcut for ${target.label}`
         add.addEventListener('click', () => { pending.add(target.id); render(`${target.id}:${assigned.length}`) }, { signal: rowEvents.signal })

@@ -37,6 +37,7 @@ import { createPaperCamera, drawPaper, paperDiagramView, type PaperCamera } from
 import { axisHit, drawExportAxes } from './asymptote/axes'
 import type { CanvasImage, ImagePlacement } from '../document/images'
 import { createImageRenderer, pickImage } from './rendering/images'
+import { resizeCursor } from './rendering/resize-handles'
 
 export interface ObjectDragging {
   targets(): ReadonlyMap<number, readonly number[]>
@@ -161,7 +162,12 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
     const bounds = exportPreview?.settings.layout?.frame
     const cursor = point && bounds ? cropCursor(cropSides(bounds, previewCropView, point)) ??
       (cropEdge(bounds, previewCropView, point) || axisHit(toWorld(point, previewView), previewView, exportPreview!.settings.clipBounds!, exportPreview?.settings.axes).length ? 'move' : undefined) : undefined
-    for (const name of ['horizontal', 'vertical', 'nwse', 'nesw', 'move']) canvas.classList.toggle(`asymptote-crop-${name}`, name === cursor)
+    resizeHover(cursor)
+  }
+
+  function resizeHover(cursor?: string) {
+    for (const name of ['horizontal', 'vertical', 'nwse', 'nesw']) canvas.classList.toggle(`resize-${name}`, name === cursor)
+    canvas.classList.toggle('move-handle', cursor === 'move')
   }
 
   function notifyLayout() {
@@ -296,6 +302,9 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
       hoverPoint.x < view.width && hoverPoint.y < view.height &&
       (!!labelAt(hoverPoint) || hitTestEquations(context, view, pickable.map(graph => graph.equation), hoverPoint,
         index => pickable[index].attributes, false, pointPriority(pickable)).length > 0)
+    const image = !hovering && !construction?.isActive() && !isInteractionBlocked() && hoverPoint &&
+      pickImage(options.images?.() ?? [], view, hoverPoint, options.selectedImage?.())
+    resizeHover(image ? image.corner ? resizeCursor(['right', 'bottom'], view.rotation) : 'move' : undefined)
     if (hovering) canvas.classList.add('hovering')
     else canvas.classList.remove('hovering')
   }
@@ -434,7 +443,7 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
   }, point => {
     hoverPoint = point
     if (point || construction?.isActive()) invalidate()
-    if (!point) canvas.classList.remove('hovering')
+    if (!point) { canvas.classList.remove('hovering'); resizeHover() }
   }, pointer => {
     if (construction?.isActive()) return
     const arrow = startLineExtensionDrag(pointer, view)

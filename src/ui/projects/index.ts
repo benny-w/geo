@@ -136,7 +136,7 @@ export function createProjectsUI(root: HTMLElement, actions: ProjectActions) {
   function renameButton(label: string, action: (trigger: HTMLButtonElement) => void) {
     const element = document.createElement('button')
     element.type = 'button'
-    element.className = 'project-rename'
+    element.className = 'project-rename ui-icon-button'
     element.setAttribute('aria-label', label)
     element.title = label
     element.addEventListener('click', () => { if (!busy && !disposed) action(element) }, { signal: cardEvents.signal })

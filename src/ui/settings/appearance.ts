@@ -5,6 +5,7 @@ import { listPresets, sameAppearance, type ListedPreset } from '../../settings/p
 import { createStylePreview } from './preview'
 import { createRecentColors, type RecentColors } from '../../presentation/recent-colors'
 import { createColorControls } from '../attributes/colors'
+import { setSelectOptions } from '../select-options'
 
 export interface ProjectAppearanceActions {
   current(): { name: string; appearance: AppearanceSettings; presetId?: string } | undefined
@@ -45,29 +46,23 @@ export function createAppearanceSettings(root: HTMLElement, projects: ProjectApp
   function newDefaultId(listed: ListedPreset[]): string {
     return getSettings().defaultPresetId ?? listed.find(preset => sameAppearance(preset.appearance, getSettings().appearance))!.id
   }
-  function selectOptions(select: HTMLSelectElement, entries: { id: string; name: string }[], selected: string) {
-    select.replaceChildren(...entries.map(entry => {
-      const option = doc.createElement('option'); option.value = entry.id; option.textContent = entry.name; return option
-    }))
-    select.value = selected
-  }
   function renderDefaults(listed: ListedPreset[]) {
-    selectOptions(fresh, listed, newDefaultId(listed))
+    setSelectOptions(fresh, listed, newDefaultId(listed))
     const project = projects.current()
     projectName.textContent = project?.name ?? 'No project open'
     projectName.title = project?.name ?? ''
     applyAll.textContent = `Apply to all objects in ${project?.name ?? 'current project'}`
     current.disabled = !project
-    if (!project) { selectOptions(current, [{ id: '', name: 'No project open' }], ''); return }
+    if (!project) { setSelectOptions(current, [{ id: '', name: 'No project open' }], ''); return }
     const stored = project.presetId ? listed.find(preset => preset.id === project.presetId && sameAppearance(preset.appearance, project.appearance)) :
       listed.find(preset => sameAppearance(preset.appearance, project.appearance))
-    selectOptions(current, stored ? listed : [{ id: 'project:saved', name: 'Saved project style' }, ...listed], stored?.id ?? 'project:saved')
+    setSelectOptions(current, stored ? listed : [{ id: 'project:saved', name: 'Saved project style' }, ...listed], stored?.id ?? 'project:saved')
   }
   function render(keepDraft = false) {
     const listed = presets()
     if (!listed.some(preset => preset.id === selectedId)) selectedId = newDefaultId(listed)
     const selected = listed.find(preset => preset.id === selectedId)!
-    selectOptions(library, listed, selected.id)
+    setSelectOptions(library, listed, selected.id)
     renderDefaults(listed)
     applyAll.disabled = !projects.current()
     if (!keepDraft || doc.activeElement !== name) name.value = selected.name

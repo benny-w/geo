@@ -1,5 +1,6 @@
 /* Read-only degree analysis sidebar; the application supplies analysis and selection. */
 import { wizardAnchor } from '../toolbar/wizards'
+import { setSelectOptions } from '../select-options'
 
 export interface MovingPointDriver {
   row: number
@@ -78,13 +79,8 @@ export function createMovingPointsWizard(element: HTMLElement, toggle: HTMLButto
     drivers = actions.drivers()
     const preferred = drivers.find(candidate => key(candidate) === choiceKey) ??
       drivers.find(candidate => actions.selectedRows().includes(candidate.row)) ?? drivers[0]
-    driver.replaceChildren(...drivers.map(candidate => {
-      const option = element.ownerDocument.createElement('option')
-      option.value = String(candidate.row)
-      option.textContent = candidate.label
-      return option
-    }))
-    driver.value = preferred ? String(preferred.row) : ''
+    setSelectOptions(driver, drivers.map(candidate => ({ id: String(candidate.row), name: candidate.label })),
+      preferred ? String(preferred.row) : '')
     describe(!previous || !preferred || key(previous) !== key(preferred) || previous.baseDegree !== preferred.baseDegree)
   }
 

@@ -120,6 +120,7 @@ src/
       points.ts           Point dots, selection glows, and shared picking paths
       preview.ts          Temporary construction curves using shared drawing paths
       selection.ts        CSS-pixel selection rectangles
+      resize-handles.ts   Shared image/export frame handles, picking, and cursors
       regions.ts          Shared closed polygon paths, even-odd fills, and selection outlines
       labels.ts           Shared object/slider labels, placement, and white outlines
       degree-badges.ts    Temporary projective degree annotations
@@ -132,6 +133,9 @@ src/
     recent-colors.ts      Bounded recent palette shared by appearance controls
     objects.ts            Row classification, appearance capabilities, and attribute targets
   ui/popup.ts             Shared viewport clamping and popup size-change observation
+  ui/controls.css         Shared control styles, surfaces, typography, and wizard layouts
+  ui/menu-navigation.ts   Shared keyboard focus movement for menus
+  ui/select-options.ts    Shared named select-option rendering
   ui/attributes/
     index.ts              Object appearance popup, controls, placement, and cleanup
     colors.ts             Preset, native custom, and recent color controls

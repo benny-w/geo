@@ -1,5 +1,6 @@
 /* Dropdown navigation and a visible return-focus anchor for wizard controls. */
 import { placePopup } from '../popup'
+import { navigateMenu } from '../menu-navigation'
 
 export function wizardAnchor(toggle: HTMLElement): HTMLElement {
   return toggle.closest?.('.wizard-menu')?.querySelector<HTMLElement>('.wizard-menu-toggle') ?? toggle
@@ -27,17 +28,11 @@ export function createWizardMenu(toolbar: HTMLElement, beforeOpen: () => void) {
     if (!['ArrowDown', 'ArrowUp'].includes(event.key)) return
     event.preventDefault(); open(event.key === 'ArrowUp' ? items.length - 1 : 0)
   }, options)
-  items.forEach((item, index) => {
+  items.forEach(item => {
     // Close before the wizard's own click handler opens and focuses its contents.
     item.addEventListener('click', () => { close(); toggle.focus() }, { ...options, capture: true })
     item.addEventListener('keydown', event => {
-      let next: number
-      if (event.key === 'ArrowDown') next = (index + 1) % items.length
-      else if (event.key === 'ArrowUp') next = (index + items.length - 1) % items.length
-      else if (event.key === 'Home') next = 0
-      else if (event.key === 'End') next = items.length - 1
-      else return
-      event.preventDefault(); items[next]?.focus()
+      navigateMenu(event, items, item)
     }, options)
   })
   doc.addEventListener('keydown', event => {

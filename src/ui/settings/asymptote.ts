@@ -5,6 +5,7 @@ import { convertSize, formatExportSize, type SizeUnit } from '../../presentation
 import type { AppearanceSettings } from '../../presentation/appearance-defaults'
 import { createStylePreview } from './preview'
 import { bindExportDimensions } from '../asymptote/dimensions'
+import { setSelectOptions } from '../select-options'
 
 export function createAsymptoteDefaultsUI(root: HTMLElement, commit: (next: Settings) => boolean,
   message: (text: string, error?: boolean) => void, signal: AbortSignal, previewAppearance: () => AppearanceSettings = () => getSettings().appearance) {
@@ -28,12 +29,6 @@ export function createAsymptoteDefaultsUI(root: HTMLElement, commit: (next: Sett
   }
   function defaultId(listed: ListedAsymptotePreset[]) {
     return getSettings().defaultAsymptotePresetId ?? listed.find(preset => sameAsymptoteDefaults(preset.defaults, getSettings().asymptote))!.id
-  }
-  function selectOptions(select: HTMLSelectElement, entries: { id: string; name: string }[], selected: string) {
-    select.replaceChildren(...entries.map(entry => {
-      const option = root.ownerDocument.createElement('option'); option.value = entry.id; option.textContent = entry.name; return option
-    }))
-    select.value = selected
   }
   function save(edit: (preset: Settings['customAsymptotePresets'][number]) => void) {
     const next: Settings = structuredClone(getSettings())
@@ -64,7 +59,7 @@ export function createAsymptoteDefaultsUI(root: HTMLElement, commit: (next: Sett
     const listed = presets()
     if (!listed.some(preset => preset.id === selectedId)) selectedId = defaultId(listed)
     const selected = listed.find(preset => preset.id === selectedId)!
-    selectOptions(library, listed, selectedId); selectOptions(fresh, listed, defaultId(listed))
+    setSelectOptions(library, listed, selectedId); setSelectOptions(fresh, listed, defaultId(listed))
     if (!keepDraft || root.ownerDocument.activeElement !== name) name.value = selected.name
     remove.disabled = selected.builtin
     name.readOnly = selected.builtin; fields.disabled = selected.builtin

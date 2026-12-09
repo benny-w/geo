@@ -3,12 +3,12 @@
  * selection, tooltips, resize handle, and collapse toggle. Contains no functions.
  */
 .equation-panel {
-  --editor-line-height: 24px;
+  --editor-line-height: var(--code-line-height);
   position: relative;
   z-index: 1;
   width: min(var(--editor-width, clamp(240px, 32vw, 400px)), var(--editor-max-width, max(0px, calc(100vw - 160px))));
   flex-shrink: 0;
-  border-right: 1px solid #ccc;
+  border-right: 1px solid var(--ui-border);
   background: #fff;
 }
 
@@ -52,7 +52,7 @@
   flex: 1;
   min-height: 0;
   overflow: visible;
-  font: 14px/var(--editor-line-height) var(--code-font);
+  font: var(--code-font-size)/var(--editor-line-height) var(--code-font);
 }
 
 .editor-input-scroll {
@@ -123,7 +123,6 @@
   padding: 0;
   border: 0;
   border-radius: 0;
-  outline: none;
   box-shadow: none;
   resize: none;
   overflow: hidden;
@@ -305,7 +304,7 @@
   width: 22px;
   height: 32px;
   padding: 0;
-  border: 1px solid #ccc;
+  border: 1px solid var(--ui-border);
   border-left: 0;
   border-radius: 0 4px 4px 0;
   background: #f5f5f5;

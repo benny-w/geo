@@ -47,7 +47,7 @@ export function createToolSearch(element: HTMLElement,
     const rows = matches.map((tool, index) => {
       const row = doc.createElement('div'); row.className = 'tool-search-result'
       const item = doc.createElement('button'); item.type = 'button'
-      item.className = 'tool-search-choice'
+      item.className = 'tool-search-choice ui-menu-item'
       item.dataset.tool = tool.id
       const bindings = shortcuts.filter(binding => binding.tool === tool.id)
       const keys = bindings.map(binding => formatShortcut(binding.keys)).join(', ')

@@ -2,6 +2,7 @@
  * Defines global typography, app layout, accessibility hiding, and canvas cursors;
  * imports component styles. Contains no functions.
  */
+@import './ui/controls.css';
 @import './ui/editor/editor.css';
 @import './ui/editor/suggestions.css';
 @import './ui/settings/settings.css';
@@ -19,10 +20,9 @@
 @import './canvas/rendering/label-fonts.css';
 
 :root {
-  --code-font: ui-monospace, SFMono-Regular, Consolas, monospace;
   font-family: system-ui, sans-serif;
-  color: #222;
-  background: #fff;
+  color: var(--ui-text);
+  background: var(--ui-surface);
 }
 
 * {
@@ -50,7 +50,7 @@ body {
 .feedback-note {
   flex-shrink: 0;
   padding: 6px 12px;
-  border-top: 1px solid #ddd;
+  border-top: 1px solid var(--ui-divider);
   background: #fff9db;
   font-size: 0.875rem;
   text-align: center;
@@ -73,31 +73,6 @@ body {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
-}
-
-#app button.icon-close {
-  display: inline-grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  flex-shrink: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
-  color: #65717d;
-  font: 24px/1 system-ui, sans-serif;
-  cursor: pointer;
-}
-
-#app button.icon-close:hover {
-  background: #edf0f3;
-  color: #222;
-}
-
-#app button.icon-close:focus-visible {
-  outline: 2px solid #527ec4;
-  outline-offset: 1px;
 }
 
 .canvas-panel {
@@ -123,16 +98,22 @@ canvas.hovering {
   cursor: pointer;
 }
 
-/* A quiet, consistent focus indicator for text fields and listboxes. */
-#app input:focus,
-#app textarea:focus,
-#app select:focus {
-  outline: 1px solid #888;
-  outline-offset: 1px;
-  box-shadow: none;
+canvas.move-handle {
+  cursor: move;
 }
 
-#app select[size] option:checked {
-  background: #e5e5e5 linear-gradient(#e5e5e5, #e5e5e5);
-  color: #222;
+canvas.resize-horizontal {
+  cursor: ew-resize;
+}
+
+canvas.resize-vertical {
+  cursor: ns-resize;
+}
+
+canvas.resize-nwse {
+  cursor: nwse-resize;
+}
+
+canvas.resize-nesw {
+  cursor: nesw-resize;
 }

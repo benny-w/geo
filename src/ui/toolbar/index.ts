@@ -5,6 +5,7 @@ import { ariaShortcut, formatShortcut } from '../shortcut-labels'
 import { defaultToolbar, menuToolbarButtons, toolbarButton, type ToolbarButton } from '../../settings/toolbar'
 import type { ToolMode } from '../../construction-tools'
 import { placePopup } from '../popup'
+import { navigateMenu } from '../menu-navigation'
 import { createWizardMenu } from './wizards'
 import { createToolSearch } from './search'
 export type { ToolMode } from '../../construction-tools'
@@ -108,7 +109,7 @@ export function createToolbar(element: HTMLElement, onChange: (mode: ToolMode, k
     const image = doc.createElement('img'); image.alt = ''; image.draggable = false
     primary.append(image)
     const toggle = doc.createElement('button'); toggle.type = 'button'; toggle.className = 'tool-toggle'; toggle.textContent = '▾'
-    const menu = doc.createElement('div'); menu.className = 'tool-menu'; menu.id = `tool-menu-${index}`; menu.setAttribute('role', 'menu')
+    const menu = doc.createElement('div'); menu.className = 'tool-menu ui-popup ui-menu'; menu.id = `tool-menu-${index}`; menu.setAttribute('role', 'menu')
     for (const tool of tools) {
       const item = doc.createElement('button'); item.type = 'button'; item.setAttribute('data-choice', tool.id)
       item.setAttribute('role', 'menuitemradio')
@@ -163,13 +164,7 @@ export function createToolbar(element: HTMLElement, onChange: (mode: ToolMode, k
           choose(index, entry.tools[i])
         }, opts)
         item.addEventListener('keydown', event => {
-          let next = i
-          if (event.key === 'ArrowDown') next = (i + 1) % entry.items.length
-          else if (event.key === 'ArrowUp') next = (i + entry.items.length - 1) % entry.items.length
-          else if (event.key === 'Home') next = 0
-          else if (event.key === 'End') next = entry.items.length - 1
-          else return
-          event.preventDefault(); entry.items[next].focus()
+          navigateMenu(event, entry.items, item)
         }, opts)
       })
     })

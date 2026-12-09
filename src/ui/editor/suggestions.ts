@@ -100,6 +100,7 @@ export function bindSuggestions(input: HTMLTextAreaElement | HTMLInputElement, p
       list.replaceChildren(...matches.names.map((name, index) => {
         const item = doc.createElement('button')
         item.type = 'button'
+        item.className = 'ui-menu-item'
         item.id = `${list.id}-${index}`
         item.tabIndex = -1
         item.setAttribute('role', 'option')

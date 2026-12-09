@@ -4,6 +4,7 @@ import type { RecentColors } from '../../presentation/recent-colors'
 import { createColorControls } from '../attributes/colors'
 import type { AttributeAnchor } from '../attributes/index'
 import { observePopup, placePopup } from '../popup'
+import { navigateMenu } from '../menu-navigation'
 import { createObjectRename } from './rename'
 
 export function createCanvasMenu(menu: HTMLElement, canvas: HTMLCanvasElement, recent: RecentColors, callbacks: {
@@ -115,14 +116,8 @@ export function createCanvasMenu(menu: HTMLElement, canvas: HTMLCanvasElement, r
     if (menu.hidden) return
     if (event.key === 'Escape') { event.preventDefault(); close(true); return }
     if (main.hidden) return
-    const buttons = [paste, cut, copy, rename, trace, expand].filter(button => !button.hidden)
-    if (!buttons.includes(doc.activeElement as HTMLButtonElement)) return
-    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
-    event.preventDefault()
-    const index = buttons.indexOf(doc.activeElement as HTMLButtonElement)
-    const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 :
-      (index + (event.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length
-    buttons[next].focus()
+    const buttons = [paste, cut, copy, rename, trace, expand]
+    navigateMenu(event, buttons, doc.activeElement)
   }, options)
   doc.addEventListener('scroll', event => { if (!menu.contains(event.target as Node)) close() }, { ...options, capture: true })
   window.addEventListener('resize', () => close(), options)

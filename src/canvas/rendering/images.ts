@@ -1,6 +1,7 @@
 /* Image loading, drawing, and picking use the same screen rectangle. */
 import type { CanvasImage } from '../../document/images'
 import { toScreen, toWorld, type View, type ScreenPoint } from '../view'
+import { drawResizeFrame, hitResizeHandle } from './resize-handles'
 
 export function imageRect(image: CanvasImage, view: View) {
   const center = toScreen(image.center, view)
@@ -11,10 +12,9 @@ export function imageRect(image: CanvasImage, view: View) {
 export function pickImage(images: readonly CanvasImage[], view: View, point: ScreenPoint, selected?: string) {
   const world = toWorld(point, view)
   for (const image of [...images].reverse()) {
-    const cornerPoint = toScreen({ x: image.center.x + image.width / 2, y: image.center.y - image.height / 2 }, view)
     const rect = imageRect(image, { ...view, rotation: 0 })
     const local = toScreen(world, { ...view, rotation: 0 })
-    const corner = image.id === selected && Math.abs(point.x - cornerPoint.x) <= 9 && Math.abs(point.y - cornerPoint.y) <= 9
+    const corner = image.id === selected && hitResizeHandle(local, { x: rect.left + rect.width, y: rect.top + rect.height })
     if (corner || local.x >= rect.left && local.x <= rect.left + rect.width && local.y >= rect.top && local.y <= rect.top + rect.height) return { image, corner }
   }
 }
@@ -45,13 +45,8 @@ export function createImageRenderer(document: Document, invalidate: () => void) 
         ctx.translate(-center.x, -center.y)
         if (element.complete && element.naturalWidth) ctx.drawImage(element, rect.left, rect.top, rect.width, rect.height)
         if (selected === image.id) {
-          ctx.save()
-          ctx.strokeStyle = '#527ec4'
-          ctx.lineWidth = 1.5
-          ctx.strokeRect(rect.left, rect.top, rect.width, rect.height)
-          ctx.fillStyle = '#527ec4'
-          ctx.fillRect(rect.left + rect.width - 5, rect.top + rect.height - 5, 10, 10)
-          ctx.restore()
+          const frame = { left: rect.left, top: rect.top, right: rect.left + rect.width, bottom: rect.top + rect.height }
+          drawResizeFrame(ctx, frame, [{ x: frame.right, y: frame.bottom }])
         }
         ctx.restore()
       }

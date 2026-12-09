@@ -9,15 +9,10 @@
 
 .number-input input {
   width: 110px;
-  min-width: 0;
-  padding: 3px 6px;
-  font: inherit;
-  border: 1px solid #bbb;
-  border-radius: 3px;
 }
 
 .number-input [role="status"] {
-  color: #a12424;
+  color: var(--ui-error);
 }
 
 .number-input [role="status"]:empty {

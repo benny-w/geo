@@ -9,6 +9,7 @@ import { setDiagramBounds, diagramBounds, type AsymptoteLayout } from '../../pre
 import { convertSize, type SizeUnit, formatExportSize } from '../../presentation/asymptote-units'
 import type { AppearanceSettings } from '../../presentation/appearance-defaults'
 import { listPresets, sameAppearance, type AppearancePreset } from '../../settings/presets'
+import { setSelectOptions } from '../select-options'
 
 export interface AsymptoteEditorSnapshot {
   settings: AsymptoteSettings
@@ -82,21 +83,14 @@ export function createAsymptoteWizard(element: HTMLElement, toggle: HTMLButtonEl
     presets = listPresets(getSettings().customPresets)
     const selected = presets.find(entry => entry.id === settings.presetId && settings.appearance && sameAppearance(entry.appearance, settings.appearance))
     const saved = !!settings.appearance && !selected
-    preset.replaceChildren(...[{ id: '', name: 'Project appearance' },
-      ...(saved ? [{ id: 'saved:appearance', name: 'Saved appearance' }] : []), ...presets].map(entry => {
-      const option = element.ownerDocument.createElement('option')
-      option.value = entry.id; option.textContent = entry.name; return option
-    }))
-    preset.value = selected?.id ?? (saved ? 'saved:appearance' : '')
+    setSelectOptions(preset, [{ id: '', name: 'Project appearance' },
+      ...(saved ? [{ id: 'saved:appearance', name: 'Saved appearance' }] : []), ...presets],
+      selected?.id ?? (saved ? 'saved:appearance' : ''))
   }
   function renderStylePresets() {
     const entries = listAsymptotePresets(getSettings().customAsymptotePresets)
-    stylePreset.replaceChildren(...[{ id: '', name: 'Custom' }, ...entries].map(entry => {
-      const option = element.ownerDocument.createElement('option')
-      option.value = entry.id; option.textContent = entry.name; option.disabled = !entry.id; return option
-    }))
     if (!entries.some(entry => entry.id === settings.stylePresetId)) settings.stylePresetId = undefined
-    stylePreset.value = settings.stylePresetId ?? ''
+    setSelectOptions(stylePreset, [{ id: '', name: 'Custom', disabled: true }, ...entries], settings.stylePresetId ?? '')
   }
   stylePreset.addEventListener('change', () => {
     const selected = listAsymptotePresets(getSettings().customAsymptotePresets).find(entry => entry.id === stylePreset.value)
