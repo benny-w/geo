@@ -4,6 +4,8 @@ import type { AttributeEntry, AttributePatch } from './types'
 export function createLineControls(root: HTMLElement, onChange: (patch: AttributePatch, entries: AttributeEntry[]) => void) {
   const doc = root.ownerDocument
   const extent = root.querySelector<HTMLSelectElement>('.attributes-extent-mode')!
+  const arrows = root.querySelector<HTMLInputElement>('.attributes-extent-arrows')!
+  const arrowsRow = root.querySelector<HTMLElement>('.attributes-extent-arrows-row')!
   const endpointRoot = root.querySelector<HTMLElement>('.attributes-line-endpoints')!
   const groups = root.querySelector<HTMLElement>('.attributes-line-endpoint-groups')!
   const lifetime = new AbortController()
@@ -94,6 +96,11 @@ export function createLineControls(root: HTMLElement, onChange: (patch: Attribut
     const attributes = entries[0]?.attributes
     extent.value = attributes?.lineExtent?.mode ?? 'screen'
     extent.disabled = hidden || root.hidden
+    arrowsRow.hidden = !entries.some(entry => entry.attributes.lineExtent?.mode === 'outermost')
+    const outermost = entries.filter(entry => entry.attributes.lineExtent?.mode === 'outermost')
+    arrows.checked = outermost[0]?.attributes.lineExtent?.arrows !== false
+    arrows.indeterminate = outermost.some(entry => (entry.attributes.lineExtent?.arrows !== false) !== arrows.checked)
+    arrows.disabled = hidden || root.hidden || arrowsRow.hidden
     for (const editor of editors) editor.sync()
   }
 
@@ -105,8 +112,14 @@ export function createLineControls(root: HTMLElement, onChange: (patch: Attribut
       const points = entry.object.linePoints!
       const from = saved?.from ?? points[0]?.reference
       const to = saved?.to ?? points.find(point => point.reference !== from)?.reference
-      return { lineExtent: { mode, from, to } }
+      return { lineExtent: { ...saved, mode, from, to } }
     }, entries)
+  }, options)
+
+  arrows.addEventListener('change', () => {
+    if (arrows.disabled) return
+    onChange(entry => ({ lineExtent: { ...entry.attributes.lineExtent!, arrows: arrows.checked } }),
+      entries.filter(entry => entry.attributes.lineExtent?.mode === 'outermost'))
   }, options)
 
   return { sync, close() { reset(); entries = [] }, dispose() { reset(); lifetime.abort() } }

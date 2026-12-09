@@ -135,6 +135,7 @@ test('outermost arrows extend fourteen pixels at any zoom, share picking paths, 
   for (const scale of [30, 60, 120]) {
    const camera = { ...view, width: 1200, height: 1000, scale, rotation: Math.PI / 6 }, paths = objectPaths(equation, camera, attributes)
    assert.equal(paths.length, 3)
+   assert.deepEqual(objectPaths(equation, camera, { ...attributes, lineExtent: { mode: 'outermost', arrows: false } }), [paths[0]])
    const [shaft, left, right] = paths
    assert.deepEqual(shaft.points[0], left.points[1]); assert.deepEqual(shaft.points.at(-1), right.points[1])
    const screen = toScreen(left.points[1], camera), original = toScreen(doc.result.variables.get('A').point, camera)

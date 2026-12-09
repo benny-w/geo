@@ -256,7 +256,9 @@ hidden points; coordinate overlap is insufficient. Missing endpoints retain thei
 choices for recovery and hide a bounded display until two are available. Display
 extent affects drawing, labels, picking, box selection, and snapping; calculations
 and constrained points use the full line. Multi-line edits preserve each line's
-endpoint choices. Segments/rays retain mathematical bounds.
+endpoint choices. Outermost endpoints show arrows by default; **Show arrows**
+can hide the arrowheads while retaining draggable endpoints and extension distances.
+Segments/rays retain mathematical bounds.
 
 ### Labels and renaming
 

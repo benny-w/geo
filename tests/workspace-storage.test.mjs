@@ -153,14 +153,14 @@ test('saved line extents reject invalid modes and endpoint references without bl
   const document = createDocument('g=Graph("y=0")')
   const attributes = createAttributeStore()
   attributes.resolve([{ row: 1, name: 'g', kind: 'curve', line: true }])
-  attributes.update(1, { ...attributes.rows.get(1), lineExtent: { mode: 'points', from: 'row:0', to: 'name:B_{52}^2' } })
+  attributes.update(1, { ...attributes.rows.get(1), lineExtent: { mode: 'points', arrows: false, from: 'row:0', to: 'name:B_{52}^2' } })
   const state = { document: document.snapshot(), attributes: attributes.snapshot(),
     view: { center: { x: 0, y: 0 }, scale: 60 }, sliderPositions: new Map() }
   const storage = createWorkspaceStorage(() => state)
   emit(browser.window, 'pagehide')
   const raw = browser.window.localStorage.getItem('geometryapp.workspace')
   assert.deepEqual(storage.load().attributes, state.attributes)
-  for (const extent of [null, { mode: 'bad' }, { mode: 'points', from: 1 }, { mode: 'points', to: 'row:-1' },
+  for (const extent of [null, { mode: 'bad' }, { mode: 'outermost', arrows: 'false' }, { mode: 'points', from: 1 }, { mode: 'points', to: 'row:-1' },
     { mode: 'points', to: 'name:B_{52' }, { mode: 'points', to: 'name:B^2' }]) {
     const invalid = JSON.parse(raw)
     invalid.attributes.named[0][1].lineExtent = extent

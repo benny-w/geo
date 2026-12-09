@@ -80,6 +80,7 @@ function attributes(value: unknown): value is SavedAttributes {
     (value.fillStyle === undefined || ['none', 'solid', 'striped', 'dotted', 'crosshatched'].includes(value.fillStyle as string)) &&
     (value.lineExtent === undefined || record(value.lineExtent) &&
       ['screen', 'points', 'outermost'].includes(value.lineExtent.mode as string) &&
+      (value.lineExtent.arrows === undefined || typeof value.lineExtent.arrows === 'boolean') &&
       [value.lineExtent.startExtension, value.lineExtent.endExtension].every(distance => distance === undefined || finite(distance) && distance >= 0 && distance <= 1e12) &&
       [value.lineExtent.from, value.lineExtent.to].every(reference => reference === undefined ||
         text(reference) && (namedReference.test(reference) || /^row:(0|[1-9]\d*)$/.test(reference)))) &&

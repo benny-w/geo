@@ -29,6 +29,7 @@ export function extendedLineGeometry(geometry: Equation, view: View, attributes?
 }
 
 export function lineArrowPaths(geometry: Geometry, view: View, attributes?: ObjectAttributes): CurvePath[] {
+  if (attributes?.lineExtent?.arrows === false) return []
   const line = outermostLine(geometry, view, attributes)
   if (!line) return []
   const size = Math.max(7, (attributes?.thickness ?? 1) * 2 + 4) / view.scale

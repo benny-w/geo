@@ -8,6 +8,7 @@ export interface LabelPlacement {
 
 export interface LineExtent {
   mode: 'screen' | 'points' | 'outermost'
+  arrows?: boolean // Outermost endpoints show arrows unless false.
   startExtension?: number // Outward distance in world units.
   endExtension?: number
   from?: string // name:<variable> or row:<anonymous point row>.
