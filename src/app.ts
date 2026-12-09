@@ -496,7 +496,8 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     submit: construction.advanceCommand,
     cancel: exitConstruction,
   })
-  const toolbar = createToolbar(root.querySelector<HTMLElement>('.toolbar')!, (next, keyboard, persistent) => {
+  const toolbarElement = root.querySelector<HTMLElement>('.toolbar')!
+  const toolbar = createToolbar(toolbarElement, (next, keyboard, persistent) => {
     commandDialog?.clearFeedback()
     cancelDrags()
     construction.cancel()
@@ -803,6 +804,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
           settings.layout.paperScale = asymptoteState.settings.layout.paperScale
           settings.layout.paperOffset = asymptoteState.settings.layout.paperOffset
         }
+        toolbarElement.hidden = true
         const frame = viewport.beginAsymptote(settings)
         asymptoteState = { settings: viewport.asymptoteSettings()!, attributes: asymptoteAttributes.snapshot() }
         sliders.setSuspended(true)
@@ -813,7 +815,8 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
       close() {
         cancelDrags(); construction.cancel()
         asymptoteState = { settings: viewport.asymptoteSettings()!, attributes: asymptoteAttributes.snapshot() }
-        viewport.endAsymptote(); sliders.setSuspended(false); axesToggle.setVisible(axesVisible)
+        viewport.endAsymptote(); toolbarElement.hidden = false
+        sliders.setSuspended(false); axesToggle.setVisible(axesVisible)
         if (asymptoteSession) {
           const changed = asymptoteConstructionChanged()
           history = asymptoteSession.history

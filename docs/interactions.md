@@ -356,9 +356,9 @@ search budget rather than time remaining. Shared-engine ownership is in
 
 ## Asymptote wizard
 
-The export sidebar previews a clipped figure on paper and generates self-contained
-`.asy` source. `unitsize` is centimeters per world unit; typography uses print units.
-Geometry edits persist. Preview appearance/label changes remain export-specific.
+The export sidebar hides the construction toolbar, previews a clipped figure on
+paper, and generates self-contained `.asy` source. `unitsize` is centimeters per
+world unit; typography uses print units. Geometry edits persist. Preview appearance/label changes remain export-specific.
 A separate session history stops at opening; closing groups retained document
 changes into one main-history step.
 
@@ -374,10 +374,11 @@ of zoom and unitsize. Preview uses the same conversions.
 
 Inside the frame, scrolling scales the diagram within a fixed frame and empty-space
 dragging pans it without editing world coordinates. Outside, gestures navigate the
-paper only. Handles resize the frame about the diagram center; other border drags
-move its paper placement. Clipping fields describe diagram bounds in world units;
-physical width/height fields offer their own units. Paper/sample text/dimming/frame
-are preview-only. Export axes are separate from normal canvas axes; dragging them
+paper only. The frame stays centered on the paper, including after resizing or
+restoring a saved layout. Handles resize it about the diagram center; dragging
+the rest of the border leaves it in place. Clipping fields describe diagram bounds
+in world units; physical width/height fields offer their own units. Paper/sample
+text/dimming/frame are preview-only. Export axes are separate from normal canvas axes; dragging them
 moves their origin/grid. Closing restores normal view/axes/appearance. Export
 preferences, placement, units, labels, and paper navigation save with the project.
 

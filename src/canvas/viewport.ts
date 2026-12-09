@@ -128,6 +128,9 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
     }
     paperDimensions = { width: view.width, height: view.height }
     const settings = exportPreview!.settings, layout = settings.layout!
+    // The printed frame always stays centered on the paper, including restored layouts.
+    const halfWidth = (layout.frame.right - layout.frame.left) / 2, halfHeight = (layout.frame.top - layout.frame.bottom) / 2
+    layout.frame = { left: -halfWidth, right: halfWidth, bottom: -halfHeight, top: halfHeight }
     settings.clipBounds = diagramBounds(settings)
     Object.assign(previewCropView, paperDiagramView(view, paper, 1, { x: 0, y: 0 }))
     Object.assign(previewView, paperDiagramView(view, paper, settings.unitSizeCm, layout.center, frameCenter(layout.frame)))
@@ -161,7 +164,7 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
   function cropHover(point: ScreenPoint | null) {
     const bounds = exportPreview?.settings.layout?.frame
     const cursor = point && bounds ? cropCursor(cropSides(bounds, previewCropView, point)) ??
-      (cropEdge(bounds, previewCropView, point) || axisHit(toWorld(point, previewView), previewView, exportPreview!.settings.clipBounds!, exportPreview?.settings.axes).length ? 'move' : undefined) : undefined
+      (axisHit(toWorld(point, previewView), previewView, exportPreview!.settings.clipBounds!, exportPreview?.settings.axes).length ? 'move' : undefined) : undefined
     resizeHover(cursor)
   }
 
@@ -523,20 +526,12 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
     return p.x >= b.left && p.x <= b.right && p.y >= b.bottom && p.y <= b.top
   }
 
-  function paperDrag(pointer: ScreenPoint, diagram: boolean): ObjectDrag {
-    const before = structuredClone(exportPreview!.settings.layout!), camera = { ...paper.center }, scale = paper.scale
-    const wasFitted = fitPaperWidth
+  function paperDrag(pointer: ScreenPoint): ObjectDrag {
+    const camera = { ...paper.center }, wasFitted = fitPaperWidth
     const move = (position: ScreenPoint) => {
-      const dx = (position.x - pointer.x) / scale, dy = -(position.y - pointer.y) / scale
-      if (diagram) {
-        exportPreview!.settings.layout!.frame = { left: before.frame.left + dx, right: before.frame.right + dx,
-          top: before.frame.top + dy, bottom: before.frame.bottom + dy }
-        notifyLayout()
-      } else {
-        fitPaperWidth = false
-        paper.center = { x: camera.x + position.x - pointer.x, y: camera.y + position.y - pointer.y }
-        previewFrame(); invalidate()
-      }
+      fitPaperWidth = false
+      paper.center = { x: camera.x + position.x - pointer.x, y: camera.y + position.y - pointer.y }
+      previewFrame(); invalidate()
     }
     return { move, finish(cancelled) { if (cancelled) { move(pointer); fitPaperWidth = wasFitted } } }
   }
@@ -570,8 +565,9 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
     const settings = exportPreview!.settings
     const crop = startCropDrag(settings.layout!.frame, { left: -10000, right: 10000, bottom: -10000, top: 10000 }, previewCropView, pointer, changeCrop)
     if (crop) return crop
-    if (cropEdge(settings.layout!.frame, previewCropView, pointer)) return paperDrag(pointer, true)
-    if (!insideCrop(pointer)) return paperDrag(pointer, false)
+    // Consume border drags so they cannot fall through to camera panning.
+    if (cropEdge(settings.layout!.frame, previewCropView, pointer)) return { move() {}, finish() {} }
+    if (!insideCrop(pointer)) return paperDrag(pointer)
     return startPreviewLabelDrag(pointer) ?? startLineExtensionDrag(pointer, previewView) ?? startObjectDrag(pointer, previewView, true) ?? startAxisDrag(pointer) ?? panDiagram(pointer)
   }
 

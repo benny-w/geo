@@ -220,7 +220,7 @@ function previewApp(t, source, storage) {
       const calls = previews.find(preview => preview.canvas === image[1]).calls
       const transform = calls.findLast(call => call[0] === 'setTransform'), width = image[1].width / transform[1], ratio = image[4] / width
       const paper = app.calls.findLast(call => call[0] === 'fillRect' && Math.abs(call[3] / call[4] - 8.5 / 11) < 1e-10)
-      return { diagram: image.slice(2, 4), diagramWidth: image[4], paper: paper.slice(1),
+      return { diagram: image.slice(2, 4), diagramWidth: image[4], diagramHeight: image[5], paper: paper.slice(1),
         dot: calls.findLast(call => call[0] === 'arc')[3] * ratio,
         stroke: (calls.findLast(call => call[0] === 'stroke-width')?.[1] ?? 0) * ratio,
         font: parseFloat(calls.findLast(call => call[0] === 'text-font')[1]) * ratio }
@@ -771,18 +771,34 @@ test('outside gestures pan and zoom the paper without changing unitsize or expor
   assert.equal(await app.generate(), source)
 })
 
-test('dragging a frame edge translates the diagram on paper and keeps the frame shape and coordinates', async t => {
+test('dragging a frame edge leaves the preview centered on paper', async t => {
   const app = previewApp(t, 'A=(0,0)\nB=(2,1)')
   const before = app.previewMetrics(), source = await app.generate()
   const [x, y] = app.previewScreen(800 / 120, 2)
   app.pointer('pointerdown', x, y); app.pointer('pointermove', x - 40, y + 30); app.pointer('pointerup', x - 40, y + 30)
   const after = app.previewMetrics()
-  assert.ok(Math.abs(after.diagram[0] - before.diagram[0] + 40) < 1e-10)
-  assert.ok(Math.abs(after.diagram[1] - before.diagram[1] - 30) < 1e-10)
-  assert.equal(after.diagramWidth, before.diagramWidth)
-  assert.deepEqual(after.paper, before.paper)
+  assert.deepEqual(after, before)
+  assert.equal(app.classes.has('move-handle'), false)
   assert.equal(await app.generate(), source)
   assertEditorSource(app.input, 'A=(0,0)\nB=(2,1)')
+})
+
+test('resizing, typed dimensions, and reopening keep the preview centered on paper', t => {
+  const app = previewApp(t, 'A=(0,0)')
+  const assertCentered = () => {
+    const { diagram, diagramWidth, diagramHeight, paper } = app.previewMetrics()
+    assert.ok(Math.abs(diagram[0] + diagramWidth / 2 - paper[0] - paper[2] / 2) < 1e-10)
+    assert.ok(Math.abs(diagram[1] + diagramHeight / 2 - paper[1] - paper[3] / 2) < 1e-10)
+  }
+  assertCentered()
+  app.resizeFrame(1, 0.5, -2, 0)
+  assertCentered()
+  app.resizeFrame(0, 0, 1, -1)
+  assertCentered()
+  app.asymptoteNodes['image-width'].value = '8'; emit(app.asymptoteNodes['image-width'], 'input')
+  assertCentered()
+  app.close(); app.reopen()
+  assertCentered()
 })
 
 test('axes controls and canvas button synchronize; axes drag separately and together with rollback', async t => {
@@ -813,6 +829,18 @@ test('axes controls and canvas button synchronize; axes drag separately and toge
   assert.doesNotMatch(await app.generate(), /Coordinate axes/)
   app.close()
   assert.equal(app.axesToggle.attributes['aria-pressed'], 'false')
+})
+
+test('the toolbar hides in the Asymptote wizard and returns on close and disposal', t => {
+  const app = pointApp(t, 'A=(0,0)')
+  emit(app.asymptoteToggle, 'click')
+  assert.equal(app.toolbar.hidden, true)
+  emit(app.asymptoteNodes.close, 'click')
+  assert.equal(app.toolbar.hidden, false)
+  emit(app.asymptoteToggle, 'click')
+  assert.equal(app.toolbar.hidden, true)
+  app.dispose()
+  assert.equal(app.toolbar.hidden, false)
 })
 
 test('export axes start off independently of project axes and restore the project button on close', t => {
@@ -870,8 +898,10 @@ test('empty-space dragging pans the diagram inside a fixed frame and resizing ke
     const preview = canvasFixture(); preview.canvas.ownerDocument = main.canvas.ownerDocument; return preview.canvas
   }
   const viewport = createViewport(main.canvas, () => [{ row: 1, equation: { kind: 'point', point: { x: 0, y: 0 } } }])
-  const settings = { unitSizeCm: 1, fontSizePt: 10, labelSizes: {}, automatic: false }
+  const settings = { unitSizeCm: 1, fontSizePt: 10, labelSizes: {}, automatic: false,
+    layout: { frame: { left: -3, right: 11, bottom: -7, top: 3 }, center: { x: 0, y: 0 } } }
   viewport.beginAsymptote(settings); browser.flush()
+  assert.deepEqual(viewport.asymptoteSettings().layout.frame, { left: -7, right: 7, bottom: -5, top: 5 })
   const frame = structuredClone(viewport.asymptoteSettings().layout.frame)
   const before = viewport.screenPoint({ x: 0, y: 0 }), empty = viewport.screenPoint({ x: 2, y: 2 })
   const pointer = (type, p) => emit(main.canvas, type, { button: 0, pointerId: 1, clientX: p.x, clientY: p.y })
@@ -883,7 +913,7 @@ test('empty-space dragging pans the diagram inside a fixed frame and resizing ke
   const right = viewport.screenPoint({ x: crop.right, y: center.y })
   pointer('pointerdown', right); pointer('pointermove', { x: right.x + 40, y: right.y }); pointer('pointerup', { x: right.x + 40, y: right.y })
   assert.deepEqual(viewport.asymptoteSettings().layout.center, center)
-  assert.ok(Math.abs(viewport.screenPoint({ x: 0, y: 0 }).x - after.x - 20) < 1e-10, 'diagram follows the resized frame center')
+  assert.ok(Math.abs(viewport.screenPoint({ x: 0, y: 0 }).x - after.x) < 1e-10, 'resizing keeps the diagram centered on paper')
   const beforeCancel = viewport.asymptoteSettings()
   const spot = viewport.screenPoint({ x: center.x + 1, y: center.y + 1 })
   pointer('pointerdown', spot); pointer('pointermove', { x: spot.x + 20, y: spot.y }); pointer('pointercancel', spot)
