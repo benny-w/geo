@@ -1,6 +1,7 @@
 /* Edits equality marks shared by segments and angles. */
 import type { ObjectAttributes } from '../../presentation/attributes'
 import type { AttributeDimensions } from '../../presentation/objects'
+import { numericInputValue } from '../numeric-input'
 
 export function createMarkerControls(root: HTMLElement, onChange: (patch: Partial<ObjectAttributes>) => void) {
   const style = root.querySelector<HTMLSelectElement>('.attributes-marker-style')!
@@ -23,8 +24,8 @@ export function createMarkerControls(root: HTMLElement, onChange: (patch: Partia
     root.querySelector<HTMLElement>('.attributes-marker-count-row')!.hidden = style.value === 'none'
     root.querySelector<HTMLElement>('.attributes-marker-size-row')!.hidden = style.value === 'none'
     count.disabled = size.disabled = style.disabled || style.value === 'none'
-    if (draft !== count) count.value = String(value.markerCount ?? 1)
-    if (draft !== size) size.value = String(value.markerSize ?? 10)
+    if (draft !== count) { count.value = String(value.markerCount ?? 1); count.setAttribute('aria-invalid', 'false') }
+    if (draft !== size) { size.value = String(value.markerSize ?? 10); size.setAttribute('aria-invalid', 'false') }
   }
 
   style.addEventListener('change', () => {
@@ -36,9 +37,8 @@ export function createMarkerControls(root: HTMLElement, onChange: (patch: Partia
   for (const [input, property, min, max] of [[count, 'markerCount', 1, 4], [size, 'markerSize', 4, 24]] as const) {
     function update(commit: boolean) {
       if (input.disabled) return
-      const value = Number(input.value)
-      if (input.value.trim() && Number.isFinite(value) && value >= min && value <= max &&
-        (property !== 'markerCount' || Number.isInteger(value))) onChange({ [property]: value })
+      const value = numericInputValue(input, min, max, property === 'markerCount')
+      if (value !== undefined) onChange({ [property]: value })
       else if (commit) sync(object, attributes)
     }
     input.addEventListener('input', () => {

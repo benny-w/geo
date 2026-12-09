@@ -1,9 +1,10 @@
 /* Presents panel ordering, repeatable tool placement, and the command catalog. */
 import { getSettings, type Settings } from '../../settings/model'
+import type { ConfirmAction } from '../action-dialog'
 import { defaultToolbar, toolbarButton, menuToolbarButtons, type ToolbarButton, type ToolbarSection } from '../../settings/toolbar'
 import { createHelpButton } from '../tooltip'
 
-export function createToolbarSettings(root: HTMLElement, commit: (next: Settings) => boolean) {
+export function createToolbarSettings(root: HTMLElement, commit: (next: Settings) => boolean, confirmAction?: ConfirmAction) {
   const doc = root.ownerDocument
   const events = new AbortController(), options = { signal: events.signal }
   let rowEvents = new AbortController(), availableEvents = new AbortController()
@@ -154,7 +155,10 @@ export function createToolbarSettings(root: HTMLElement, commit: (next: Settings
   }
   sectionUp.addEventListener('click', () => moveSection(-1), options)
   sectionDown.addEventListener('click', () => moveSection(1), options)
-  root.querySelector('.settings-toolbar-reset')!.addEventListener('click', () => {
+  const reset = root.querySelector<HTMLButtonElement>('.settings-toolbar-reset')!
+  reset.addEventListener('click', async () => {
+    if (confirmAction && !await confirmAction({ title: 'Restore toolbar', message: 'Replace your toolbar with the default layout?', action: 'Restore' }, reset)) return
+    if (events.signal.aborted) return
     const next: Settings = structuredClone(getSettings()); next.toolbar = defaultToolbar(); selected = 0
     if (commit(next)) render('sections')
   }, options)

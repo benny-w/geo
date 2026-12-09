@@ -2,6 +2,7 @@
 import type { Point } from '../../geometry/types'
 import type { View } from '../../canvas/view'
 import { toScreen } from '../../canvas/view'
+import { keyboardDelta, nudgeWorldPoint } from '../../canvas/keyboard'
 import { defaultCommentWidth, minCommentWidth, maxCommentWidth, maxCommentLength,
   type CanvasComment, type CommentChange } from '../../document/comments'
 import { bindCommentEditing } from './editing'
@@ -27,6 +28,7 @@ export function createCanvasComments(layer: HTMLElement | null, insert: HTMLButt
   let pendingEdit: string | undefined
   let cancelDrag: (() => void) | undefined
   let enabled = true
+  let currentView: View | undefined
   const colorChooser = colorPopup?.querySelector('.attributes-color-controls')
     ? createCommentColors(colorPopup, recent, actions.change, actions.history) : undefined
 
@@ -41,18 +43,18 @@ export function createCanvasComments(layer: HTMLElement | null, insert: HTMLButt
     const toggle = doc.createElement('button'), edit = doc.createElement('button'), remove = doc.createElement('button')
     for (const button of [toggle, edit, remove]) button.type = 'button'
     toggle.className = 'comment-toggle'; edit.className = 'comment-edit'; remove.className = 'comment-delete'
-    remove.textContent = '×'; remove.setAttribute('aria-label', 'Delete note'); remove.title = 'Delete note'
+    remove.textContent = '×'; remove.setAttribute('aria-label', 'Delete note'); remove.dataset.tooltip = 'Delete note'
     const body = doc.createElement('div'), preview = doc.createElement('div'), input = doc.createElement('textarea')
     const resize = doc.createElement('button')
     resize.type = 'button'; resize.className = 'comment-resize'
-    resize.setAttribute('aria-label', 'Resize note horizontally'); resize.title = 'Drag to resize; arrow keys to adjust width'
+    resize.setAttribute('aria-label', 'Resize note horizontally'); resize.dataset.tooltip = 'Drag to resize; arrow keys to adjust width'
     body.className = 'comment-body'; preview.className = 'comment-preview'; input.className = 'comment-input'
     input.setAttribute('aria-label', 'Note text'); input.setAttribute('placeholder', 'Note… ($…$ for LaTeX)')
     input.maxLength = maxCommentLength; input.spellcheck = false
     const background = doc.createElement('button')
     background.type = 'button'; background.className = 'comment-background-color'
     background.setAttribute('aria-label', 'Note background color')
-    background.setAttribute('aria-expanded', 'false'); background.title = 'Background color'
+    background.setAttribute('aria-expanded', 'false'); background.dataset.tooltip = 'Background color'
     header.append(handle, background, edit, toggle, remove); body.append(preview, input); element.append(header, body, resize)
     let current = comment, editing = false, rendered: string | undefined
     const on = (target: HTMLElement, type: string, listener: EventListener) => target.addEventListener(type, listener, { signal: noteEvents.signal })
@@ -82,7 +84,7 @@ export function createCanvasComments(layer: HTMLElement | null, insert: HTMLButt
       toggle.textContent = next.minimized ? '+' : '−'
       toggle.setAttribute('aria-label', next.minimized ? 'Open note' : 'Minimize note')
       toggle.setAttribute('aria-expanded', String(!next.minimized))
-      toggle.title = next.minimized ? 'Open note' : 'Minimize note'
+      toggle.dataset.tooltip = next.minimized ? 'Open note' : 'Minimize note'
       edit.hidden = next.minimized; edit.textContent = editing ? 'Done' : 'Edit'
       edit.setAttribute('aria-label', editing ? 'Finish editing note' : 'Edit note')
       handle.textContent = (next.minimized ? next.text.split('\n')[0].trim() : '') || 'Note'
@@ -109,20 +111,19 @@ export function createCanvasComments(layer: HTMLElement | null, insert: HTMLButt
     on(handle, 'keydown', event => {
       const key = event as KeyboardEvent
       if (key.key === 'Escape' && cancelDrag) { key.preventDefault(); key.stopPropagation(); cancelDrag(); return }
-      const delta = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[key.key]
-      if (!enabled || !delta || key.altKey || key.ctrlKey || key.metaKey) return
+      const delta = keyboardDelta(key.key, key.shiftKey)
+      if (!enabled || !currentView || !delta || key.isComposing || key.altKey || key.ctrlKey || key.metaKey) return
       key.preventDefault(); key.stopPropagation()
-      const step = key.shiftKey ? 1 : 0.1
-      actions.change(current.id, { position: { x: current.position.x + delta[0] * step, y: current.position.y + delta[1] * step } })
+      actions.change(current.id, { position: nudgeWorldPoint(current.position, currentView, delta) })
     })
     const clampWidth = (width: number) => Math.max(minCommentWidth, Math.min(maxCommentWidth, width))
     on(resize, 'keydown', event => {
       const key = event as KeyboardEvent
       if (key.key === 'Escape' && cancelDrag) { key.preventDefault(); key.stopPropagation(); cancelDrag(); return }
-      if (!enabled || !['ArrowLeft', 'ArrowRight'].includes(key.key) || key.altKey || key.ctrlKey || key.metaKey) return
+      if (!enabled || !['ArrowLeft', 'ArrowRight'].includes(key.key) || key.isComposing || key.altKey || key.ctrlKey || key.metaKey) return
       key.preventDefault(); key.stopPropagation()
       actions.change(current.id, { width: clampWidth((current.width ?? defaultCommentWidth) +
-        (key.key === 'ArrowLeft' ? -1 : 1) * (key.shiftKey ? 100 : 20)) })
+        keyboardDelta(key.key, key.shiftKey)!.x) })
     })
     function beginDrag(control: HTMLButtonElement, pointer: PointerEvent, update: (event: PointerEvent) => boolean) {
       if (!enabled || pointer.button !== 0 || cancelDrag) return
@@ -184,6 +185,7 @@ export function createCanvasComments(layer: HTMLElement | null, insert: HTMLButt
   return {
     insert: startInsert,
     render(comments: readonly CanvasComment[], view?: View, editable = true) {
+      currentView = view
       enabled = editable && !!view
       if (insert) insert.disabled = !enabled
       if (!layer) return

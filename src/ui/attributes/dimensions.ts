@@ -5,6 +5,7 @@ import type { RecentColors } from '../../presentation/recent-colors'
 import type { AttributeDimensions } from '../../presentation/objects'
 import { createColorControls } from './colors'
 import { createMarkerControls } from './markers'
+import { numericInputValue } from '../numeric-input'
 
 export type { AttributeDimensions } from '../../presentation/objects'
 
@@ -40,12 +41,16 @@ export function createDimensions(root: HTMLElement, onChange: (patch: Partial<Ob
       inputs[property].disabled = value.hidden || !object[property] || property === 'opacity' && value.fillColor === 'none'
       if (inputs[property] !== draftInput) {
         inputs[property].value = property === 'opacity' ? formatNumber(value.opacity * 100, 12) : String(value[property])
+        inputs[property].setAttribute('aria-invalid', 'false')
       }
     }
     root.querySelector<HTMLElement>('.attributes-angle-row')!.hidden = !object.angle
     root.querySelector<HTMLElement>('.attributes-precision-row')!.hidden = !object.precision
     precision.disabled = value.hidden || !object.precision
-    if (precision !== draftInput) precision.value = value.decimalPlaces === undefined ? '' : String(value.decimalPlaces)
+    if (precision !== draftInput) {
+      precision.value = value.decimalPlaces === undefined ? '' : String(value.decimalPlaces)
+      precision.setAttribute('aria-invalid', 'false')
+    }
     const pointRow = root.querySelector<HTMLElement>('.attributes-point-style-row')
     if (pointRow && pointStyle) {
       pointRow.hidden = !object.point
@@ -69,8 +74,8 @@ export function createDimensions(root: HTMLElement, onChange: (patch: Partial<Ob
     const input = inputs[property]
     function update(commit: boolean) {
       if (input.disabled) return
-      const value = Number(input.value)
-      if (input.value.trim() && Number.isFinite(value) && value >= min && value <= max) {
+      const value = numericInputValue(input, min, max)
+      if (value !== undefined) {
         onChange({ [property]: property === 'opacity' ? value / 100 : value })
       } else if (commit) sync(object, attributes)
     }
@@ -84,10 +89,14 @@ export function createDimensions(root: HTMLElement, onChange: (patch: Partial<Ob
   }
   function updatePrecision(commit: boolean) {
     if (precision.disabled) return
-    const value = Number(precision.value)
-    if (!precision.value.trim()) onChange({ decimalPlaces: undefined })
-    else if (Number.isInteger(value) && value >= 0 && value <= 15) onChange({ decimalPlaces: value })
-    else if (commit) sync(object, attributes)
+    if (!precision.value.trim()) {
+      precision.setAttribute('aria-invalid', 'false')
+      onChange({ decimalPlaces: undefined })
+    } else {
+      const value = numericInputValue(precision, 0, 15, true)
+      if (value !== undefined) onChange({ decimalPlaces: value })
+      else if (commit) sync(object, attributes)
+    }
   }
   precision.addEventListener('change', () => updatePrecision(true), options)
   precision.addEventListener('input', () => {

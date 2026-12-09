@@ -1,5 +1,6 @@
 /* Presents the local project library; persistence and app switching stay outside UI. */
 import type { Project, ProjectFolder } from '../../project-storage'
+import { createActionDialog } from '../action-dialog'
 
 interface ProjectActions {
   browse(folderId?: string | null): Promise<void>
@@ -31,6 +32,7 @@ export function createProjectsUI(root: HTMLElement, actions: ProjectActions) {
   const moveDialog = root.querySelector<HTMLDialogElement>('.projects-move-dialog')!
   const moveName = root.querySelector<HTMLElement>('.projects-move-name')!
   const moveFolder = root.querySelector<HTMLSelectElement>('.projects-move-folder')!
+  const actionDialog = createActionDialog(root)
   const events = new AbortController()
   let cardEvents = new AbortController()
   let active: Project | undefined
@@ -45,7 +47,7 @@ export function createProjectsUI(root: HTMLElement, actions: ProjectActions) {
 
   function sizeName() {
     name.size = Math.max(18, name.value.length + 2)
-    name.title = name.value
+    name.dataset.tooltip = name.value
   }
 
   function closeMove(restoreFocus = false) {
@@ -85,16 +87,24 @@ export function createProjectsUI(root: HTMLElement, actions: ProjectActions) {
 
   click('.projects-open', () => { void run(() => actions.browse()) })
   click('.projects-new', () => { void run(() => actions.create(folderId)) })
-  click('.projects-new-folder', () => {
-    void run(async () => {
-      const value = window.prompt('Folder name', 'Untitled folder')
-      if (value !== null) await actions.createFolder(value, folderId)
-    })
+  click('.projects-new-folder', async () => {
+    if (busy || disposed) return
+    const parentId = folderId
+    const value = await actionDialog.request({ title: 'New folder', action: 'Create',
+      input: { label: 'Folder name', value: 'Untitled folder', requiredMessage: 'Enter a folder name.', maxLength: 120 },
+    }, root.querySelector<HTMLButtonElement>('.projects-new-folder')!)
+    if (value !== undefined) void run(() => actions.createFolder(value, parentId))
   })
-  click('.projects-close', () => { closeMove(); dialog.close(); opener.focus() })
+  click('.projects-close', () => { closeMove(); actionDialog.close(false); dialog.close(); opener.focus() })
   click('.projects-move-close', () => closeMove(true))
   moveDialog.addEventListener('cancel', event => { event.preventDefault(); closeMove(true) }, { signal: events.signal })
-  dialog.addEventListener('close', () => closeMove(), { signal: events.signal })
+  moveDialog.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !event.isComposing) { event.preventDefault(); event.stopPropagation(); closeMove(true) }
+  }, { signal: events.signal })
+  dialog.addEventListener('cancel', event => {
+    event.preventDefault(); closeMove(); actionDialog.close(false); dialog.close(); opener.focus()
+  }, { signal: events.signal })
+  dialog.addEventListener('close', () => { closeMove(); actionDialog.close(false) }, { signal: events.signal })
   root.querySelector('.projects-move-form')!.addEventListener('submit', event => {
     event.preventDefault()
     if (!moving || busy) return
@@ -125,11 +135,16 @@ export function createProjectsUI(root: HTMLElement, actions: ProjectActions) {
     if (event.key === 'Escape' && active) { name.value = active.name; sizeName(); name.blur() }
   }, { signal: events.signal })
 
-  function button(label: string, action: () => Promise<void>) {
+  function button(label: string, action: () => Promise<void>, confirmation?: { title: string; message: string }) {
     const element = document.createElement('button')
     element.type = 'button'
     element.textContent = label
-    element.addEventListener('click', () => { void run(action) }, { signal: cardEvents.signal })
+    const signal = cardEvents.signal
+    element.addEventListener('click', async () => {
+      if (busy || disposed || signal.aborted) return
+      if (confirmation && !await actionDialog.confirm({ ...confirmation, action: label }, element)) return
+      if (!signal.aborted) void run(action)
+    }, { signal })
     return element
   }
 
@@ -138,7 +153,7 @@ export function createProjectsUI(root: HTMLElement, actions: ProjectActions) {
     element.type = 'button'
     element.className = 'project-rename ui-icon-button'
     element.setAttribute('aria-label', label)
-    element.title = label
+    element.dataset.tooltip = label
     element.addEventListener('click', () => { if (!busy && !disposed) action(element) }, { signal: cardEvents.signal })
     return element
   }
@@ -148,6 +163,7 @@ export function createProjectsUI(root: HTMLElement, actions: ProjectActions) {
     const input = document.createElement('input')
     input.className = 'project-card-name-input'
     input.value = value
+    input.maxLength = 120
     input.setAttribute('aria-label', trigger.getAttribute('aria-label')!)
     open.disabled = true
     title.style.visibility = 'hidden'
@@ -198,9 +214,7 @@ export function createProjectsUI(root: HTMLElement, actions: ProjectActions) {
     const controls = document.createElement('div')
     controls.className = 'project-card-actions'
     controls.append(
-      button('Delete', async () => {
-        if (window.confirm(`Delete folder “${folder.name}”?`)) await actions.removeFolder(folder.id)
-      }),
+      button('Delete', () => actions.removeFolder(folder.id), { title: 'Delete folder', message: `Delete folder “${folder.name}”?` }),
     )
     card.append(heading, controls)
     return card
@@ -262,7 +276,7 @@ export function createProjectsUI(root: HTMLElement, actions: ProjectActions) {
     const title = document.createElement('span')
     title.className = 'project-card-name'
     title.textContent = project.name
-    title.title = project.name
+    title.dataset.tooltip = project.name
     open.replaceChildren(preview, title)
     if (search.value.trim()) {
       const path = document.createElement('span')
@@ -282,9 +296,7 @@ export function createProjectsUI(root: HTMLElement, actions: ProjectActions) {
     controls.append(
       button('Copy', () => actions.copy(project.id)),
       button('Export', () => actions.export(project.id)),
-      button('Delete', async () => {
-        if (window.confirm(`Delete “${project.name}”?`)) await actions.remove(project.id)
-      }),
+      button('Delete', () => actions.remove(project.id), { title: 'Delete project', message: `Delete “${project.name}”?` }),
     )
     if (destinations.length) controls.append(moveControl(project, destinations))
     card.append(heading, date, controls)
@@ -294,6 +306,8 @@ export function createProjectsUI(root: HTMLElement, actions: ProjectActions) {
   function render() {
     if (disposed) return
     closeMove()
+    actionDialog.close(false)
+    const restoreFocus = grid.contains(document.activeElement)
     cardEvents.abort()
     cardEvents = new AbortController()
     const trail = folderTrail(folders, folderId)
@@ -317,6 +331,7 @@ export function createProjectsUI(root: HTMLElement, actions: ProjectActions) {
     }
     grid.replaceChildren(fragment)
     empty.hidden = !query || matches.length > 0
+    if (restoreFocus && dialog.open) search.focus()
   }
 
   return {
@@ -333,7 +348,7 @@ export function createProjectsUI(root: HTMLElement, actions: ProjectActions) {
       render()
       if (!dialog.open) dialog.showModal()
     },
-    close() { if (!disposed) { closeMove(); dialog.close() } },
-    dispose() { disposed = true; events.abort(); cardEvents.abort(); closeMove(); dialog.close() },
+    close() { if (!disposed) { closeMove(); actionDialog.close(false); dialog.close() } },
+    dispose() { disposed = true; events.abort(); cardEvents.abort(); actionDialog.dispose(); closeMove(); dialog.close() },
   }
 }

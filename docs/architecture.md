@@ -134,6 +134,8 @@ src/
     objects.ts            Row classification, appearance capabilities, and attribute targets
   ui/popup.ts             Shared viewport clamping and popup size-change observation
   ui/controls.css         Shared control styles, surfaces, typography, and wizard layouts
+  ui/action-dialog.ts    Shared naming/confirmation form and modal lifecycle
+  ui/numeric-input.ts    Shared finite numeric-field validation
   ui/menu-navigation.ts   Shared keyboard focus movement for menus
   ui/select-options.ts    Shared named select-option rendering
   ui/attributes/
@@ -604,6 +606,14 @@ document, and presentation layers, including type-only imports. Geometry imports
 only geometry; language adds shared errors and utilities; document adds language;
 presentation may consume document and language data. These layers cannot import
 Canvas or UI modules.
+It also prevents native browser prompts/confirmations and native UI title
+tooltips from bypassing the shared interaction components.
+
+`npm run test:changed` selects affected tests through source/fixture dependencies;
+`npm run test:area -- <area>` selects a feature area and its integration tests.
+Shared infrastructure and unclassified runtime changes select the full suite.
+See [the developer guide](development.md#validate-changes) for commands and
+[AGENTS.md](../AGENTS.md) for when a full run is required. CI retains the full suite.
 
 `npm run build` first checks these core modules with `tsconfig.core.json`, which
 inherits the strict compiler settings but excludes DOM types and automatic
@@ -611,8 +621,8 @@ package types. This catches browser globals as well as browser-specific type
 dependencies. It then checks the full browser app and produces the Vite build.
 
 When changing geometry, parsing, interactions, or lifecycle behavior, add meaningful
-regression coverage and run both commands. Project conventions and deferred work
-are in [AGENTS.md](../AGENTS.md).
+regression coverage and use the required focused or full checks plus the build.
+The operation and engine map is in [App flows](app-flows.md).
 
 Viewport history stores center/scale and axes visibility in application snapshots.
 The canvas interaction layer brackets pan gestures and groups wheel zoom bursts;

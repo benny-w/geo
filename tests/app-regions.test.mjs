@@ -280,7 +280,7 @@ test('Polygon result tags contain only area for standalone, inline, multiple-ass
   for (const row of [1, 2, 3, 5, 6]) {
     const tag = rows[row - 1].children[0]
     assert.equal(tag.textContent, '0.33')
-    assert.equal(tag.title, String(1 / 3))
+    assert.equal(tag.dataset.tooltip, String(1 / 3))
   }
   assert.equal(rows[3].children[0].textContent, '[0.33]')
 })

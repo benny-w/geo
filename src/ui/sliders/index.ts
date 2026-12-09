@@ -180,7 +180,7 @@ export function createSliders(layer: HTMLElement, canvas: HTMLCanvasElement, cal
       widget.element.style.setProperty('--slider-thickness', `${attributes.thickness}px`)
       widget.thumb.style.width = `${attributes.size}px`
       widget.thumb.style.height = `${attributes.size}px`
-      widget.thumb.title = slider.name ? `${slider.name}=${slider.value}` : String(slider.value)
+      widget.thumb.dataset.tooltip = slider.name ? `${slider.name}=${slider.value}` : String(slider.value)
       widget.thumb.style.left = `${selectorPosition(slider).x}px`
       widget.thumb.setAttribute('aria-label', slider.name ?? `Slider on line ${slider.row}`)
       widget.thumb.setAttribute('aria-valuemin', String(slider.min))

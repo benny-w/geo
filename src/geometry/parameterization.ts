@@ -79,12 +79,16 @@ export function parameterAt(frame: Exclude<CurveParameterization, { kind: 'empty
   }
 }
 
+export function boundedParameterValue(frame: CurveParameterization, value: number): number {
+  if (frame.kind === 'line') return frame.segment ? Math.max(0, Math.min(1, value)) : frame.ray ? Math.max(0, value) : value
+  return frame.kind === 'conic' && frame.range ? clampArcAngle(value, frame.range) : value
+}
+
 export function pointAt(frame: CurveParameterization, parameter: { value: number; branch?: -1 | 1 }): Point | undefined {
-  const { value: t, branch = 1 } = parameter
+  const t = boundedParameterValue(frame, parameter.value), { branch = 1 } = parameter
   switch (frame.kind) {
-    case 'line': return add(frame.origin, frame.direction,
-      frame.segment ? Math.max(0, Math.min(1, t)) : frame.ray ? Math.max(0, t) : t)
-    case 'conic': return polarPoint(frame, frame.range ? clampArcAngle(t, frame.range) : t)
+    case 'line': return add(frame.origin, frame.direction, t)
+    case 'conic': return polarPoint(frame, t)
     case 'parallel': return add(add(frame.center, frame.offset, branch), frame.direction, t)
     case 'crossing': return add(frame.center, branch === 1 ? frame.u : frame.v, t)
     case 'empty': return undefined

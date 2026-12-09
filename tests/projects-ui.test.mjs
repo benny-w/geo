@@ -4,13 +4,14 @@ import { test } from 'node:test'
 import { editorFixture } from './helpers/editor-fixture.mjs'
 import { browserFixture, emit } from './helpers/app-fixture.mjs'
 import { moduleUrl } from './helpers/load-source.mjs'
+import { actionDialogFixture } from './helpers/action-dialog-fixture.mjs'
 
 const { createProjectsUI } = await import(moduleUrl('src/ui/projects/index.ts'))
 const settle = () => new Promise(resolve => setImmediate(resolve))
 
 function fixture(t, overrides = {}) {
   const browser = browserFixture(t)
-  browser.window.confirm = () => true
+  for (const name of ['prompt', 'confirm', 'alert']) browser.window[name] = () => assert.fail('Use in-app dialogs')
   const { panel } = editorFixture()
   const document = panel.ownerDocument
   const selectors = ['.projects-dialog', '.projects-grid', '.projects-search', '.projects-empty', '.project-name', '.project-save-status',
@@ -30,9 +31,18 @@ function fixture(t, overrides = {}) {
     'createFolder', 'renameFolder', 'removeFolder', 'move']
     .map(name => [name, async (...args) => { calls.push([name, ...args]) }]))
   const root = { ownerDocument: document, querySelector: selector => elements[selector] }
+  const actionDialog = actionDialogFixture(document)
+  actionDialog.install(root)
   const ui = createProjectsUI(root, { ...actions, ...overrides })
   t.after(() => ui.dispose())
-  return { ui, calls, elements, dialog, moveDialog, document, grid: elements['.projects-grid'] }
+  return { ui, calls, elements, dialog, moveDialog, actionDialog, document, grid: elements['.projects-grid'] }
+}
+
+function accept(fixture, value) {
+  const dialog = fixture.actionDialog.dialog
+  assert.equal(dialog.open, true)
+  if (value !== undefined) dialog.querySelector('.ui-action-input').value = value
+  emit(dialog.querySelector('form'), 'submit')
 }
 
 const openButton = card => card.querySelector('.project-card-open')
@@ -81,6 +91,7 @@ test('library displays previews and routes card actions to the correct project',
   emit(actionButton(second, 'Export'), 'click')
   await settle()
   emit(actionButton(first, 'Delete'), 'click')
+  accept(f)
   await settle()
   assert.deepEqual(f.calls, [['open', 'two'], ['copy', 'one'], ['export', 'two'], ['remove', 'one']])
 })
@@ -233,10 +244,10 @@ test('folder navigation filters projects and offers full paths for moving them',
 
 test('folder creation, new projects, imports, rename, and delete use the current folder', async t => {
   const f = fixture(t)
-  window.prompt = () => 'New folder'
   const folders = [{ id: 'a', name: 'Triangles' }, { id: 'b', name: 'Circles', parentId: 'a' }]
   f.ui.show([], undefined, folders, 'a')
   emit(f.elements['.projects-new-folder'], 'click')
+  accept(f, 'New folder')
   await settle()
   emit(f.elements['.projects-new'], 'click')
   await settle()
@@ -253,6 +264,7 @@ test('folder creation, new projects, imports, rename, and delete use the current
   emit(input, 'keydown', { key: 'Enter' })
   await settle()
   emit(actionButton(card, 'Delete'), 'click')
+  accept(f)
   await settle()
   assert.deepEqual(f.calls, [['createFolder', 'New folder', 'a'], ['create', 'a'], ['import', file, 'a'],
     ['renameFolder', 'b', 'New folder'], ['removeFolder', 'b']])
@@ -287,7 +299,7 @@ test('the title field grows with typing and restores its size when a rename fail
   name.value = 'A long project name with many more characters than the original title'
   emit(name, 'input')
   assert.ok(name.size > initialSize)
-  assert.equal(name.title, name.value)
+  assert.equal(name.dataset.tooltip, name.value)
   emit(name, 'change')
   await settle()
   assert.equal(name.value, projects[0].name)
@@ -411,4 +423,65 @@ test('move popup starts in the current folder, supports the root, and reports fa
   assert.equal(failed.moveDialog.open, false)
   assert.equal(failed.dialog.open, true)
   assert.equal(failed.elements['.projects-error'].textContent, 'Move failed')
+})
+
+test('New folder uses an in-app validated name form and cancellation makes no storage calls', async t => {
+  const f = fixture(t), trigger = f.elements['.projects-new-folder']
+  f.ui.show([], undefined, [{ id: 'parent', name: 'Parent' }], 'parent')
+  emit(trigger, 'click')
+  const dialog = f.actionDialog.dialog, input = dialog.querySelector('.ui-action-input')
+  assert.equal(dialog.querySelector('.ui-action-title').textContent, 'New folder')
+  assert.equal(f.document.activeElement, input)
+  input.value = '   '; accept(f)
+  assert.equal(dialog.open, true)
+  assert.equal(input.getAttribute('aria-invalid'), 'true')
+  assert.equal(dialog.querySelector('.ui-action-error').textContent, 'Enter a folder name.')
+  emit(dialog, 'cancel'); await settle()
+  assert.equal(dialog.open, false)
+  assert.equal(f.document.activeElement, trigger)
+  assert.deepEqual(f.calls, [])
+  emit(trigger, 'click'); accept(f, '  Triangle constructions  '); await settle()
+  assert.deepEqual(f.calls, [['createFolder', 'Triangle constructions', 'parent']])
+})
+
+test('project and folder deletion share confirmation and cannot continue after cancellation or rerender', async t => {
+  const f = fixture(t)
+  f.ui.show(projects, undefined, [{ id: 'folder', name: 'Folder' }])
+  const folderDelete = actionButton(f.grid.children[0], 'Delete'), projectDelete = actionButton(f.grid.children[1], 'Delete')
+  emit(folderDelete, 'click')
+  const dialog = f.actionDialog.dialog
+  assert.equal(dialog.querySelector('.ui-action-title').textContent, 'Delete folder')
+  assert.equal(f.document.activeElement, dialog.querySelector('.ui-action-cancel'))
+  emit(dialog.querySelector('.ui-action-cancel'), 'click'); await settle()
+  assert.equal(f.document.activeElement, folderDelete)
+  assert.deepEqual(f.calls, [])
+  emit(projectDelete, 'click')
+  assert.equal(dialog.querySelector('.ui-action-title').textContent, 'Delete project')
+  f.ui.show(projects)
+  acceptClosedForm(dialog); await settle()
+  assert.deepEqual(f.calls, [])
+  emit(actionButton(f.grid.children[0], 'Delete'), 'click')
+  accept(f); emit(dialog.querySelector('form'), 'submit'); await settle()
+  assert.deepEqual(f.calls, [['remove', 'one']])
+})
+
+function acceptClosedForm(dialog) {
+  assert.equal(dialog.open, false)
+  emit(dialog.querySelector('form'), 'submit')
+}
+
+test('folder creation reports storage errors and pending naming is canceled by closing or disposing Projects', async t => {
+  const f = fixture(t, { async createFolder() { throw Error('Storage unavailable') } })
+  f.ui.show(projects)
+  const trigger = f.elements['.projects-new-folder']
+  emit(trigger, 'click'); accept(f, 'Folder'); await settle()
+  assert.equal(f.elements['.projects-error'].textContent, 'Storage unavailable')
+  assert.equal(f.dialog.open, true)
+  for (const close of [() => f.ui.close(), () => f.ui.dispose()]) {
+    emit(trigger, 'click')
+    close()
+    acceptClosedForm(f.actionDialog.dialog)
+    await settle()
+  }
+  assert.deepEqual(f.calls, [])
 })

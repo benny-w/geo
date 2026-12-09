@@ -218,7 +218,7 @@ test('controls update numbers only from dot dragging, preserve grab offsets, and
   ])
   assert.equal(widget.children.length, 2)
   assert.equal(layer.children[1].children.length, 2)
-  assert.equal(thumb.title, 'a=0')
+  assert.equal(thumb.dataset.tooltip, 'a=0')
   assert.equal(thumb.attributes['aria-valuenow'], '0')
   pointer('pointerdown', 131) // Grab three pixels to the right of the dot center.
   pointer('pointermove', 221, 77, 2) // A second pointer is ignored.
@@ -229,7 +229,7 @@ test('controls update numbers only from dot dragging, preserve grab offsets, and
     { row: 1, color: '#333333', text: 'a=0.6', offset: 8, anchor: { x: 136, y: 57 } },
     { row: 2, color: '#333333', text: '-1', offset: 8, anchor: { x: 28, y: 129 } },
   ])
-  assert.equal(thumb.title, 'a=0.6')
+  assert.equal(thumb.dataset.tooltip, 'a=0.6')
   assert.equal(layer.children[0], widget)
   assert.equal(thumb.attributes['aria-valuenow'], '0.6')
   assert.equal(ui.isDragging, true)
@@ -409,5 +409,5 @@ test('slider labels retain their previous precision and scientific notation rule
   assert.deepEqual(ui.getLabels().map(label => label.text).sort(), [
     'a=0.333333333333333', '-0.00123456789012346', 'b=1e6', 'c=0', 'd=1e-7',
   ].sort())
-  assert.equal(thumb.title, `a=${1 / 3}`)
+  assert.equal(thumb.dataset.tooltip, `a=${1 / 3}`)
 })

@@ -3,8 +3,7 @@
  */
 import { errorDiagnostic, errors, type Diagnostic } from '../errors'
 import type { ConditionResidual, Point, PointInput } from '../geometry/types'
-import { pointOnCurve } from '../geometry/parameterization'
-import { clampArcAngle } from '../geometry/arcs'
+import { boundedParameterValue, pointOnCurve } from '../geometry/parameterization'
 import { evaluateExpression } from './evaluator'
 import { literalPoint } from './editable-points'
 import { isRestriction, type RestrictionGroup } from './restriction-plan'
@@ -43,9 +42,7 @@ export function restrictionEvaluator(group: RestrictionGroup, result: ProgramRes
             const frame = curve.parameterization
             const parameter = override.parameters?.find(p => p.kind === frame.kind)
             if (!parameter) throw errors.pointParameterUndefined()
-            const value = frame.kind === 'line' ? frame.segment ? Math.max(0, Math.min(1, parameter.value)) :
-              frame.ray ? Math.max(0, parameter.value) : parameter.value :
-              frame.kind === 'conic' && frame.range ? clampArcAngle(parameter.value, frame.range) : parameter.value
+            const value = boundedParameterValue(frame, parameter.value)
             input = { ...override, parameters: [{ ...parameter, value }] }
           }
           const point = curve ? pointOnCurve(curve, input) : input

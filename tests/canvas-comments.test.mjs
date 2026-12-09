@@ -344,7 +344,7 @@ test('note palette presets and custom HSB colors use the shared object color too
   app.click('background-color')
   const popup = app.commentColorPopup
   assert.equal(popup.hidden, false)
-  const preset = name => popup.querySelector('.attributes-colors').children.find(button => button.title === name)
+  const preset = name => popup.querySelector('.attributes-colors').children.find(button => button.dataset.tooltip === name)
   assert.ok(preset('Butter yellow')); assert.ok(preset('Lavender')); assert.ok(preset('Mint'))
   emit(preset('Peach'), 'click'); app.browser.flush()
   assert.equal(app.current().backgroundColor, '#ffdab9')
@@ -447,7 +447,7 @@ test('notes keep screen sizing while their anchors follow pan, zoom, resize, and
   assert.equal(app.note().style.top, '210px')
   const before = app.current().position
   emit(app.field('handle'), 'keydown', { key: 'ArrowRight', shiftKey: true }); app.browser.flush()
-  assert.equal(app.current().position.x, before.x + 1)
+  assert.equal(app.current().position.x, before.x + 1 / 60)
   const position = { ...app.current().position }
   emit(app.canvas, 'wheel', { clientX: 500, clientY: 320, deltaY: -120, deltaMode: 0 }); app.browser.flush()
   assert.deepEqual(sizing(), initialSizing)
@@ -459,7 +459,7 @@ test('notes keep screen sizing while their anchors follow pan, zoom, resize, and
   assert.deepEqual(app.current().position, position)
   const left = parseFloat(app.note().style.left)
   app.canvas.rect.width += 200; app.browser.observers[0].callback(); app.browser.flush()
-  assert.equal(parseFloat(app.note().style.left), left + 100)
+  assert.ok(Math.abs(parseFloat(app.note().style.left) - left - 100) < 1e-9)
 })
 
 test('notes omit title controls, ignore legacy titles, and minimize to their first line', t => {
@@ -504,9 +504,9 @@ test('horizontal note resizing uses screen pixels, one undo step, persistent wid
     assert.equal(app.field('resize').hasPointerCapture(8), false)
   }
   emit(app.field('resize'), 'keydown', { key: 'ArrowRight' }); app.browser.flush()
-  assert.equal(app.current().width, 440)
+  assert.equal(app.current().width, 430)
   app.click('toggle'); assert.equal(app.field('resize').hidden, true)
-  app.click('toggle'); assert.equal(app.note().style.width, '440px')
+  app.click('toggle'); assert.equal(app.note().style.width, '430px')
   pointer('pointerdown', 500); pointer('pointermove', 10000); pointer('pointerup', 10000)
   assert.equal(app.current().width, 1200)
   pointer('pointerdown', 500); pointer('pointermove', -10000); pointer('pointerup', -10000)
@@ -527,7 +527,7 @@ test('project undo from note controls restores canvas focus, keeping redo availa
   assert.equal(app.current().position.x, 1)
   assert.equal(doc.activeElement, app.canvas)
   emit(doc, 'keydown', { key: 'z', ctrlKey: true, shiftKey: true }); app.browser.flush()
-  assert.equal(app.current().position.x, 1.1)
+  assert.equal(app.current().position.x, 1 + 10 / 60)
 })
 
 for (const scale of [30, 120]) test(`new fixed-size notes are centered at zoom scale ${scale}`, t => {
@@ -556,3 +556,21 @@ for (const [pointer, expected] of [
   app.undo(); app.browser.flush()
   assert.equal(app.commentLayer.children.length, 0)
 })
+
+for (const scale of [30, 120]) for (const rotation of [0, Math.PI / 2, Math.PI / 4]) {
+  test(`note arrow movement follows screen pixels at scale ${scale} and rotation ${rotation}`, t => {
+    const initial = workspace(); initial.view = { center: { x: 0, y: 0 }, scale, rotation }
+    const app = noteApp(t, initial)
+    for (const [key, fine, dx, dy] of [['ArrowRight',false,10,0],['ArrowDown',false,0,10],['ArrowLeft',true,-1,0],['ArrowUp',true,0,-1]]) {
+      const before = [parseFloat(app.note().style.left), parseFloat(app.note().style.top)]
+      emit(app.field('handle'), 'keydown', { key, shiftKey: fine }); app.browser.flush()
+      const after = [parseFloat(app.note().style.left), parseFloat(app.note().style.top)]
+      assert.ok(Math.abs(after[0]-before[0]-dx)<1e-8)
+      assert.ok(Math.abs(after[1]-before[1]-dy)<1e-8)
+    }
+    const width = app.current().width ?? 260
+    emit(app.field('resize'),'keydown',{key:'ArrowRight',shiftKey:true});app.browser.flush()
+    assert.equal(app.current().width,width+1)
+    app.undo();app.browser.flush();assert.equal(app.current().width,undefined)
+  })
+}

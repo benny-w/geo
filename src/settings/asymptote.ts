@@ -3,6 +3,7 @@ import { defaultAsymptoteAxes, type AsymptoteSettings } from '../presentation/as
 import { validateAsymptoteSettings } from '../presentation/asymptote-validation'
 import { convertSize, sizeUnits, type ExportSize } from '../presentation/asymptote-units'
 import { diagramBounds, frameCenter } from '../presentation/asymptote-layout'
+import { validatePresetLibrary } from './preset-library'
 
 export type ImageSize = Omit<ExportSize, 'unit'> & { unit: Exclude<ExportSize['unit'], '%'> }
 export type AsymptoteStyle = Omit<AsymptoteSettings,
@@ -64,18 +65,10 @@ export function sameAsymptoteDefaults(first: AsymptoteDefaults, second: Asymptot
 }
 
 export function validateAsymptotePresets(value: unknown): AsymptotePreset[] | undefined {
-  if (!Array.isArray(value) || value.length > 100) return
-  const ids = new Set(['builtin:Default']), names = new Set(['default'])
-  const result: AsymptotePreset[] = []
-  for (const entry of value) {
-    if (!entry || typeof entry !== 'object' || typeof entry.id !== 'string' || !entry.id.startsWith('custom:') ||
-      entry.id.length > 128 || typeof entry.name !== 'string') return
-    const name = entry.name.trim(), defaults = validateAsymptoteDefaults(entry.defaults)
-    if (!name || name.length > 80 || names.has(name.toLowerCase()) || ids.has(entry.id) || !defaults) return
-    ids.add(entry.id); names.add(name.toLowerCase())
-    result.push({ id: entry.id, name, defaults })
-  }
-  return result
+  return validatePresetLibrary(value, listAsymptotePresets([]), entry => {
+    const defaults = validateAsymptoteDefaults(entry.defaults)
+    return defaults ? { defaults } : undefined
+  })
 }
 
 export function applyDefaultSizing(settings: AsymptoteSettings, defaults: AsymptoteDefaults): void {

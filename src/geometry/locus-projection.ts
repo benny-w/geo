@@ -6,6 +6,7 @@ import { conditionTolerance, conditionsHold } from './conditions'
 import type { ConditionResidual, Point, PointInput, Region } from './types'
 import type { RestrictionSearch } from './restriction-search'
 import { nearestRegionBoundaryPoint, regionContainsPoint } from './regions'
+import { projectionResidual, projectionValue } from './projection-metric'
 
 export const locusEvaluationLimit = 192
 export const locusContinuationEvaluationLimit = 64
@@ -15,8 +16,7 @@ interface Sample { point: Point; residuals: readonly ConditionResidual[]; loss: 
 interface Row { value: number; equal: boolean; x: number; y: number }
 export interface LocusHints { scale?: number; anchors?: readonly Point[]; wideScale?: number; regions?: readonly Region[] }
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
-const violation = ({ value, relation, validationOnly }: ConditionResidual) => validationOnly ? 0 :
-  relation === 'equal' ? value : Math.max(0, value)
+const violation = projectionResidual
 
 // Nearest point satisfying affine equalities and half-planes. When a boundary
 // becomes active, earlier constraints clip its tangent to a one-dimensional interval.
@@ -99,10 +99,10 @@ export function locusProjection(test: Test, hints: LocusHints = {}): Restriction
         // Candidate-dependent normalization can flatten an entire half-plane (x=0
         // at |x|>1). Freeze each residual's scale for this projection instead.
         const residuals = found.map((row, i) => {
-          if (row.validationOnly) return { ...row, value: 0 }
-          if (!row.normalization || !Number.isFinite(row.normalization)) return row
+          const value = projectionValue(row)
+          if (!row.normalization || !Number.isFinite(row.normalization)) return { ...row, value }
           const reference = references[i] ??= Math.max(scale ** (row.power ?? 1), row.power ? 0 : row.normalization * 1e-6, Number.MIN_VALUE)
-          return { ...row, value: row.value * (row.normalization / reference) }
+          return { ...row, value: value * (row.normalization / reference) }
         })
         if (residuals.some(row => !Number.isFinite(row.value))) return undefined
         const loss = residuals.reduce((sum, row) => sum + violation(row) ** 2, 0)

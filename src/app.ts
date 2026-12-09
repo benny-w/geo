@@ -26,6 +26,7 @@ import { lineDisplayGeometry, pointsOnLine } from './presentation/line-extent'
 import { createConfigurationWizard } from './ui/configuration/index'
 import type { ProgramResult } from './language/types'
 import { viewContainingPoints, type ScreenPoint } from './canvas/view'
+import { keyboardDelta, nudgeWorldPoint } from './canvas/keyboard'
 import { createRecentColors, type RecentColors } from './presentation/recent-colors'
 import { captureClipboard, readClipboard } from './clipboard'
 import { preparePaste } from './document/clipboard'
@@ -615,6 +616,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     focusCanvas: () => canvas.focus({ preventScroll: true }),
   })
   const clipboard = createCanvasClipboard(canvas, {
+    pasteImage: imageImport.importFile,
     capture() {
       cancelDrags()
       construction.cancel()
@@ -1250,14 +1252,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     idlePreparation?.cancel()
     history.replaceCurrent(snapshot())
     const nudgeView = (inverse ? inverseViewport! : viewport).view
-    const step = (fine ? 1 : 10) / nudgeView.scale
-    const cos = Math.cos(nudgeView.rotation ?? 0), sin = Math.sin(nudgeView.rotation ?? 0)
-    const dx = key === 'ArrowLeft' ? -step : key === 'ArrowRight' ? step : 0
-    const dy = key === 'ArrowDown' ? -step : key === 'ArrowUp' ? step : 0
-    const moved = move.move({
-      x: point.point.x + cos * dx + sin * dy,
-      y: point.point.y - sin * dx + cos * dy,
-    })
+    const moved = move.move(nudgeWorldPoint(point.point, nudgeView, keyboardDelta(key, fine)!))
     if (!moved) { move.cancel(); return true }
     inverse?.synchronize()
     present()

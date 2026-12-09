@@ -1,0 +1,45 @@
+/* Naming and destructive confirmations use the same compact form. */
+.ui-action-dialog {
+  width: min(360px, calc(100vw - 32px));
+  padding: 18px;
+}
+
+.ui-action-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ui-action-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ui-action-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.ui-action-message {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.ui-action-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ui-action-error {
+  color: var(--ui-error);
+}
+
+.ui-action-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}

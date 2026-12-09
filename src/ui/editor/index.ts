@@ -103,7 +103,7 @@ export function createEditor(panel: HTMLElement, onSourceChange: (source: string
     toggle.textContent = collapsed ? '›' : '‹'
     toggle.setAttribute('aria-expanded', String(!collapsed))
     toggle.setAttribute('aria-label', collapsed ? 'Show editor' : 'Hide editor')
-    toggle.title = collapsed ? 'Show editor' : 'Hide editor'
+    toggle.dataset.tooltip = collapsed ? 'Show editor' : 'Hide editor'
     annotations.hideTooltip()
     if (!collapsed) {
       input.focus({ preventScroll: true })

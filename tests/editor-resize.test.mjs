@@ -39,7 +39,7 @@ test('editor edge resizes within bounds, captures the pointer, and supports keyb
   app.pointer('pointerup', -2000)
   assert.equal(app.handle.captured.size, 0)
   emit(app.handle, 'keydown', { key: 'ArrowRight' })
-  assert.equal(app.width(), 256)
+  assert.equal(app.width(), 250)
   emit(app.handle, 'keydown', { key: 'ArrowLeft' })
   assert.equal(app.width(), 240)
   emit(app.handle, 'keydown', { key: 'End' })

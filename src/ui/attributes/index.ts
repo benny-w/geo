@@ -68,7 +68,7 @@ export function createAttributes(popup: HTMLElement, onChange: (changes: readonl
     label.disabled = multiple || attributes.hidden || !attributes.labelVisible
     labelToggleText.hidden = !multiple
     labelVisible.setAttribute('aria-label', multiple ? 'Show labels' : 'Show label')
-    labelVisible.title = multiple ? 'Show labels' : 'Show label'
+    labelVisible.dataset.tooltip = multiple ? 'Show labels' : 'Show label'
     const text = attributes.label ?? object.defaultLabel
     if (refreshLabel && label.value !== text) label.value = text
   }

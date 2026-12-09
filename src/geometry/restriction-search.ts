@@ -5,6 +5,7 @@
 import type { ConditionResidual, Curve, CurveParameter, Point, PointInput } from './types'
 import { conditionTolerance, conditionsHold } from './conditions'
 import { parameterAt, pointAt } from './parameterization'
+import { projectionResidual } from './projection-metric'
 
 interface Domain {
   min: number; max: number
@@ -115,8 +116,7 @@ function localDomain(curve: Curve, seed: CurveParameter): Domain {
   return { min, max, parameter: value => ({ ...seed, value }) }
 }
 
-const violation = ({ value, relation, validationOnly }: ConditionResidual) => validationOnly ? 0 :
-  relation === 'equal' ? value : Math.max(0, value)
+const violation = projectionResidual
 const loss = (sample: Sample) => sample.residuals.reduce((sum, residual) => sum + violation(residual) ** 2, 0)
 
 // A bounded, damped Gauss-Newton correction. Undefined positions are never roots;

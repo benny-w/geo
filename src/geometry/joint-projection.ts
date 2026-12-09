@@ -2,7 +2,7 @@
  * shares one budget; no global scans or candidate collections survive a solve.
  */
 import { conditionTolerance, conditionsHold, restrictionPrecision } from './conditions'
-import { solveDampedSystem } from './damped-system'
+import { dampedLeastSquaresStep } from './damped-system'
 import { configurationTangent } from './configuration-continuation'
 import type { ConditionResidual } from './types'
 import type { JointDerivatives } from './joint-derivatives'
@@ -103,8 +103,7 @@ export function jointProjection<T>(dimensions: number, test: (x: readonly number
         if (borrowed) { columns = undefined; borrowed = false; continue }
         break
       }
-      const matrix = active.map((a, i) => active.map((b, j) => dot(a, b) / magnitude + (i === j ? damping : 0)))
-      const step = solveDampedSystem(matrix, active.map(a => -dot(a, residual) / magnitude))
+      const step = dampedLeastSquaresStep(active, residual, damping, magnitude)
       if (!step) {
         if (borrowed) { columns = undefined; borrowed = false; continue }
         break

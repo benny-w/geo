@@ -35,7 +35,7 @@ export function createColorControls(root: HTMLElement, recent: RecentColors, onC
     element.className = 'attributes-color'
     element.style.setProperty('--color', color)
     element.setAttribute('aria-label', name)
-    element.title = name
+    element.dataset.tooltip = name
     element.addEventListener('click', () => choose(color), { signal })
     return element
   }
@@ -58,8 +58,8 @@ export function createColorControls(root: HTMLElement, recent: RecentColors, onC
     editor.sync(preview, hidden, recent.values.includes(preview))
     const custom = validColor(color) && !choices.some(choice => choice.value === color)
     toggle.setAttribute('aria-pressed', String(custom))
-    toggle.title = custom ? `Custom color ${color}` : 'Custom color'
-    toggle.setAttribute('aria-label', toggle.title)
+    toggle.dataset.tooltip = custom ? `Custom color ${color}` : 'Custom color'
+    toggle.setAttribute('aria-label', toggle.dataset.tooltip)
     toggle.disabled = hidden
     if (hidden) close()
     for (const choice of choices) {

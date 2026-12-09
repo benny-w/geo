@@ -276,30 +276,6 @@
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 30'%3E%3Cpath d='M3 9V6a2 2 0 0 1 2-2h8l4 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z' fill='%23e9edf3' stroke='%23909ead' stroke-width='1.5' stroke-linejoin='round'/%3E%3Cpath d='M3 11h30' stroke='%23909ead' stroke-width='1.5'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
-.projects-move-dialog {
-  width: min(360px, calc(100vw - 48px));
-  padding: 18px;
-}
-
-.projects-move-form {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.projects-move-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.projects-move-header h2 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 600;
-}
-
 .projects-move-name {
   margin: -6px 0 0;
   overflow-wrap: anywhere;
@@ -307,20 +283,8 @@
   font-size: 13px;
 }
 
-.projects-move-label {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 13px;
-}
-
 .projects-move-folder {
   width: 100%;
-}
-
-.projects-move-actions {
-  display: flex;
-  justify-content: flex-end;
 }
 
 .projects-footer {

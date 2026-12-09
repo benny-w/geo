@@ -6,6 +6,9 @@ import { createStylePreview } from './preview'
 import { createRecentColors, type RecentColors } from '../../presentation/recent-colors'
 import { createColorControls } from '../attributes/colors'
 import { setSelectOptions } from '../select-options'
+import { presetNameError, uniquePresetName } from '../../settings/preset-library'
+import type { ConfirmAction } from '../action-dialog'
+import { numericInputValue } from '../numeric-input'
 
 export interface ProjectAppearanceActions {
   current(): { name: string; appearance: AppearanceSettings; presetId?: string } | undefined
@@ -14,7 +17,7 @@ export interface ProjectAppearanceActions {
 }
 
 export function createAppearanceSettings(root: HTMLElement, projects: ProjectAppearanceActions,
-  commit: (settings: Settings) => boolean, message: (text: string, error?: boolean) => void) {
+  commit: (settings: Settings) => boolean, message: (text: string, error?: boolean) => void, confirmAction?: ConfirmAction) {
   const doc = root.ownerDocument
   const events = new AbortController(), options = { signal: events.signal }
   const find = <T extends HTMLElement>(selector: string) => root.querySelector<T>(selector)!
@@ -50,7 +53,7 @@ export function createAppearanceSettings(root: HTMLElement, projects: ProjectApp
     setSelectOptions(fresh, listed, newDefaultId(listed))
     const project = projects.current()
     projectName.textContent = project?.name ?? 'No project open'
-    projectName.title = project?.name ?? ''
+    projectName.dataset.tooltip = project?.name ?? ''
     applyAll.textContent = `Apply to all objects in ${project?.name ?? 'current project'}`
     current.disabled = !project
     if (!project) { setSelectOptions(current, [{ id: '', name: 'No project open' }], ''); return }
@@ -65,17 +68,18 @@ export function createAppearanceSettings(root: HTMLElement, projects: ProjectApp
     setSelectOptions(library, listed, selected.id)
     renderDefaults(listed)
     applyAll.disabled = !projects.current()
-    if (!keepDraft || doc.activeElement !== name) name.value = selected.name
+    if (!keepDraft || doc.activeElement !== name) { name.value = selected.name; name.setAttribute('aria-invalid', 'false') }
     remove.disabled = selected.builtin
     name.readOnly = selected.builtin
     fields.disabled = selected.builtin
-    fields.title = selected.builtin ? 'Choose Clone preset to customize a copy.' : ''
+    fields.dataset.tooltip = selected.builtin ? 'Choose Clone preset to customize a copy.' : ''
     create.disabled = clone.disabled = getSettings().customPresets.length >= 100
     for (const input of fields.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-appearance]')) {
       if (keepDraft && doc.activeElement === input) continue
       const key = input.dataset.appearance! as keyof AppearanceSettings
       if (input instanceof HTMLInputElement && input.type === 'checkbox') input.checked = selected.appearance[key] as boolean
       else input.value = String(selected.appearance[key])
+      input.setAttribute('aria-invalid', 'false')
     }
     const nextToolkit = projects.colorToolkit() ?? fallbackToolkit
     if (toolkit !== nextToolkit) {
@@ -124,12 +128,7 @@ export function createAppearanceSettings(root: HTMLElement, projects: ProjectApp
   function copySelected(baseName: string) {
     if (create.disabled) return
     const next = draft()
-    const names = new Set(presets().map(preset => preset.name.toLowerCase()))
-    let label = baseName
-    for (let index = 2; names.has(label.toLowerCase()); index++) {
-      const suffix = ` ${index}`
-      label = `${baseName.slice(0, 80 - suffix.length)}${suffix}`
-    }
+    const label = uniquePresetName(baseName, presets())
     const source = presets().find(preset => preset.id === selectedId)!
     const id = `custom:${crypto.randomUUID()}`
     next.customPresets.push({ id, name: label, appearance: { ...source.appearance } })
@@ -141,8 +140,12 @@ export function createAppearanceSettings(root: HTMLElement, projects: ProjectApp
     const source = presets().find(preset => preset.id === selectedId)!
     copySelected(`${source.name.slice(0, 73)} (copy)`)
   }, options)
-  remove.addEventListener('click', () => {
+  remove.addEventListener('click', async () => {
     if (remove.disabled) return
+    const id = selectedId, selected = presets().find(preset => preset.id === id)
+    if (!selected || selected.builtin) return
+    if (confirmAction && !await confirmAction({ title: 'Delete preset', message: `Delete “${selected.name}”?`, action: 'Delete' }, remove)) return
+    if (events.signal.aborted || selectedId !== id) return
     const next = draft()
     if (!next.customPresets.some(preset => preset.id === selectedId)) return
     if (newDefaultId(presets()) === selectedId) {
@@ -160,8 +163,10 @@ export function createAppearanceSettings(root: HTMLElement, projects: ProjectApp
     const next = draft(), preset = next.customPresets.find(preset => preset.id === selectedId)
     if (!preset) return
     const label = name.value.trim()
-    if (!label || presets().some(preset => preset.id !== selectedId && preset.name.toLowerCase() === label.toLowerCase())) {
-      message(label ? 'A preset with that name already exists.' : 'Enter a preset name.', true)
+    const error = presetNameError(label, presets(), selectedId)
+    name.setAttribute('aria-invalid', String(!!error))
+    if (error) {
+      message(error, true)
       if (complete) render()
       return
     }
@@ -176,12 +181,15 @@ export function createAppearanceSettings(root: HTMLElement, projects: ProjectApp
     const next = draft(), preset = next.customPresets.find(preset => preset.id === selectedId)
     if (!preset) return
     const key = input.dataset.appearance as keyof AppearanceSettings
-    const value = input.type === 'checkbox' ? input.checked : input.type === 'number' ? Number(input.value) : input.value
-    if (input.type === 'number' && (!input.value.trim() || !Number.isFinite(value) || input.validity.rangeUnderflow || input.validity.rangeOverflow || input.validity.badInput)) { if (complete) render(); return }
+    const value = input.type === 'checkbox' ? input.checked : input.type === 'number' ?
+      numericInputValue(input, input.min ? Number(input.min) : -Infinity, input.max ? Number(input.max) : Infinity) : input.value
+    if (value === undefined) { if (complete) render(); return }
     if (preset.appearance[key] === value) return
     Object.assign(preset.appearance, { [key]: value })
     if (next.defaultPresetId === preset.id) next.appearance = { ...preset.appearance }
-    if (commit(next)) render(!complete)
+    const accepted = commit(next)
+    input.setAttribute('aria-invalid', String(!accepted))
+    if (accepted) render(!complete)
     else if (complete) render()
   }
   fields.addEventListener('input', event => edit(event, false), options)

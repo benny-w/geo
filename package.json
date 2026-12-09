@@ -7,7 +7,9 @@
     "dev": "vite",
     "test": "node --max-old-space-size=256 --test --test-concurrency=1 tests/*.test.mjs",
     "build": "tsc -p tsconfig.core.json && tsc && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:changed": "node scripts/test.mjs",
+    "test:area": "node scripts/test.mjs --area"
   },
   "devDependencies": {
     "fake-indexeddb": "^6.2.8",

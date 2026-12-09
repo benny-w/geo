@@ -1,5 +1,6 @@
 /* Binds native canvas clipboard events and clipboard access from menu commands. */
 import type { ClipboardContent } from '../clipboard'
+import { imageFileTypes } from '../document/images'
 
 const mime = 'application/x-geometryapp-selection'
 const html = (content: ClipboardContent) => `<pre data-geometryapp="${encodeURIComponent(content.data)}">${content.text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')}</pre>`
@@ -11,6 +12,7 @@ const fromHtml = (text: string) => {
 export function createCanvasClipboard(canvas: HTMLCanvasElement, callbacks: {
   capture(): (ClipboardContent & { cut(): void }) | undefined
   paste(data: string, text: string): void
+  pasteImage?(file: File): void
   error(message: string): void
   isActive?(): boolean
 }) {
@@ -40,9 +42,17 @@ export function createCanvasClipboard(canvas: HTMLCanvasElement, callbacks: {
     }, options)
   }
   doc.addEventListener('paste', event => {
-    if (!active() || !event.clipboardData) return
+    if (event.defaultPrevented || !active() || !event.clipboardData) return
     const text = event.clipboardData.getData('text/plain')
     const data = event.clipboardData.getData(mime) || fromHtml(event.clipboardData.getData('text/html'))
+    const files = [...event.clipboardData.files ?? []]
+    const image = files.find(file => imageFileTypes.includes(file.type)) ?? files.find(file => file.type.startsWith('image/'))
+    if (!data && image && callbacks.pasteImage) {
+      event.preventDefault()
+      canvas.focus({ preventScroll: true })
+      callbacks.pasteImage(image)
+      return
+    }
     if (!data && !text.trim()) return
     event.preventDefault()
     canvas.focus({ preventScroll: true })
@@ -60,6 +70,7 @@ export function createCanvasClipboard(canvas: HTMLCanvasElement, callbacks: {
   }, options)
 
   async function copy(cut = false) {
+    if (disposed) return
     const content = callbacks.capture()
     if (!content) return
     try {
@@ -76,16 +87,26 @@ export function createCanvasClipboard(canvas: HTMLCanvasElement, callbacks: {
   }
 
   async function read() {
+    if (disposed) return
     try {
       const clipboard = globalThis.navigator?.clipboard
       if (clipboard?.read) {
         const items = await clipboard.read()
+        if (disposed) return
         let text = '', data = ''
+        let image: { item: ClipboardItem; type: string } | undefined
         for (const item of items) {
-          if (item.types.includes('text/plain')) text = await (await item.getType('text/plain')).text()
-          if (item.types.includes('text/html')) data = fromHtml(await (await item.getType('text/html')).text())
+          if (!text && item.types.includes('text/plain')) text = await (await item.getType('text/plain')).text()
+          if (!data && item.types.includes('text/html')) data = fromHtml(await (await item.getType('text/html')).text())
+          const type = imageFileTypes.find(type => item.types.includes(type)) ?? item.types.find(type => type.startsWith('image/'))
+          if (!image && type) image = { item, type }
         }
-        paste(data, text)
+        if (!data && image && callbacks.pasteImage) {
+          const blob = await image.item.getType(image.type)
+          if (!disposed) callbacks.pasteImage(new File([blob], 'Image', { type: image.type }))
+        } else {
+          paste(data, text)
+        }
       } else if (clipboard?.readText) paste('', await clipboard.readText())
       else if (memory) paste(memory.data, memory.text)
       else callbacks.error('Use Ctrl+V or ⌘V to paste.')

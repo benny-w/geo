@@ -2,10 +2,11 @@
 import { defaultShortcuts, normalizeShortcut, shortcutForEvent, shortcutProblem, shortcutTargets, standardShortcuts } from '../../settings/shortcuts'
 import { formatShortcut } from '../shortcut-labels'
 import { getSettings, type Settings } from '../../settings/model'
+import type { ConfirmAction } from '../action-dialog'
 import { createHelpButton } from '../tooltip'
 
 export function createShortcutSettings(root: HTMLElement, commit: (next: Settings) => boolean,
-  message: (text: string, error?: boolean) => void) {
+  message: (text: string, error?: boolean) => void, confirmAction?: ConfirmAction) {
   const doc = root.ownerDocument
   const events = new AbortController(), options = { signal: events.signal }
   let rowEvents = new AbortController()
@@ -131,7 +132,10 @@ export function createShortcutSettings(root: HTMLElement, commit: (next: Setting
     if (focus) root.querySelector<HTMLElement>(`[data-shortcut-focus="${focus}"]`)?.focus()
   }
   search.addEventListener('input', filter, options)
-  root.querySelector('.settings-shortcut-reset')!.addEventListener('click', () => {
+  const reset = root.querySelector<HTMLButtonElement>('.settings-shortcut-reset')!
+  reset.addEventListener('click', async () => {
+    if (confirmAction && !await confirmAction({ title: 'Restore shortcuts', message: 'Replace your shortcut bindings with the defaults?', action: 'Restore' }, reset)) return
+    if (events.signal.aborted) return
     const next: Settings = structuredClone(getSettings()); next.shortcuts = defaultShortcuts.map(item => ({ ...item }))
     if (commit(next)) { pending.clear(); render() }
   }, options)

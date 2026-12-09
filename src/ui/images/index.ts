@@ -1,4 +1,4 @@
-/* Imports uploaded, pasted, and dropped images; owns events and reader cleanup. */
+/* One image import pipeline for uploaded, pasted, and dropped files. */
 import { imageFileTypes, maxImageBytes } from '../../document/images'
 import type { Point } from '../../geometry/types'
 import type { ScreenPoint } from '../../canvas/view'
@@ -11,8 +11,9 @@ export function bindImageImport(root: HTMLElement, canvas: HTMLCanvasElement, in
   const readers = new Set<FileReader>()
   const loading = new Set<HTMLImageElement>()
   let disposed = false
-  function error(message: string) { if (status) status.textContent = message }
+  function error(message: string) { if (!disposed && status) status.textContent = message }
   function load(file: File, position?: Point) {
+    if (disposed) return
     if (!imageFileTypes.includes(file.type)) { error('Choose a PNG, JPEG, WebP, GIF, AVIF, or BMP image.'); return }
     if (file.size > maxImageBytes) { error('Images must be 5 MB or smaller.'); return }
     error('')
@@ -39,11 +40,6 @@ export function bindImageImport(root: HTMLElement, canvas: HTMLCanvasElement, in
     input.value = ''
     if (file) load(file)
   }, { signal: events.signal })
-  canvas.ownerDocument.addEventListener('paste', event => {
-    if (event.defaultPrevented || canvas.ownerDocument.activeElement !== canvas) return
-    const file = [...event.clipboardData?.files ?? []].find(file => file.type.startsWith('image/'))
-    if (file) { event.preventDefault(); load(file) }
-  }, { signal: events.signal })
   canvas.addEventListener('dragover', event => {
     if (!event.dataTransfer?.types.includes('Files')) return
     event.preventDefault()
@@ -56,7 +52,7 @@ export function bindImageImport(root: HTMLElement, canvas: HTMLCanvasElement, in
     const position = dropPosition?.({ x: event.clientX, y: event.clientY })
     load(file, position)
   }, { signal: events.signal })
-  return { dispose() {
+  return { importFile: load, dispose() {
     disposed = true
     events.abort()
     for (const reader of readers) { reader.onload = reader.onerror = null; reader.abort() }

@@ -2,8 +2,9 @@
  * Finite differences, damping, and step limits handle singular/underdetermined
  * systems; deterministic dispersed restarts escape local minima and singular seeds.
  */
-import { solveDampedSystem } from './damped-system'
+import { dampedLeastSquaresStep } from './damped-system'
 import { conditionsHold } from './conditions'
+import { projectionResidual, projectionValue } from './projection-metric'
 import type { ConditionResidual } from './types'
 import type { ConfigurationSymmetries } from './configuration-equivalence'
 import { configurationTangent, continuationStep, type ConfigurationTangent } from './configuration-continuation'
@@ -96,7 +97,7 @@ export async function configurationSearch(
     const seed = available[attempt % available.length]
     if (seed.tangent === undefined) {
       const signed = (values: readonly ConditionResidual[]) => values.map((r, i) =>
-        r.validationOnly ? 0 : r.value * (r.normalization ?? 1) / (seed.residuals[i].normalization ?? 1))
+        projectionValue(r) * (r.normalization ?? 1) / (seed.residuals[i].normalization ?? 1))
       const columns = await differences(seed.coordinates, seed.residuals, seed.restart, signed, true)
       if (!columns) return undefined
       seed.tangent = configurationTangent(seed.residuals, columns) ?? null
@@ -134,10 +135,8 @@ export async function configurationSearch(
     // Freeze normalization within a solve: varying scales must not create descent
     // merely by inflating the denominator of an unsatisfied comparison.
     const scales = raw.map(r => r.normalization ?? 1)
-    const vector = (values: readonly ConditionResidual[]) => values.map((r, i) => {
-      const v = r.validationOnly ? 0 : r.value * (r.normalization ?? 1) / scales[i]
-      return r.relation === 'equal' ? v : Math.max(0, v)
-    })
+    const vector = (values: readonly ConditionResidual[]) => values.map((r, i) =>
+      projectionResidual(r) * (r.normalization ?? 1) / scales[i])
     let r = vector(raw), cost = r.reduce((sum, v) => sum + v * v, 0), damping = 1e-3
     let columns: number[][] | undefined
     for (let iteration = 0; iteration < 90 && !stopped(); iteration++) {
@@ -158,20 +157,7 @@ export async function configurationSearch(
         columns = await differences(x, raw, branch, vector)
       }
       if (!columns || stopped()) break
-      const jacobian = columns
-      const dot = (a: readonly number[], b: readonly number[]) => a.reduce((sum, v, i) => sum + v * b[i], 0)
-      // Solve in residual space for underdetermined figures, often much smaller
-      // than the number of movable coordinates. Both forms give the same step.
-      let delta: number[] | undefined
-      if (r.length < dimensions) {
-        const rows = r.map((_, i) => jacobian.map(column => column[i]))
-        const normal = rows.map((a, i) => rows.map((b, j) => dot(a, b) + (i === j ? damping : 0)))
-        const dual = solveDampedSystem(normal, r.map(v => -v))
-        delta = dual && jacobian.map(column => dot(column, dual))
-      } else {
-        const normal = jacobian.map((a, i) => jacobian.map((b, j) => dot(a, b) + (i === j ? damping : 0)))
-        delta = solveDampedSystem(normal, jacobian.map(a => -dot(a, r)))
-      }
+      const delta = dampedLeastSquaresStep(columns, r, damping)
       if (!delta) break
       const length = Math.hypot(...delta), factor = Math.min(1, 8 / (length || 1))
       const trial = x.map((v, j) => v + delta[j] * factor)

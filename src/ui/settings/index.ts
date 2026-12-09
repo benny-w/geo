@@ -8,6 +8,8 @@ import { createSettingsSearch } from './search'
 import { createShortcutSettings } from './shortcuts'
 import { functionTooltip } from '../../settings/toolbar'
 import { shortcutAltModifier, shortcutModifier } from '../shortcut-labels'
+import { createActionDialog } from '../action-dialog'
+import { numericInputValue } from '../numeric-input'
 
 export function createSettingsUI(root: HTMLElement, projects: ProjectAppearanceActions) {
   const dialog = root.querySelector<HTMLDialogElement>('#settings-dialog')!
@@ -19,6 +21,7 @@ export function createSettingsUI(root: HTMLElement, projects: ProjectAppearanceA
   let download: string | undefined
   let welcomeDone: (() => void) | undefined
   const search = createSettingsSearch(dialog, activateTab)
+  const actionDialog = createActionDialog(root)
 
   function clearWelcome() {
     welcomeDone = undefined
@@ -40,12 +43,12 @@ export function createSettingsUI(root: HTMLElement, projects: ProjectAppearanceA
     persist()
     return true
   }
-  const appearance = createAppearanceSettings(dialog.querySelector('[data-settings-section="appearance"]')!, projects, commit, message)
-  const asymptote = createAsymptoteDefaultsUI(dialog.querySelector('[data-settings-section="asymptote"]')!, commit, message, events.signal, () => getSettings().appearance)
-  const toolbar = createToolbarSettings(dialog.querySelector('[data-settings-section="toolbar"]')!, commit)
+  const appearance = createAppearanceSettings(dialog.querySelector('[data-settings-section="appearance"]')!, projects, commit, message, actionDialog.confirm)
+  const asymptote = createAsymptoteDefaultsUI(dialog.querySelector('[data-settings-section="asymptote"]')!, commit, message, events.signal, () => getSettings().appearance, actionDialog.confirm)
+  const toolbar = createToolbarSettings(dialog.querySelector('[data-settings-section="toolbar"]')!, commit, actionDialog.confirm)
   const aliases = createAliasSettings(dialog.querySelector('[data-settings-section="aliases"]')!, commit, message)
 
-  const shortcuts = createShortcutSettings(dialog.querySelector('[data-settings-section="shortcuts"]')!, commit, message)
+  const shortcuts = createShortcutSettings(dialog.querySelector('[data-settings-section="shortcuts"]')!, commit, message, actionDialog.confirm)
 
   function renderFields(checkboxesOnly = false) {
     const settings = getSettings()
@@ -80,13 +83,22 @@ export function createSettingsUI(root: HTMLElement, projects: ProjectAppearanceA
     const [section, key] = field.dataset.setting.split('.')
     const next = structuredClone(getSettings())
     const target = next[section as 'appearance'] as unknown as Record<string, unknown>
-    target[key] = field.type === 'checkbox' ? field.checked : field.type === 'number' ? Number(field.value) : field.value
-    if (field.type === 'number' && !field.value.trim()) {
+    const numeric = field.type === 'number' ? numericInputValue(field) : undefined
+    target[key] = field.type === 'checkbox' ? field.checked : field.type === 'number' ? numeric : field.value
+    if (field.type === 'number' && numeric === undefined) {
       message('Enter a numeric value.', true)
-      if (complete) field.value = String((getSettings()[section as 'appearance'] as unknown as Record<string, unknown>)[key])
+      if (complete) {
+        field.value = String((getSettings()[section as 'appearance'] as unknown as Record<string, unknown>)[key])
+        field.setAttribute('aria-invalid', 'false')
+      }
       return
     }
-    if (!commit(next) && complete) field.value = String((getSettings()[section as 'appearance'] as unknown as Record<string, unknown>)[key])
+    const accepted = commit(next)
+    field.setAttribute('aria-invalid', String(!accepted))
+    if (!accepted && complete) {
+      field.value = String((getSettings()[section as 'appearance'] as unknown as Record<string, unknown>)[key])
+      field.setAttribute('aria-invalid', 'false')
+    }
   }
   dialog.addEventListener('input', event => edit(event, false), options)
   dialog.addEventListener('change', event => edit(event, true), options)
@@ -94,6 +106,7 @@ export function createSettingsUI(root: HTMLElement, projects: ProjectAppearanceA
   dialog.querySelector('.settings-close')!.addEventListener('click', () => dialog.close(), options)
   dialog.addEventListener('keydown', event => { event.stopPropagation() }, options)
   dialog.addEventListener('close', () => {
+    actionDialog.close(false)
     appearance.closeColors()
     if (welcomeDone) {
       const done = welcomeDone
@@ -114,7 +127,11 @@ export function createSettingsUI(root: HTMLElement, projects: ProjectAppearanceA
   for (const tab of dialog.querySelectorAll<HTMLButtonElement>('[data-settings-tab]')) {
     tab.addEventListener('click', () => activateTab(tab.dataset.settingsTab!), options)
   }
-  dialog.querySelector('.settings-reset')!.addEventListener('click', () => { commit(defaultSettings()); render() }, options)
+  const reset = dialog.querySelector<HTMLButtonElement>('.settings-reset')!
+  reset.addEventListener('click', async () => {
+    if (!await actionDialog.confirm({ title: 'Reset settings', message: 'Reset all settings and delete custom presets?', action: 'Reset all' }, reset) || events.signal.aborted) return
+    commit(defaultSettings()); render()
+  }, options)
   const file = dialog.querySelector<HTMLInputElement>('.settings-file')!
   dialog.querySelector('.settings-import')!.addEventListener('click', () => file.click(), options)
   file.addEventListener('change', async () => {
@@ -142,5 +159,5 @@ export function createSettingsUI(root: HTMLElement, projects: ProjectAppearanceA
       dialog.querySelector<HTMLElement>('.settings-welcome-continue')!.hidden = false
       dialog.showModal()
     },
-    dispose() { clearWelcome(); search.dispose(); unsubscribe(); appearance.dispose(); toolbar.dispose(); aliases.dispose(); shortcuts.dispose(); events.abort(); dialog.close(); if (download) URL.revokeObjectURL(download) } }
+    dispose() { clearWelcome(); actionDialog.dispose(); search.dispose(); unsubscribe(); appearance.dispose(); toolbar.dispose(); aliases.dispose(); shortcuts.dispose(); events.abort(); dialog.close(); if (download) URL.revokeObjectURL(download) } }
 }

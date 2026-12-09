@@ -1,4 +1,6 @@
 /* Owns pointer and keyboard resizing of the editor's right edge. */
+import { keyboardDelta } from '../../canvas/keyboard'
+
 export function bindEditorResize(panel: HTMLElement) {
   const handle = panel.querySelector<HTMLElement>('.editor-resize')!
   const events = new AbortController()
@@ -62,11 +64,11 @@ export function bindEditorResize(panel: HTMLElement) {
   }, options)
   handle.addEventListener('keydown', event => {
     if (event.key === 'Escape' && drag) { event.preventDefault(); finish(true); return }
-    if (drag || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+    if (drag || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
     event.preventDefault()
     const { min, max } = limits()
     const width = panel.getBoundingClientRect().width
-    setWidth(event.key === 'Home' ? min : event.key === 'End' ? max : width + (event.key === 'ArrowLeft' ? -16 : 16))
+    setWidth(event.key === 'Home' ? min : event.key === 'End' ? max : width + keyboardDelta(event.key, event.shiftKey)!.x)
   }, options)
   window.addEventListener('resize', sync, options)
   const workspace = container(), observer = workspace ? new ResizeObserver(sync) : undefined

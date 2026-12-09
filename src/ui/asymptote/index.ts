@@ -10,6 +10,7 @@ import { convertSize, type SizeUnit, formatExportSize } from '../../presentation
 import type { AppearanceSettings } from '../../presentation/appearance-defaults'
 import { listPresets, sameAppearance, type AppearancePreset } from '../../settings/presets'
 import { setSelectOptions } from '../select-options'
+import { numericInputValue } from '../numeric-input'
 
 export interface AsymptoteEditorSnapshot {
   settings: AsymptoteSettings
@@ -151,11 +152,10 @@ export function createAsymptoteWizard(element: HTMLElement, toggle: HTMLButtonEl
     renderImageDimensions()
   }
   function valid(input: HTMLInputElement, min: number, max: number): number | undefined {
-    const value = Number(input.value)
-    const valid = input.value.trim() !== '' && Number.isFinite(value) && value >= min && value <= max
+    const value = numericInputValue(input, min, max)
+    const valid = value !== undefined
     if (valid) invalidInputs.delete(input)
     else invalidInputs.add(input)
-    input.setAttribute('aria-invalid', String(!valid))
     if (!valid) { invalidate(); generate.disabled = true; status.textContent = `Enter a value from ${min} to ${max}.`; return }
     return value
   }

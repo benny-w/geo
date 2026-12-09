@@ -515,7 +515,7 @@ test('list tags show nested values and precision, while extracted geometry has i
   const rows = () => app.elements['.editor-result-lines'].children
   const labels = () => rows().map(row => row.children[0]?.textContent ?? '')
   assert.deepEqual(labels(), ['[0.33,[(2,3)],x = 1]', '[]', '[0.33,[(2,3)],x = 1]', '(2,3)', 'x = 1', '≈ 0.33', ''])
-  assert.equal(rows()[0].children[0].title, `[${1 / 3},[(2,3)],x = 1]`)
+  assert.equal(rows()[0].children[0].dataset.tooltip, `[${1 / 3},[(2,3)],x = 1]`)
   assert.deepEqual(app.elements['.editor-visibility-lines'].children.map(row => row.children.length), [0, 0, 0, 1, 1, 0, 0])
   app.edit('a=[1/0]\na[0]\n[]')
   assert.deepEqual(labels(), ['', '', '[]', ''])

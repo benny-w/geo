@@ -158,8 +158,8 @@ export function createAnnotations(panel: HTMLElement, onToggleVisibility: (row: 
       label.textContent = value.kind === 'number' && tip ? tip : `${value.kind === 'number' ? '≈ ' : ''}${formatValue(value)}`
       body.append(label)
       tag.append(body)
-      tag.title = tip ? `${formatValue(value, String)} — ${tip}` : formatValue(value, String)
-      tag.setAttribute('aria-label', `Line ${row} result: ${tag.title}`)
+      tag.dataset.tooltip = tip ? `${formatValue(value, String)} — ${tip}` : formatValue(value, String)
+      tag.setAttribute('aria-label', `Line ${row} result: ${tag.dataset.tooltip}`)
       tag.setAttribute('tabindex', '0')
       resultRow.append(tag)
     }

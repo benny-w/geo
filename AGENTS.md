@@ -5,6 +5,9 @@ This is a 2D dynamic geometry app built with vanilla TypeScript, Vite, and
 Canvas 2D. Read `README.md` for the project structure and supported equation
 syntax. Inspect the relevant code before making changes; these instructions
 describe conventions, not a replacement for the current source.
+Read [App flows and shared conventions](docs/app-flows.md) before changing an
+interaction or adding an entry point. It records the authoritative implementation
+for each flow; extend that implementation instead of adding a parallel path.
 
 ## Scope and style
 
@@ -17,6 +20,15 @@ describe conventions, not a replacement for the current source.
 - Keep the UI functional and minimal. Do not add tutorials, examples, explanatory
   copy, or decorative styling unless requested. Preserve useful labels,
   accessibility attributes, and concise validation errors.
+- Use `src/ui/controls.css` for shared controls and `data-tooltip` for descriptions.
+  Use the shared action dialog for naming and irreversible confirmations; never
+  call browser `prompt`, `confirm`, or `alert`. Settings resets and project, folder,
+  or preset deletions use that confirmation flow; document edits with undo can
+  apply directly.
+- Keep equivalent entry points equivalent: toolbar, menus, shortcuts, native
+  clipboard events, and typed expressions must use their shared operation or
+  engine. Spatial arrows use CSS pixels with Shift for fine adjustment; value
+  controls retain their declared increments. Preserve existing ARIA descriptions.
 
 ## Architecture
 
@@ -67,12 +79,30 @@ describe conventions, not a replacement for the current source.
 
 ## Validation
 
-- For code changes, run `npm test` and `npm run build` before finishing.
+- Match checks to the change. For a focused code change, inspect
+  `npm run test:changed -- --list`, run `npm run test:changed`, and run
+  `npm run build`. The selector follows source and fixture dependencies; verify
+  that the selection covers the behavior and add explicit tests if needed.
+- Use `npm run test:area -- <area>` for a known feature area, or
+  `npm run test:changed -- --files <paths...>` for an explicit source/test selection.
+  See `docs/development.md` for areas and examples. Do not select tests merely by
+  matching filenames to implementation filenames.
+- Run the full `npm test` for broad refactors, shared evaluation/geometry or
+  history/storage changes, dependency/build/test infrastructure changes, uncertain
+  impact, and before releases. CI always runs the full suite. This consistency
+  refactor qualifies for full validation.
+- Documentation-only changes need no tests or build. CSS-only changes need the
+  selected style checks, build, and browser inspection; HTML/interaction changes
+  need relevant behavior tests and browser inspection. DOM fixtures do not verify
+  layout, focus trapping, or native browser UI.
 - Add or update meaningful regression tests when changing geometry, parsing,
   interactions, or lifecycle behavior. Avoid tests that merely mirror implementation.
 - Preserve existing line and conic support, panning, pointer-centered zoom,
   resizing, and high-DPI rendering unless the task explicitly changes them.
 - Report what changed, which checks ran, and any unresolved limitations.
+- Report the selection and reason when using focused checks; never describe them
+  as a full-suite pass. The test selector is conservative assistance, not proof of
+  complete runtime coverage.
 - Update `README.md` when the architecture, commands, or supported syntax changes.
 
 ## Point dragging and deferred work

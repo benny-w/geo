@@ -3,6 +3,7 @@
  * imports component styles. Contains no functions.
  */
 @import './ui/controls.css';
+@import './ui/action-dialog.css';
 @import './ui/editor/editor.css';
 @import './ui/editor/suggestions.css';
 @import './ui/settings/settings.css';

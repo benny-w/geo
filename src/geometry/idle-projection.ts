@@ -2,7 +2,7 @@
  * so cancellation never leaves a long numerical solve running on the UI thread.
  */
 import { conditionsHold, restrictionPrecision } from './conditions'
-import { solveDampedSystem } from './damped-system'
+import { dampedLeastSquaresStep } from './damped-system'
 import { jointDimensionLimit, jointResidualLimit, type ProjectionBounds } from './joint-projection'
 import type { ConditionResidual } from './types'
 import { projectionImproves, projectionResidual, projectionWeights } from './projection-metric'
@@ -68,8 +68,7 @@ export function* idleProjection<T>(dimensions: number, test: (x: readonly number
       const residual = current.signed.map((v, i) => v * weights[i])
       const magnitude = Math.max(...active.map(c => dot(c, c)))
       if (!magnitude || !Number.isFinite(magnitude)) break
-      const matrix = active.map((a, i) => active.map((b, j) => dot(a, b) / magnitude + (i === j ? damping : 0)))
-      const step = solveDampedSystem(matrix, active.map(c => -dot(c, residual) / magnitude))
+      const step = dampedLeastSquaresStep(active, residual, damping, magnitude)
       if (!step) break
       const factor = Math.min(1, trust / (Math.hypot(...step) || 1))
       const next: Sample<T> | undefined = yield* sample(current.x.map((v, j) => v + factor * step[j]))

@@ -109,13 +109,13 @@ test('result tags show dependent geometry, aliases, and graph references, and re
   emit(app.elements['.editor-visibility-lines'].children[1].children[0], 'click')
   assert.deepEqual(labels(), ['', '(x-1)^2+(y-1)^2 = 1', '(2,1)', '(1,1)',
     '(x-1)^2+(y-1)^2 = 1', 'x = 1', '≈ 5', '', '', ''])
-  assert.equal(rows()[2].children[0].title, '(2,1)')
+  assert.equal(rows()[2].children[0].dataset.tooltip, '(2,1)')
   assert.equal(rows()[1].children[0].attributes['aria-label'], 'Line 2 result: (x-1)^2+(y-1)^2 = 1')
   app.edit(source.replace('A=(1,1)', 'A=1/0'))
   assert.deepEqual(labels(), ['', '', '', '', '', '', '≈ 5', '', '', ''])
   app.edit('A=(1/3,0)\nA')
   assert.equal(labels()[1], '(0.33,0)')
-  assert.equal(rows()[1].children[0].title, `(${1 / 3},0)`)
+  assert.equal(rows()[1].children[0].dataset.tooltip, `(${1 / 3},0)`)
 })
 
 test('annotation scroll clearance follows full tag widths, resizing, and source edits', t => {
@@ -491,7 +491,7 @@ test('dragged literal coordinates and calculations consistently use the rounded 
   app.drag(500, 507, 321)
   assertEditorSource(app.input, 'A=(0.1167,-0.01667)\nA.x*60')
   assert.equal(app.elements['.editor-result-lines'].children[1].children[0].textContent, '≈ 7')
-  assert.equal(app.elements['.editor-result-lines'].children[1].children[0].title, '7.002')
+  assert.equal(app.elements['.editor-result-lines'].children[1].children[0].dataset.tooltip, '7.002')
   const [[x, y]] = app.dots()
   assert.ok(Math.abs(x - 407.002) < 1e-9)
   assert.ok(Math.abs(y - 301.0002) < 1e-9)

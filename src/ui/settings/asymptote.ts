@@ -6,9 +6,13 @@ import type { AppearanceSettings } from '../../presentation/appearance-defaults'
 import { createStylePreview } from './preview'
 import { bindExportDimensions } from '../asymptote/dimensions'
 import { setSelectOptions } from '../select-options'
+import { presetNameError, uniquePresetName } from '../../settings/preset-library'
+import type { ConfirmAction } from '../action-dialog'
+import { numericInputValue } from '../numeric-input'
 
 export function createAsymptoteDefaultsUI(root: HTMLElement, commit: (next: Settings) => boolean,
-  message: (text: string, error?: boolean) => void, signal: AbortSignal, previewAppearance: () => AppearanceSettings = () => getSettings().appearance) {
+  message: (text: string, error?: boolean) => void, signal: AbortSignal,
+  previewAppearance: () => AppearanceSettings = () => getSettings().appearance, confirmAction?: ConfirmAction) {
   const find = <T extends HTMLElement>(selector: string) => root.querySelector<T>(selector)!
   const library = find<HTMLSelectElement>('.settings-asymptote-library')
   const name = find<HTMLInputElement>('.settings-asymptote-name')
@@ -42,10 +46,8 @@ export function createAsymptoteDefaultsUI(root: HTMLElement, commit: (next: Sett
   }
   const dimensions = bindExportDimensions(root, () => style, () => getSettings().appearance,
     (input, min, max) => {
-      const value = Number(input.value)
-      const valid = !!input.value.trim() && Number.isFinite(value) && value >= min && value <= max
-      input.setAttribute('aria-invalid', String(!valid))
-      if (valid) return value
+      const value = numericInputValue(input, min, max)
+      if (value !== undefined) return value
       message(`Enter a value from ${min} to ${max}.`, true)
     }, () => { save(preset => { preset.defaults.style = structuredClone(style) }) }, signal)
 
@@ -55,16 +57,17 @@ export function createAsymptoteDefaultsUI(root: HTMLElement, commit: (next: Sett
     if (!listed.some(preset => preset.id === selectedId)) selectedId = listed[0].id
     const selected = listed.find(preset => preset.id === selectedId)!
     setSelectOptions(library, listed, selectedId)
-    if (!keepDraft || root.ownerDocument.activeElement !== name) name.value = selected.name
+    if (!keepDraft || root.ownerDocument.activeElement !== name) { name.value = selected.name; name.setAttribute('aria-invalid', 'false') }
     remove.disabled = selected.builtin
     name.readOnly = selected.builtin; fields.disabled = selected.builtin
-    fields.title = selected.builtin ? 'Clone this preset to edit a copy.' : ''
+    fields.dataset.tooltip = selected.builtin ? 'Clone this preset to edit a copy.' : ''
     create.disabled = clone.disabled = getSettings().customAsymptotePresets.length >= 100
     for (const input of root.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-asymptote-default]')) {
       if (keepDraft && root.ownerDocument.activeElement === input) continue
       const value = input.dataset.asymptoteDefault!.split('.').reduce((value, key) => (value as Record<string, unknown>)[key], selected.defaults as unknown)
       if (input.type === 'checkbox') (input as HTMLInputElement).checked = !!value
       else input.value = String(value)
+      input.setAttribute('aria-invalid', 'false')
     }
     style = createAsymptoteSettings(selected.defaults)
     dimensions.render()
@@ -79,12 +82,15 @@ export function createAsymptoteDefaultsUI(root: HTMLElement, commit: (next: Sett
   function edit(field: HTMLInputElement, complete: boolean): boolean {
     if (!field.dataset.asymptoteDefault) return false
     if (fields.disabled) return true
-    if (field.type === 'number' && !field.value.trim()) { message('Enter a numeric value.', true); if (complete) render(); return true }
+    const value = field.type === 'checkbox' ? field.checked : field.type === 'number' ?
+      numericInputValue(field, field.min ? Number(field.min) : -Infinity, field.max ? Number(field.max) : Infinity) : field.value
+    if (value === undefined) { message('Enter a valid numeric value.', true); if (complete) render(); return true }
     const accepted = save(preset => {
       const keys = field.dataset.asymptoteDefault!.split('.'), key = keys.pop()!
       const target = keys.reduce((value, key) => value[key] as Record<string, unknown>, preset.defaults as unknown as Record<string, unknown>)
-      target[key] = field.type === 'checkbox' ? field.checked : field.type === 'number' ? Number(field.value) : field.value
+      target[key] = value
     })
+    field.setAttribute('aria-invalid', String(!accepted))
     if (accepted) style = createAsymptoteSettings(presets().find(preset => preset.id === selectedId)!.defaults)
     if (!accepted && complete) render()
     return true
@@ -94,8 +100,8 @@ export function createAsymptoteDefaultsUI(root: HTMLElement, commit: (next: Sett
     const input = find<HTMLInputElement>(`.settings-asymptote-${key}`), unit = find<HTMLSelectElement>(`.settings-asymptote-${key}-unit`)
     input.addEventListener('input', () => {
       if (fields.disabled) return
-      const value = Number(input.value)
-      const accepted = !!input.value.trim() && Number.isFinite(value) && save(preset => { preset.defaults[key].value = value })
+      const value = numericInputValue(input, 1e-6, 1e6)
+      const accepted = value !== undefined && save(preset => { preset.defaults[key].value = value })
       input.setAttribute('aria-invalid', String(!accepted))
       if (!accepted) message('Enter a valid positive image size.', true)
     }, { signal })
@@ -114,18 +120,19 @@ export function createAsymptoteDefaultsUI(root: HTMLElement, commit: (next: Sett
     if (create.disabled) return
     const next = structuredClone(getSettings()), listed = presets()
     const selected = listed.find(preset => preset.id === selectedId)!
-    let label = baseName
-    for (let index = 2; listed.some(preset => preset.name.toLowerCase() === label.toLowerCase()); index++) {
-      const suffix = ` ${index}`; label = `${baseName.slice(0, 80 - suffix.length)}${suffix}`
-    }
+    const label = uniquePresetName(baseName, listed)
     const id = `custom:${crypto.randomUUID()}`, defaults = structuredClone(selected.defaults)
     next.customAsymptotePresets.push({ id, name: label, defaults })
     if (commit(next)) { selectedId = id; render(); name.focus(); name.select() }
   }
   create.addEventListener('click', () => copy('New preset'), { signal })
   clone.addEventListener('click', () => copy(`${presets().find(entry => entry.id === selectedId)!.name.slice(0, 73)} (copy)`), { signal })
-  remove.addEventListener('click', () => {
+  remove.addEventListener('click', async () => {
     if (remove.disabled) return
+    const id = selectedId, selected = presets().find(preset => preset.id === id)
+    if (!selected || selected.builtin) return
+    if (confirmAction && !await confirmAction({ title: 'Delete preset', message: `Delete “${selected.name}”?`, action: 'Delete' }, remove)) return
+    if (signal.aborted || selectedId !== id) return
     const next: Settings = structuredClone(getSettings())
     if (!next.customAsymptotePresets.some(preset => preset.id === selectedId)) return
     if (next.defaultAsymptotePresetId === selectedId) {
@@ -137,8 +144,10 @@ export function createAsymptoteDefaultsUI(root: HTMLElement, commit: (next: Sett
   }, { signal })
   function rename(complete: boolean) {
     const label = name.value.trim()
-    if (!label || presets().some(preset => preset.id !== selectedId && preset.name.toLowerCase() === label.toLowerCase())) {
-      message(label ? 'A preset with that name already exists.' : 'Enter a preset name.', true)
+    const error = presetNameError(label, presets(), selectedId)
+    name.setAttribute('aria-invalid', String(!!error))
+    if (error) {
+      message(error, true)
       if (complete) render()
       return
     }

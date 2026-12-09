@@ -7,6 +7,7 @@ const { emptyWorkspace } = await import(moduleUrl('src/project-storage.ts'))
 const { encodeWorkspace, decodeWorkspace } = await import(moduleUrl('src/workspace-storage.ts'))
 const { imageRect, pickImage, createImageRenderer } = await import(moduleUrl('src/canvas/rendering/images.ts'))
 const { bindImageImport } = await import(moduleUrl('src/ui/images/index.ts'))
+const { createCanvasClipboard } = await import(moduleUrl('src/ui/canvas-clipboard.ts'))
 const source = 'data:image/png;base64,iVBORw0KGgo='
 const placement = { center: { x: 0, y: 0 }, width: 4, height: 2 }
 
@@ -90,11 +91,14 @@ test('image upload and paste validate files and dispose pending loads', t => {
   const button = new EventTarget(), input = new EventTarget(), status = {}, doc = new EventTarget()
   const elements = []
   doc.createElement = () => { const image = {}; elements.push(image); return image }
-  const canvas = Object.assign(new EventTarget(), { ownerDocument: doc })
+  const canvas = Object.assign(new EventTarget(), { ownerDocument: doc, focus() { doc.activeElement = canvas } })
   doc.activeElement = canvas
   const root = { querySelector: selector => ({ '.image-insert': button, '.image-file': input, '.image-status': status })[selector] }
   const inserted = [], ui = bindImageImport(root, canvas, (...args) => inserted.push(args), client => ({ x: client.x / 10, y: client.y / 10 }))
+  const clipboard = createCanvasClipboard(canvas, { capture() {}, paste() { assert.fail('Image paste must not insert source text') },
+    pasteImage: ui.importFile, error(message) { assert.fail(message) } })
   t.after(() => ui.dispose())
+  t.after(() => clipboard.dispose())
   input.files = [{ type: 'text/plain', size: 20 }]
   emit(input, 'change')
   assert.match(status.textContent, /Choose/)
@@ -106,7 +110,7 @@ test('image upload and paste validate files and dispose pending loads', t => {
   Object.assign(elements[0], { naturalWidth: 100, naturalHeight: 50 })
   elements[0].onload()
   assert.deepEqual(inserted, [[source, 'test.png', 100, 50, undefined]])
-  emit(doc, 'paste', { clipboardData: { files: input.files } })
+  emit(doc, 'paste', { clipboardData: { files: input.files, getData: () => '' } })
   assert.equal(readers.length, 2)
   const textDrag = new Event('dragover', { cancelable: true })
   Object.assign(textDrag, { dataTransfer: { types: ['text/plain'] } })

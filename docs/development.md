@@ -27,6 +27,41 @@ Tests cover geometry, the language, documents, rendering, and interactions. They
 run sequentially with a 256 MiB JavaScript heap limit per process. Browser fixtures
 check behavior; they do not verify real browser layout.
 
+For a focused change, preview the affected test files, run them, and build:
+
+```sh
+npm run test:changed -- --list
+npm run test:changed
+npm run build
+```
+
+The selector includes staged, unstaged, and untracked files. It follows imports,
+test fixtures, and source references, so callers and integration tests follow a
+changed dependency. Shared configuration, test tooling, and unclassified runtime
+changes fall back to the full suite. Documentation alone selects no tests.
+CSS changes include style-pipeline checks; inspect the result in a browser too.
+
+Use an explicit source path or Git revision when the working tree is clean:
+
+```sh
+npm run test:changed -- --files src/ui/projects/index.ts --list
+npm run test:changed -- --base HEAD~1
+npm run test:area -- ui
+npm run test:area -- restrictions --list
+```
+
+Areas are `geometry`, `language`, `document`, `canvas`, `ui`, `settings`, `storage`,
+`restrictions`, and `styles`. They are derived from dependencies and can overlap;
+integration tests intentionally belong to several areas. A shared geometry change
+may still select most tests. Review the plan rather than assuming a small file
+diff has a small behavioral impact.
+
+Keep `npm test` for broad refactors, shared evaluation/geometry/history/storage
+changes, test infrastructure changes, uncertain impact, and release validation.
+CI always runs it. Do not delete coverage to make focused work faster. The selector
+is implemented in `scripts/test-selection.mjs` and tested independently; new tests
+join dependency-based selections without a manually maintained filename list.
+
 The build checks the core modules without DOM types, checks the full TypeScript
 app, then builds `dist/`. To serve that production build locally:
 
@@ -38,6 +73,7 @@ Read [AGENTS.md](../AGENTS.md) for project conventions and required checks, and
 [Architecture](architecture.md) for the module map and evaluation model. Keep
 user-facing documentation organized by task: the README introduces the app, the
 user guide explains workflows, and the tool and language references hold details.
+Read [App flows and shared conventions](app-flows.md) before extending an operation.
 
 ## Feature names
 

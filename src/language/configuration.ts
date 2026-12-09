@@ -10,7 +10,7 @@ import { evaluateInProgram, evaluateProgram, evaluateProgramTrial, parseProgram,
 import type { ProgramResult } from './types'
 import { getDependentRows, referencedNames } from './dependencies'
 import { distanceNamePairs } from './distance-shorthand'
-import { clampArcAngle } from '../geometry/arcs'
+import { boundedParameterValue } from '../geometry/parameterization'
 import { configurationSignature, sameConfiguration } from '../geometry/configuration-equivalence'
 import { isRestriction, restrictedPointOrigins, restrictionArgument } from './restrictions'
 import { centeredConfiguration, configurationPoints, permitsRigidMotion } from './configuration-motion'
@@ -203,10 +203,7 @@ export async function findConfigurations(
         if (curve.kind !== 'curve' || !input) return false
         const parameter = input.parameters?.find(p => p.kind === curve.parameterization.kind)
         if (!parameter) return false
-        const frame = curve.parameterization
-        let value = parameter.value
-        if (frame.kind === 'line') value = frame.segment ? Math.max(0, Math.min(1, value)) : frame.ray ? Math.max(0, value) : value
-        if (frame.kind === 'conic' && frame.range) value = clampArcAngle(value, frame.range)
+        const value = boundedParameterValue(curve.parameterization, parameter.value)
         inputs.set(slot.row, { x: input.x, y: input.y, parameters: [{ ...parameter, value }] })
       }
     } catch { return false }
