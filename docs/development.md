@@ -132,11 +132,11 @@ icon paths live in `index.html`.
 Custom SVG assets live alongside the existing GIFs in `public/icons/`. Edit or
 replace icons there: the development server serves that directory, while
 `dist/icons/` is generated output that the next build overwrites.
-For the temporary monochrome preview, the shared catalog substitutes
-`perpendicular.svg` for GIF icons, with matching startup markup. A filter in
-`ui/controls.css` displays SVG icon images in gray; toolbar buttons reveal their
-original SVG colors on hover and keyboard focus. Original asset files and
-catalog filenames are preserved for restoration.
+For the temporary icon preview, the shared catalog substitutes
+`perpendicular.svg` for GIF icons, with matching startup markup. SVG icons always
+display their original colors. Wizards uses an icon-only button with an
+accessible label and tooltip; search text uses a compact 13px font. Original
+asset files and catalog filenames are preserved for restoration.
 
 ## Feature names
 

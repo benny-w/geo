@@ -21,11 +21,6 @@
   --code-line-height: 24px;
 }
 
-/* Temporary monochrome icon preview; preserve the source artwork. */
-img[src*="/icons/"][src$=".svg"] {
-  filter: brightness(0) invert(45%);
-}
-
 :where(.ui-controls) {
   color: var(--ui-text);
   font-size: 13px;
