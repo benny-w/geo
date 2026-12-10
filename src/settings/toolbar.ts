@@ -23,7 +23,7 @@ const tangentSelectors: Readonly<Record<string, string>> = {
 }
 export const toolbarButtons: readonly ToolbarButton[] = [
   ...Object.entries(constructionTools).map(([mode, tool]) => ({
-    id: mode, label: tool.label, icon: `./icons/${tool.icon}.gif`,
+    id: mode, label: tool.label, icon: `./icons/${tool.icon}`,
     command: 'command' in tool ? tool.command : mode === 'point' ? 'Point' : undefined,
     mode: mode as ToolMode, description: toolInstructions[mode as ToolMode],
   })),

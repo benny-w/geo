@@ -115,6 +115,11 @@ Toolbar panels can be regenerated from saved layouts: structural changes must
 cover both `index.html` and the generator, including its insertion parent/anchor.
 Editing default HTML alone does not replace saved toolbar layouts.
 
+Construction tool icon filenames live in `src/construction-tools.ts`; the shared
+`src/settings/toolbar.ts` catalog supplies them to toolbar menus, search, and
+settings. Keep the startup icons in `index.html` consistent with that catalog.
+Custom SVG assets live alongside the existing GIFs in `public/icons/`.
+
 ## Feature names
 
 A **tool** is a canvas action; a **function** is callable editor syntax. The

@@ -87,7 +87,7 @@ test('catalog exposes every built-in command and assigns related icons to every 
   } else assert.ok(commands.has(canonical), name)
  }
  assert.match(toolbarButton('command:Orthocenter').icon, /lucide\/triangle.svg$/)
- assert.equal(toolbarButton('line').icon, './icons/line.gif')
+ assert.equal(toolbarButton('line').icon, './icons/line.svg')
  assert.equal(new Set(toolbarButtons.map(button => button.id)).size, toolbarButtons.length)
  for (const tool of toolbarButtons) {
   assert.doesNotMatch(tool.icon, /placeholder/, tool.id)
