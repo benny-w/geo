@@ -31,7 +31,11 @@ export const toolbarButtons: readonly ToolbarButton[] = [
     id: `command:${command}`, label: commandName(command), command,
     icon: commandIcon(command), description: `${commandDescriptions[command]}\n${commandInstructions(command)}`,
   })),
-]
+].map(button => ({
+  ...button,
+  // Temporary icon preview; retain the original filenames above for restoration.
+  icon: button.icon.endsWith('.gif') ? './icons/perpendicular.svg' : button.icon,
+}))
 export const menuToolbarButtons = toolbarButtons.filter(button => !button.command || isMenuFunction(button.command))
 const catalog = new Map(toolbarButtons.map(button => [button.id, button]))
 function canonicalButtonId(id: string): string {

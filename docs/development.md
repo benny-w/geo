@@ -119,6 +119,10 @@ Construction tool icon filenames live in `src/construction-tools.ts`; the shared
 `src/settings/toolbar.ts` catalog supplies them to toolbar menus, search, and
 settings. Keep the startup icons in `index.html` consistent with that catalog.
 Custom SVG assets live alongside the existing GIFs in `public/icons/`.
+For the temporary monochrome preview, the shared catalog substitutes
+`perpendicular.svg` for GIF icons, with matching startup markup. A filter in
+`ui/controls.css` displays SVG icon images in gray. Original asset files and
+catalog filenames are preserved for restoration.
 
 ## Feature names
 

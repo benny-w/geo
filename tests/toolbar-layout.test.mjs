@@ -88,9 +88,12 @@ test('catalog exposes every built-in command and assigns related icons to every 
  }
  assert.match(toolbarButton('command:Orthocenter').icon, /lucide\/triangle.svg$/)
  assert.equal(toolbarButton('line').icon, './icons/line.svg')
+ assert.equal(toolbarButton('segment').icon, './icons/perpendicular.svg')
+ assert.equal(toolbarButton('command:Arc').icon, './icons/perpendicular.svg')
  assert.equal(new Set(toolbarButtons.map(button => button.id)).size, toolbarButtons.length)
  for (const tool of toolbarButtons) {
   assert.doesNotMatch(tool.icon, /placeholder/, tool.id)
+  assert.ok(tool.icon.endsWith('.svg'), tool.id)
   assert.ok(existsSync(new URL(`../public/${tool.icon}`, import.meta.url)), tool.id)
   const deployed = new URL(tool.icon, 'https://benny-w.github.io/geo/')
   assert.ok(deployed.pathname.startsWith('/geo/icons/'), tool.id)
