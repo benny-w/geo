@@ -116,9 +116,11 @@ cover both `index.html` and the generator, including its insertion parent/anchor
 Editing default HTML alone does not replace saved toolbar layouts.
 
 The toolbar is a continuous strip: buttons, dropdown arrows, and search fill
-its height, with vertical borders only around dropdown arrows. Search expands
-to keep Insert image, Insert note, and Wizards at the right; narrower windows
-scroll the strip horizontally. Toolbar controls and menus have square corners.
+its height, with a right border on every tool panel and a left border on each
+dropdown arrow. Search has a fixed width, fades text at both edges, and stays
+unoutlined when focused. Space after search keeps Insert image, Insert note,
+and Wizards at the right; narrower windows scroll the strip horizontally.
+Toolbar controls and menus have square corners.
 
 Construction tool icon filenames live in `src/construction-tools.ts`; the shared
 `src/settings/toolbar.ts` catalog supplies them to toolbar menus, search, and
