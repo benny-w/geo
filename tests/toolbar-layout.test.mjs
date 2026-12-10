@@ -86,7 +86,7 @@ test('catalog exposes every built-in command and assigns related icons to every 
    assert.equal(commands.has(canonical), false)
   } else assert.ok(commands.has(canonical), name)
  }
- assert.match(toolbarButton('command:Orthocenter').icon, /lucide\/triangle.svg$/)
+ assert.equal(toolbarButton('command:Orthocenter').icon, './icons/orthocenter.svg')
  assert.equal(toolbarButton('line').icon, './icons/line.svg')
  assert.equal(toolbarButton('segment').icon, './icons/perpendicular.svg')
  assert.equal(toolbarButton('command:Arc').icon, './icons/perpendicular.svg')
@@ -192,7 +192,7 @@ test('live layout changes preserve fixed actions, close old menus, stop old list
  assert.equal(fixture.menus[1].hidden, true)
  assert.equal(fixture.toolbar.children.length, 3)
  assert.equal(fixture.toolbar.children[2], fixed)
- assert.equal(primary(fixture.toolbar, 0).querySelector('img').src, './icons/lucide/triangle.svg')
+ assert.equal(primary(fixture.toolbar, 0).querySelector('img').src, './icons/orthocenter.svg')
  assert.equal(fixture.toolbar.querySelector('[data-panel="0"]').querySelector('.tool-toggle').attributes['aria-label'], 'Centers menu')
  emit(fixture.tools.segment, 'click'); assert.deepEqual(chosen, ['segment', 'pointer'])
  emit(primary(fixture.toolbar, 0), 'click'); assert.deepEqual(commands, ['Orthocenter'])

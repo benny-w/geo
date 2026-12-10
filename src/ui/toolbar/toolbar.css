@@ -46,6 +46,11 @@
   padding: 0;
 }
 
+/* Reveal the original SVG colors on hover and keyboard focus. */
+.toolbar button:is(:hover, :focus-visible) img {
+  filter: none;
+}
+
 .toolbar .tool-primary[aria-pressed="true"] {
   background: var(--ui-selected);
 }

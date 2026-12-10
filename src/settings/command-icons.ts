@@ -26,7 +26,16 @@ const families: readonly [string, readonly string[]][] = [
 ]
 const icons = new Map(families.flatMap(([icon, commands]) => commands.map(command => [command, icon] as const)))
 
+const customIcons: Readonly<Record<string, string>> = {
+  Circumcenter: 'circumcenter',
+  Incenter: 'incenter',
+  Excenter: 'excenter',
+  Orthocenter: 'orthocenter',
+  TriangleCenter: 'triangle-center',
+}
+
 export function commandIcon(command: string): string {
+  if (customIcons[command]) return `./icons/${customIcons[command]}.svg`
   if (['Circumcircle', 'Arc', 'ComplementArc', 'MinorArc', 'MajorArc'].includes(command)) return './icons/circle-three.gif'
   if (command === 'Intersect' || command === 'IntersectList') return './icons/intersect.gif'
   if (['Midpoint', 'ArcMidpoint', 'ComplementArcMidpoint', 'MinorArcMidpoint', 'MajorArcMidpoint'].includes(command)) return './icons/midpoint.gif'

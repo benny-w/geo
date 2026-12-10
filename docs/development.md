@@ -126,12 +126,14 @@ Toolbar controls and menus have square corners.
 Construction tool icon filenames live in `src/construction-tools.ts`; the shared
 `src/settings/toolbar.ts` catalog supplies them to toolbar menus, search, and
 settings. Keep the startup icons in `index.html` consistent with that catalog.
+Triangle-center command icons are assigned in `src/settings/command-icons.ts`.
 Custom SVG assets live alongside the existing GIFs in `public/icons/`. Edit or
 replace icons there: the development server serves that directory, while
 `dist/icons/` is generated output that the next build overwrites.
 For the temporary monochrome preview, the shared catalog substitutes
 `perpendicular.svg` for GIF icons, with matching startup markup. A filter in
-`ui/controls.css` displays SVG icon images in gray. Original asset files and
+`ui/controls.css` displays SVG icon images in gray; toolbar buttons reveal their
+original SVG colors on hover and keyboard focus. Original asset files and
 catalog filenames are preserved for restoration.
 
 ## Feature names
