@@ -126,7 +126,9 @@ Toolbar controls and menus have square corners.
 Construction tool icon filenames live in `src/construction-tools.ts`; the shared
 `src/settings/toolbar.ts` catalog supplies them to toolbar menus, search, and
 settings. Keep the startup icons in `index.html` consistent with that catalog.
-Triangle-center command icons are assigned in `src/settings/command-icons.ts`.
+Command icons, including triangle centers and Restrict, are assigned in
+`src/settings/command-icons.ts`. Search, Insert image, Insert note, and Wizards
+icon paths live in `index.html`.
 Custom SVG assets live alongside the existing GIFs in `public/icons/`. Edit or
 replace icons there: the development server serves that directory, while
 `dist/icons/` is generated output that the next build overwrites.

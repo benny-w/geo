@@ -286,12 +286,9 @@ canvas.construction-mode.hovering {
 }
 
 .toolbar .wizard-menu-toggle img,
-.toolbar .image-insert img {
+.toolbar .image-insert img,
+.toolbar .comment-insert img {
   width: 22px;
   height: 22px;
-  display: block;
-}
-
-.comment-insert svg {
   display: block;
 }

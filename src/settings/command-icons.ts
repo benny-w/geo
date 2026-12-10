@@ -27,6 +27,7 @@ const families: readonly [string, readonly string[]][] = [
 const icons = new Map(families.flatMap(([icon, commands]) => commands.map(command => [command, icon] as const)))
 
 const customIcons: Readonly<Record<string, string>> = {
+  Restrict: 'restrict',
   Circumcenter: 'circumcenter',
   Incenter: 'incenter',
   Excenter: 'excenter',
