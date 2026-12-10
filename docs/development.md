@@ -115,6 +115,11 @@ Toolbar panels can be regenerated from saved layouts: structural changes must
 cover both `index.html` and the generator, including its insertion parent/anchor.
 Editing default HTML alone does not replace saved toolbar layouts.
 
+The toolbar is a continuous strip: buttons, dropdown arrows, and search fill
+its height, with vertical borders only around dropdown arrows. Search expands
+to keep Insert image, Insert note, and Wizards at the right; narrower windows
+scroll the strip horizontally. Toolbar controls and menus have square corners.
+
 Construction tool icon filenames live in `src/construction-tools.ts`; the shared
 `src/settings/toolbar.ts` catalog supplies them to toolbar menus, search, and
 settings. Keep the startup icons in `index.html` consistent with that catalog.
