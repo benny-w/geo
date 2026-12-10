@@ -117,7 +117,8 @@ Editing default HTML alone does not replace saved toolbar layouts.
 
 The toolbar is a continuous strip: buttons, dropdown arrows, and search fill
 its height, with a right border on every tool panel and a left border on each
-dropdown arrow. Search has a fixed width, fades text at both edges, and stays
+dropdown arrow. Search has a fixed width and fades only text edges with hidden
+overflow, leaving its placeholder and native clear button visible. It stays
 unoutlined when focused. Space after search keeps Insert image, Insert note,
 and Wizards at the right; narrower windows scroll the strip horizontally.
 Toolbar controls and menus have square corners.

@@ -26,6 +26,23 @@ export function createToolSearch(element: HTMLElement,
   input.dataset.tooltip = `Search tools (${formatShortcut('Mod+K')})`
   input.setAttribute('aria-keyshortcuts', ariaShortcut('Mod+K'))
 
+  function updateFade() {
+    const overflow = input.value.length > 0 && input.scrollWidth > input.clientWidth
+    input.classList.toggle('overflow-left', overflow && input.scrollLeft > 1)
+    input.classList.toggle('overflow-right', overflow && input.scrollWidth - input.clientWidth - input.scrollLeft > 1)
+  }
+  let fadeFrame = 0
+  function scheduleFade() {
+    updateFade()
+    cancelAnimationFrame(fadeFrame)
+    fadeFrame = requestAnimationFrame(() => { fadeFrame = 0; updateFade() })
+  }
+  for (const type of ['input', 'scroll', 'focus', 'blur', 'select', 'keyup', 'pointerup']) {
+    input.addEventListener(type, scheduleFade, options)
+  }
+  const fadeObserver = new ResizeObserver(scheduleFade)
+  fadeObserver.observe(input)
+
   function close() {
     popup.hidden = true
     input.setAttribute('aria-expanded', 'false')
@@ -35,7 +52,7 @@ export function createToolSearch(element: HTMLElement,
     if (element.closest?.('.inversion-active')) return
     const tool = matches[index]
     if (!tool) return
-    close(); input.value = ''; focusInput()
+    close(); input.value = ''; updateFade(); focusInput()
     onChoose(tool, keyboard, input)
   }
 
@@ -126,5 +143,5 @@ export function createToolSearch(element: HTMLElement,
     if (!popup.hidden && JSON.stringify(next.shortcuts) !== JSON.stringify(previous.shortcuts)) render()
   })
   close()
-  return { close, dispose() { unsubscribe(); events.abort(); resultEvents.abort(); close() } }
+  return { close, dispose() { unsubscribe(); events.abort(); resultEvents.abort(); fadeObserver.disconnect(); cancelAnimationFrame(fadeFrame); close() } }
 }

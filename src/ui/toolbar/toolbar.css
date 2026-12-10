@@ -113,7 +113,31 @@
   border: 0;
   outline: none;
   background: transparent;
-  mask-image: linear-gradient(to right, transparent, #000 8px, #000 calc(100% - 32px), transparent);
+}
+
+
+/* Keep the native clear button in an opaque 16px region after the text. */
+.tool-search-input::-webkit-search-cancel-button {
+  width: 16px;
+  height: 16px;
+  margin: 0 0 0 8px;
+}
+
+.tool-search-input.overflow-left {
+  --search-left-alpha: 0;
+}
+
+.tool-search-input.overflow-right {
+  --search-right-alpha: 0;
+}
+
+.tool-search-input:is(.overflow-left, .overflow-right) {
+  mask-image: linear-gradient(to right,
+    rgb(0 0 0 / var(--search-left-alpha, 1)),
+    #000 8px,
+    #000 calc(100% - 32px),
+    rgb(0 0 0 / var(--search-right-alpha, 1)) calc(100% - 16px),
+    #000 calc(100% - 16px));
 }
 
 .tool-search-results {
