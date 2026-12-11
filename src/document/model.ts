@@ -41,6 +41,8 @@ import { restrictionContinuation } from './restriction-continuation'
 import { validCanvasComment, type CanvasComment, type CommentChange } from './comments'
 import { validCanvasImage, validImagePlacement, type CanvasImage, type ImagePlacement } from './images'
 import { getMovingPointDrivers, analyzeMovingPoints } from '../language/moving-points'
+import { pointClass, homogeneous, lift, projectiveDistance, projectivePoint } from '../geometry/projective'
+import { interpolateProjectivePoint } from '../geometry/projective-chart'
 
 export interface SliderInput { id: number; value: number }
 
@@ -93,7 +95,10 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
       if (!line.statement) continue
       const expression = line.statement.expression
       const point = (line.name ? namedPoints.get(line.name) : undefined) ?? linePoints.get(line.row)
-      if (isStoredPoint(expression)) inputs.set(line.row, point ?? { x: 0, y: 0 })
+      if (isStoredPoint(expression)) {
+        const initialized=expression.kind==='call'&&expression.name==='CP'&&expression.arguments.length>=2
+        if(point&&(!initialized||point.cpInitial))inputs.set(line.row,point)
+      }
       else {
         const literal = literalPoint(expression)
         // A compact generated literal represents its exact cached solution. An
@@ -197,6 +202,9 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
     const line = lines.find(line => line.row === origin)
     if (!line?.statement) return undefined
     if (result.pointInputs.get(line.row)?.locked) return undefined
+    const original=result.lineValues.get(row)
+    if(original?.kind==='point' && original.point.cp && pointClass(original.point.cp)==='nonreal') return undefined
+    const infinity=original?.kind==='point' && original.point.cp && pointClass(original.point.cp)==='infinite'
     const statement = line.statement
     const expression = statement.expression
     const completion = line.completion
@@ -210,9 +218,18 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
     const restoreLiterals = retainLiterals()
     const restart = () => { restoreInputs(before); restoreLiterals(); result = previousResult }
     return {
-      constrained: restricted || expression.kind === 'call' && expression.arguments.length === 1,
+      constrained: !!infinity || restricted || expression.kind === 'call' && expression.arguments.length === 1,
       move(point) {
         if (lines !== preparedLines || !Number.isFinite(point.x) || !Number.isFinite(point.y)) return false
+        const originValue=previousResult.lineValues.get(line.row)
+        if(originValue?.kind==='point'&&!originValue.point.cp&&point.cp) {
+          if(pointClass(point.cp)!=='finite')return false
+          point={x:point.x,y:point.y}
+        }
+        if(infinity) {
+          if(!point.cp && point.x===0 && point.y===0) return false
+          point=point.cp?projectivePoint(point.cp):projectivePoint(homogeneous(point.x,point.y,0))
+        }
         if (isStoredPoint(expression) || restricted) {
           return restricted ? moveRestrictedPoint(line, point, continuation!, moves++ % 8 === 0 ? restart : undefined) : moveStoredPoint(line.row, point)
         } else {
@@ -249,20 +266,21 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
     const working = new Set(lines.filter(line => line.statement && isRestriction(line.statement.expression) &&
       !previous.errors.some(error => error.row === line.row)).map(line => line.row))
     const rollback = () => { restoreInputs(before); restoreLiterals(); result = previous }
-    const length = start ? Math.hypot(target.x - start.x, target.y - start.y) : 0
+    const distanceTo=(a:Point,b:Point)=>a.cp||b.cp?projectiveDistance(lift(a),lift(b)):Math.hypot(a.x-b.x,a.y-b.y)
+    const length = start ? distanceTo(target,start) : 0
     const fraction = Math.min(0.5, continuation.step(previous, line.row) / (length || 1))
     let fallback: { snapshot: DocumentSnapshot; result: typeof previous; restoreLiterals: () => void; distance: number } | undefined
     for (const stride of [1, fraction, fraction / 2, fraction / 4]) {
       if (stride !== 1) rollback()
-      const point = start ? { x: start.x + stride * (target.x - start.x), y: start.y + stride * (target.y - start.y) } : target
+      const point = start ? start.cp||target.cp?interpolateProjectivePoint(start,target,stride):{ x: start.x + stride * (target.x - start.x), y: start.y + stride * (target.y - start.y) } : target
       const next = evaluate({ row: line.row, point })
       const input = next.pointInputs.get(line.row)
       // A retained feasible solution can leave the dragged point unchanged.
       // Retry a smaller pointer step instead of treating that fallback as progress.
       const advances = input && (!continuation.coupled || !start || length < 1e-10 ||
-        Math.hypot(input.x - target.x, input.y - target.y) < length - 1e-10 * Math.max(1, length))
+        distanceTo(input,target) < length - 1e-10 * Math.max(1, length))
       if (input && !next.errors.some(error => working.has(error.row))) {
-        const distance = Math.hypot(input.x - target.x, input.y - target.y)
+        const distance = distanceTo(input,target)
         if (advances && (!restart || !continuation.coupled || length - distance >= 0.01 * Math.min(length, continuation.step(previous, line.row)))) {
           result = next
           return true
@@ -280,7 +298,7 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
       const next = evaluate({ row: line.row, point: target }, true)
       const input = next.pointInputs.get(line.row)
       if (input && !next.errors.some(error => working.has(error.row)) &&
-        Math.hypot(input.x - target.x, input.y - target.y) < fallback.distance - 1e-10 * Math.max(1, length)) {
+        distanceTo(input,target) < fallback.distance - 1e-10 * Math.max(1, length)) {
         result = next
         return true
       }
@@ -299,8 +317,10 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
   function preparePointPosition(line: ProgramLine, point: Point): (() => void) | undefined {
     if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) return undefined
     if (isStoredPoint(line.statement!.expression)) return () => {
-      linePoints.set(line.row, point)
-      if (line.name) namedPoints.set(line.name, point)
+      const previous=result.pointInputs.get(line.row)
+      const input:PointInput={...previous,...point,...(previous?.cp&&!point.cp?{cp:homogeneous(point.x,point.y)}:{})}
+      linePoints.set(line.row, input)
+      if (line.name) namedPoints.set(line.name, input)
     }
     // Ordinary literals use these coordinates exactly; restrictions retain their
     // full-precision solution separately in the point input caches.
@@ -799,7 +819,7 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
   function isPointLockable(row: number): boolean {
     const origin = result.editablePoints.get(row)
     const expression = lines.find(line => line.row === origin)?.statement?.expression
-    return !!expression && (!!literalPoint(expression) || expression.kind === 'call' && expression.name === 'Point' && !expression.arguments.length)
+    return !!expression && (!!literalPoint(expression) || isStoredPoint(expression) && expression.kind==='call' && (expression.name==='CP'||!expression.arguments.length))
   }
 
   function isPointLocked(row: number): boolean {

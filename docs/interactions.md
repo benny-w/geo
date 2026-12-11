@@ -130,7 +130,7 @@ restricted-point operation described below.
 
 ### Free points and groups
 
-Only top-level `Point()` or coordinate pairs of numeric literals/unary signs
+Top-level `Point()`, `CP()`, literal `CP(x,y)`/`CP(X,Y,Z)` constructors, or coordinate pairs of numeric literals/unary signs
 (with optional parentheses) are free points. Calculations/references produce
 fixed points. Aliases drag the original definition. Nested/list-extracted points
 and transformation outputs remain fixed.
@@ -153,6 +153,32 @@ Text edits cancel the gesture before applying source. Capture loss or cancellati
 restores the entire prior state. One completed point/group drag is one undo step.
 Arrow movement of one selected movable point uses screen-relative CSS pixels and
 preserves constraints; each step is undoable.
+
+### Complex projective inputs
+
+`CP(object)` preserves the original editable input through a cast alias, without
+adding or converting that input. `CP` coordinate constructors whose arguments
+contain variables are calculated; literal complex components can use
+`Complex(re,im)`. In particular, `CP(1,i)` follows a user-defined `i`, while
+`CP(1,Complex(0,1))` is an editable literal input. Lists and their extractions
+retain promotion but do not create new editable origins.
+
+Real finite CP inputs drag and translate like ordinary inputs. The two markers
+for one real infinity point share selection and appearance; dragging either
+changes the direction relative to the viewport center and keeps Z=0. Arrow keys
+adjust that direction. Infinity does not contribute a false origin to Fit all.
+Nonreal points have editor coordinate inspection and source editing, with no
+canvas point, drag handle, or snapping proxy. Nonreal intersection branches stay
+in the list and branch history even when invisible.
+
+CP moves, restrictions, cancellations, undo/redo, projects, and portable clipboard
+fragments retain homogeneous inputs, constructor initializers, appearance, and
+square-root/intersection history together. Editing an explicit CP initializer
+resets its retained input; moving it leaves source unchanged and retains exact
+coordinates behind that initializer. Trial evaluations own isolated charts and
+histories. `Point(CP(curve))` retains projective coordinates and solves complex
+incidence on curve changes, with real path parameters used for ordinary real
+drags where available. See [complex semantics](language.md#complex-projective-geometry).
 
 ### Constrained points
 
@@ -351,6 +377,13 @@ normalization centers the actual diagram only when fixed geometry and every
 condition permit it, using a single-axis shift if needed. Samples are numerical,
 not uniform or exhaustive; failure proves no impossibility.
 
+For finite complex configurations, comparison packs bilinear squared distances,
+complex centroid/direction, and oriented area as required by these options.
+Ordered ratios distinguish isotropic configurations whose squared distances all
+vanish. Infinite configurations use normalized homogeneous coordinates instead
+of an affine Euclidean pose quotient. Complex inputs keep their chart
+normalization; the real diagram-centering optimization is not applied to them.
+
 Up to 20 candidates are displayed; reaching the cap shows **≥ 20**. Selecting a
 candidate applies exact inputs and fits the view as one undo step. Closing keeps
 the chosen candidate. Edits, dragging, history navigation, or distinctness changes
@@ -392,6 +425,10 @@ solid fills, point styles, line styles, axes, and trace samples, using native
 Asymptote paths/text. White label outlines follow font size in both the preview
 and LaTeX `contour` output, independently of unitsize; they can be disabled.
 Patterned fills, images, and notes are omitted; typography can differ from Canvas.
+Real infinity points export the same paired edge chevrons, labeled as infinity
+markers in the generated source. Nonreal geometry is omitted from graphical
+exports; project and portable clipboard formats retain its editable source,
+inputs, and histories.
 See the [user guide](user-guide.md#export-a-figure-for-a-document) for rendering.
 
 ## Inversion wizard

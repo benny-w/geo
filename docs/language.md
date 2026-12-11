@@ -7,6 +7,7 @@ selectively; UI workflows and persistent state belong in the linked guides.
 
 - [Program syntax](#program-syntax), [lists](#lists-and-indexing), [traces](#traces)
 - [Sliders](#sliders), [points](#points), [restrictions and conditions](#restrictions-and-conditions)
+- [Complex projective geometry (CP²)](#complex-projective-geometry)
 - [Vectors and ratios](#pointvector-arithmetic), [rotation/translation](#rotation-and-translation)
 - [Lines](#lines), [polygons](#regions-and-polygons), [point/line constructions](#point-and-line-constructions)
 - [Triangle centers](#triangle-centers), [radii](#radii), [isogonal conjugates](#isogonal-conjugates)
@@ -57,7 +58,7 @@ rename, and clipboard operations preserve both interpretations.
 
 ### Shared value rules
 
-Values are finite real numbers, conditions, points, curves, angles, regions,
+Values are finite real or complex numbers, conditions, points, curves, angles, regions,
 polygons, traces, and immutable lists. Strings are accepted only by Graph and
 quoted Restrict conditions. Only top-level assigned/returned geometry draws;
 nested intermediates and list contents do not. Aliases/extractions can display
@@ -67,6 +68,141 @@ explicitly documented as editable; outputs update with dependencies.
 Invalid argument types/counts, undefined or nonfinite results, and out-of-range
 indices produce row-local value errors. The sections below describe additional
 limits and degeneracies without repeating these rules for each function.
+
+## Complex projective geometry
+
+Ordinary constructions retain their real behavior. `CP()` creates an editable
+complex projective point, initially the origin. `CP(x,y)` uses affine complex
+coordinates; `CP(X,Y,Z)` uses homogeneous coordinates `[X:Y:Z]`. All coordinates
+must be finite complex scalars and cannot all be zero. Common nonzero complex
+scale, including phase, represents the same point. `Complex(re,im)` constructs
+a scalar. Unassigned lowercase `i` denotes the imaginary unit; a user definition
+of `i` takes precedence, including its dependencies and errors.
+
+```text
+A = CP(0,0)
+B = CP(1,i)
+I = CP(1,i,0)
+d = DistanceSquared(A,B) // 0, although A and B are distinct
+l = Line(CP(1,0,0),A)
+```
+
+`CP(object)` casts a scalar, point, curve, polygon, region, angle, trace, or list.
+Casting creates no editable input and does not change the original object's
+domain or retained coordinates. A cast alias of an editable point controls that
+same original input. Compatible arithmetic and builtin calculations promote
+when any operand is complex/projective. Promotion survives a real-valued answer,
+coordinate access, aliases, and list extraction; a list containing a promoted
+element promotes compatible elements as well. There is no implicit cast back to
+ordinary real geometry. Scalar `.re` and `.im` components remain promoted scalars.
+
+Point `.x`, `.y` are affine coordinates and fail at infinity. `.X`, `.Y`, `.Z`
+inspect the normalized homogeneous representative; individual homogeneous
+components depend on normalization. Result tags distinguish real finite points,
+real infinity points, and nonreal points. Undefined expressions have row-local
+errors, rather than a drawable placeholder. Only real finite geometry draws
+normally. Real infinity points have linked opposite-edge direction markers;
+nonreal coordinates remain inspectable in the editor.
+Homogeneous points whose affine coordinates exceed floating-point range also
+remain inspectable, without a finite canvas proxy.
+
+### Complex metrics, angles, and branches
+
+`DistanceSquared(P,Q)` is `(P.x-Q.x)^2+(P.y-Q.y)^2`, with no conjugates.
+Distinct points may have squared distance zero: these are isotropic separations.
+`Distance`, `Length`, `UnitVector`, triangle radii, and metric constructions use
+square-root sheets. Initial roots use the principal square root; reevaluation
+chooses the sign nearest the previous root at the same construction path.
+Following a loop around a simple zero can therefore change the sign. Independent
+calls have independent sheets. Trial evaluations do not publish their choices.
+`abs` returns the complex modulus. Trigonometric functions retain degree units;
+hyperbolic functions remain unitless. Inverse functions use complex logarithms
+with their principal cuts, so logarithm representatives can jump across a cut.
+
+`DirectedAngle` and its alias `MeasuredAngle` retain `exp(2iθ)`, a complex class
+modulo 180°. Equality compares classes; addition/subtraction multiply/divide their
+representatives. Integer multiplication and division by two (a continued
+bisector sheet) also preserve classes. Thus `a+180==a` and adjacent-angle addition remain algebraic,
+including nonreal angles. Zero or isotropic arms have no such angle class.
+`AngleBisector` and `ExternalAngleBisector` use the sum/difference of arms divided
+by their continued lengths; these are the two choices on the chosen sheets.
+Perpendicular feet and unit vectors exclude isotropic supporting directions.
+Affine lengths and metric triangle constructions require finite affine points.
+
+### Builtin extension inventory
+
+Default/custom aliases enter the same overloads. Every registered builtin and
+every named center is covered by the projective builtin regression audit.
+
+| Functions | CP behavior / domain |
+| --- | --- |
+| `CP`, `Complex`, `Point`, `Slider`, `Graph`, `Trace`, `Restrict` | Constructors/casts, complex quadratic graph coefficients, retained inputs and shared restrictions. Sliders and their bounds remain real. `Point(curve)` can lie on a nonreal conic or one with an empty real locus. |
+| `sqrt`, `abs`, all trig/hyperbolic and inverse functions | Complex scalar algebra, continued explicit square roots, modulus, complex analytic functions with logarithm cuts. |
+| `Line`, `ParallelLine`, `PerpendicularLine`, `PerpendicularBisector`, `Foot`, `Midpoint`, `Center`, both angle bisectors | Homogeneous joins/centers and bilinear affine constructions. `Center` may be at infinity. Arc/segment midpoint overloads retain their real path choices. |
+| `DistanceSquared`, `Distance`/`Dist`, `Length`, `Radius`, `Diameter`, `Slope`, `Dot`, `Cross`, `UnitVector`, `PerpendicularVector` | Bilinear metric and vector extensions. Circle distance uses a radial length sheet. Bounded-path/polygon distances require real finite inputs; a general complex conic has no ordered nearest-distance choice. |
+| `AffineRatio`, `CrossRatio`, `RatioPoint`, `HarmonicConjugate`, `IsogonalConjugate` | Rational affine/projective constructions, including homogeneous infinite results. Affine ratios require finite points; cross ratios allow infinity. |
+| `Circle`, `Circumcircle`, `Conic`, `Ellipse`, `Hyperbola`, `Parabola`, `Focus`, `FocusList` | Complex conics. Focal conics use continued focal lengths; an isotropic directrix is excluded. Foci are intersections of isotropic tangents, including nonreal foci (up to four), rather than just real foci. A collinear three-point circle can be reducible with the infinity line as a component. |
+| `TriangleCenter`, all ETC named centers, `Excenter`, `BrocardPoint`, `Inradius`, `Circumradius`, `Incircle`, `Excircle` | All X(1)–X(200), including X(30), on the selected sheets. See the center domain below. |
+| `Intersect`, `IntersectList`, `ResidualIntersectList`, all tangent selectors/lists, `Polar` | Homogeneous incidence, algebraic multiplicity, dual conics, and complex branches. Common components/indeterminate poles are errors. External/internal circle tangents use the selected radius sheets and require nonzero radii. |
+| `Apollonius`, `ApolloniusList`, `RadicalAxis`, `RadicalCenter`, `Exsimilicenter`, `Insimilicenter` | Signed complex cycle equations, radical geometry, and homogeneous similitude centers. Apollonius returns finite-center circles; its projective cycle-chart base locus is excluded, and infinite families report errors. |
+| `Translate`, `Rotate`, `Reflect`, `Invert`, `NegativeInvert`, `InversionImage` | Complex isometries and rational inversion of points/lines/circles. Inversion is undefined at its center and circular base points; other infinity points contract to the center. General conic inversion is quartic and is excluded from the complex conic representation. |
+| `Polygon`, `Triangle`, `Region`, both regular-polygon constructors, `Vertex`, `Side`, `Area`, `SignedArea`, `Perimeter`, `Semiperimeter` | Affine complex vertices and supporting boundary lines; branched lengths and area. `Area` continues a square root of signed area squared. Nonreal polygons have no real interior fill. |
+| `IsCoincident`, `IsCollinear`, `IsCyclic`, `IsConcurrent`, `IsParallel`, `IsPerpendicular`, `IsOn`/`LiesOn`, `IsTangent`, `IsDistinct` | Complex algebraic incidence and real-component residuals. Tangency includes infinity and circular points. Distinctness uses projective distance; sensitivity retains its exponential interpretation. Polygon boundary membership retains real bounded-path semantics. |
+| `Segment`, `Ray`, all four arc constructors and their midpoint functions, `ArcLength`, `SectorArea`, `Angle`, `InteriorAngles`, `IsConvex`, `IsContained`, `IsSeparated`/`LieOnOppositeSidesOf`, `IsIntersecting`, `ClosestPoint`, `FermatPoint`, `IdentifyCenter` | Real finite domains: interval order, smaller/interior-angle choices, side/interior tests, nearest/minimizing points, and real neighborhood identification have no chosen complex ordering. Nonreal inputs produce explicit domain errors. |
+
+### Projective intersections
+
+CP line/conic intersections retain all algebraic points, including infinity,
+nonreal roots, and repeated tangent roots. Two lines have one intersection,
+a line and conic have two, and two conics without a common component have four,
+counted with multiplicity. Real conic drawing/classification still uses the real
+core; solving over C uses binary quadratics and a singular conic-pencil member.
+Numerically singular pencils can report a value error rather than a guessed root.
+
+Every pair of proper circles contains the circular points `[1:i:0]`, `[1:-i:0]`.
+`ResidualIntersectList(c,d)` removes **one copy of each** from the complete
+intersection list. This keeps residual multiplicities: concentric distinct
+circles still have circular residual intersections. It is not a filter for real
+or finite points. Select its elements with ordinary zero-based indexing.
+CP casts of bounded curves use their supporting projective curves for these
+algebraic intersections; ordinary real arc/segment/ray intersections keep bounds.
+
+Branch assignment reuses document intersection history with a homogeneous,
+phase-invariant distance. Nonreal branches remain in the algebraic list when
+invisible. No default selector silently drops circular or nonreal points; use an
+explicit residual list or a condition when the construction requires it.
+
+### Triangle-center domain
+
+Every index X(1)–X(200) and every existing ETC named function has a complex
+extension. X(30) is the homogeneous Euler direction `H-O`, with Z=0. It is
+indeterminate when that direction vanishes. `FermatPoint` remains a real minimizer;
+`FirstIsogonicCenter`/X(13) is its analytic center extension.
+
+The 81 rational centers use cleared squared-side formulas, avoiding unnecessary
+length roots and divisions. Other polynomial weights use continued side or area
+roots without eager trigonometric divisions. Half-angle indices 164, 166–168,
+173–180, and 188 exclude isotropic-side half-angle charts; their selected
+half-angle roots otherwise continue with the construction. Metric triangles require affine vertices; zero
+homogeneous center triples and singular selected formula denominators are
+explicit undefined cases. Symmetric triangles can make a named center
+indeterminate even when nearby triangles have well-defined centers. These are
+domain exclusions, rather than omissions from the index catalog.
+
+### Restrictions and numerical scope
+
+Complex equalities and incidence equations pack real and imaginary residuals into
+the existing real least-squares engine. A free CP² input has four real local
+coordinates in a normalized tangent chart; the chart crosses affine infinity
+without requiring unbounded affine coordinates. Curve inputs include their
+complex incidence equations. Searches and continuation isolate trial inputs and
+branch histories. Casting an ordinary input does not add imaginary freedoms to
+that original input. `<`, `<=`, `>`, `>=` require real scalar values; they do not
+order complex numbers or discard imaginary parts.
+
+Computations use floating-point tolerances, not symbolic identity proofs. A solver
+can fail near singularities or on a selected branch; it reports failure rather
+than publishing an invalid configuration. See [state and editing behavior](interactions.md#complex-projective-inputs).
 
 ## Traces
 
@@ -401,8 +537,9 @@ produce a row-local value error. See the
 [Encyclopedia of Triangle Centers](https://faculty.evansville.edu/ck6/encyclopedia/ETC.html).
 `TriangleCenter(t, n)` accepts a polygon or region with exactly three vertices.
 The index must be a positive integer. Unsupported indices report a value error.
-All indices from 1 through 200 are implemented except X(30), the Euler infinity
-point, which has no finite Cartesian position. The table lists named functions
+All indices from 1 through 200 are implemented in [CP geometry](#complex-projective-geometry).
+Ordinary real constructions exclude X(30), the Euler infinity point, which has no
+finite Cartesian position. The table lists named functions
 and selected definitions; every supported index is available through `TriangleCenter`.
 
 | Index | Center / named function | Definition |

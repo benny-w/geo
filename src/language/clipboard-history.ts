@@ -9,9 +9,9 @@ export function remapConstructionHistory(history: IntersectionHistory, names: Re
       if (root.some(name => !names.has(name))) return
       return `name:${root.map(name => names.get(name)).join(',')}${slash < 0 ? '' : value.slice(slash)}`
     }
-    const row = value.match(/^row:(\d+)(.*)$/)
-    if (row && promotedRows?.has(Number(row[1]))) return `name:${promotedRows.get(Number(row[1]))}${row[2]}`
-    if (row) return rows.has(Number(row[1])) ? `row:${rows.get(Number(row[1]))}${row[2]}` : undefined
+    const row = value.match(/^(row|restriction):(\d+)(.*)$/)
+    if (row?.[1]==='row' && promotedRows?.has(Number(row[2]))) return `name:${promotedRows.get(Number(row[2]))}${row[3]}`
+    if (row) return rows.has(Number(row[2])) ? `${row[1]}:${rows.get(Number(row[2]))}${row[3]}` : undefined
     if (value.startsWith('[')) {
       const end = value.lastIndexOf(']') + 1
       const mapped = key(value.slice(0, end))
@@ -23,10 +23,10 @@ export function remapConstructionHistory(history: IntersectionHistory, names: Re
     try {
       const items: unknown = JSON.parse(value)
       if (!Array.isArray(items) || !items.every(item => typeof item === 'string')) return
-      const tag = items[0] === 'tangent' || items[0] === 'common-tangent' ? items[0] : undefined
+      const tag = ['tangent','common-tangent','root','cp-tangent','cp-apollonius'].includes(items[0]) ? items[0] : undefined
       const references = (tag ? items.slice(1) : items).map(identity)
-      if (references.length !== 2 || references.some(value => !value)) return
-      const reversed = tag !== 'tangent' && references[0]! > references[1]!
+      if (references.length !== (tag==='cp-apollonius'?3:2) || references.some(value => !value)) return
+      const reversed = tag !== 'tangent' && tag !== 'cp-tangent' && tag !== 'cp-apollonius' && references[0]! > references[1]!
       if (reversed) references.reverse()
       return { text: JSON.stringify(tag ? [tag, ...references] : references), reversed }
     } catch { return }

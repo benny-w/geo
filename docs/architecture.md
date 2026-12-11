@@ -50,6 +50,17 @@ live document. Do not publish candidate history during a trial.
 
 ## Geometry representations
 
+Complex scalars and homogeneous points/conics live in `geometry/complex.ts` and
+the `geometry/projective*.ts` modules. Language values retain optional complex
+data alongside the ordinary real representations. Promotion is owned by
+`language/projective-values.ts`; builtin overloads and algebra delegate to the
+pure geometry core. Ordinary input ownership is never changed by a cast.
+Real finite CP results enter the existing real drawing/classification path;
+infinity markers share canvas drawing, picking, labels, and export helpers.
+Complex restrictions pack chart coordinates and residuals into the shared real
+least-squares solver. Root sheets use the same immutable document history as
+intersection branches, including trial isolation and clipboard identity remaps.
+
 Curves carry a Cartesian equation **and** an explicit Cartesian parameterization
 at construction time, including Graph, transformed, degenerate, and empty curves.
 Point placement must not infer a missing frame from normalized equations. Preserve

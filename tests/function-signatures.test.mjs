@@ -68,7 +68,7 @@ test('triangle center tips follow the index argument through overloads, nesting,
  for(const source of ['TriangleCenter(A,B,C,3','TriangleCenter(t,3','TriangleCenter(Region(A,B,C),3)', 'P=TriangleCenter(t,3)']) {
   assert.equal(tip(source),'X(3): Circumcenter',source)
  }
- assert.equal(tip('TriangleCenter(A,B,C,30'),'X(30): Euler infinity point (at infinity; unsupported)')
+ assert.equal(tip('TriangleCenter(A,B,C,30'),'X(30): Euler infinity point (at infinity; use CP vertices)')
  for(const source of ['TriangleCenter(3','TriangleCenter(A,3,','TriangleCenter(t,3+1','TriangleCenter(t,n','TriangleCenter(t,201','TriangleCenter(t,3.5','// TriangleCenter(t,3','Graph("TriangleCenter(t,3']) assert.equal(tip(source),undefined,source)
  t.after(()=>updateSettings(defaultSettings()))
  const settings=defaultSettings();settings.aliases={TC:'TriangleCenter'};updateSettings(settings)

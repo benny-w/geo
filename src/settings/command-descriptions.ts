@@ -2,6 +2,10 @@
 const trigonometry = { Sin: 'sine', Cos: 'cosine', Tan: 'tangent', Sec: 'secant', Csc: 'cosecant', Cot: 'cotangent' }
 
 export const commandDescriptions: Readonly<Record<string, string>> = {
+  CP: 'Construct a complex projective point or cast an object to complex projective geometry.',
+  Complex: 'Construct a complex scalar from its real and imaginary components.',
+  DistanceSquared: 'Calculate squared distance using bilinear coordinates in complex geometry.',
+  ResidualIntersectList: 'Return circle intersections after removing one copy of each circular point.',
   Point: 'Create a movable free point, or an editable point constrained to a curve.',
   Center: 'Construct the midpoint of two points or a segment, the center of a conic, or the area centroid of a polygon.',
   Line: 'Construct an infinite line through two points, or a parallel to a supporting line through a point.',
@@ -73,7 +77,7 @@ export const commandDescriptions: Readonly<Record<string, string>> = {
   Insimilicenter: 'Construct the internal homothety center of two circles, where their crossing common tangents meet.',
   RadicalAxis: 'Construct the line of points with equal power to two circles. A point can stand for a zero-radius circle.',
   RadicalCenter: 'Construct the point with equal power to three circles. Points can stand for zero-radius circles.',
-  TriangleCenter: 'Construct a triangle center by its ETC index X(1)–X(200), except X(30).',
+  TriangleCenter: 'Construct a triangle center by its ETC index X(1)–X(200). X(30) requires CP vertices.',
   IdentifyCenter: 'Numerically identify a point’s ETC triangle-center index by testing isolated variations of its construction.',
   Incenter: 'Construct the intersection of a triangle’s internal angle bisectors, the center of its incircle.',
   Excenter: 'Construct the center of the excircle opposite the first vertex, or a chosen vertex of a triangle.',

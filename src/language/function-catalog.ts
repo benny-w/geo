@@ -8,6 +8,10 @@ const objects = ['Point', 'Curve', 'Region', 'Polygon', 'Angle']
 const triangle: Overloads = [[point, point, point], ['Region'], ['Polygon']]
 const excentral: Overloads = [[point, point, point], ['Region', point], ['Polygon', point]]
 export const functionCatalog: Record<string, Overloads> = {
+  CP: [[], ['Object'], ['Number','Number'], ['Number','Number','Number']],
+  Complex: [['Number','Number']],
+  DistanceSquared: [[point,point],[point,'Curve'],[point,'Region'],[point,'Polygon'],['Line','Line']],
+  ResidualIntersectList: [['Circle','Circle']],
   Point: [[], ['Curve']],
   Graph: [['String']],
   Slider: [['Number', 'Number'], ['Number', 'Number', 'Number']],

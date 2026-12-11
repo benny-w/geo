@@ -10,6 +10,7 @@ import type { Expression } from './parser'
 import type { ProgramLine } from './program'
 import type { ProgramResult } from './types'
 import type { RestrictionSystemCache } from './restriction-system'
+import { isComplexDomain } from './projective-values'
 
 type Call = Extract<Expression, { kind: 'call' }>
 export interface Restriction { line: ProgramLine; call: Call; condition: Expression }
@@ -90,6 +91,7 @@ export function prepareRestrictionGroups(lines: ProgramLine[], result: ProgramRe
     if (result.dependencyGraph.definitions.get(name)?.size === 1) definitions.set(name, line)
   }
   function origin(expression: Expression | undefined, before: number): ProgramLine | undefined {
+    if (expression?.kind === 'call' && expression.name === 'CP' && expression.arguments.length === 1) return origin(expression.arguments[0],before)
     if (expression?.kind !== 'variable') return undefined
     const line = definitions.get(expression.name)
     if (!line?.statement || line.row >= before) return undefined
@@ -119,7 +121,7 @@ export function prepareRestrictionGroups(lines: ProgramLine[], result: ProgramRe
       group.restrictions.push(restriction)
     } catch (error) { failures.set(restriction.line.row, errorDiagnostic(error)) }
   }
-  for (const group of groups.values()) prepareDependencySlice(group)
+  for (const group of groups.values()) prepareDependencySlice(group,result)
   plan.pointOrigins = new Map()
   for (const line of lines) {
     const expression = line.statement?.expression
@@ -133,7 +135,7 @@ export function prepareRestrictionGroups(lines: ProgramLine[], result: ProgramRe
   return ordered
 }
 
-function prepareDependencySlice(group: RestrictionGroup) {
+function prepareDependencySlice(group: RestrictionGroup,result:ProgramResult) {
   const inspected = new Map<Expression, boolean>()
   const visit = (expression: Expression): boolean => {
     const cached = inspected.get(expression)
@@ -153,7 +155,8 @@ function prepareDependencySlice(group: RestrictionGroup) {
       }
     }
     for (const child of children(expression)) if (visit(child)) dynamic = true
-    if (expression.kind === 'call' && /^(Intersect|Tangent|ExternalTangent|InternalTangent|Apollonius)/.test(expression.name)) group.tracked = true
+    if (expression.kind === 'call' && (/^(Intersect|Tangent|ExternalTangent|InternalTangent|Apollonius)/.test(expression.name) || ['sqrt','TriangleCenter','CP','Complex'].includes(expression.name))) group.tracked = true
+    if(expression.kind==='variable'&&expression.name==='i'&&!group.definitions.has('i'))group.tracked=true
     if (dynamic) group.dynamic.add(expression)
     inspected.set(expression, dynamic)
     return dynamic
@@ -165,6 +168,9 @@ function prepareDependencySlice(group: RestrictionGroup) {
     group.dynamic.add(expression)
     if (expression.kind === 'call' && expression.arguments[0]) visit(expression.arguments[0])
   }
+  group.tracked ||= [...group.origins.map(line=>line.row),...group.relevant].some(row=>{
+    const value=result.lineValues.get(row);return value&&isComplexDomain(value)
+  })||[...group.independent].some(name=>{const value=result.variables.get(name);return value&&isComplexDomain(value)})
 }
 
 function orderGroups(groups: ReadonlyMap<number, RestrictionGroup>, result: ProgramResult): RestrictionGroup[] {
@@ -209,7 +215,7 @@ function orderGroups(groups: ReadonlyMap<number, RestrictionGroup>, result: Prog
       affected: new Set(component.flatMap(item => [...item.affected])),
       dynamic: new Set(), independent: new Set(), relevant: new Set(), tracked: false,
     }
-    prepareDependencySlice(merged)
+    prepareDependencySlice(merged,result)
     ordered.push(merged)
   }
   for (const group of groups.values()) if (!indices.has(group)) visit(group)

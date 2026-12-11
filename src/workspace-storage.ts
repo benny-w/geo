@@ -38,6 +38,10 @@ const finite = (value: unknown): value is number => typeof value === 'number' &&
 const positiveInteger = (value: unknown): value is number => finite(value) && Number.isSafeInteger(value) && value > 0
 const text = (value: unknown): value is string => typeof value === 'string'
 const point = (value: unknown): value is Point => record(value) && finite(value.x) && finite(value.y)
+const complex = (value: unknown): boolean => record(value) && finite(value.re) && finite(value.im)
+function homogeneousPoint(value: unknown): boolean {
+  return Array.isArray(value) && value.length === 3 && value.every(complex) && value.some(z => z.re !== 0 || z.im !== 0)
+}
 
 function parameter(value: unknown): value is CurveParameter {
   return record(value) && finite(value.value) &&
@@ -46,6 +50,8 @@ function parameter(value: unknown): value is CurveParameter {
 }
 function pointInput(value: unknown): value is PointInput {
   return point(value) && (!('parameters' in value) || Array.isArray(value.parameters) && value.parameters.every(parameter)) &&
+    (!('cp' in value) || homogeneousPoint(value.cp)) &&
+    (!('cpInitial' in value) || homogeneousPoint(value.cpInitial)) &&
     (!('locked' in value) || value.locked === true) &&
     (!('retainPrecision' in value) || value.retainPrecision === true)
 }
@@ -88,7 +94,8 @@ function attributes(value: unknown): value is SavedAttributes {
     (value.opacity === undefined || finite(value.opacity) && value.opacity >= 0 && value.opacity <= 1)
 }
 function trackedPoint(value: unknown): value is Point & { radius?: number } {
-  return record(value) && (value.radius === undefined || finite(value.radius) && value.radius > 0) && point(value)
+  return record(value) && (value.radius === undefined || finite(value.radius) && value.radius > 0) && point(value) && (!('cp' in value) || homogeneousPoint(value.cp)) &&
+    (value.complexRadius===undefined||complex(value.complexRadius))
 }
 function track(value: unknown): value is IntersectionTrack {
   return record(value) && record(value.frame) && point(value.frame.origin) && point(value.frame.axis) &&

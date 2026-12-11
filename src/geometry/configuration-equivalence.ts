@@ -1,6 +1,8 @@
 /* Pairwise distances classify ordered point configurations up to all isometries. */
 import type { Curve, Point } from './types'
 import { transformCurve, translation } from './transformations'
+import { affine, distanceSquared, lift, normalize } from './projective'
+import { abs, div, mul, sqrt, sub, sum, type Complex } from './complex'
 
 export interface ConfigurationSymmetries {
   countRotations?: boolean
@@ -31,6 +33,7 @@ export function sameConfiguration(first: readonly number[], second: readonly num
 }
 
 export function configurationSignature(points: readonly Point[], options: ConfigurationSymmetries = {}): number[] {
+  if (points.some(p => p.cp)) return complexConfigurationSignature(points,options)
   const signature = configurationDistances(points)
   const center = configurationCenter(points)
   if (options.countTranslations) signature.push(center.x, center.y)
@@ -44,6 +47,32 @@ export function configurationSignature(points: readonly Point[], options: Config
       const heights = points.map(p => u.x * (p.y - first.y) - u.y * (p.x - first.x))
       const height = heights.find(h => Math.abs(h) > 1e-7)
       signature.push(height ? Math.sign(height) : 0)
+    }
+  }
+  return signature
+}
+
+function complexConfigurationSignature(points:readonly Point[],options:ConfigurationSymmetries):number[] {
+  const packed=(values:readonly Complex[])=>values.flatMap(z=>[z.re,z.im])
+  const homogeneous=points.map(lift)
+  if(homogeneous.some(p=>!abs(p[2])))return [points.length,...homogeneous.flatMap(p=>packed(normalize(p)))]
+  const p=homogeneous.map(affine),signature=[points.length]
+  const squared=homogeneous.flatMap((a,i)=>homogeneous.slice(i+1).map(b=>distanceSquared(a,b)))
+  signature.push(...packed(squared))
+  const center=[0,1].map(i=>div(sum(p.map(v=>v[i])),p.length))
+  if(options.countTranslations)signature.push(...packed(center))
+  const first=p[0],second=first&&p.find(q=>abs(sub(q[0],first[0]))+abs(sub(q[1],first[1]))>1e-10)
+  if(first&&second) {
+    const dx=sub(second[0],first[0]),dy=sub(second[1],first[1]),norm=sqrt(sum([mul(dx,dx),mul(dy,dy)]))
+    if(options.countRotations)signature.push(...packed(abs(norm)?[div(dx,norm),div(dy,norm)]:[dx,dy]))
+    const areas=p.map(q=>sub(mul(dx,sub(q[1],first[1])),mul(dy,sub(q[0],first[0]))))
+    const area=areas.find(z=>abs(z)>1e-10)
+    if(options.countReflections&&area)signature.push(...packed([area]))
+    // Bilinear distances vanish identically on an isotropic line. Ordered ratios
+    // still distinguish its configurations after complex rigid motions.
+    if(!squared.some(z=>abs(z)>1e-10)) {
+      const axis=abs(dx)>abs(dy)?0:1,delta=axis?dy:dx
+      signature.push(...packed(p.map(q=>div(sub(q[axis],first[axis]),delta))))
     }
   }
   return signature

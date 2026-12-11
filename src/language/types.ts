@@ -3,6 +3,7 @@
  * geometry, numeric slider controls, dependency links, and program results. Contains no runtime functions.
  */
 import type { Diagnostic } from '../errors'
+import type { Complex } from '../geometry/complex'
 import type { Angle, ConditionResidual, Curve, DistanceMeasurement, Equation, Geometry, Point, PointInput, Region, Inversion } from '../geometry/types'
 import type { SliderRange } from './slider'
 import type { IntersectionHistory } from '../geometry/intersection-tracking'
@@ -10,8 +11,8 @@ import type { OrderedIntersections } from './constructions'
 
 export type Value =
   | { kind: 'condition'; residuals: readonly ConditionResidual[]; negated?: readonly ConditionResidual[] }
-  | { kind: 'number'; value: number; measurement?: DistanceMeasurement }
-  | ({ kind: 'curve'; distanceFallback?: number } & Curve) // Point-name shorthand also supports numeric contexts.
+  | { kind: 'number'; value: number; complex?: Complex; measurement?: DistanceMeasurement }
+  | ({ kind: 'curve'; distanceFallback?: number; complexDistanceFallback?: Complex } & Curve) // Point-name shorthand also supports numeric contexts.
   | { kind: 'point'; point: Point }
   | Region
   | Angle

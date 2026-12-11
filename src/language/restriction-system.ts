@@ -11,6 +11,7 @@ import type { ProgramLine } from './program'
 import type { ProgramResult } from './types'
 import { idleProjection } from '../geometry/idle-projection'
 import { conditionsHold } from '../geometry/conditions'
+import { chartCoordinates, pointInChart, projectiveChart } from '../geometry/projective-chart'
 
 type Test = (inputs: ReadonlyMap<number, PointInput>) => {
   residuals: readonly ConditionResidual[]; value: Map<number, PointInput>
@@ -35,7 +36,7 @@ function restrictionSystem(origins: readonly ProgramLine[], result: ProgramResul
     const expression = origin.statement!.expression, input = initial[i]
     const previous = stored.get(origin.row) ?? input
     let curve: Curve | undefined
-    if (expression.kind === 'call' && expression.arguments.length) {
+    if (expression.kind === 'call' && expression.name === 'Point' && expression.arguments.length) {
       const value = evaluateExpression(expression.arguments[0], name => {
         if ((result.dependencyGraph.definitions.get(name)?.values().next().value ?? Infinity) >= origin.row) throw errors.undefinedVariable(name)
         const value = result.variables.get(name)
@@ -45,7 +46,7 @@ function restrictionSystem(origins: readonly ProgramLine[], result: ProgramResul
       if (value.kind !== 'curve') throw errors.pointArguments()
       curve = value
     }
-    const frame = curve?.parameterization
+    const frame = curve?.projective?undefined:curve?.parameterization
     if (frame?.kind === 'empty') throw errors.restrictionSystemUndefined()
     const parameter = frame && input.parameters?.find(p => p.kind === frame.kind)
     if (frame && !parameter) throw errors.restrictionSystemUndefined()
@@ -53,10 +54,18 @@ function restrictionSystem(origins: readonly ProgramLine[], result: ProgramResul
       ? parameter && 'branch' in parameter && parameter.branch === -1 ? frame.v : frame.u : frame.direction : undefined
     const step = direction ? scale / (Math.hypot(direction.x, direction.y) || 1) : 1
     const offset = dimensions
-    dimensions += input.locked ? 0 : frame ? 1 : 2
-    if (!input.locked && pointMove?.row === origin.row) dragged.push(...Array.from({ length: frame ? 1 : 2 }, (_, j) => offset + j))
+    const chart = input.cp && !frame ? projectiveChart(input) : undefined
+    const count = chart ? 4 : frame ? 1 : 2
+    dimensions += input.locked ? 0 : count
+    if (dimensions > jointDimensionLimit) throw errors.restrictionSystemLimit()
+    if (!input.locked && pointMove?.row === origin.row) dragged.push(...Array.from({ length: count }, (_, j) => offset + j))
     if (input.locked) { /* Locked inputs remain part of every trial, with no solve coordinates. */ }
-    else if (parameter) {
+    else if (chart) {
+      let saved = chart.values
+      try { saved = chartCoordinates(previous,chart) } catch { /* Continue in the selected nonsingular chart. */ }
+      bounds.push(...chart.values.map(() => ({min:-Infinity,max:Infinity})))
+      retained.push(...saved.map((value,i) => value - chart.values[i]))
+    } else if (parameter) {
       bounds.push({ min: frame?.kind === 'line' && (frame.segment || frame.ray) ? -parameter.value / step : -Infinity,
         max: frame?.kind === 'line' && frame.segment ? (1 - parameter.value) / step : Infinity })
       const saved = previous.parameters?.find(p => p.kind === parameter.kind) ?? parameter
@@ -66,12 +75,12 @@ function restrictionSystem(origins: readonly ProgramLine[], result: ProgramResul
       bounds.push({ min: -Infinity, max: Infinity }, { min: -Infinity, max: Infinity })
       retained.push((previous.x - input.x) / scale, (previous.y - input.y) / scale)
     }
-    return { row: origin.row, input, parameter, offset, step: step || 1, literal: !!literalPoint(expression) }
+    return { row: origin.row, input, parameter, chart, offset, step: step || 1, literal: !!literalPoint(expression) }
   })
   const evaluate = (x: readonly number[]) => {
     const trial = new Map<number, PointInput>()
-    for (const { row, input, parameter, offset, step, literal } of slots) {
-      trial.set(row, input.locked ? input : parameter ? { ...input, parameters: [{ ...parameter, value: parameter.value + x[offset] * step }] } :
+    for (const { row, input, parameter, chart, offset, step, literal } of slots) {
+      trial.set(row, input.locked ? input : chart ? pointInChart(chart,chart.values.map((v,i) => v + x[offset + i]),input) : parameter ? { ...input, parameters: [{ ...parameter, value: parameter.value + x[offset] * step }] } :
         { x: input.x + x[offset] * scale, y: input.y + x[offset + 1] * scale, ...(literal ? { retainPrecision: true as const } : {}) })
     }
     const found = test(trial)
@@ -109,6 +118,7 @@ function reuseDerivatives(system: ReturnType<typeof restrictionSystem>, cache?: 
   const factors: number[] = []
   for (let i = 0; i < system.slots.length; i++) {
     const slot = system.slots[i], previous = cache.slots[i]
+    if (slot.chart || previous.chart) return
     if (slot.row !== previous.row || slot.input.locked !== previous.input.locked || slot.parameter?.kind !== previous.parameter?.kind ||
       Math.hypot(slot.input.x - previous.input.x, slot.input.y - previous.input.y) > 0.25 * cache.scale) return
     if (slot.input.locked) continue
@@ -130,8 +140,14 @@ export function solveRestrictionSystem(origins: readonly ProgramLine[], result: 
     const current = system.evaluate([])
     return current && conditionsHold(current.residuals) ? current.value : undefined
   }
-  return jointProjection(system.dimensions, system.evaluate, system.retained, system.dragged, system.bounds,
+  const solved = jointProjection(system.dimensions, system.evaluate, system.retained, system.dragged, system.bounds,
     reuseDerivatives(system, cache), continuation)
+  if (solved || continuation || !system.slots.some(slot => slot.chart)) return solved
+  // Orthogonal projective points can give a stationary incidence residual at the
+  // chart origin. Recenter one deterministic trial using the same least-squares core.
+  const shift = Array.from({length:system.dimensions},(_,i) => i % 2 ? 0 : i % 4 === 0 ? 0.5 : 1)
+  return jointProjection(system.dimensions,x => system.evaluate(x.map((v,i) => v + shift[i])),
+    system.retained.map((v,i) => v - shift[i]),system.dragged,system.bounds)
 }
 
 export function* retryRestrictionSystem(origins: readonly ProgramLine[], result: ProgramResult,

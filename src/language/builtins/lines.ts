@@ -10,7 +10,7 @@ import { curveValue, pointValue } from '../values'
 
 export function lineCurve(value: Value): LineCurve | undefined {
   if (value.kind !== 'curve' || value.equation.kind !== 'line' || value.parameterization.kind !== 'line') return undefined
-  return { equation: value.equation, parameterization: value.parameterization }
+  return { equation: value.equation, parameterization: value.parameterization, ...(value.projective ? {projective:value.projective} : {}) }
 }
 
 export function evaluateLine([first, second]: readonly Value[], kind: 'line' | 'segment' | 'ray'): Extract<Value, { kind: 'curve' }> {

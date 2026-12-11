@@ -16,6 +16,7 @@ and `src/language/function-catalog.ts` own the current tool/function inventory.
 | Find | Functions / reference |
 | --- | --- |
 | Free or sliding point | [`Point`](language.md#points) |
+| Complex scalar, homogeneous point, or projective cast | [`Complex`, `CP`](language.md#complex-projective-geometry) |
 | Line, ray, segment, fixed-length segment | [`Line`](language.md#lines), [`Ray`](language.md#rays), [`Segment`](language.md#segments) |
 | Midpoint, arc midpoint, center, nearest point | [`Midpoint`, `Center`, `ClosestPoint`](language.md#point-and-line-constructions) |
 
@@ -28,7 +29,7 @@ objects or create positions when the construction bar allows them.
 | Find | Functions / reference |
 | --- | --- |
 | Parallel/perpendicular, foot, bisectors | [`ParallelLine`, `PerpendicularLine`, `Foot`, `PerpendicularBisector`, `AngleBisector`, `ExternalAngleBisector`](language.md#point-and-line-constructions) |
-| Curve crossings | [`Intersect`, `IntersectList`](language.md#intersections) |
+| Curve crossings | [`Intersect`, `IntersectList`](language.md#intersections), [`ResidualIntersectList`](language.md#projective-intersections) |
 | Tangents through a point or between conics | [`Tangent`, `ExternalTangent`, `InternalTangent`](language.md#tangents) |
 | Polar line / pole point | [`Polar`](language.md#polarity) |
 | Equal-power line / point | [`RadicalAxis`, `RadicalCenter`](language.md#circles-and-conics) |
@@ -72,6 +73,7 @@ triangle where the function supports it.
 | Find | Reference |
 | --- | --- |
 | Distance, slope | [Point and line constructions](language.md#point-and-line-constructions) |
+| Bilinear squared distance | [`DistanceSquared`](language.md#complex-metrics-angles-and-branches) |
 | Ordinary or directed angle | [Angles](language.md#angles) |
 | Radius, diameter, inradius, circumradius | [Radii](language.md#radii) |
 | Area, signed area, perimeter, semiperimeter, interior angles | [Polygons](language.md#regions-and-polygons) |

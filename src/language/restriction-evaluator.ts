@@ -12,6 +12,7 @@ import type { Constructions } from './constructions'
 import type { Expression } from './parser'
 import type { ProgramLine } from './program'
 import type { ProgramResult, Value } from './types'
+import { projectiveIncidence, projectivePointOnCurve } from '../geometry/projective-projection'
 
 export function restrictionEvaluator(group: RestrictionGroup, result: ProgramResult, inputs: ReadonlyMap<number, PointInput>, sliders: ReadonlyMap<number, number>,
   fork: (excluded: ReadonlySet<Value>) => Constructions) {
@@ -24,6 +25,7 @@ export function restrictionEvaluator(group: RestrictionGroup, result: ProgramRes
   let movingInputs: ReadonlyMap<number, PointInput> | undefined
   const resolved = new Map<number, PointInput>()
   let constructions: Constructions | undefined
+  let curveResiduals:ConditionResidual[]=[]
 
   const evaluateLine = (line: ProgramLine): Value => {
     const cached = values.get(line.row)
@@ -36,17 +38,18 @@ export function restrictionEvaluator(group: RestrictionGroup, result: ProgramRes
       if (isRestriction(expression)) throw errors.failedDefinition(line.name ?? '')
       const override = movingInputs?.get(line.row)
       const value: Value = override && literalPoint(expression) ? { kind: 'point', point: override } : evaluateExpression(expression,
-        name => lookup(name, line.row), curve => {
-          let input = override ?? result.pointInputs.get(line.row) ?? inputs.get(line.row) ?? { x: 0, y: 0 }
-          if (override && curve) {
+        name => lookup(name, line.row), (curve,seed) => {
+          let input: PointInput = override ?? result.pointInputs.get(line.row) ?? inputs.get(line.row) ?? seed ?? { x: 0, y: 0 }
+          if (override && curve && !curve.projective) {
             const frame = curve.parameterization
             const parameter = override.parameters?.find(p => p.kind === frame.kind)
             if (!parameter) throw errors.pointParameterUndefined()
             const value = boundedParameterValue(frame, parameter.value)
             input = { ...override, parameters: [{ ...parameter, value }] }
           }
-          const point = curve ? pointOnCurve(curve, input) : input
+          const point = curve ? curve.projective ? override??projectivePointOnCurve(curve,input) : pointOnCurve(curve, input) : input
           if (!point) throw errors.pointParameterUndefined()
+          if(curve?.projective)curveResiduals.push(...projectiveIncidence(point,curve))
           if (override) resolved.set(line.row, point)
           return point
         }, range => sliderValue(range, sliders.get(line.row)),
@@ -73,7 +76,7 @@ export function restrictionEvaluator(group: RestrictionGroup, result: ProgramRes
   }
 
   const test = (): readonly ConditionResidual[] | undefined => {
-    values.clear(); evaluating.clear(); resolved.clear()
+    values.clear(); evaluating.clear(); resolved.clear();curveResiduals=[]
     constructions = group.tracked ? fork(excluded) : undefined
     if (constructions) {
       // Rebuild definition order for incidence-aware selectors. Unaffected values are reused.
@@ -103,7 +106,7 @@ export function restrictionEvaluator(group: RestrictionGroup, result: ProgramRes
         return undefined
       }
     }
-    return residuals
+    return [...residuals,...curveResiduals]
   }
   return {
     failures, evaluated,

@@ -1,3 +1,4 @@
+import { homogeneous, pointClass, projectivePoint } from '../geometry/projective'
 /*
  * Owns Canvas sizing, redraw scheduling, picking, and object-drag coordination.
  * createViewport() binds the canvas lifecycle; renderFrame() draws and updates hover;
@@ -378,6 +379,11 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
         }
         if (!movement) return
         const world = toWorld(position, dragView)
+        if(movement!=='translation'&&point?.cp && pointClass(point.cp)==='infinite') {
+          const x=world.x-dragView.center.x,y=world.y-dragView.center.y
+          if(x||y)objectDragging.move(projectivePoint(homogeneous(x,y,0)))
+          return
+        }
         objectDragging.move(movement === 'translation' ? { x: world.x - start.x, y: world.y - start.y } :
           toWorld(movement === 'constrained' ? position : { x: position.x - offset.x, y: position.y - offset.y }, dragView))
       },

@@ -144,7 +144,7 @@ export function applyRestrictions(lines: ProgramLine[], initial: ProgramResult, 
   for (const [index, group] of groups.entries()) {
     if (group.restrictions.some(restriction => failures.has(restriction.line.row))) continue
     try {
-      const evaluator = group.origins.length > 1 ?
+      const evaluator = group.origins.length > 1 || group.origins.some(origin => inputs.get(origin.row)?.cp) ?
         restrictionEvaluator(group, result, inputs, sliders, excluded => fork(result, excluded)) : undefined
       const solution = evaluator ? {
         chosen: solveRestrictionSystem(group.origins, result, inputs, stored, pointMove, evaluator.testInputs, group.derivatives, continuation),

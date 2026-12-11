@@ -4,8 +4,12 @@ import { coincidentPoints, negateResiduals } from '../geometry/conditions'
 import { arithmetic } from './arithmetic'
 import type { Value } from './types'
 import { numberValue, pointValue } from './values'
+import { projectiveBinary, projectiveUnary } from './projective-arithmetic'
+import type { Complex } from '../geometry/complex'
 
 export function unaryValue(operator: string, value: Value): Value {
+  const promoted = projectiveUnary(operator,value)
+  if (promoted) return promoted
   if (operator === '!') {
     if (value.kind !== 'condition') throw errors.conditionNegation()
     return value.negated ? { kind: 'condition', residuals: value.negated } :
@@ -18,7 +22,9 @@ export function unaryValue(operator: string, value: Value): Value {
   return { kind: 'number', value: sign * value.value }
 }
 
-export function binaryValue(operator: string, left: Value, right: Value): Value {
+export function binaryValue(operator: string, left: Value, right: Value, root?: (z:Complex)=>Complex): Value {
+  const promoted = projectiveBinary(operator,left,right,root)
+  if (promoted) return promoted
   if (operator === '&&') {
     if (left.kind !== 'condition' || right.kind !== 'condition') throw errors.conditionConjunction()
     // Keep every signed residual, including false clauses, for joint solving.

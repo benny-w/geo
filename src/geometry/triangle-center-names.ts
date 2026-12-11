@@ -210,5 +210,5 @@ export function triangleCenterName(index: number): string | undefined {
 
 export function triangleCenterLabel(index: number): string | undefined {
   const name = triangleCenterName(index)
-  return name ? `X(${index}): ${name}${index === 30 ? ' (at infinity; unsupported)' : ''}` : undefined
+  return name ? `X(${index}): ${name}${index === 30 ? ' (at infinity; use CP vertices)' : ''}` : undefined
 }

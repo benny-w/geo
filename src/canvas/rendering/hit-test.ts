@@ -1,3 +1,4 @@
+import { pointScreens } from './projective-points'
 /*
  * Picks geometry using the paths used for drawing and CSS-pixel tolerance.
  * hitTestEquations() returns at most one hit: point, then curve, then region,
@@ -32,7 +33,7 @@ export function hitTestRectangle(view: View, equations: Geometry[], rectangle: S
     return equations.flatMap((geometry, index) => {
       const paths = geometry.kind === 'region' ? regionBoundaries(geometry).flatMap(edge =>
         curvePaths(edge, visibleBounds(view), 0.35 / view.scale)) : objectPaths(geometry, view, attributes(index))
-      const hit = geometry.kind === 'point' ? pointInBounds(toScreen(geometry.point, view), bounds) :
+      const hit = geometry.kind === 'point' ? pointScreens(geometry.point,view).some(p=>pointInBounds(p,bounds)) :
         geometry.kind === 'region' && !geometry.image ? regionIntersectsBounds({ ...geometry, points: geometry.points.map(p => toScreen(p, view)) }, bounds) :
           paths.some(path => pathIntersectsBounds(screenPath(path, view), bounds)) ||
           (geometry.kind === 'region' ? regionContainsPoint(geometry, center) :
@@ -44,7 +45,7 @@ export function hitTestRectangle(view: View, equations: Geometry[], rectangle: S
   const last = toWorld({ x: right, y: top }, view)
   const bounds = { left: first.x, right: last.x, bottom: first.y, top: last.y }
   return equations.flatMap((geometry, index) => {
-    const hit = geometry.kind === 'point' ? pointInBounds(geometry.point, bounds) :
+    const hit = geometry.kind === 'point' ? pointScreens(geometry.point,view).some(p=>p.x>=left&&p.x<=right&&p.y>=top&&p.y<=bottom) :
       geometry.kind === 'region' ? regionIntersectsBounds(geometry, bounds) :
         objectPaths(geometry, view, attributes(index)).some(path => pathIntersectsBounds(path, bounds)) ||
           geometry.kind === 'conic' && !geometry.arc && hasFill(attributes(index)) &&
@@ -134,8 +135,8 @@ export function hitTestPoints(ctx: CanvasRenderingContext2D, view: View, equatio
       tracePoint(ctx, view, geometry.point, Math.max(16, size / 2 + 10))
       if (!ctx.isPointInPath(point.x, point.y)) continue
       // Keep the point itself easy to grab without swallowing nearby angle markers.
-      const center = toScreen(geometry.point, view)
-      if (Math.hypot(point.x - center.x, point.y - center.y) > Math.max(6, size / 2 + 2)) {
+      const distance = Math.min(...pointScreens(geometry.point,view).map(center => Math.hypot(point.x - center.x,point.y - center.y)))
+      if (distance > Math.max(6, size / 2 + 2)) {
         angleHit ??= equations.some((equation, index) => equation.kind === 'angle' &&
           hitTestCurve(ctx, view, equation, point, attributes(index)))
         if (angleHit) continue

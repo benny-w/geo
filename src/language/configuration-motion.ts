@@ -30,6 +30,7 @@ function translatedValue(before: Value, after: Value, shift: Point): boolean {
 // Conservative: coordinate access, fixed inline points, and implicit equations may
 // anchor a construction to the world. Keep all search freedoms in those cases.
 export function permitsRigidMotion(expressions: readonly Expression[], result: ProgramResult): boolean {
+  if ([...result.pointInputs.values()].some(p => p.cp)) return false
   function visit(expression: Expression, root = false): boolean {
     switch (expression.kind) {
       case 'point': return root && isEditablePoint(expression)
@@ -57,6 +58,7 @@ export function permitsRigidMotion(expressions: readonly Expression[], result: P
 
 export function centeredConfiguration(lines: ProgramLine[], result: ProgramResult, inputs: ReadonlyMap<number, PointInput>,
   valid: (result: ProgramResult) => boolean): { result: ProgramResult; inputs: ReadonlyMap<number, PointInput> } {
+  if ([...inputs.values()].some(p => p.cp)) return {result,inputs}
   if ([...inputs.values()].some(input => input.locked)) return { result, inputs }
   const points = [...new Set([...result.lineValues.values()].flatMap(configurationPoints))]
   const center = configurationCenter(points)

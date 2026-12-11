@@ -68,6 +68,13 @@ any character follows the current row's first opening parenthesis. Deleting back
 to that parenthesis shows hints again.
 Drag the editor edge to resize, or use its tab to collapse it.
 
+For complex/projective constructions, use `CP(x,y)` or `CP(X,Y,Z)` and
+`Complex(re,im)`; unassigned `i` is the imaginary unit. For example,
+`P=Intersect(CP(Graph("y=0")),CP(Graph("y=1")))` has linked infinity markers.
+Nonreal results expose coordinates beside their source rows without a canvas
+proxy. `ResidualIntersectList(c,d)` removes the fixed circular points from a
+pair of CP circle intersections. See [CP² semantics and domains](language.md#complex-projective-geometry).
+
 Rename through an object's context menu or Enter. References update together;
 custom labels can be kept separately. Editing only the definition's name also
 updates references when enabled in Settings.

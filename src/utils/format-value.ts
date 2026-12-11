@@ -10,6 +10,8 @@ import { angleDegrees } from '../geometry/angles'
 import { formatTagNumber } from './rounding'
 import { formatNumber } from './format-number'
 import { conditionsHold } from '../geometry/conditions'
+import type { Complex } from '../geometry/complex'
+import { pointClass } from '../geometry/projective'
 
 type NumberFormatter = (value: number) => string
 
@@ -40,10 +42,14 @@ function squaredCoordinate(symbol: string, center: number, format: NumberFormatt
 }
 
 export function formatValue(value: Value, format: NumberFormatter = formatTagNumber): string {
+  const complex = (z: Complex): string => z.im === 0 ? format(z.re) : z.re === 0 ? `${format(z.im)}i` : `${format(z.re)}${z.im < 0 ? '' : '+'}${format(z.im)}i`
   if (value.kind === 'trace') return `Trace(${formatValue(value.object, format)})`
   if (value.kind === 'condition') return value.residuals.every(row => row.satisfied ?? conditionsHold([row])) ? 'true' : 'false'
   if (value.kind === 'list') return `[${value.items.map(item => formatValue(item, format)).join(',')}]`
-  if (value.kind === 'number') return format(value.value)
+  if (value.kind === 'number') return value.complex ? complex(value.complex) : format(value.value)
+  if (value.kind === 'point' && value.point.cp) return `CP[${value.point.cp.map(complex).join(':')}] (${pointClass(value.point.cp)})`
+  if (value.kind === 'curve' && value.projective) return `${value.projective.kind === 'line' ? 'CP line' : 'CP conic'}[${value.projective.coefficients.map(complex).join(':')}]`
+  if (value.kind === 'angle' && value.complexClass) return `exp(2iθ)=${complex(value.complexClass)}`
   if (value.kind === 'angle') return `${format(angleDegrees(value))}°`
   if (value.kind === 'point') return `(${format(value.point.x)},${format(value.point.y)})`
   if (value.kind === 'polygon') {

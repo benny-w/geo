@@ -14,6 +14,7 @@ import { boundedParameterValue } from '../geometry/parameterization'
 import { configurationSignature, sameConfiguration } from '../geometry/configuration-equivalence'
 import { isRestriction, restrictedPointOrigins, restrictionArgument } from './restrictions'
 import { centeredConfiguration, configurationPoints, permitsRigidMotion } from './configuration-motion'
+import { projectiveChart, pointInChart } from '../geometry/projective-chart'
 
 export interface ConfigurationSolution {
   inputs: ReadonlyMap<number, PointInput>
@@ -108,6 +109,7 @@ function inputSlots(lines: readonly ProgramLine[], initial: ProgramResult, store
       if (!usable) return []
     }
     const offset = dimensions
+    const chart = input.cp ? projectiveChart(input) : undefined
     let axes: Point[] = [{ x: 1, y: 0 }, { x: 0, y: 1 }]
     if (!constrained && rigid && !options.countTranslations) {
       if (!anchor) { anchor = input; axes = [] }
@@ -117,10 +119,10 @@ function inputSlots(lines: readonly ProgramLine[], initial: ProgramResult, store
         oriented = true
       }
     }
-    dimensions += constrained ? 1 : axes.length
+    dimensions += chart ? 4 : constrained ? 1 : axes.length
     const branchIndex = constrained ? constrainedCount++ : 0
-    return [{ row: line.row, input, constrained, axes, parameterStep, branchIndex, offset, literal: !isStoredPoint(expression),
-      curve: constrained && expression.kind === 'call' ? expression.arguments[0] : undefined }]
+    return [{ row: line.row, input, constrained, axes, chart, parameterStep, branchIndex, offset, literal: !isStoredPoint(expression),
+      curve: constrained && !chart && expression.kind === 'call' ? expression.arguments[0] : undefined }]
   })
   return { slots, dimensions }
 }
@@ -154,7 +156,8 @@ export async function findConfigurations(
     const inputs = new Map(stored)
     for (const slot of slots) {
       const { input, offset, row } = slot
-      if (slot.constrained) {
+      if (slot.chart) inputs.set(row,pointInChart(slot.chart,slot.chart.values.map((v,i) => v + x[offset + i]),input))
+      else if (slot.constrained) {
         const kinds = ['line', 'conic', 'parallel', 'crossing'] as const
         const parameters: CurveParameter[] = kinds.map(kind => {
           const previous = input.parameters?.find(p => p.kind === kind)

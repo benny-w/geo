@@ -1,3 +1,4 @@
+import { pointScreens } from './projective-points'
 /*
  * Places object names and slider value labels near their anchors in CSS pixels.
  * labelAnchor() uses points, visible segment midpoints, inset line ends, or conic
@@ -75,7 +76,7 @@ function isVisible(point: ScreenPoint, view: View): boolean {
 }
 
 export function labelAnchor(geometry: Exclude<Geometry, Angle>, view: View): ScreenPoint | undefined {
-  if (geometry.kind === 'point') return toScreen(geometry.point, view)
+  if (geometry.kind === 'point') return pointScreens(geometry.point,view)[0]
   if (geometry.kind === 'region') {
     const anchor = regionAnchor(geometry)
     return anchor ? toScreen(anchor, view) : undefined

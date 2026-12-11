@@ -6,6 +6,9 @@ import type { Triangle } from '../../geometry/types'
 import type { BuiltinFunction } from '../builtins'
 import type { Value } from '../types'
 import { numberValue } from '../values'
+import { requireRealDomain } from '../projective-builtins'
+import { complexNumber, isComplexDomain } from '../projective-values'
+import { c } from '../../geometry/complex'
 
 export function triangleArguments(args: readonly Value[], argumentError: () => Error): Triangle {
   if (args.length === 1) {
@@ -32,7 +35,7 @@ function centerFunction(name: string, index?: number): BuiltinFunction {
   const numbered = name === 'TriangleCenter'
   const argumentError = () => errors.triangleCenterArguments(name, numbered)
   return {
-    arities: numbered ? [2, 4] : [1, 3], argumentError,
+    arities: numbered ? [2, 4] : [1, 3], argumentError, ...(index === undefined ? {} : { centerIndex:index }),
     evaluate(args) {
       let selected = index
       if (numbered) {
@@ -80,10 +83,12 @@ export const triangleCenterFunctions: Record<string, BuiltinFunction> = {
     arities: [2, 4], argumentError: errors.identifyCenterArguments,
     evaluateCall(call, context) {
       const [point, ...args] = call.arguments.map(argument => context.evaluate(argument))
+      requireRealDomain('IdentifyCenter',[point,...args])
       if (point.kind !== 'point') throw errors.identifyCenterArguments()
       triangleArguments(args, errors.identifyCenterArguments)
       if (!context.identifyCenter) throw errors.identifyCenterContext()
-      return { kind: 'number', value: context.identifyCenter(call) }
+      const value=context.identifyCenter(call)
+      return [point,...args].some(isComplexDomain)?complexNumber(c(value)):{ kind: 'number', value }
     },
   },
   Inradius: radiusFunction('Inradius'),

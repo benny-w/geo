@@ -6,6 +6,8 @@ import { definedNames, parseProgram, type ProgramLine } from './program'
 import { restrictedPointOrigins } from './restrictions'
 import { expressionSource } from './source'
 import type { ProgramResult, Value } from './types'
+import { abs, c } from '../geometry/complex'
+import { conicDeterminant } from '../geometry/projective-constructions'
 
 export interface MovingPointDriver {
   row: number; name?: string; label: string; pathLabel: string; baseDegree: 1 | 2
@@ -46,7 +48,7 @@ function drivers(lines: ProgramLine[], result: ProgramResult): MovingPointDriver
     if (call?.kind !== 'call' || call.name !== 'Point' || call.arguments.length !== 1 ||
       !curve || restricted.has(line.row) || result.editablePoints.get(line.row) !== line.row ||
       result.lineValues.get(line.row)?.kind !== 'point') return []
-    const baseDegree = curve.parameterization.kind === 'line' ? 1 :
+    const baseDegree = curve.projective ? curve.projective.kind==='line'?1:abs(conicDeterminant(curve.projective))>1e-12?2:undefined : curve.parameterization.kind === 'line' ? 1 :
       curve.parameterization.kind === 'conic' && curve.parameterization.l !== 0 ? 2 : undefined
     if (!baseDegree) return []
     return [{ row: line.row, name: line.name, label: line.name ?? `Row ${line.row}`,
@@ -99,7 +101,8 @@ export function analyzeMovingPoints(program: string | ProgramLine[], result: Pro
     switch (node.kind) {
       case 'number': return { ...numeric(0, 0), value: { kind: 'number', value: node.value } }
       case 'string': return bound('other', 0)
-      case 'variable': return names.get(node.name) ?? (result.variables.has(node.name) ? fixed(result.variables.get(node.name)) : unsupported('The referenced value is unavailable.'))
+      case 'variable': return names.get(node.name) ?? (result.variables.has(node.name) ? fixed(result.variables.get(node.name)) :
+        node.name==='i'&&!result.dependencyGraph.definitions.has('i')?fixed({kind:'number',value:NaN,complex:c(0,1)}):unsupported('The referenced value is unavailable.'))
       case 'unary': {
         const operand = expression(node.operand)
         if (node.operator !== '+' && node.operator !== '-') return unsupported('Logical operations have no projective degree.')
@@ -135,7 +138,7 @@ export function analyzeMovingPoints(program: string | ProgramLine[], result: Pro
       case 'member': {
         const object = expression(node.object)
         if (object.degree === undefined) return object
-        return object.kind === 'point' && ['x', 'y'].includes(node.name) ? numeric(object.degree, object.degree) :
+        return object.kind === 'point' && ['x', 'y','X','Y','Z'].includes(node.name) ? numeric(object.degree, object.degree) :
           unsupported('This member has no supported degree rule.')
       }
       case 'list': {
@@ -158,6 +161,13 @@ export function analyzeMovingPoints(program: string | ProgramLine[], result: Pro
     const [a, b, c] = args, d = args.map(arg => arg.degree!), sum = d.reduce((x, y) => x + y, 0)
     const output = (kind: Kind, value = sum) => bound(kind, value)
     if (node.name === 'Trace') return a ?? unsupported('The trace has no object.')
+    if(node.name==='CP') {
+      if(args.length===1)return a!
+      if(args.length===0)return output('point',0)
+      return output('point',sum)
+    }
+    if(node.name==='Complex')return numeric(sum,sum)
+    if(node.name==='DistanceSquared')return numeric(2*sum,2*sum)
     if (node.name === 'Point') return !hasMovingSource(node) ? output('point', 0) : unsupported('A stored point on a moving curve frame has no supported degree rule.')
     if (node.name === 'Line' || node.name === 'Segment' || node.name === 'Ray') {
       return a && b && a.kind === 'point' && b.kind === 'point' ? join(a, b) :

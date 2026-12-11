@@ -118,7 +118,7 @@ test('tool search excludes the fixed Select mode', t => {
 test('intersection search lists one Intersect tool and a distinct list command', t => {
  const f = setup(t)
  emit(f.toggle, 'click'); f.query('Intersect')
- assert.deepEqual(f.items.map(item => item.textContent), ['Intersect', 'Intersect list', 'Is intersecting'])
+ assert.deepEqual(f.items.map(item => item.textContent), ['Intersect', 'Intersect list', 'Is intersecting', 'Residual intersect list'])
  emit(f.items[0], 'click')
  assert.deepEqual(f.modes, [{ mode: 'intersect', keyboard: false, persistent: false }])
 })

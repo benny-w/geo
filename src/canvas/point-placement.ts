@@ -6,6 +6,7 @@ import { withinRange } from '../geometry/lines'
 import type { PlacementCurve, PointPlacement } from '../document/point-placement'
 import { formatDraggedCoordinate } from '../utils/rounding'
 import { toWorld, type ScreenPoint, type View } from './view'
+import { pointClass } from '../geometry/projective'
 
 export function pointPlacement(pointer: ScreenPoint, view: View, curves: readonly PlacementCurve[]): PointPlacement {
   const point = toWorld(pointer, view)
@@ -29,6 +30,7 @@ export function pointPlacement(pointer: ScreenPoint, view: View, curves: readonl
       const first = nearby[i].curve, second = nearby[j].curve
       const points = first.intersections ? first.intersections(second) : intersectionPoints(first.equation, second.equation)
       points?.forEach((candidate, index) => {
+        if(candidate.cp && pointClass(candidate.cp)!=='finite') return
         if (!visible(first, candidate) || !visible(second, candidate)) return
         const d = distance(candidate)
         if (d > bestDistance) return

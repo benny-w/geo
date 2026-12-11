@@ -47,7 +47,8 @@ export function attributeObject(result: ProgramResult, row: number): AttributeOb
     object = { row, name: measurement.name, type: 'Distance', thickness: false, size: false,
       defaultLabel: '', allowEmptyLabel: true, precision: true }
   } else if (polygon) {
-    const region = result.graphs.find(graph => graph.row === row && graph.equation.kind === 'region')!
+    const region = result.graphs.find(graph => graph.row === row && graph.equation.kind === 'region')
+    if(!region)return
     object = { row, name: region.name, type: 'Polygon', thickness: true, size: false,
       opacity: true, stroke: true, defaultLabel: region.name ?? '' }
   } else if (graph) {

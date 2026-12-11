@@ -1,3 +1,4 @@
+import { realAffinePoint } from './projective'
 /* Finite diagram bounds for framing previews; unbounded curves do not set the crop. */
 import { angleInArc, arcPoint } from './arcs'
 import { reduceConic, sameSign } from './conic-analysis'
@@ -6,7 +7,7 @@ import { clipLine, restrictedBounds } from './lines'
 import type { Bounds, Geometry, Point } from './types'
 
 function pointBounds(points: readonly Point[]): Bounds | undefined {
-  if (!points.length || points.some(p => !Number.isFinite(p.x) || !Number.isFinite(p.y))) return
+  if (!points.length || points.some(p => !Number.isFinite(p.x) || !Number.isFinite(p.y) || p.cp && !realAffinePoint(p.cp))) return
   return {
     left: Math.min(...points.map(p => p.x)), right: Math.max(...points.map(p => p.x)),
     bottom: Math.min(...points.map(p => p.y)), top: Math.max(...points.map(p => p.y)),

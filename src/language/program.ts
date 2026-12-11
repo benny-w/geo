@@ -9,6 +9,8 @@
  * runProgram() combines parsing and evaluation for source text.
  */
 import type { Point, PointInput } from '../geometry/types'
+import { homogeneous, pointClass, projectiveDistance, realAffinePoint, realityTolerance } from '../geometry/projective'
+import { projectivePointOnCurve } from '../geometry/projective-projection'
 import { pointOnCurve } from '../geometry/parameterization'
 import { inversionArguments } from './inversion'
 import { finite } from './arithmetic'
@@ -28,6 +30,8 @@ import { applyRestrictions, hasRestrictions, isRestriction, restrictionArgument,
 import { isStoredPoint, isEditablePoint } from './editable-points'
 import { identifyCenter } from './identify-center'
 import type { CallContext } from './builtins'
+import { conditionsHold } from '../geometry/conditions'
+import { isComplexDomain } from './projective-values'
 export { isStoredPoint, isEditablePoint } from './editable-points'
 
 const evaluationConstructions = new WeakMap<ProgramResult, Constructions>()
@@ -145,6 +149,10 @@ function evaluatePass(lines: ProgramLine[], pointInputs: ReadonlyMap<number, Poi
     if (!value) throw errors.undefinedVariable(name)
     return value
   }
+  function editableOrigin(expression:Expression):number|undefined {
+    if(expression.kind==='variable')return editableDefinitions.get(expression.name)
+    if(expression.kind==='call'&&expression.name==='CP'&&expression.arguments.length===1)return editableOrigin(expression.arguments[0])
+  }
 
   for (const line of lines) {
     const names = definedNames(line)
@@ -184,13 +192,16 @@ function evaluatePass(lines: ProgramLine[], pointInputs: ReadonlyMap<number, Poi
       let resolvedInput: PointInput | undefined = literalOverride
       let range: SliderRange | undefined
       const value: Value = literalOverride ? { kind: 'point', point: { x: finite(literalOverride.x), y: finite(literalOverride.y) } } :
-        evaluateExpression(expression, lookup, isStoredPoint(expression) ? curve => {
+        evaluateExpression(expression, lookup, isStoredPoint(expression) ? (curve,seed) => {
         if (curve) { result.pointCurves ??= new Map(); result.pointCurves.set(line.row, curve) }
-        const input = pointInputs.get(line.row) ?? { x: 0, y: 0 }
+        const stored=pointInputs.get(line.row)
+        const input: PointInput = seed?.cp&&stored?.cpInitial&&projectiveDistance(seed.cp,stored.cpInitial)>1e-12 ?
+          {...seed,...(stored.locked?{locked:true as const}:{})}:stored??seed??{ x: 0, y: 0 }
         const target = pointMove?.row === line.row && (!input.locked || curve) ? pointMove.point : undefined
-        resolvedInput = curve ? pointOnCurve(curve, input, target) : target ?? input
+        resolvedInput = curve ? curve.projective?projectivePointOnCurve(curve,input,target):pointOnCurve(curve, input, target) : target && seed?.cp ? { ...target,cp:target.cp ?? homogeneous(target.x,target.y) } : target ?? input
         if (!resolvedInput) throw curve?.parameterization.kind === 'empty' ? errors.emptyPointCurve() : errors.pointParameterUndefined()
-        return { x: finite(resolvedInput.x), y: finite(resolvedInput.y) }
+        if(seed?.cp)resolvedInput={...resolvedInput,cpInitial:seed.cp}
+        return { x:finite(resolvedInput.x),y:finite(resolvedInput.y),...(resolvedInput.cp?{cp:resolvedInput.cp}:{}) }
       } : undefined, isSlider(expression) ? bounds => {
         range = bounds
         return sliderValue(bounds, sliderInputs.get(line.row))
@@ -205,8 +216,7 @@ function evaluatePass(lines: ProgramLine[], pointInputs: ReadonlyMap<number, Poi
       }
       if (resolvedInput) result.pointInputs.set(line.row, resolvedInput)
       if (value.kind === 'point') {
-        const origin = isEditablePoint(expression) ? line.row :
-          expression.kind === 'variable' ? editableDefinitions.get(expression.name) : undefined
+        const origin = isEditablePoint(expression) ? line.row :editableOrigin(expression)
         if (origin !== undefined) {
           result.editablePoints.set(line.row, origin)
           if (line.name) editableDefinitions.set(line.name, origin)
@@ -260,6 +270,21 @@ function evaluatePass(lines: ProgramLine[], pointInputs: ReadonlyMap<number, Poi
       for (const name of names) failed.add(name)
     }
   }
+  const complexProgram=restrictions&&[...result.lineValues.values()].some(isComplexDomain)
+  if(restrictions)for(const line of lines) {
+    const call=line.statement?.expression
+    if(!call||!isRestriction(call)||result.errors.some(error=>error.row===line.row))continue
+    const condition=call.conditionExpression??call.arguments[1]
+    if(!complexProgram&&!complexSyntax(condition,result.dependencyGraph.definitions.has('i')))continue
+    // Reevaluate accepted conditions once in isolation. Only root sheets become
+    // document history; incidental condition constructions remain local.
+    const trial=constructions.fork(new Set())
+    try {
+      const value=evaluateExpression(condition,lookup,undefined,undefined,
+        {constructions:trial,key:`restriction:${line.row}`,identifyCenter:identify})
+      if(value.kind==='condition'&&conditionsHold(value.residuals))constructions.acceptRoots(trial)
+    } catch { /* Existing restriction diagnostics own failures, never this history pass. */ }
+  }
   constructions.finish()
   return result
 
@@ -279,12 +304,32 @@ function evaluatePass(lines: ProgramLine[], pointInputs: ReadonlyMap<number, Poi
       result.measurements.push({ ...value.measurement, row, ...(name ? { name } : {}) })
     }
     if (value.kind !== 'curve' && value.kind !== 'point' && value.kind !== 'region' && value.kind !== 'angle') return
+    if (value.kind === 'point' && value.point.cp && pointClass(value.point.cp) === 'nonreal') return
+    if(value.kind==='point'&&value.point.cp&&pointClass(value.point.cp)==='finite'&&!realAffinePoint(value.point.cp))return
+    if (value.kind === 'curve' && value.projective && value.projective.coefficients.some(z => Math.abs(z.im) > realityTolerance)) return
+    if (value.kind === 'region' && value.points.some(p => p.cp && pointClass(p.cp) !== 'finite')) return
+    if (value.kind === 'angle' && value.complexClass && (!Number.isFinite(value.vertex.x) || Math.abs(Math.hypot(value.complexClass.re,value.complexClass.im) - 1) > 1e-10)) return
     result.graphs.push({
       row,
       equation: value.kind === 'curve' ? value.equation : value.kind === 'point' ? { kind: 'point', point: value.point } : value,
       ...(trace ? { trace } : {}),
       ...(name ? { name } : {}),
     })
+  }
+}
+
+function complexSyntax(expression:Expression,definedI:boolean):boolean {
+  switch(expression.kind) {
+    case 'variable':return expression.name==='i'&&!definedI
+    case 'call':return ['CP','Complex'].includes(expression.name)||expression.arguments.some(e=>complexSyntax(e,definedI))||
+      !!expression.graphExpression&&complexSyntax(expression.graphExpression,definedI)
+    case 'binary':return complexSyntax(expression.left,definedI)||complexSyntax(expression.right,definedI)
+    case 'unary':return complexSyntax(expression.operand,definedI)
+    case 'point':return complexSyntax(expression.x,definedI)||complexSyntax(expression.y,definedI)
+    case 'list':return expression.items.some(e=>complexSyntax(e,definedI))
+    case 'member':return complexSyntax(expression.object,definedI)
+    case 'index':return complexSyntax(expression.object,definedI)||complexSyntax(expression.index,definedI)
+    default:return false
   }
 }
 

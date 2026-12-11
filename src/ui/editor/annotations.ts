@@ -15,6 +15,7 @@ import { triangleCenterLabel } from '../../geometry/triangle-center-names'
 import { bindErrorTooltip } from './tooltip'
 import { annotationLeft, editorSpacing, scrollFromWheel } from './scrolling'
 import type { LineError, ProgramResult, Value } from '../../language/types'
+import { isComplexDomain } from '../../language/projective-values'
 
 export type RowSelectionMode = 'replace' | 'toggle' | 'range'
 
@@ -94,7 +95,7 @@ export function createAnnotations(panel: HTMLElement, onToggleVisibility: (row: 
       }
       numberRows.append(marker)
       const value = program.lineValues.get(row)
-      const showResult = value?.kind === 'number' || value?.kind === 'angle' || value?.kind === 'list' || value?.kind === 'polygon' ||
+      const showResult = value && isComplexDomain(value) || value?.kind === 'number' || value?.kind === 'angle' || value?.kind === 'list' || value?.kind === 'polygon' ||
         (program.dependencyGraph.dependencies.get(row)?.size ?? 0) > 0
       const center = program.triangleCenterIndices?.get(row)
       const satisfaction = program.restrictionSatisfaction?.get(row)

@@ -8,6 +8,8 @@ import type { Value } from './types'
 import { numberValue } from './values'
 import type { Constructions } from './constructions'
 import { pointPairValue, resolveVariable } from './distance-shorthand'
+import { homogeneous } from '../geometry/projective'
+import { complexNumber, coordinate, cpPointValue, isComplexDomain, promote, scalar } from './projective-values'
 
 export interface EvaluationScope {
   constructions?: Constructions
@@ -40,7 +42,10 @@ function evaluateNode(expression: Expression, lookup: (name: string) => Value, r
   switch (expression.kind) {
     case 'number': return { kind: 'number', value: finite(expression.value) }
     case 'variable': return resolveVariable(expression.name, lookup, pair)
-    case 'list': return { kind: 'list', items: expression.items.map((item, i) => evaluate(item, `item${i}`)) }
+    case 'list': {
+      const value: Value = { kind:'list',items:expression.items.map((item,i) => evaluate(item,`item${i}`)) }
+      return isComplexDomain(value) ? promote(value) : value
+    }
     case 'index': {
       const object = evaluate(expression.object, 'object')
       if (object.kind !== 'list' && object.kind !== 'polygon') throw errors.listRequired()
@@ -51,13 +56,16 @@ function evaluateNode(expression: Expression, lookup: (name: string) => Value, r
       if (index.value < 0 || index.value >= items.length) throw errors.listIndexBounds()
       return items[index.value]
     }
-    case 'point': return {
-      kind: 'point',
-      point: { x: numeric(evaluate(expression.x, 'x')), y: numeric(evaluate(expression.y, 'y')) },
+    case 'point': {
+      const x = evaluate(expression.x,'x'), y = evaluate(expression.y,'y')
+      return isComplexDomain(x) || isComplexDomain(y) ? cpPointValue(homogeneous(scalar(x),scalar(y))) :
+        { kind: 'point', point: { x: numeric(x),y: numeric(y) } }
     }
     case 'member': {
       const object = evaluate(expression.object, 'object')
+      if (object.kind === 'number' && object.complex && (expression.name === 're' || expression.name === 'im')) return complexNumber({re:object.complex[expression.name],im:0})
       if (object.kind !== 'point') throw errors.pointRequired()
+      if (object.point.cp) return complexNumber(coordinate(object.point.cp,expression.name))
       if (expression.name !== 'x' && expression.name !== 'y') throw errors.unknownCoordinate(expression.name)
       return { kind: 'number', value: object.point[expression.name] }
     }
@@ -67,7 +75,7 @@ function evaluateNode(expression: Expression, lookup: (name: string) => Value, r
       // Implicit point pairs retain line/distance shorthand after generated
       // definitions substitute point expressions. Explicit multiplication stays invalid.
       if (expression.implicit && left.kind === 'point' && right.kind === 'point') return pair(left, right)
-      return binaryValue(expression.operator, left, right)
+      return binaryValue(expression.operator, left, right,scope?.constructions?z=>scope.constructions!.squareRoot(z,`${scope.key}/angle`):undefined)
     }
     case 'string': throw errors.stringOutsideGraph()
     case 'call': {

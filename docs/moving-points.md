@@ -45,6 +45,12 @@ circles/five-point conics, polarity, fixed transformations, and rational numeric
 coordinate expressions. Aliases/fixed indexing preserve analysis. An unsupported
 construction can still be fixed if independent of the driver.
 
+CP casts preserve structural degree bounds, and CP homogeneous constructors,
+`Complex`, and `DistanceSquared` propagate rational bounds. A `Point` on a fixed
+complex projective line or nondegenerate conic can be a driver even when its real
+locus is empty. General branched centers and intersections still require a
+supported rational rule; a complex result alone is not a degree proof.
+
 General conic intersections/tangents, variable square roots, angle bisectors,
 and operations without a rational rule are **Unknown**. Collections have no single
 degree; extract an object. A stored point on a moving path/frame is unsupported

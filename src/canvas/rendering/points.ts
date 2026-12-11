@@ -7,14 +7,23 @@ import { defaultAttributes, selectionColor, type ObjectAttributes } from '../../
 import type { Point } from '../../geometry/types'
 import { toScreen, type View } from '../view'
 import { pointMarker } from '../../presentation/point-style'
+import { infinityMarkerScreens, pointScreens } from './projective-points'
+import { pointClass } from '../../geometry/projective'
 
 export function tracePoint(ctx: CanvasRenderingContext2D, view: View, point: Point, radius: number) {
-  const screen = toScreen(point, view)
   ctx.beginPath()
-  ctx.arc(screen.x, screen.y, radius, 0, 2 * Math.PI)
+  const screens=pointScreens(point,view)
+  for (const screen of screens) { if(screens.length>1)ctx.moveTo(screen.x + radius,screen.y); ctx.arc(screen.x,screen.y,radius,0,2 * Math.PI) }
 }
 
 export function drawPoint(ctx: CanvasRenderingContext2D, view: View, point: Point, selected: boolean, attributes: ObjectAttributes = defaultAttributes, highlighted = false, incidentWidth = 0, constructionColors: readonly string[] = []) {
+  if (point.cp && pointClass(point.cp) !== 'finite') {
+    ctx.save(); ctx.setLineDash([]); ctx.strokeStyle = attributes.color; ctx.lineWidth = selected || highlighted ? 3 : 1.5
+    for (const [first,middle,last] of infinityMarkerScreens(point,view)) {
+      ctx.beginPath(); ctx.moveTo(first.x,first.y); ctx.lineTo(middle.x,middle.y); ctx.lineTo(last.x,last.y); ctx.stroke()
+    }
+    ctx.restore(); return
+  }
   ctx.save()
   if (constructionColors.length) {
     const screen = toScreen(point, view)

@@ -12,6 +12,8 @@ import type { OrderedIntersections } from '../constructions'
 import type { Value } from '../types'
 import { curveValue, numberValue, pointValue } from '../values'
 import { lineCurve } from './lines'
+import { cpCurve, cpPointValue } from '../projective-values'
+import { projectiveIntersections } from '../../geometry/projective-intersections'
 
 function evaluateIntersections([first, second]: readonly Value[], argumentError: () => Error, context: CallContext): OrderedIntersections {
   if (first.kind !== 'curve' || second.kind !== 'curve') throw argumentError()
@@ -19,6 +21,11 @@ function evaluateIntersections([first, second]: readonly Value[], argumentError:
     const result = context.constructions.intersections(first, second)
     if (!result) throw errors.infiniteIntersections()
     return result
+  }
+  if (first.projective || second.projective) {
+    const points = projectiveIntersections(cpCurve(first),cpCurve(second))
+    if (!points) throw errors.infiniteIntersections()
+    return { items:points.map(cpPointValue),trivialCount:0 }
   }
   const points = intersectionPoints(first.equation, second.equation)
   if (points === null) throw errors.infiniteIntersections()

@@ -17,6 +17,8 @@ import { incidentThickness, pointMarker } from '../../presentation/point-style'
 import { createColors } from './colors'
 import { createPens } from './styles'
 import { labelAlignment } from './label-alignment'
+import { realAffinePoint } from '../../geometry/projective'
+import { infinityMarkerScreens } from '../rendering/projective-points'
 
 export interface NamedPoint { name: string; point: Point }
 export interface AsymptoteScene {
@@ -86,8 +88,9 @@ export function asymptoteSource(ctx: CanvasRenderingContext2D, scene: AsymptoteS
     if (!anonymous) named.set(original, name)
     return name
   }
-  for (const entry of scene.points ?? []) definePoint(entry.name, entry.point)
+  for (const entry of scene.points ?? []) if(!entry.point.cp || realAffinePoint(entry.point.cp)) definePoint(entry.name, entry.point)
   for (const object of objects) if (object.equation.kind === 'point') {
+    if(object.equation.point.cp&&!realAffinePoint(object.equation.point.cp))continue
     pointNames.set(object, definePoint(object.name ?? `P${pointNames.size + 1}`, object.equation.point, !object.name))
   }
   const point = references.endpoint
@@ -122,6 +125,12 @@ export function asymptoteSource(ctx: CanvasRenderingContext2D, scene: AsymptoteS
     const comment = `${trace ? 'Trace of ' : ''}${drawingComment(object)}`
     const attributes = object.attributes ?? (geometry.kind === 'angle' ? defaultAngleAttributes : defaultAttributes)
     if (geometry.kind === 'point') {
+      if(geometry.point.cp&&!realAffinePoint(geometry.point.cp)) {
+        for(const path of infinityMarkerScreens(geometry.point,view))curves.push({kind:'draw',path:path.map(p=>pair(toWorld(p,view))).join('--'),pen:stroke(attributes,true),comment:`Opposite-edge infinity marker for ${comment}`})
+        const label=pointLabels.get(object)
+        if(label)labels.push(`label(${label.text}, ${pair(toWorld(label.layout.anchor,view))}, ${labelAlignment(label.layout,0.28*label.size/pixelsToPoints)}, ${colors.at(attributes.color)}${fontPen(label.size)}); // ${comment} at infinity`)
+        return
+      }
       const name = trace ? point(geometry.point) : pointNames.get(object)!
       const label = trace ? undefined : pointLabels.get(object)
       const marker = pointMarker(attributes, attributes.pointStyle === 'adaptive' ? incidentThickness(geometry.point, layer) : 0)

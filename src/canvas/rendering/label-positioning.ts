@@ -1,3 +1,4 @@
+import { pointScreens } from './projective-points'
 /* Fits nearby label candidates against visible ink and each other in CSS pixels. */
 import { pathIntersectsBounds } from '../../geometry/path-bounds'
 import type { Bounds, CurvePath } from '../../geometry/types'
@@ -81,7 +82,7 @@ export function positionLabels(view: View, objects: readonly DiagramObject[], la
     const attributes = object.attributes ?? defaultAttributes
     if (attributes.hidden) continue
     const geometry = object.equation
-    if (geometry.kind === 'point') points.push({ point: toScreen(geometry.point, view), radius: attributes.size / 2 })
+    if (geometry.kind === 'point') points.push(...pointScreens(geometry.point,view).map(point => ({point,radius:attributes.size / 2})))
     else if (geometry.kind === 'region') {
       if (object.regionOutline !== false) geometry.points.forEach((point, index) => ink.push({
         path: { kind: 'polyline', points: [point, geometry.points[(index + 1) % geometry.points.length]] }, padding: attributes.thickness / 2 + 3,

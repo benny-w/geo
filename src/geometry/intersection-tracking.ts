@@ -2,8 +2,10 @@
  * retain coordinates in a moving curve-pair frame for recovery after disappearance.
  * Records are immutable so document snapshots can share them safely. */
 import type { Curve, CurveParameterization, Point } from './types'
+import { lift, projectiveDistance } from './projective'
+import { abs, sub, type Complex } from './complex'
 
-interface TrackedPoint extends Point { radius?: number }
+interface TrackedPoint extends Point { radius?: number; complexRadius?: Complex }
 interface Frame { origin: Point; axis: Point; scale: number }
 interface Branch { point: TrackedPoint; local: TrackedPoint; visible: boolean }
 export interface IntersectionTrack {
@@ -55,12 +57,14 @@ function pairFrame(first: Curve, second: Curve | Point, previous?: Frame): Frame
 }
 
 function localPoint(point: TrackedPoint, frame: Frame): TrackedPoint {
+  if (point.cp) return point
   const x = (point.x - frame.origin.x) / frame.scale, y = (point.y - frame.origin.y) / frame.scale
   return { x: x * frame.axis.x + y * frame.axis.y, y: -x * frame.axis.y + y * frame.axis.x,
     ...(point.radius === undefined ? {} : { radius: point.radius / frame.scale }) }
 }
 
 function worldPoint(point: TrackedPoint, frame: Frame): TrackedPoint {
+  if (point.cp) return point
   return {
     ...(point.radius === undefined ? {} : { radius: point.radius * frame.scale }),
     x: frame.origin.x + frame.scale * (point.x * frame.axis.x - point.y * frame.axis.y),
@@ -74,7 +78,8 @@ function assignment(previous: readonly TrackedPoint[], points: readonly TrackedP
   const result = new Map<number, number>()
   if (!previous.length || !points.length) return result
   const scale = Math.max(...previous.concat(points).map(p => Math.hypot(p.x, p.y, p.radius ?? 0)), 1e-300)
-  const costs = previous.map(p => points.map(q =>
+  const costs = previous.map(p => points.map(q => p.cp || q.cp ? projectiveDistance(lift(p),lift(q)) ** 2 +
+    (p.complexRadius&&q.complexRadius?(abs(sub(p.complexRadius,q.complexRadius))/Math.max(1,abs(p.complexRadius),abs(q.complexRadius)))**2:0) :
     ((p.x - q.x) / scale) ** 2 + ((p.y - q.y) / scale) ** 2 + (((p.radius ?? 0) - (q.radius ?? 0)) / scale) ** 2))
   const smaller = Math.min(previous.length, points.length), larger = Math.max(previous.length, points.length)
   const oldFirst = previous.length <= points.length

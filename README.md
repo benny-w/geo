@@ -21,6 +21,8 @@ P = Point(c)
 `A` and `B` move freely, `M` follows them, and `P` slides on `c`. The editor also
 supports lists, sliders, conditions, and quoted polynomial graph equations of
 degree at most two. See the [language reference](docs/language.md) for exact rules.
+Use [`CP` and `Complex`](docs/language.md#complex-projective-geometry) for complex
+homogeneous geometry, including points at infinity and nonreal intersections.
 
 Projects save in the current browser. Use **Projects → Export** for a portable
 `.geometry` backup or transfer; **Import** restores an editable copy. There is no

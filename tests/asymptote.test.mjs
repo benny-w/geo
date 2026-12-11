@@ -367,6 +367,7 @@ test('real Asymptote compiles compact labeled dots, dir offsets, inline shapes, 
   const directory = mkdtempSync(join(tmpdir(), 'geometry-readable-asy-'))
   try {
     for (const [name, source] of [['native', exportSource('A=(0,0)\nB=(3,0)\nC=(0,3)\nc=Circle(A,2)\na=Angle(B,A,C)\nu=Arc(A,B,C)')],
+      ['cp-infinity',exportSource('P=CP(1,0,0)\nQ=CP(1,2)\nN=CP(1,i)')],
       ['parametric', richSource()], ['no-contour', richSource({ labelOutline: false })], ['unshaded', richSource({ hideShading: true })],
       ['axes-dashed', richSource({ axes: { ...defaultAsymptoteAxes(), visible: true, grid: true, style: 'dashed', labelX: '$\\frac{x}{2}$', labelY: '\\theta' }, clipBounds: { left: -5, right: 5, bottom: -5, top: 5 } })]]) {
       writeFileSync(join(directory, `${name}.asy`), source)

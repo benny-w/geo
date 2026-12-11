@@ -17,6 +17,10 @@ import { withinArc } from '../geometry/arcs'
 import { curveMagnitude, emptyIntersectionHistory, trackIntersections, type IntersectionHistory, type IntersectionTrack } from '../geometry/intersection-tracking'
 import type { Curve, Equation, Inversion, Point, Tangency } from '../geometry/types'
 import type { Value } from './types'
+import { abs, neg, sqrt, sub, type Complex } from '../geometry/complex'
+import { homogeneous, lift, projectiveDistance, projectivePoint, type ComplexPoint } from '../geometry/projective'
+import { projectiveIntersections } from '../geometry/projective-intersections'
+import { cpCurve, isComplexDomain } from './projective-values'
 
 type PointValue = Extract<Value, { kind: 'point' }>
 type CurveValue = Extract<Value, { kind: 'curve' }>
@@ -35,8 +39,33 @@ export class Constructions {
   private solved = new Map<string, readonly PointValue[] | null>()
   private solvedTangents = new Map<string, readonly CurveValue[] | null>()
   private previous: IntersectionHistory
+  private activeTracks=new Set<string>()
   private pairs: Map<string, IntersectionTrack>
   readonly history: IntersectionHistory
+
+  projectiveBranches(tag:string,args:readonly Value[],points:readonly ComplexPoint[],limit=4,radii?:readonly Complex[]):ComplexPoint[] {
+    const identities=args.map((value,i)=>value.kind==='curve'?this.curves.get(value.equation)??`curve:${i}`:
+      value.kind==='point'?this.points.get(value)?.key??`point:${i}`:`argument:${i}`)
+    const key=JSON.stringify([`cp-${tag}`,...identities]), frame:Curve={equation:{kind:'line',line:{a:1,b:0,c:0}},parameterization:{kind:'empty'}}
+    const inputs=points.map((p,i)=>({...projectivePoint(p),...(radii?.[i]?{complexRadius:radii[i]}:{})}))
+    const ordered=trackIntersections(frame,frame,inputs,this.previous.pairs.get(key),limit)
+    this.pairs.set(key,ordered.track)
+    this.activeTracks.add(key)
+    return ordered.points.map(p=>points[inputs.indexOf(p)])
+  }
+
+  squareRoot(value: Complex, key: string): Complex {
+    const id = JSON.stringify(['root',key,key]), saved = this.previous.pairs.get(id)?.branches[0]?.point
+    const previous = saved ? { re:saved.x,im:saved.y } : undefined
+    let result = sqrt(value)
+    if (previous && abs(sub(neg(result),previous)) < abs(sub(result,previous))) result = neg(result)
+    // A point carries a homogeneous normalization, so retain the scalar in its
+    // affine coordinate rather than assuming X is unnormalized.
+    const point = { x:result.re,y:result.im,cp:homogeneous(result,0) }
+    this.pairs.set(id,{ frame:{ origin:{x:0,y:0},axis:{x:1,y:0},scale:1 },branches:[{ point,local:point,visible:true }] })
+    this.activeTracks.add(id)
+    return result
+  }
 
   constructor(previous = emptyIntersectionHistory()) {
     this.previous = previous
@@ -46,7 +75,7 @@ export class Constructions {
 
   // Trial evaluations rebuild point definitions without publishing branch history.
   fork(excluded: ReadonlySet<Value>): Constructions {
-    const trial = new Constructions(this.previous)
+    const trial = new Constructions({pairs:new Map([...this.previous.pairs,...[...this.history.pairs].filter(([key])=>key.startsWith('["root",'))])})
     trial.curves = new Map(this.curves)
     trial.incidence = new Map(this.incidence)
     trial.unboundedLines = new Set(this.unboundedLines)
@@ -59,9 +88,17 @@ export class Constructions {
     return trial
   }
 
+  acceptRoots(trial:Constructions) {
+    for(const key of trial.activeTracks) {
+      if(!key.startsWith('["root",'))continue
+      const track=trial.history.pairs.get(key)
+      if(track){this.pairs.set(key,track);this.activeTracks.add(key)}
+    }
+  }
+
   finish() {
     for (const [key, track] of this.pairs) {
-      if (this.solved.get(key) != null || this.solvedTangents.get(key) != null) continue
+      if (this.activeTracks.has(key)||this.solved.get(key) != null || this.solvedTangents.get(key) != null) continue
       this.pairs.set(key, { ...track, branches: track.branches.map(branch => ({ ...branch, visible: false })) })
     }
   }
@@ -106,6 +143,19 @@ export class Constructions {
   }
 
   call(name: string, args: readonly Value[], value: Value, key: string, call?: Extract<Expression, { kind: 'call' }>): Value {
+    if (name === 'CP' && args.length === 1) {
+      const source = args[0]
+      if (source.kind === 'point' && value.kind === 'point') {
+        const identity = this.points.get(source)
+        if (identity) this.points.set(value,{ ...identity,curves:new Set(identity.curves) })
+      }
+      if (source.kind === 'curve' && value.kind === 'curve') {
+        const identity = this.curves.get(source.equation), incidence = this.incidence.get(source.equation)
+        if (identity) this.curves.set(value.equation,identity)
+        if (incidence) this.incidence.set(value.equation,incidence)
+      }
+      return value
+    }
     if (name === 'Intersect' && value.kind === 'point' && args[0].kind === 'curve' && args[1].kind === 'curve') {
       // An already defined construction point keeps its original identity and
       // its existing place in the trivial prefix.
@@ -120,8 +170,8 @@ export class Constructions {
       ] })
       return selected
     }
-    const inverse = ['Invert', 'NegativeInvert', 'InversionImage'].includes(name) ||
-      name === 'Reflect' && args[1]?.kind === 'curve' && args[1].equation.kind === 'conic'
+    const inverse = !args.some(isComplexDomain) && (['Invert', 'NegativeInvert', 'InversionImage'].includes(name) ||
+      name === 'Reflect' && args[1]?.kind === 'curve' && args[1].equation.kind === 'conic')
     if (inverse && (value.kind === 'point' || value.kind === 'curve')) {
       const inversion = inversionArguments(args[1], args[2], name === 'NegativeInvert')
       const mirror = args[1]
@@ -290,7 +340,7 @@ export class Constructions {
     const key = aid && bid ? JSON.stringify([aid,bid]) : undefined
     let items = key ? this.solved.get(key) : undefined
     if (items === undefined) {
-      const found = intersectionPoints(a.equation, b.equation)
+      const found = a.projective || b.projective ? projectiveIntersections(cpCurve({kind:'curve',...a}),cpCurve({kind:'curve',...b}))?.map(projectivePoint) ?? null : intersectionPoints(a.equation, b.equation)
       if (found === null) items = null
       else {
         const ordered = trackIntersections(a, b, found, key ? (remember ? this.previous : this.history).pairs.get(key) : undefined)
@@ -316,7 +366,8 @@ export class Constructions {
       const p = value.point
       let index = -1, closest = Infinity
       remaining.forEach(({ point: q }, i) => {
-        const distance = Math.hypot(p.x - q.x, p.y - q.y)
+        const distance = p.cp || q.cp ? projectiveDistance(lift(p),lift(q)) : Math.hypot(p.x - q.x, p.y - q.y)
+        if (p.cp || q.cp) { if (distance < closest && distance < 1e-7) { index = i; closest = distance }; return }
         if (distance < closest && distance <= 1e-7 * extent + 128 * Number.EPSILON *
           Math.max(magnitude, Math.hypot(p.x, p.y), Math.hypot(q.x, q.y))) { index = i; closest = distance }
       })

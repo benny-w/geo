@@ -3,7 +3,9 @@
  * renderable curve paths. Contains no runtime functions.
  */
 // Pure mathematical data. Coordinates and dimensions use world units.
-export interface Point { x: number; y: number }
+import type { Complex } from './complex'
+import type { ComplexCurve, ComplexPoint } from './projective'
+export interface Point { x: number; y: number; cp?: ComplexPoint }
 // Signed, scale-normalized tests retain information needed by the restriction solver.
 export interface ConditionResidual {
   value: number; relation: 'equal' | 'lessEqual'
@@ -44,6 +46,7 @@ export interface Region { kind: 'region'; points: readonly Point[]; disk?: { cen
 export interface Angle {
   kind: 'angle'; vertex: Point; start: number; sweep: number
   directed?: true // Equivalence class modulo pi; rendered with a counterclockwise sweep.
+  complexClass?: Complex // exp(2i theta), independent of logarithm representatives.
 }
 export type Geometry = Equation | { kind: 'point'; point: Point } | Region | Angle
 
@@ -65,7 +68,7 @@ export interface PolarConic {
 }
 
 // Every constructed curve carries both equivalent Cartesian representations.
-export interface Curve { equation: Equation; parameterization: CurveParameterization }
+export interface Curve { equation: Equation; parameterization: CurveParameterization; projective?: ComplexCurve }
 export interface LineCurve extends Curve {
   equation: Extract<Equation, { kind: 'line' }>
   parameterization: Extract<CurveParameterization, { kind: 'line' }>
@@ -76,6 +79,7 @@ export type CurveParameter =
   | { kind: 'parallel' | 'crossing'; value: number; branch: -1 | 1 }
 // Immutable input state, including parameters retained through changes of family.
 export interface PointInput extends Point {
+  cpInitial?: ComplexPoint // Constructor initializer; explicit source edits reset retained CP coordinates.
   locked?: true // Application-owned anchor; text edits may still replace its coordinates.
   parameters?: readonly CurveParameter[]
   retainPrecision?: true // Wizard-solved literals retain exact inputs behind compact source coordinates.

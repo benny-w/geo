@@ -3,8 +3,9 @@
  */
 import type { Point } from '../geometry/types'
 import type { ProgramResult } from '../language/types'
+import { lift, projectiveDistance } from '../geometry/projective'
 
-const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
+const distance = (a: Point, b: Point) => a.cp||b.cp?projectiveDistance(lift(a),lift(b)):Math.hypot(a.x - b.x, a.y - b.y)
 
 export function restrictionContinuation(initial: ProgramResult, row: number, restrictionRows: readonly number[]) {
   const dependencies = restrictionRows.map(row => {
