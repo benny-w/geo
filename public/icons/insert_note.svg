@@ -4,8 +4,8 @@
 <path d="M11 13H36V19H11V13Z" fill="#EAD198"/>
 <path d="M28 40V34C28 32.6667 28.6667 32 30 32H37L28 40Z" fill="#D9B87B" stroke-width="2.1" stroke-linejoin="round" stroke="#272235"/>
 <path d="M12 12H37V32L28 40H12C10.6667 40 10 39.3333 10 38V14C10 12.6667 10.6667 12 12 12Z" stroke-width="2.55" stroke-linejoin="round" stroke="#272235"/>
-<path d="M38 18.6C41.6451 18.6 44.6 15.6451 44.6 12C44.6 8.35491 41.6451 5.39999 38 5.39999C34.3549 5.39999 31.4 8.35491 31.4 12C31.4 15.6451 34.3549 18.6 38 18.6Z" fill="#FFF5E4" stroke-width="2.15" stroke="#272235"/>
-<path d="M35 12H41M38 9V15" stroke-width="2" stroke-linecap="round" stroke="#272235"/>
+<path d="M38 21.5C43.2467 21.5 47.5 17.2467 47.5 12C47.5 6.75329 43.2467 2.5 38 2.5C32.7533 2.5 28.5 6.75329 28.5 12C28.5 17.2467 32.7533 21.5 38 21.5Z" fill="#FFF5E4" stroke-width="2.15" stroke="#272235"/>
+<path d="M33.4 12H42.6M38 7.39999V16.6" stroke-width="2.4" stroke-linecap="round" stroke="#272235"/>
 </g>
 <defs>
 <clipPath id="clip0_67_4">
