@@ -211,8 +211,8 @@ export function editorFixture(source = '') {
   canvasMenu.offsetHeight = 360
   const menuMain = doc.createElement('div'); menuMain.className = 'canvas-menu-main'
   canvasMenu.append(menuMain)
-  const menuElements = Object.fromEntries(['paste', 'cut', 'copy', 'rename', 'trace', 'expand', 'appearance', 'visible', 'visible-text', 'labels', 'locked', 'status'].map(name => {
-    const element = doc.createElement(['paste', 'cut', 'copy', 'rename', 'trace', 'expand'].includes(name) ? 'button' : 'div')
+  const menuElements = Object.fromEntries(['paste', 'cut', 'copy', 'delete', 'rename', 'trace', 'expand', 'appearance', 'visible', 'visible-text', 'labels', 'locked', 'status'].map(name => {
+    const element = doc.createElement(['paste', 'cut', 'copy', 'delete', 'rename', 'trace', 'expand'].includes(name) ? 'button' : 'div')
     element.className = `canvas-menu-${name}`
     element.focus = () => { doc.activeElement = element }
     return [name, element]

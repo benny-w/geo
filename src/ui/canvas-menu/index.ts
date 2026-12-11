@@ -10,6 +10,7 @@ import { createObjectRename } from './rename'
 export function createCanvasMenu(menu: HTMLElement, canvas: HTMLCanvasElement, recent: RecentColors, callbacks: {
   copy(cut: boolean): Promise<void>
   paste(): Promise<void>
+  remove(): void
   change(patch: Partial<ObjectAttributes>): void
   expand(anchor: AttributeAnchor): void
   trace(): void
@@ -22,6 +23,7 @@ export function createCanvasMenu(menu: HTMLElement, canvas: HTMLCanvasElement, r
   const paste = menu.querySelector<HTMLButtonElement>('.canvas-menu-paste')!
   const copy = menu.querySelector<HTMLButtonElement>('.canvas-menu-copy')!
   const cut = menu.querySelector<HTMLButtonElement>('.canvas-menu-cut')!
+  const remove = menu.querySelector<HTMLButtonElement>('.canvas-menu-delete')!
   const rename = menu.querySelector<HTMLButtonElement>('.canvas-menu-rename')!
   const trace = menu.querySelector<HTMLButtonElement>('.canvas-menu-trace')!
   const main = menu.querySelector<HTMLElement>('.canvas-menu-main')!
@@ -88,6 +90,7 @@ export function createCanvasMenu(menu: HTMLElement, canvas: HTMLCanvasElement, r
   paste.addEventListener('click', () => { void command(callbacks.paste) }, options)
   copy.addEventListener('click', () => { void command(() => callbacks.copy(false)) }, options)
   cut.addEventListener('click', () => { void command(() => callbacks.copy(true)) }, options)
+  remove.addEventListener('click', () => { close(true); callbacks.remove() }, options)
   trace.addEventListener('click', () => { close(true); callbacks.trace() }, options)
   rename.addEventListener('click', () => {
     if (!renameTarget) return
@@ -116,20 +119,21 @@ export function createCanvasMenu(menu: HTMLElement, canvas: HTMLCanvasElement, r
     if (menu.hidden) return
     if (event.key === 'Escape') { event.preventDefault(); close(true); return }
     if (main.hidden) return
-    const buttons = [paste, cut, copy, rename, trace, expand]
+    const buttons = [paste, cut, copy, remove, rename, trace, expand]
     navigateMenu(event, buttons, doc.activeElement)
   }, options)
   doc.addEventListener('scroll', event => { if (!menu.contains(event.target as Node)) close() }, { ...options, capture: true })
   window.addEventListener('resize', () => close(), options)
   menu.addEventListener('toggle', () => { if (!menu.hidden) place() }, { ...options, capture: true })
   return { close, error,
-    ownsClipboardFocus: () => !menu.hidden && !main.hidden && [paste, copy, cut, rename, trace, expand].includes(doc.activeElement as HTMLButtonElement),
-    open(point: { x: number; y: number }, value?: ObjectAttributes, target?: { name: string; label: string }, capabilities: { trace?: boolean; tracing?: boolean; label?: boolean; objectCount?: number; lockable?: boolean; locked?: boolean } = {}) {
+    ownsClipboardFocus: () => !menu.hidden && !main.hidden && [paste, copy, cut, remove, rename, trace, expand].includes(doc.activeElement as HTMLButtonElement),
+    open(point: { x: number; y: number }, value?: ObjectAttributes, target?: { name: string; label: string }, capabilities: { deletable?: boolean; trace?: boolean; tracing?: boolean; label?: boolean; objectCount?: number; lockable?: boolean; locked?: boolean } = {}) {
     close()
     position = point
     attributes = value
     renameTarget = target
     rename.hidden = !target
+    remove.hidden = !capabilities.deletable
     trace.hidden = !capabilities.trace
     trace.setAttribute('aria-pressed', String(!!capabilities.tracing))
     visibleText.textContent = (capabilities.objectCount ?? 1) > 1 ? 'Show objects' : 'Show object'

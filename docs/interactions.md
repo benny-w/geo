@@ -121,8 +121,9 @@ Ctrl/Command toggles; Shift selects an inclusive range from the retained anchor.
 Source edits, cleared selections, and canvas selection reset that anchor. Clicking
 source text clears row/object selection; visibility controls and attributes preserve it.
 Select-all includes visible offscreen geometry and sliders; text fields keep native
-selection. Delete/Backspace removes selected source rows in one undo step, leaving
-dependents to show errors. Deleting an alias removes only its row, except for the
+selection. The right-click menu's Delete option and Delete/Backspace remove
+selected source rows in one undo step, leaving dependents to show errors.
+Deleting an alias removes only its row, except for the
 restricted-point operation described below.
 
 ## Object dragging

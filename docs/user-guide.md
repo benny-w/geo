@@ -33,7 +33,7 @@ be added to a section. Its shortcut can be changed in **Settings → Shortcuts �
 | Select several | Shift/Ctrl/⌘-click, or right-button rectangle drag |
 | Select rows | Click a line number; Ctrl/⌘ toggles, Shift selects a range |
 | Hide | Click the editor visibility circle; dependents remain defined |
-| Delete | Select, focus canvas, press Delete/Backspace |
+| Delete | Right-click → Delete, or select, focus canvas, press Delete/Backspace |
 | Undo / redo | Ctrl/⌘+Z / Ctrl/⌘+Shift+Z; Ctrl+Y also redoes |
 
 Free points move directly; calculated points follow their original inputs.

@@ -365,7 +365,8 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     renameObjectRow = !inversionState && object ? target : undefined
     canvasMenu?.open(point, value, renameObjectRow === undefined || !object ? undefined : {
       name: object.name ?? '', label: rowAttributes(object.row).label ?? object.defaultLabel,
-    }, { trace: !inversionState && !!object && ['point', 'curve'].includes(document.result.lineValues.get(object.row)?.kind ?? ''),
+    }, { deletable: !inversionState && selectedRows.size > 0,
+      trace: !inversionState && !!object && ['point', 'curve'].includes(document.result.lineValues.get(object.row)?.kind ?? ''),
       tracing: target !== undefined && document.traceRows(target).size > 0, objectCount: objects.length,
       label: objects.some(row => !document.result.traces.has(row)),
       lockable: !inversionState && objects.some(row => document.isPointLockable(row)),
@@ -667,6 +668,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
   if (menu?.querySelector('.canvas-menu-paste')) {
     canvasMenu = createCanvasMenu(menu, canvas, recentColors, {
       copy: cut => clipboard.copy(cut), paste: clipboard.paste,
+      remove: deleteSelection,
       lock(locked) { updateAttributeChanges([...selectedRows].map(row => ({ row, patch: { locked } }))) },
       trace() {
         const row = renameObjectRow
