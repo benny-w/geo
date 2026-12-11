@@ -4,7 +4,7 @@
 
 **Search tools** (Ctrl+K / ⌘K) accepts readable labels and function names,
 including tools hidden from the toolbar. Choose a result and follow the
-construction bar; its **?** explains inputs. **Move** has no editor function.
+construction bar; its **?** explains inputs. **Select** has no editor function.
 Readable labels can identify an overload, such as **Circle: center and radius**.
 
 This index helps discover families. The linked language sections own signatures,

@@ -2,7 +2,7 @@
 import { getSettings, subscribeSettings } from '../../settings/model'
 import { isOtherTextInput, isShortcutDialog, isTextInput, shortcutForEvent } from '../../settings/shortcuts'
 import { ariaShortcut, formatShortcut } from '../shortcut-labels'
-import { defaultToolbar, menuToolbarButtons, toolbarButton, type ToolbarButton } from '../../settings/toolbar'
+import { defaultToolbar, menuToolbarButtons, selectMode, toolbarButton, type ToolbarButton } from '../../settings/toolbar'
 import type { ToolMode } from '../../construction-tools'
 import { placePopup } from '../popup'
 import { navigateMenu } from '../menu-navigation'
@@ -29,6 +29,7 @@ export function createToolbar(element: HTMLElement, onChange: (mode: ToolMode, k
   let openPanel = -1
   let panels: Panel[] = []
   const doc = element.ownerDocument
+  const selectButton = element.querySelector<HTMLButtonElement>('.select-mode')!
 
   function close() {
     search?.close()
@@ -39,16 +40,18 @@ export function createToolbar(element: HTMLElement, onChange: (mode: ToolMode, k
 
   function refresh() {
     const settings = getSettings()
+    function describe(button: HTMLButtonElement, tool: ToolbarButton) {
+      const bindings = settings.shortcuts.filter(binding => binding.tool === tool.id)
+      const keys = bindings.map(binding => formatShortcut(binding.keys)).join(', ')
+      const text = `${tool.label}${keys ? ` (${keys})` : ''}\n${tool.description}`
+      button.title = ''
+      button.dataset.tooltip = settings.canvas.tooltips ? text : ''
+      button.setAttribute('aria-description', text)
+      button.setAttribute('aria-keyshortcuts', bindings.map(binding => ariaShortcut(binding.keys)).join(' '))
+    }
+    selectButton.setAttribute('aria-pressed', String(selected === selectMode.id))
+    describe(selectButton, selectMode)
     for (const entry of panels) {
-      function describe(button: HTMLButtonElement, tool: ToolbarButton) {
-        const bindings = settings.shortcuts.filter(binding => binding.tool === tool.id)
-        const keys = bindings.map(binding => formatShortcut(binding.keys)).join(', ')
-        const text = `${tool.label}${keys ? ` (${keys})` : ''}\n${tool.description}`
-        button.title = ''
-        button.dataset.tooltip = settings.canvas.tooltips ? text : ''
-        button.setAttribute('aria-description', text)
-        button.setAttribute('aria-keyshortcuts', bindings.map(binding => ariaShortcut(binding.keys)).join(' '))
-      }
       entry.primary.dataset.mode = entry.current.id
       entry.primary.setAttribute('aria-label', entry.current.label)
       entry.primary.querySelector('img')!.src = entry.current.icon
@@ -131,7 +134,7 @@ export function createToolbar(element: HTMLElement, onChange: (mode: ToolMode, k
       let old: HTMLElement | null
       while ((old = element.querySelector('.tool-panel'))) old.remove()
     }
-    const anchor = element.firstElementChild
+    const anchor = Array.from(element.children).find(child => child !== selectButton) ?? null
     panels = sections.map((section, index) => {
       const tools = section.buttons.map(id => toolbarButton(id)!)
       const panel = reuse ? element.querySelector<HTMLElement>(`[data-panel="${index}"]`)! : makePanel(index, tools)
@@ -176,6 +179,7 @@ export function createToolbar(element: HTMLElement, onChange: (mode: ToolMode, k
 
   const wizards = createWizardMenu(element, close)
   const search = createToolSearch(element, (tool, keyboard, origin) => activate(tool, keyboard, origin, false), close)
+  selectButton.addEventListener('click', () => activate(selectMode, false, selectButton), options)
   doc.addEventListener('pointerdown', event => { if (!element.contains(event.target as Node)) close() }, options)
   doc.addEventListener('focusin', event => {
     if (openPanel < 0 || panels[openPanel].panel.contains(event.target as Node)) return
@@ -196,7 +200,7 @@ export function createToolbar(element: HTMLElement, onChange: (mode: ToolMode, k
     const binding = getSettings().shortcuts.find(binding => binding.keys === keys)
     if (!binding) return
     if (binding.tool.startsWith('action:')) { event.preventDefault(); close(); onAction(binding.tool.slice(7)); return }
-    const tool = toolbarButton(binding.tool)
+    const tool = binding.tool === selectMode.id ? selectMode : toolbarButton(binding.tool)
     if (!tool) return
     event.preventDefault()
     const origin = doc.activeElement as HTMLElement | null ?? element

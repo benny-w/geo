@@ -11,21 +11,25 @@ names and function spellings, including tools hidden from the toolbar; choose
 with arrows/Enter or a click. Its **?** gives input instructions.
 
 For a triangle, choose **Polygon**, click three vertices, then click the first
-again. **Move** lets you drag free vertices. **Point** on a curve slides along
+again. **Select** lets you drag free vertices. **Point** on a curve slides along
 it; at a highlighted crossing it follows both curves. Highlights indicate snapping.
 
 **Back** revises the last input. Escape resets an unfinished tool; Escape at its
-first step returns to Move. Toolbar tools repeat, while searched tools run once;
-change this in **Settings → Toolbar → Return to Move after construction**.
+first step returns to Select. Toolbar tools repeat, while searched tools run once;
+change this in **Settings → Toolbar → Return to Select after construction**.
 Dragging empty space pans during a construction without placing a point.
 
 ## Move around and select objects
+
+**Select** is the fixed leftmost mode button, twice as wide as a tool button.
+It remains available when toolbar sections are hidden or reordered and cannot
+be added to a section. Its shortcut can be changed in **Settings → Shortcuts → Modes**.
 
 | Task | How |
 | --- | --- |
 | Pan / zoom | Drag empty space / scroll around the pointer |
 | Axes / fit drawing / rotate view | Bottom-right controls |
-| Select | Click an object or point label in Move |
+| Select | Click an object or point label in Select mode |
 | Select several | Shift/Ctrl/⌘-click, or right-button rectangle drag |
 | Select rows | Click a line number; Ctrl/⌘ toggles, Shift selects a range |
 | Hide | Click the editor visibility circle; dependents remain defined |
@@ -181,7 +185,7 @@ Shortcuts**; tooltips show current bindings. Text fields retain native editing.
 | Toggle editor comments | Ctrl+/ |
 | Move one selected movable point | Arrows; Shift for finer movement |
 | Rename / delete selection | Enter / Delete or Backspace |
-| Move / Point / Line / Segment / Circle / Intersect | V / P / L / S / C / I |
+| Select / Point / Line / Segment / Circle / Intersect | V / P / L / S / C / I |
 | Fit all / Axes | F / Shift+G |
 | Insert note / image | Shift+O / Shift+U |
 
@@ -194,11 +198,11 @@ the editor. See [session rules](interactions.md#construction-sessions).
 
 | Symptom | Check |
 | --- | --- |
-| Point will not move | Move mode, lock state, and whether it is calculated; move original inputs |
+| Point will not move | Select mode, lock state, and whether it is calculated; move original inputs |
 | Object disappeared | Visibility and errors on its row/dependencies; degeneracies may be temporary |
 | Equation will not graph | Double-quoted `Graph("…")`, polynomial degree ≤2 |
 | List does not draw | Extract an item: `P=IntersectList(a,b)[0]`; lists use zero-based indices |
-| Tool keeps creating | Choose Move or change repeat policy in Settings |
+| Tool keeps creating | Choose Select or change repeat policy in Settings |
 | Missing save/device copy | Save status and original browser; export a backup while available |
 
 For exact signatures use [Language](language.md); for state/gesture details use

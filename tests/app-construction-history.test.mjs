@@ -76,7 +76,7 @@ for (const mode of ['circleRadius', 'segmentLength']) {
     emit(app.numberField, 'input')
     assert.equal(app.numberInput.hidden, false)
 
-    emit(app.choices[2][0], 'click') // Explicitly choose Line after the panel remembered Segment with length.
+    emit(app.choices[1][0], 'click') // Explicitly choose Line after the panel remembered Segment with length.
     assert.equal(app.numberInput.hidden, true)
     assertEditorSource(app.input, source)
     assert.deepEqual(app.dots(), before)

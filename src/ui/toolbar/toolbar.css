@@ -1,6 +1,7 @@
 /* Split tool buttons and menus, with a persistent selected-mode highlight. */
 .toolbar {
   display: flex;
+  --tool-button-width: 38px;
   --ui-radius: 0px;
   --ui-popup-radius: 0px;
   align-items: stretch;
@@ -24,7 +25,7 @@
   border-right: 1px solid var(--ui-border);
 }
 
-.toolbar :where(.tool-primary, .tool-toggle, .image-insert, .comment-insert, .wizard-menu-toggle) {
+.toolbar :where(.select-mode, .tool-primary, .tool-toggle, .image-insert, .comment-insert, .wizard-menu-toggle) {
   font: inherit;
   color: inherit;
   border: 0;
@@ -35,17 +36,29 @@
 }
 
 .tool-toggle[aria-expanded="true"],
-.toolbar :where(.tool-primary, .tool-toggle, .image-insert, .comment-insert, .wizard-menu-toggle):hover:not(:disabled) {
+.toolbar :where(.select-mode, .tool-primary, .tool-toggle, .image-insert, .comment-insert, .wizard-menu-toggle):hover:not(:disabled) {
   background: var(--ui-hover);
 }
 
+.toolbar .select-mode,
 .toolbar .tool-primary {
   display: grid;
   place-items: center;
-  width: 38px;
+  width: var(--tool-button-width);
   padding: 0;
 }
 
+.toolbar .select-mode {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  flex-shrink: 0;
+  width: calc(2 * var(--tool-button-width));
+  border-right: 1px solid var(--ui-border);
+  background: inherit;
+}
+
+.toolbar .select-mode[aria-pressed="true"],
 .toolbar .tool-primary[aria-pressed="true"] {
   background: var(--ui-selected);
 }

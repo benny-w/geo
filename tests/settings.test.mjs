@@ -105,7 +105,7 @@ test('tool shortcuts use configured bindings, avoid text inputs, refresh tooltip
  const toolbar = createToolbar(fixture.toolbar, mode => chosen.push(mode)); t.after(() => toolbar.dispose())
  const doc = fixture.panel.ownerDocument; doc.activeElement = undefined
  emit(doc, 'keydown', { key: 'n' }); assert.deepEqual(chosen, ['perpendicular'])
- const primary = fixture.toolbar.querySelector('[data-panel="3"]').querySelector('.tool-primary')
+ const primary = fixture.toolbar.querySelector('[data-panel="2"]').querySelector('.tool-primary')
  assert.match(primary.dataset.tooltip, /Select a line/); assert.match(primary.dataset.tooltip, /\(n\)/)
  fixture.input.tag = 'textarea'; doc.activeElement = fixture.input
  emit(doc, 'keydown', { key: 'p' }); assert.equal(chosen.length, 1)

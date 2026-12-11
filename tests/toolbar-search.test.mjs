@@ -22,6 +22,8 @@ function pressSearch(doc, extra) {
 }
 
 function setup(t, sections) {
+ let toolbar
+ t.after(() => toolbar?.dispose())
  const browser = browserFixture(t), fixture = editorFixture(), doc = fixture.panel.ownerDocument
  const settings = defaultSettings()
  if (sections) settings.toolbar = sections
@@ -30,9 +32,8 @@ function setup(t, sections) {
  const image = doc.createElement('button'); image.className = 'image-insert'
  fixture.toolbar.append(image)
  const modes = [], commands = []
- const toolbar = createToolbar(fixture.toolbar, (mode, keyboard, persistent) => modes.push({ mode, keyboard, persistent }),
+ toolbar = createToolbar(fixture.toolbar, (mode, keyboard, persistent) => modes.push({ mode, keyboard, persistent }),
   (command, anchor, persistent) => commands.push({ command, anchor, persistent }))
- t.after(() => toolbar.dispose())
  const query = value => { input.value = value; emit(input, 'input') }
  return { ...fixture, ...browser, doc, settings, root, toggle, popup, input, results, empty, image, modes, commands, toolbar, query,
   get items() { return results.children.map(row => row.firstElementChild) } }
@@ -105,6 +106,13 @@ test('search accesses tools and command forms even with every construction panel
  emit(f.input, 'keydown', { key: 'Enter' })
  assert.deepEqual(f.modes, [{ mode: 'segmentLength', keyboard: true, persistent: false }])
  assert.equal(f.popup.hidden, true)
+})
+
+test('tool search excludes the fixed Select mode', t => {
+ const f = setup(t)
+ f.query('Select')
+ assert.equal(f.items.some(item => item.dataset.tool === 'pointer'), false)
+ assert.equal(f.tools.pointer.attributes['aria-label'], 'Select')
 })
 
 test('intersection search lists one Intersect tool and a distinct list command', t => {

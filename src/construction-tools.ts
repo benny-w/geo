@@ -15,21 +15,21 @@ interface ToolDefinition {
 }
 
 const definitions = {
-  pointer: { label: 'Move', icon: 'pointer.svg' },
+  pointer: { label: 'Select', icon: 'pointer.svg' },
   point: { label: 'Point', icon: 'point.svg' },
-  intersect: { label: 'Intersect', icon: 'intersect.gif', command: 'Intersect' },
-  center: { label: commandName('Center'), icon: 'midpoint.gif', command: 'Center' },
+  intersect: { label: 'Intersect', icon: 'intersect.svg', command: 'Intersect' },
+  center: { label: commandName('Center'), icon: 'midpoint.svg', command: 'Center' },
   line: { label: 'Line', icon: 'line.svg', command: 'Line', reusePoints: true, closesAtFirst: true },
-  segment: { label: 'Segment', icon: 'segment.gif', command: 'Segment', closesAtFirst: true },
-  segmentLength: { label: 'Segment with given length', icon: 'segment-fixed.gif', numberInput: { label: 'Length', positive: true } },
-  ray: { label: 'Ray', icon: 'ray.gif', command: 'Ray', closesAtFirst: true },
+  segment: { label: 'Segment', icon: 'segment.svg', command: 'Segment', closesAtFirst: true },
+  segmentLength: { label: 'Segment with given length', icon: 'segment-fixed.svg', numberInput: { label: 'Length', positive: true } },
+  ray: { label: 'Ray', icon: 'ray.svg', command: 'Ray', closesAtFirst: true },
   perpendicular: { label: 'Perpendicular line', icon: 'perpendicular.svg', command: 'PerpendicularLine' },
-  parallel: { label: 'Parallel line', icon: 'parallel.gif', command: 'ParallelLine' },
-  perpendicularBisector: { label: 'Perpendicular bisector', icon: 'line-bisector.gif', command: 'PerpendicularBisector' },
-  angleBisector: { label: commandName('AngleBisector'), icon: 'angle-bisector.gif', command: 'AngleBisector' },
-  externalAngleBisector: { label: 'External angle bisector', icon: 'angle-bisector.gif', command: 'ExternalAngleBisector' },
-  tangent: { label: commandName('Tangent'), icon: 'tangent.gif', command: 'Tangent' },
-  polar: { label: commandName('Polar'), icon: 'polar.gif', command: 'Polar' },
+  parallel: { label: 'Parallel line', icon: 'parallel.svg', command: 'ParallelLine' },
+  perpendicularBisector: { label: 'Perpendicular bisector', icon: 'perpendicular-bisector.svg', command: 'PerpendicularBisector' },
+  angleBisector: { label: commandName('AngleBisector'), icon: 'angle-bisector.svg', command: 'AngleBisector' },
+  externalAngleBisector: { label: 'External angle bisector', icon: 'external-angle-bisector.svg', command: 'ExternalAngleBisector' },
+  tangent: { label: commandName('Tangent'), icon: 'tangent.svg', command: 'Tangent' },
+  polar: { label: commandName('Polar'), icon: 'polar.svg', command: 'Polar' },
   polygon: { label: 'Polygon', icon: 'polygon.svg', command: 'Polygon', reusePoints: true, closesAtFirst: true },
   circle: { label: 'Circle: center and point', icon: 'circle.svg', command: 'Circle' },
   circleRadius: { label: 'Circle: center and radius', icon: 'circle-radius.gif', command: 'Circle', numberInput: { label: 'Radius', positive: false } },
@@ -41,7 +41,7 @@ const definitions = {
   angle: { label: 'Angle', icon: 'angle.svg', command: 'Angle' },
   distance: { label: 'Distance', icon: 'distance.gif', command: 'Distance' },
   reflect: { label: 'Reflect', icon: 'reflect.svg', command: 'Reflect' },
-  foot: { label: commandName('Foot'), icon: 'perpendicular.gif', command: 'Foot' },
+  foot: { label: commandName('Foot'), icon: 'perpendicular.svg', command: 'Foot' },
 } satisfies Record<string, ToolDefinition>
 
 export type ToolMode = keyof typeof definitions

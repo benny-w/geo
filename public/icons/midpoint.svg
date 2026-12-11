@@ -1,0 +1,23 @@
+<svg width="50" height="50" viewBox="0 0 50 50" fill="none" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<path d="M10.5 39.5L39.5 10.5" stroke-width="3" stroke-linecap="round" stroke="black"/>
+<use xlink:href="#stroke0_79_12" fill="#214FDA"/>
+<mask id="stroke1_79_12" fill="white">
+<use xlink:href="#stroke0_79_12"/>
+</mask>
+<path d="M30.5 25C30.5 28.0376 28.0376 30.5 25 30.5C21.9624 30.5 19.5 28.0376 19.5 25C19.5 21.9624 21.9624 19.5 25 19.5C28.0376 19.5 30.5 21.9624 30.5 25Z" stroke-width="2" stroke="#214FDA" mask="url(#stroke1_79_12)"/>
+<use xlink:href="#stroke2_79_12" fill="#214FDA"/>
+<mask id="stroke3_79_12" fill="white">
+<use xlink:href="#stroke2_79_12"/>
+</mask>
+<path d="M44.5 10.25C44.5 13.1495 42.1495 15.5 39.25 15.5C36.3505 15.5 34 13.1495 34 10.25C34 7.35051 36.3505 5 39.25 5C42.1495 5 44.5 7.35051 44.5 10.25Z" stroke-width="2" stroke="#214FDA" mask="url(#stroke3_79_12)"/>
+<use xlink:href="#stroke4_79_12" fill="#214FDA"/>
+<mask id="stroke5_79_12" fill="white">
+<use xlink:href="#stroke4_79_12"/>
+</mask>
+<path d="M15.5 39.25C15.5 42.1495 13.1495 44.5 10.25 44.5C7.35051 44.5 5 42.1495 5 39.25C5 36.3505 7.35051 34 10.25 34C13.1495 34 15.5 36.3505 15.5 39.25Z" stroke-width="2" stroke="#214FDA" mask="url(#stroke5_79_12)"/>
+<defs>
+<path id="stroke0_79_12" d="M30.5 25C30.5 28.0376 28.0376 30.5 25 30.5C21.9624 30.5 19.5 28.0376 19.5 25C19.5 21.9624 21.9624 19.5 25 19.5C28.0376 19.5 30.5 21.9624 30.5 25Z"/>
+<path id="stroke2_79_12" d="M44.5 10.25C44.5 13.1495 42.1495 15.5 39.25 15.5C36.3505 15.5 34 13.1495 34 10.25C34 7.35051 36.3505 5 39.25 5C42.1495 5 44.5 7.35051 44.5 10.25Z"/>
+<path id="stroke4_79_12" d="M15.5 39.25C15.5 42.1495 13.1495 44.5 10.25 44.5C7.35051 44.5 5 42.1495 5 39.25C5 36.3505 7.35051 34 10.25 34C13.1495 34 15.5 36.3505 15.5 39.25Z"/>
+</defs>
+</svg>

@@ -6,8 +6,9 @@ points, curves, polygons, and measurements; drag inputs to update their dependen
 [Open the app](https://benny-w.github.io/geo/) · [User guide](docs/user-guide.md)
 
 Choose a toolbar tool and follow the construction bar, or use **Search tools**
-(Ctrl+K / ⌘K). **Move** selects and drags geometry; dragging empty space pans,
-and scrolling zooms around the pointer. Tools write ordinary editor definitions:
+(Ctrl+K / ⌘K). The fixed leftmost **Select** mode selects and drags geometry;
+dragging empty space pans, and scrolling zooms around the pointer. Tools write
+ordinary editor definitions:
 
 ```text
 A = (0,0)

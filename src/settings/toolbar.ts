@@ -17,12 +17,18 @@ export interface ToolbarButton {
 }
 export interface ToolbarSection { name: string; buttons: string[] }
 
+// The canvas selection mode is fixed outside the customizable tool catalog.
+export const selectMode: ToolbarButton = {
+  id: 'pointer', label: constructionTools.pointer.label, icon: `./icons/${constructionTools.pointer.icon}`,
+  mode: 'pointer', description: toolInstructions.pointer,
+}
+
 const represented = new Set(['Point', ...Object.values(constructionTools).flatMap(tool => 'command' in tool ? [tool.command] : [])])
 const tangentSelectors: Readonly<Record<string, string>> = {
   ApolloniusList: 'Apollonius', TangentList: 'Tangent', InternalTangentList: 'InternalTangent', ExternalTangentList: 'ExternalTangent',
 }
 export const toolbarButtons: readonly ToolbarButton[] = [
-  ...Object.entries(constructionTools).map(([mode, tool]) => ({
+  ...Object.entries(constructionTools).filter(([mode]) => mode !== 'pointer').map(([mode, tool]) => ({
     id: mode, label: tool.label, icon: `./icons/${tool.icon}`,
     command: 'command' in tool ? tool.command : mode === 'point' ? 'Point' : undefined,
     mode: mode as ToolMode, description: toolInstructions[mode as ToolMode],
@@ -31,11 +37,7 @@ export const toolbarButtons: readonly ToolbarButton[] = [
     id: `command:${command}`, label: commandName(command), command,
     icon: commandIcon(command), description: `${commandDescriptions[command]}\n${commandInstructions(command)}`,
   })),
-].map(button => ({
-  ...button,
-  // Temporary icon preview; retain the original filenames above for restoration.
-  icon: button.icon.endsWith('.gif') ? './icons/perpendicular.svg' : button.icon,
-}))
+]
 export const menuToolbarButtons = toolbarButtons.filter(button => !button.command || isMenuFunction(button.command))
 const catalog = new Map(toolbarButtons.map(button => [button.id, button]))
 function canonicalButtonId(id: string): string {
@@ -52,7 +54,6 @@ export function functionTooltip(name: string): string {
 
 export function defaultToolbar(): ToolbarSection[] {
   return [
-    { name: 'Move', buttons: ['pointer'] },
     { name: 'Points', buttons: ['point', 'intersect', 'center'] },
     { name: 'Lines', buttons: ['line', 'segment', 'segmentLength', 'ray'] },
     { name: 'Related lines', buttons: ['perpendicular', 'parallel', 'perpendicularBisector', 'angleBisector', 'externalAngleBisector', 'tangent', 'polar'] },
@@ -90,13 +91,16 @@ export function validateToolbar(value: unknown): ToolbarSection[] | undefined {
     for (const id of section.buttons) {
       if (typeof id !== 'string' || originalIds.has(id)) return
       originalIds.add(id)
+      // Remove selection entries from older saved/imported layouts.
+      if (id === selectMode.id) continue
       const canonical = canonicalButtonId(id)
       if (!catalog.has(canonical)) return
       // Older layouts could include both an alias and its canonical function.
       if (seen.has(canonical)) continue
       seen.add(canonical); buttons.push(canonical)
     }
-    sections.push({ name: section.name.trim(), buttons })
+    // Preserve intentional empty sections, but remove obsolete selection-only ones.
+    if (buttons.length || !section.buttons.length) sections.push({ name: section.name.trim(), buttons })
   }
   return sections
 }

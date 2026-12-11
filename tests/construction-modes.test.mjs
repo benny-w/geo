@@ -57,11 +57,11 @@ for (const mode of Object.keys(constructionTools).filter(mode => mode !== 'point
 const click = (app, x, y = 320) => { app.pointer('pointerdown', x, y); app.pointer('pointerup', x, y) }
 function commandApp(t, command, initial) {
  const settings = defaultSettings()
- settings.toolbar = [{ name: 'Move', buttons: ['pointer'] }, { name: 'Construction', buttons: [`command:${command}`] }]
+ settings.toolbar = [{ name: 'Construction', buttons: [`command:${command}`] }]
  updateSettings(settings); t.after(() => updateSettings(defaultSettings()))
  const app = pointApp(t, initial)
- const button = app.toolbar.querySelector('[data-panel="1"]').querySelector('.tool-primary')
- const pointerButton = app.toolbar.querySelector('[data-panel="0"]').querySelector('.tool-primary')
+ const button = app.toolbar.querySelector('.tool-primary')
+ const pointerButton = app.tools.pointer
  emit(button, 'click')
  return { ...app, button, pointerButton, settings }
 }
@@ -138,7 +138,7 @@ for (const inBar of [false, true]) {
  for (const tool of ['point', 'line', 'circleRadius', 'command:Orthocenter', 'command:Graph']) {
   test(`search runs ${tool} once with construction bar membership ${inBar}`, t => {
    const settings = defaultSettings()
-   settings.toolbar = [{ name: 'Move', buttons: ['pointer'] }]
+   settings.toolbar = []
    if (inBar) settings.toolbar.push({ name: 'Construction', buttons: [tool] })
    updateSettings(settings); t.after(() => updateSettings(defaultSettings()))
    const initial = 'A=(0,0)\nB=(4,0)\nC=(1,3)'
@@ -167,7 +167,7 @@ for (const inBar of [false, true]) {
    assert.equal(app.commandFields.step.hidden, true)
    assert.equal(app.constructionFeedback.textContent, '')
    assert.equal(app.classes.has('construction-mode'), false)
-   assert.equal(app.toolbar.querySelector('[data-panel="0"]').querySelector('.tool-primary').attributes['aria-pressed'], 'true')
+   assert.equal(app.tools.pointer.attributes['aria-pressed'], 'true')
    click(app, 850, 500)
    assertEditorSource(app.input, completed)
    app.undo(); assertEditorSource(app.input, initial)

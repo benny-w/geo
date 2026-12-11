@@ -59,113 +59,107 @@
       </dialog>
       <!-- GeoGebra icons by Markus Hohenwarter and Michael Borcherds, CC BY-SA 3.0; see /icons/CREDITS.txt. -->
       <div class="toolbar" role="group" aria-label="Toolbar">
+        <button type="button" class="select-mode" data-mode="pointer" aria-label="Select" data-tooltip="Select" aria-pressed="true">
+          <img src="/icons/pointer.svg" alt="" width="32" height="32" draggable="false" />
+        </button>
         <div class="tool-panel" data-panel="0">
-          <button type="button" class="tool-primary" data-mode="pointer" aria-label="Move" data-tooltip="Move" aria-pressed="true">
-            <img src="/icons/pointer.svg" alt="" width="32" height="32" draggable="false" />
-          </button>
-          <button type="button" class="tool-toggle" aria-label="Move menu" aria-haspopup="menu" aria-expanded="false" aria-controls="tool-menu-0" hidden>▾</button>
-          <div class="tool-menu ui-popup ui-menu" id="tool-menu-0" role="menu" aria-label="Move" hidden>
-            <button type="button" role="menuitemradio" aria-checked="true" data-choice="pointer"><img src="/icons/pointer.svg" alt="" width="32" height="32" draggable="false" /><span>Move</span></button>
-          </div>
-        </div>
-        <div class="tool-panel" data-panel="1">
           <button type="button" class="tool-primary" data-mode="point" aria-label="Point" data-tooltip="Point" aria-pressed="false">
             <img src="/icons/point.svg" alt="" width="32" height="32" draggable="false" />
           </button>
-          <button type="button" class="tool-toggle" aria-label="Points menu" aria-haspopup="menu" aria-expanded="false" aria-controls="tool-menu-1">▾</button>
-          <div class="tool-menu ui-popup ui-menu" id="tool-menu-1" role="menu" aria-label="Points" hidden>
+          <button type="button" class="tool-toggle" aria-label="Points menu" aria-haspopup="menu" aria-expanded="false" aria-controls="tool-menu-0">▾</button>
+          <div class="tool-menu ui-popup ui-menu" id="tool-menu-0" role="menu" aria-label="Points" hidden>
             <button type="button" role="menuitemradio" aria-checked="false" data-choice="point"><img src="/icons/point.svg" alt="" width="32" height="32" draggable="false" /><span>Point</span></button>
-            <button type="button" role="menuitemradio" aria-checked="false" data-choice="intersect"><img src="/icons/perpendicular.svg" alt="" width="32" height="32" draggable="false" /><span>Intersect</span></button>
-            <button type="button" role="menuitemradio" aria-checked="false" data-choice="center"><img src="/icons/perpendicular.svg" alt="" width="32" height="32" draggable="false" /><span>Midpoint or center</span></button>
+            <button type="button" role="menuitemradio" aria-checked="false" data-choice="intersect"><img src="/icons/intersect.svg" alt="" width="32" height="32" draggable="false" /><span>Intersect</span></button>
+            <button type="button" role="menuitemradio" aria-checked="false" data-choice="center"><img src="/icons/midpoint.svg" alt="" width="32" height="32" draggable="false" /><span>Midpoint or center</span></button>
           </div>
         </div>
-        <div class="tool-panel" data-panel="2">
+        <div class="tool-panel" data-panel="1">
           <button type="button" class="tool-primary" data-mode="line" aria-label="Line" data-tooltip="Line" aria-pressed="false">
             <img src="/icons/line.svg" alt="" width="32" height="32" draggable="false" />
           </button>
-          <button type="button" class="tool-toggle" aria-label="Lines menu" aria-haspopup="menu" aria-expanded="false" aria-controls="tool-menu-2">▾</button>
-          <div class="tool-menu ui-popup ui-menu" id="tool-menu-2" role="menu" aria-label="Lines" hidden>
+          <button type="button" class="tool-toggle" aria-label="Lines menu" aria-haspopup="menu" aria-expanded="false" aria-controls="tool-menu-1">▾</button>
+          <div class="tool-menu ui-popup ui-menu" id="tool-menu-1" role="menu" aria-label="Lines" hidden>
             <button type="button" role="menuitemradio" aria-checked="false" data-choice="line"><img src="/icons/line.svg" alt="" width="32" height="32" draggable="false" /><span>Line</span></button>
-            <button type="button" role="menuitemradio" aria-checked="false" data-choice="segment"><img src="/icons/perpendicular.svg" alt="" width="32" height="32" draggable="false" /><span>Segment</span></button>
-            <button type="button" role="menuitemradio" aria-checked="false" data-choice="segmentLength"><img src="/icons/perpendicular.svg" alt="" width="32" height="32" draggable="false" /><span>Segment with given length</span></button>
-            <button type="button" role="menuitemradio" aria-checked="false" data-choice="ray"><img src="/icons/perpendicular.svg" alt="" width="32" height="32" draggable="false" /><span>Ray</span></button>
+            <button type="button" role="menuitemradio" aria-checked="false" data-choice="segment"><img src="/icons/segment.svg" alt="" width="32" height="32" draggable="false" /><span>Segment</span></button>
+            <button type="button" role="menuitemradio" aria-checked="false" data-choice="segmentLength"><img src="/icons/segment-fixed.svg" alt="" width="32" height="32" draggable="false" /><span>Segment with given length</span></button>
+            <button type="button" role="menuitemradio" aria-checked="false" data-choice="ray"><img src="/icons/ray.svg" alt="" width="32" height="32" draggable="false" /><span>Ray</span></button>
           </div>
         </div>
-        <div class="tool-panel" data-panel="3">
+        <div class="tool-panel" data-panel="2">
           <button type="button" class="tool-primary" data-mode="perpendicular" aria-label="Perpendicular line" data-tooltip="Perpendicular line" aria-pressed="false">
             <img src="/icons/perpendicular.svg" alt="" width="32" height="32" draggable="false" />
           </button>
-          <button type="button" class="tool-toggle" aria-label="Related lines menu" aria-haspopup="menu" aria-expanded="false" aria-controls="tool-menu-3">▾</button>
-          <div class="tool-menu ui-popup ui-menu" id="tool-menu-3" role="menu" aria-label="Related lines" hidden>
+          <button type="button" class="tool-toggle" aria-label="Related lines menu" aria-haspopup="menu" aria-expanded="false" aria-controls="tool-menu-2">▾</button>
+          <div class="tool-menu ui-popup ui-menu" id="tool-menu-2" role="menu" aria-label="Related lines" hidden>
             <button type="button" role="menuitemradio" aria-checked="false" data-choice="perpendicular"><img src="/icons/perpendicular.svg" alt="" width="32" height="32" draggable="false" /><span>Perpendicular line</span></button>
-            <button type="button" role="menuitemradio" aria-checked="false" data-choice="parallel"><img src="/icons/perpendicular.svg" alt="" width="32" height="32" draggable="false" /><span>Parallel line</span></button>
-            <button type="button" role="menuitemradio" aria-checked="false" data-choice="perpendicularBisector"><img src="/icons/perpendicular.svg" alt="" width="32" height="32" draggable="false" /><span>Perpendicular bisector</span></button>
-            <button type="button" role="menuitemradio" aria-checked="false" data-choice="angleBisector"><img src="/icons/perpendicular.svg" alt="" width="32" height="32" draggable="false" /><span>Internal angle bisector</span></button>
-            <button type="button" role="menuitemradio" aria-checked="false" data-choice="externalAngleBisector"><img src="/icons/perpendicular.svg" alt="" width="32" height="32" draggable="false" /><span>External angle bisector</span></button>
-            <button type="button" role="menuitemradio" aria-checked="false" data-choice="tangent"><img src="/icons/perpendicular.svg" alt="" width="32" height="32" draggable="false" /><span>Tangent</span></button>
-            <button type="button" role="menuitemradio" aria-checked="false" data-choice="polar"><img src="/icons/perpendicular.svg" alt="" width="32" height="32" draggable="false" /><span>Polar or pole</span></button>
+            <button type="button" role="menuitemradio" aria-checked="false" data-choice="parallel"><img src="/icons/parallel.svg" alt="" width="32" height="32" draggable="false" /><span>Parallel line</span></button>
+            <button type="button" role="menuitemradio" aria-checked="false" data-choice="perpendicularBisector"><img src="/icons/perpendicular-bisector.svg" alt="" width="32" height="32" draggable="false" /><span>Perpendicular bisector</span></button>
+            <button type="button" role="menuitemradio" aria-checked="false" data-choice="angleBisector"><img src="/icons/angle-bisector.svg" alt="" width="32" height="32" draggable="false" /><span>Internal angle bisector</span></button>
+            <button type="button" role="menuitemradio" aria-checked="false" data-choice="externalAngleBisector"><img src="/icons/external-angle-bisector.svg" alt="" width="32" height="32" draggable="false" /><span>External angle bisector</span></button>
+            <button type="button" role="menuitemradio" aria-checked="false" data-choice="tangent"><img src="/icons/tangent.svg" alt="" width="32" height="32" draggable="false" /><span>Tangent</span></button>
+            <button type="button" role="menuitemradio" aria-checked="false" data-choice="polar"><img src="/icons/polar.svg" alt="" width="32" height="32" draggable="false" /><span>Polar or pole</span></button>
           </div>
         </div>
-        <div class="tool-panel" data-panel="4">
+        <div class="tool-panel" data-panel="3">
           <button type="button" class="tool-primary" data-mode="reflect" aria-label="Reflect" data-tooltip="Reflect" aria-pressed="false">
             <img src="/icons/reflect.svg" alt="" width="32" height="32" draggable="false" />
           </button>
-          <button type="button" class="tool-toggle" aria-label="Transformations menu" aria-haspopup="menu" aria-expanded="false" aria-controls="tool-menu-4">▾</button>
-          <div class="tool-menu ui-popup ui-menu" id="tool-menu-4" role="menu" aria-label="Transformations" hidden>
+          <button type="button" class="tool-toggle" aria-label="Transformations menu" aria-haspopup="menu" aria-expanded="false" aria-controls="tool-menu-3">▾</button>
+          <div class="tool-menu ui-popup ui-menu" id="tool-menu-3" role="menu" aria-label="Transformations" hidden>
             <button type="button" role="menuitemradio" aria-checked="false" data-choice="reflect"><img src="/icons/reflect.svg" alt="" width="32" height="32" draggable="false" /><span>Reflect</span></button>
             <button type="button" role="menuitemradio" aria-checked="false" data-choice="foot"><img src="/icons/perpendicular.svg" alt="" width="32" height="32" draggable="false" /><span>Perpendicular foot</span></button>
           </div>
         </div>
-        <div class="tool-panel" data-panel="5">
+        <div class="tool-panel" data-panel="4">
           <button type="button" class="tool-primary" data-mode="polygon" aria-label="Polygon" data-tooltip="Polygon" aria-pressed="false">
             <img src="/icons/polygon.svg" alt="" width="32" height="32" draggable="false" />
           </button>
-          <button type="button" class="tool-toggle" aria-label="Polygons menu" aria-haspopup="menu" aria-expanded="false" aria-controls="tool-menu-5">▾</button>
-          <div class="tool-menu ui-popup ui-menu" id="tool-menu-5" role="menu" aria-label="Polygons" hidden>
+          <button type="button" class="tool-toggle" aria-label="Polygons menu" aria-haspopup="menu" aria-expanded="false" aria-controls="tool-menu-4">▾</button>
+          <div class="tool-menu ui-popup ui-menu" id="tool-menu-4" role="menu" aria-label="Polygons" hidden>
             <button type="button" role="menuitemradio" aria-checked="false" data-choice="polygon"><img src="/icons/polygon.svg" alt="" width="32" height="32" draggable="false" /><span>Polygon</span></button>
             <button type="button" role="menuitem" data-choice="command:RegularPolygon"><img src="/icons/lucide/triangle.svg" alt="" width="32" height="32" draggable="false" /><span>Regular polygon</span></button>
             <button type="button" role="menuitem" data-choice="command:RegularPolygonByCenter"><img src="/icons/lucide/triangle.svg" alt="" width="32" height="32" draggable="false" /><span>Regular polygon by center</span></button>
           </div>
         </div>
-        <div class="tool-panel" data-panel="6">
+        <div class="tool-panel" data-panel="5">
           <button type="button" class="tool-primary" data-mode="circle" aria-label="Circle: center and point" data-tooltip="Circle: center and point" aria-pressed="false">
             <img src="/icons/circle.svg" alt="" width="32" height="32" draggable="false" />
           </button>
-          <button type="button" class="tool-toggle" aria-label="Circles menu" aria-haspopup="menu" aria-expanded="false" aria-controls="tool-menu-6">▾</button>
-          <div class="tool-menu ui-popup ui-menu" id="tool-menu-6" role="menu" aria-label="Circles" hidden>
+          <button type="button" class="tool-toggle" aria-label="Circles menu" aria-haspopup="menu" aria-expanded="false" aria-controls="tool-menu-5">▾</button>
+          <div class="tool-menu ui-popup ui-menu" id="tool-menu-5" role="menu" aria-label="Circles" hidden>
             <button type="button" role="menuitemradio" aria-checked="false" data-choice="circle"><img src="/icons/circle.svg" alt="" width="32" height="32" draggable="false" /><span>Circle: center and point</span></button>
-            <button type="button" role="menuitemradio" aria-checked="false" data-choice="circleRadius"><img src="/icons/perpendicular.svg" alt="" width="32" height="32" draggable="false" /><span>Circle: center and radius</span></button>
-            <button type="button" role="menuitemradio" aria-checked="false" data-choice="circleThree"><img src="/icons/perpendicular.svg" alt="" width="32" height="32" draggable="false" /><span>Circle through three points</span></button>
+            <button type="button" role="menuitemradio" aria-checked="false" data-choice="circleRadius"><img src="/icons/circle-radius.gif" alt="" width="32" height="32" draggable="false" /><span>Circle: center and radius</span></button>
+            <button type="button" role="menuitemradio" aria-checked="false" data-choice="circleThree"><img src="/icons/circle-three.gif" alt="" width="32" height="32" draggable="false" /><span>Circle through three points</span></button>
           </div>
         </div>
-        <div class="tool-panel" data-panel="7">
+        <div class="tool-panel" data-panel="6">
           <button type="button" class="tool-primary" data-mode="conic" aria-label="Conic through five points" data-tooltip="Conic through five points" aria-pressed="false">
             <img src="/icons/conic.svg" alt="" width="32" height="32" draggable="false" />
           </button>
-          <button type="button" class="tool-toggle" aria-label="Conics menu" aria-haspopup="menu" aria-expanded="false" aria-controls="tool-menu-7">▾</button>
-          <div class="tool-menu ui-popup ui-menu" id="tool-menu-7" role="menu" aria-label="Conics" hidden>
+          <button type="button" class="tool-toggle" aria-label="Conics menu" aria-haspopup="menu" aria-expanded="false" aria-controls="tool-menu-6">▾</button>
+          <div class="tool-menu ui-popup ui-menu" id="tool-menu-6" role="menu" aria-label="Conics" hidden>
             <button type="button" role="menuitemradio" aria-checked="false" data-choice="conic"><img src="/icons/conic.svg" alt="" width="32" height="32" draggable="false" /><span>Conic through five points</span></button>
-            <button type="button" role="menuitemradio" aria-checked="false" data-choice="ellipse"><img src="/icons/perpendicular.svg" alt="" width="32" height="32" draggable="false" /><span>Ellipse</span></button>
-            <button type="button" role="menuitemradio" aria-checked="false" data-choice="hyperbola"><img src="/icons/perpendicular.svg" alt="" width="32" height="32" draggable="false" /><span>Hyperbola</span></button>
-            <button type="button" role="menuitemradio" aria-checked="false" data-choice="parabola"><img src="/icons/perpendicular.svg" alt="" width="32" height="32" draggable="false" /><span>Parabola</span></button>
+            <button type="button" role="menuitemradio" aria-checked="false" data-choice="ellipse"><img src="/icons/ellipse.gif" alt="" width="32" height="32" draggable="false" /><span>Ellipse</span></button>
+            <button type="button" role="menuitemradio" aria-checked="false" data-choice="hyperbola"><img src="/icons/hyperbola.gif" alt="" width="32" height="32" draggable="false" /><span>Hyperbola</span></button>
+            <button type="button" role="menuitemradio" aria-checked="false" data-choice="parabola"><img src="/icons/parabola.gif" alt="" width="32" height="32" draggable="false" /><span>Parabola</span></button>
           </div>
         </div>
-        <div class="tool-panel" data-panel="8">
+        <div class="tool-panel" data-panel="7">
           <button type="button" class="tool-primary" data-mode="angle" aria-label="Angle" data-tooltip="Angle" aria-pressed="false">
             <img src="/icons/angle.svg" alt="" width="32" height="32" draggable="false" />
           </button>
-          <button type="button" class="tool-toggle" aria-label="Measurements menu" aria-haspopup="menu" aria-expanded="false" aria-controls="tool-menu-8">▾</button>
-          <div class="tool-menu ui-popup ui-menu" id="tool-menu-8" role="menu" aria-label="Measurements" hidden>
+          <button type="button" class="tool-toggle" aria-label="Measurements menu" aria-haspopup="menu" aria-expanded="false" aria-controls="tool-menu-7">▾</button>
+          <div class="tool-menu ui-popup ui-menu" id="tool-menu-7" role="menu" aria-label="Measurements" hidden>
             <button type="button" role="menuitemradio" aria-checked="false" data-choice="angle"><img src="/icons/angle.svg" alt="" width="32" height="32" draggable="false" /><span>Angle</span></button>
-            <button type="button" role="menuitemradio" aria-checked="false" data-choice="distance"><img src="/icons/perpendicular.svg" alt="" width="32" height="32" draggable="false" /><span>Distance</span></button>
+            <button type="button" role="menuitemradio" aria-checked="false" data-choice="distance"><img src="/icons/distance.gif" alt="" width="32" height="32" draggable="false" /><span>Distance</span></button>
           </div>
         </div>
-        <div class="tool-panel" data-panel="9">
+        <div class="tool-panel" data-panel="8">
           <button type="button" class="tool-primary" data-mode="command:Circumcenter" aria-label="Circumcenter" data-tooltip="Circumcenter" aria-pressed="false">
             <img src="/icons/circumcenter.svg" alt="" width="32" height="32" draggable="false" />
           </button>
-          <button type="button" class="tool-toggle" aria-label="Triangle centers menu" aria-haspopup="menu" aria-expanded="false" aria-controls="tool-menu-9">▾</button>
-          <div class="tool-menu ui-popup ui-menu" id="tool-menu-9" role="menu" aria-label="Triangle centers" hidden>
+          <button type="button" class="tool-toggle" aria-label="Triangle centers menu" aria-haspopup="menu" aria-expanded="false" aria-controls="tool-menu-8">▾</button>
+          <div class="tool-menu ui-popup ui-menu" id="tool-menu-8" role="menu" aria-label="Triangle centers" hidden>
             <button type="button" role="menuitem" data-choice="command:Circumcenter"><img src="/icons/circumcenter.svg" alt="" width="32" height="32" draggable="false" /><span>Circumcenter</span></button>
             <button type="button" role="menuitem" data-choice="command:Incenter"><img src="/icons/incenter.svg" alt="" width="32" height="32" draggable="false" /><span>Incenter</span></button>
             <button type="button" role="menuitem" data-choice="command:Excenter"><img src="/icons/excenter.svg" alt="" width="32" height="32" draggable="false" /><span>Excenter</span></button>
@@ -173,12 +167,12 @@
             <button type="button" role="menuitem" data-choice="command:TriangleCenter"><img src="/icons/triangle-center.svg" alt="" width="32" height="32" draggable="false" /><span>Triangle center</span></button>
           </div>
         </div>
-        <div class="tool-panel" data-panel="10">
+        <div class="tool-panel" data-panel="9">
           <button type="button" class="tool-primary" data-mode="command:Restrict" aria-label="Restrict" aria-pressed="false">
             <img src="/icons/restrict.svg" alt="" width="32" height="32" draggable="false" />
           </button>
-          <button type="button" class="tool-toggle" aria-label="Restrictions menu" aria-haspopup="menu" aria-expanded="false" aria-controls="tool-menu-10" hidden>▾</button>
-          <div class="tool-menu ui-popup ui-menu" id="tool-menu-10" role="menu" aria-label="Restrictions" hidden>
+          <button type="button" class="tool-toggle" aria-label="Restrictions menu" aria-haspopup="menu" aria-expanded="false" aria-controls="tool-menu-9" hidden>▾</button>
+          <div class="tool-menu ui-popup ui-menu" id="tool-menu-9" role="menu" aria-label="Restrictions" hidden>
             <button type="button" role="menuitemradio" aria-checked="false" data-choice="command:Restrict"><img src="/icons/restrict.svg" alt="" width="32" height="32" draggable="false" /><span>Restrict</span></button>
           </div>
         </div>
@@ -656,7 +650,7 @@
             </section>
             <section data-settings-section="editor" aria-label="Editor" hidden>
               <h2>Editor</h2>
-              <label class="setting-row"><span>Switch to Move when focusing the editor</span><input type="checkbox" data-setting="editor.selectOnFocus" /></label>
+              <label class="setting-row"><span>Switch to Select when focusing the editor</span><input type="checkbox" data-setting="editor.selectOnFocus" /></label>
               <label class="setting-row"><span>Function suggestions in editor</span><input type="checkbox" data-setting="editor.suggestions" /></label>
               <button type="button" class="settings-help" aria-label="Shows matching function names and accepted argument types outside the source. Use arrows to choose a name and Tab or click to insert." data-tooltip="Shows matching function names and accepted argument types outside the source. Use arrows to choose a name and Tab or click to insert.">?</button>
               <label class="setting-row"><span>Preview missing closing brackets</span><input type="checkbox" data-setting="editor.bracketPreview" /></label>
@@ -701,8 +695,8 @@
             </section>
             <section data-settings-section="toolbar" aria-label="Toolbar" hidden>
               <h2>Toolbar</h2>
-              <label class="setting-row"><span>Return to Move after construction</span><input type="checkbox" data-setting="canvas.returnToSelect" /></label>
-              <button type="button" class="settings-help" aria-label="Return to Move after construction help" data-tooltip="Returns to Move after completing a construction. Turn off to keep the chosen tool active for repeated constructions. Tools chosen through Search tools always run once.">?</button>
+              <label class="setting-row"><span>Return to Select after construction</span><input type="checkbox" data-setting="canvas.returnToSelect" /></label>
+              <button type="button" class="settings-help" aria-label="Return to Select after construction help" data-tooltip="Returns to Select after completing a construction. Turn off to keep the chosen tool active for repeated constructions. Tools chosen through Search tools always run once.">?</button>
               <hr class="settings-divider" />
               <div class="settings-toolbar-layout">
                 <div class="settings-toolbar-sections">

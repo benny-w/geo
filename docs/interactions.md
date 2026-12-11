@@ -19,12 +19,12 @@ signatures and mathematical edge cases belong in [Language](language.md).
 ## Construction sessions
 
 Toolbar tools normally repeat; Search tools runs the chosen tool once.
-**Return to Move after construction** changes the repeat policy. The construction
+**Return to Select after construction** changes the repeat policy. The construction
 bar shows the next input; value fields appear after geometric inputs. Tools reuse
 eligible visible objects and create points when the input allows a new position.
 
 **Back** removes only the latest input/provisional name or point. Escape at a
-later step resets the tool; Escape at step 1 returns to Move. Undo during an
+later step resets the tool; Escape at step 1 returns to Select. Undo during an
 unfinished construction resets its inputs without navigating document history.
 Immediately after completion, undo removes that construction while keeping the
 tool active; at a fresh step 1, undo exits the tool. Unrelated text fields retain
@@ -108,7 +108,7 @@ movable points before fixed points; later definitions first within each priority
 including aliases. Plain clicks replace selection; modifier clicks toggle only
 the winner; empty clicks clear it. Visible point labels are pick targets before
 geometry behind them. Selected-label clicks preserve the group. Hollow polygon
-interiors pass Move clicks through; polygon-accepting construction tools can use
+interiors pass Select clicks through; polygon-accepting construction tools can use
 the interior regardless of fill.
 
 Right-button rectangle selection includes point centers, touching/crossing curves,

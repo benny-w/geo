@@ -147,7 +147,7 @@ for (const returnToSelect of [false, true]) {
   emit(app.toolbar.querySelector('[data-choice="point"]'), 'click'); click(app, 500)
   const source = app.input.value
   assert.equal(app.constructionFeedback.textContent, returnToSelect ? '' : 'Point A created')
-  emit(app.toolbar.querySelector(`[data-choice="${tool}"]`), 'click')
+  emit(tool === 'pointer' ? app.tools.pointer : app.toolbar.querySelector(`[data-choice="${tool}"]`), 'click')
   assert.equal(app.constructionFeedback.textContent, '')
   assert.equal(app.commandDialog.hidden, tool === 'pointer')
   assert.equal(app.input.value, source)

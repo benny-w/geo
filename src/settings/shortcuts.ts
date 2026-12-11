@@ -1,5 +1,5 @@
 /* Portable command bindings, recording, legacy defaults, and native key protection. */
-import { menuToolbarButtons } from './toolbar'
+import { menuToolbarButtons, selectMode } from './toolbar'
 
 export interface Shortcut { keys: string; tool: string }
 export const actionShortcutTargets = [
@@ -22,6 +22,7 @@ export const actionShortcutTargets = [
   { id: 'action:axes', label: 'Toggle axes', group: 'View', description: 'Show or hide the coordinate axes.' },
 ]
 export const shortcutTargets = [
+  { ...selectMode, group: 'Modes' },
   ...actionShortcutTargets,
   ...[...menuToolbarButtons].sort((a, b) => a.label.localeCompare(b.label)).map(tool => ({ ...tool, group: 'Tools' })),
 ].map(target => ({ command: undefined as string | undefined, ...target }))
@@ -73,7 +74,7 @@ export const standardShortcuts = [
   { group: 'Editing & clipboard', label: 'Paste objects or images', keys: 'Mod+v' },
   { group: 'Editing & clipboard', label: 'Delete selection', keys: 'Backspace / Delete' },
   { group: 'Navigation & construction', label: 'Search tools', keys: 'Mod+k' },
-  { group: 'Navigation & construction', label: 'Reset construction / return to Move', keys: 'Escape' },
+  { group: 'Navigation & construction', label: 'Reset construction / return to Select', keys: 'Escape' },
   { group: 'Navigation & construction', label: 'Nudge selected point', keys: 'Arrow keys' },
   { group: 'Navigation & construction', label: 'Nudge by finer steps', keys: 'Shift+Arrow keys' },
   { group: 'Editor', label: 'Accept function suggestion', keys: 'Tab' },

@@ -254,6 +254,10 @@ export function editorFixture(source = '') {
   }
   commentColorPopup.append(commentColorRoot)
   const toolbar = doc.createElement('div')
+  const selectMode = doc.createElement('button'); selectMode.className = 'select-mode'
+  selectMode.setAttribute('data-mode', 'pointer'); selectMode.setAttribute('aria-label', 'Select')
+  selectMode.setAttribute('aria-pressed', 'true'); selectMode.append(doc.createElement('img'))
+  toolbar.append(selectMode)
   const commandDialog = doc.createElement('div'); commandDialog.hidden = true
   const commandForm = doc.createElement('form'); commandForm.className = 'command-form'
   const commandFields = Object.fromEntries(['heading', 'name-divider', 'back-divider', 'back', 'step', 'method-row', 'method', 'fields', 'status', 'error', 'submit', 'cancel'].map(key => {
@@ -267,14 +271,14 @@ export function editorFixture(source = '') {
   for (const key of ['heading', 'name-divider', 'step', 'status']) commandDialog.insertBefore(commandFields[key], commandForm)
   commandDialog.insertBefore(constructionFeedback, commandFields.step)
   for (const key of ['error', 'back-divider', 'back', 'cancel']) { commandFields[key].remove(); commandDialog.append(commandFields[key]) }
-  const tools = {}, toggles = [], menus = [], choices = []
+  const tools = { pointer: selectMode }, toggles = [], menus = [], choices = []
   toolPanels.forEach((entries, i) => {
     const group = doc.createElement('div')
     group.className = 'tool-panel'
     group.setAttribute('data-panel', String(i))
     const primary = doc.createElement('button')
     primary.className = 'tool-primary'
-    primary.setAttribute('aria-pressed', String(i === 0))
+    primary.setAttribute('aria-pressed', 'false')
     primary.append(doc.createElement('img'))
     const toggle = doc.createElement('button')
     toggle.className = 'tool-toggle'

@@ -15,10 +15,10 @@ function key(app, properties = {}) {
 function commandApp(t, command, source = '') {
  const previous = getSettings(), settings = defaultSettings()
  settings.appearance = { ...appearancePresets.Classic }
- settings.toolbar = [{ name: 'Move', buttons: ['pointer'] }, { name: 'Tool', buttons: [`command:${command}`] }]
+ settings.toolbar = [{ name: 'Tool', buttons: [`command:${command}`] }]
  updateSettings(settings); t.after(() => updateSettings(previous))
  const app = pointApp(t, source)
- emit(app.toolbar.querySelector('[data-panel="1"]').querySelector('.tool-primary'), 'click')
+ emit(app.toolbar.querySelector('.tool-primary'), 'click')
  return app
 }
 function value(app, index, text) {
@@ -205,7 +205,7 @@ test('Escape restarts all intermediate steps, including catalog tools, then exit
 test('Ctrl+Z in a construction value field resets inputs while unrelated fields retain their own undo', t => {
  const app = commandApp(t, 'RegularPolygon', 'P=(0,0)')
  app.edit('P=(0,0)\nn=7')
- emit(app.toolbar.querySelector('[data-panel="1"]').querySelector('.tool-primary'), 'click')
+ emit(app.toolbar.querySelector('.tool-primary'), 'click')
  click(app, 500); click(app, 620)
  const text = app.input.value
  const other = app.input.ownerDocument.createElement('input'); other.focus()

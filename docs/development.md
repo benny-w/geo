@@ -115,9 +115,14 @@ Toolbar panels can be regenerated from saved layouts: structural changes must
 cover both `index.html` and the generator, including its insertion parent/anchor.
 Editing default HTML alone does not replace saved toolbar layouts.
 
-The toolbar is a continuous strip: buttons, dropdown arrows, and search fill
-its height, with a right border on every tool panel and a left border on each
-dropdown arrow. Search has a fixed width and fades only text edges with hidden
+The toolbar is a continuous strip. Select is a fixed mode button at the left,
+twice the width of a tool button, and stays visible during horizontal scrolling.
+It has no dropdown and is excluded from toolbar layouts, tool search, and available
+tools in settings. Its editable shortcut is listed under Modes. Saved/imported
+layouts discard old selection entries and selection-only sections, preserving
+other tools, intentional empty sections, and preferences. Buttons, dropdown arrows,
+and search fill the strip's height, with a right border on every tool panel and a
+left border on each dropdown arrow. Search has a fixed width and fades only text edges with hidden
 overflow, leaving its placeholder and native clear button visible. It stays
 unoutlined when focused. Space after search keeps Insert image, Insert note,
 and Wizards at the right; narrower windows scroll the strip horizontally.
@@ -132,15 +137,15 @@ icon paths live in `index.html`.
 Custom SVG assets live alongside the existing GIFs in `public/icons/`. Edit or
 replace icons there: the development server serves that directory, while
 `dist/icons/` is generated output that the next build overwrites.
-For the temporary icon preview, the shared catalog substitutes
-`perpendicular.svg` for GIF icons, with matching startup markup. SVG icons always
+Revised SVGs replace their corresponding icons across the catalog and startup
+markup; tools without a revised icon retain their existing assets. SVG icons
 display their original colors. Wizards uses an icon-only button with an
-accessible label and tooltip; search text uses a compact 13px font. Original
-asset files and catalog filenames are preserved for restoration.
+accessible label and tooltip; search text uses a compact 13px font.
 
 ## Feature names
 
-A **tool** is a canvas action; a **function** is callable editor syntax. The
+A **tool** constructs or measures objects; **Select** is the fixed mode for
+selection, dragging, and panning. A **function** is callable editor syntax. The
 **toolbar** holds tools, the **construction bar** asks for inputs, **Insert note**
 adds a canvas note, and a **comment** is `//` source text.
 

@@ -11,7 +11,7 @@ function click(app, x, y = 320, add = false) {
 }
 const selected = app => app.elements['.editor-highlight-lines'].children.flatMap((row, i) => row.classList.contains('is-selected') ? [i + 1] : [])
 
-test('hiding Move preserves default selection, automatic returns, and its shortcut', t => {
+test('custom tool layouts retain Select, automatic returns, editor focus, and its shortcut', t => {
   const before = structuredClone(getSettings())
   const settings = structuredClone(before)
   settings.toolbar = [{ name: 'Points', buttons: ['point'] }]
@@ -20,8 +20,8 @@ test('hiding Move preserves default selection, automatic returns, and its shortc
   updateSettings(settings); t.after(() => updateSettings(before))
   const app = pointApp(t, 'A=(0,0)')
   const point = () => app.toolbar.querySelector('[data-choice="point"]')
-  const move = () => app.toolbar.querySelector('[data-choice="pointer"]')
-  assert.equal(move(), null)
+  const move = () => app.tools.pointer
+  assert.equal(app.toolbar.firstElementChild, move())
   click(app, 500)
   assert.deepEqual(selected(app), [1])
   emit(point(), 'click'); click(app, 620)
@@ -36,7 +36,7 @@ test('hiding Move preserves default selection, automatic returns, and its shortc
   emit(point(), 'click')
   app.canvas.focus(); emit(app.input.ownerDocument, 'keydown', { key: 'v' })
   assert.equal(app.commandDialog.hidden, true)
-  assert.equal(move(), null)
+  assert.equal(move().attributes['aria-pressed'], 'true')
   click(app, 500)
   assert.deepEqual(selected(app), [1])
 })

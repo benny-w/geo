@@ -6,7 +6,7 @@ import { moduleUrl } from './helpers/load-source.mjs'
 import { editorFixture, assertEditorSource } from './helpers/editor-fixture.mjs'
 import { browserFixture, emit, pointApp } from './helpers/app-fixture.mjs'
 const { defaultSettings, getSettings, updateSettings, validateSettings, saveSettings, loadSettings } = await import(moduleUrl('src/settings/model.ts'))
-const { defaultToolbar, toolbarButtons, toolbarButton } = await import(moduleUrl('src/settings/toolbar.ts'))
+const { defaultToolbar, toolbarButtons, toolbarButton, selectMode } = await import(moduleUrl('src/settings/toolbar.ts'))
 const { functionNames } = await import(moduleUrl('src/language/builtins.ts'))
 const { builtinFunctionAliases, canonicalBuiltinFunction } = await import(moduleUrl('src/language/function-aliases.ts'))
 const { createToolbar } = await import(moduleUrl('src/ui/toolbar/index.ts'))
@@ -37,33 +37,90 @@ test('startup markup matches the default sections and their command buttons', ()
   for (const [, id, label] of content.matchAll(/data-choice="([^"]+)"[^>]*>[\s\S]*?<span>([^<]+)<\/span>/g)) {
    assert.equal(label, toolbarButton(id).label, `${id} has the same label before and after the toolbar rebuilds`)
   }
+  for (const [, id, icon] of content.matchAll(/data-choice="([^"]+)"[^>]*><img src="([^"]+)"/g)) {
+   assert.equal(`.${icon}`, toolbarButton(id).icon, `${id} uses the same icon before and after rebuilding`)
+  }
  })
- assert.deepEqual(sections.slice(4, 6).map(section => section.name), ['Transformations', 'Polygons'])
- assert.ok(sections[5].buttons.includes('command:RegularPolygon'))
+ assert.deepEqual(sections.slice(3, 5).map(section => section.name), ['Transformations', 'Polygons'])
+ assert.ok(sections[4].buttons.includes('command:RegularPolygon'))
  assert.deepEqual(sections.at(-2).buttons, ['command:Circumcenter', 'command:Incenter', 'command:Excenter', 'command:Orthocenter', 'command:TriangleCenter'])
  assert.deepEqual(sections.at(-1), { name: 'Restrictions', buttons: ['command:Restrict'] })
+})
+
+test('Select is a fixed mode outside the toolbar catalog and remains first through layout changes', t => {
+ browserFixture(t); const next = preferences(t), fixture = editorFixture(), chosen = []
+ const toolbar = createToolbar(fixture.toolbar, mode => chosen.push(mode)); t.after(() => toolbar.dispose())
+ const select = fixture.tools.pointer
+ assert.equal(toolbarButtons.some(tool => tool.id === 'pointer'), false)
+ assert.equal(fixture.toolbar.querySelector('[data-choice="pointer"]'), null)
+ assert.equal(fixture.toolbar.firstElementChild, select)
+ emit(fixture.tools.line, 'click')
+ assert.equal(select.attributes['aria-pressed'], 'false')
+ emit(select, 'click')
+ assert.equal(chosen.at(-1), 'pointer')
+ assert.equal(select.attributes['aria-pressed'], 'true')
+ next.toolbar = [{ name: 'Drawing', buttons: ['segment', 'point'] }]; updateSettings(next)
+ assert.equal(fixture.toolbar.firstElementChild, select)
+ next.toolbar = []; next.shortcuts = [{ keys: 'j', tool: 'pointer' }]; updateSettings(next)
+ assert.equal(fixture.toolbar.firstElementChild, select)
+ assert.equal(select.attributes['aria-keyshortcuts'], 'j')
+ assert.match(select.dataset.tooltip, /^Select \(j\)/)
+ fixture.input.ownerDocument.activeElement = undefined
+ emit(fixture.input.ownerDocument, 'keydown', { key: 'j' })
+ assert.equal(chosen.at(-1), 'pointer')
+ next.canvas.tooltips = false; updateSettings(next)
+ assert.equal(select.dataset.tooltip, '')
+ assert.match(select.attributes['aria-description'], /^Select \(j\)/)
+ const before = chosen.length
+ fixture.toolbar.closest = () => ({})
+ emit(select, 'click'); assert.equal(chosen.length, before, 'inversion mode blocks selection changes')
+ fixture.toolbar.closest = () => null
+ toolbar.dispose(); emit(select, 'click')
+ emit(fixture.input.ownerDocument, 'keydown', { key: 'j' })
+ assert.equal(chosen.length, before)
+})
+
+test('old selection entries migrate out of layouts without losing custom tools or preferences', t => {
+ preferences(t)
+ for (const version of [1, 2, 3, 4, 5, 6]) {
+  const previous = defaultSettings()
+  previous.toolbar = [{ name: 'Move', buttons: ['pointer'] },
+   { name: 'Custom', buttons: ['line', 'pointer', 'point'] }, { name: 'Empty', buttons: [] }]
+  previous.shortcuts = [{ keys: 'j', tool: 'pointer' }]
+  previous.canvas.zoomSpeed = 2
+  loadSettings({ getItem: () => JSON.stringify({ version, settings: previous }) })
+  assert.deepEqual(getSettings().toolbar, [{ name: 'Custom', buttons: ['line', 'point'] }, { name: 'Empty', buttons: [] }])
+  assert.deepEqual(getSettings().shortcuts, previous.shortcuts)
+  assert.equal(getSettings().canvas.zoomSpeed, 2)
+ }
+ const oldDefault = defaultSettings(); oldDefault.toolbar.unshift({ name: 'Move', buttons: ['pointer'] })
+ assert.deepEqual(validateSettings(oldDefault).toolbar, defaultToolbar())
+ let data
+ saveSettings({ setItem: (_, value) => { data = value } })
+ assert.equal(JSON.parse(data).settings.toolbar.some(section => section.buttons.includes('pointer')), false)
 })
 
 test('function-backed tools share readable names with function settings, except explicit Circle variants', () => {
  for (const tool of toolbarButtons) {
   if (tool.command && tool.command !== 'Circle') assert.equal(tool.label, commandName(tool.command), tool.id)
  }
- assert.equal(toolbarButton('pointer').label, 'Move')
- assert.equal(toolbarButton('pointer').command, undefined)
+ assert.equal(toolbarButton('pointer'), undefined)
+ assert.equal(selectMode.label, 'Select')
+ assert.equal(selectMode.command, undefined)
  assert.notEqual(commandName('Tan'), toolbarButton('tangent').label)
  assert.equal(commandName('KiepertHyperbolaCenter'), 'Kiepert hyperbola center')
  assert.equal(commandName('FirstNapoleonPoint'), 'First Napoleon point')
 })
 
-test('Move settings and note actions use their tool names without presenting tools as functions', () => {
+test('Select settings and note actions use their names consistently', () => {
  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
- const move = toolbarButton('pointer').label
+ const move = selectMode.label
  assert.ok(html.includes(`Return to ${move} after construction`))
  assert.ok(html.includes(`Switch to ${move} when focusing the editor`))
  assert.match(html, /<h3>Available tools<\/h3>/)
  assert.match(html, /data-settings-tab="toolbar"[^>]*>Toolbar<\/button>/)
  assert.match(html, /class="comment-insert"[^>]*aria-label="Insert note"/)
- assert.doesNotMatch(html, /Return to Select|select mode|Insert comment|Available commands/)
+ assert.doesNotMatch(html, /Return to Move|Switch to Move|Insert comment|Available commands/)
 })
 
 test('default polygon and triangle center buttons dispatch their construction commands', t => {
@@ -75,7 +132,7 @@ test('default polygon and triangle center buttons dispatch their construction co
   emit(fixture.toolbar.querySelector(`[data-choice="command:${command}"]`), 'click')
  }
  assert.deepEqual(commands, ['RegularPolygon', 'RegularPolygonByCenter', 'Circumcenter', 'Incenter', 'Excenter', 'Orthocenter', 'TriangleCenter'])
- assert.equal(primary(fixture.toolbar, 9).attributes['aria-label'], 'Triangle center')
+ assert.equal(primary(fixture.toolbar, 8).attributes['aria-label'], 'Triangle center')
 })
 
 test('catalog exposes every built-in command and assigns related icons to every command', () => {
@@ -88,12 +145,12 @@ test('catalog exposes every built-in command and assigns related icons to every 
  }
  assert.equal(toolbarButton('command:Orthocenter').icon, './icons/orthocenter.svg')
  assert.equal(toolbarButton('line').icon, './icons/line.svg')
- assert.equal(toolbarButton('segment').icon, './icons/perpendicular.svg')
- assert.equal(toolbarButton('command:Arc').icon, './icons/perpendicular.svg')
+ assert.equal(toolbarButton('segment').icon, './icons/segment.svg')
+ assert.equal(toolbarButton('command:Arc').icon, './icons/circle-three.gif')
  assert.equal(new Set(toolbarButtons.map(button => button.id)).size, toolbarButtons.length)
  for (const tool of toolbarButtons) {
   assert.doesNotMatch(tool.icon, /placeholder/, tool.id)
-  assert.ok(tool.icon.endsWith('.svg'), tool.id)
+  assert.match(tool.icon, /\.(svg|gif)$/, tool.id)
   assert.ok(existsSync(new URL(`../public/${tool.icon}`, import.meta.url)), tool.id)
   const deployed = new URL(tool.icon, 'https://benny-w.github.io/geo/')
   assert.ok(deployed.pathname.startsWith('/geo/icons/'), tool.id)
@@ -175,7 +232,7 @@ test('custom layouts round-trip, older settings migrate, and damaged layouts are
  }
  assert.deepEqual(validateSettings({ ...next, toolbar: [] }).toolbar, [])
  const defaults = defaultToolbar(); defaults[0].buttons.push('point')
- assert.deepEqual(defaultToolbar()[0].buttons, ['pointer'])
+ assert.deepEqual(defaultToolbar()[0].buttons, ['point', 'intersect', 'center'])
 })
 
 test('live layout changes preserve fixed actions, close old menus, stop old listeners, and reset a removed active tool', t => {
@@ -190,8 +247,8 @@ test('live layout changes preserve fixed actions, close old menus, stop old list
  assert.equal(updateSettings(next), true)
  assert.deepEqual(chosen, ['segment', 'pointer'])
  assert.equal(fixture.menus[1].hidden, true)
- assert.equal(fixture.toolbar.children.length, 3)
- assert.equal(fixture.toolbar.children[2], fixed)
+ assert.equal(fixture.toolbar.children.length, 4)
+ assert.equal(fixture.toolbar.children[3], fixed)
  assert.equal(primary(fixture.toolbar, 0).querySelector('img').src, './icons/orthocenter.svg')
  assert.equal(fixture.toolbar.querySelector('[data-panel="0"]').querySelector('.tool-toggle').attributes['aria-label'], 'Centers menu')
  emit(fixture.tools.segment, 'click'); assert.deepEqual(chosen, ['segment', 'pointer'])
@@ -210,17 +267,17 @@ test('live layout changes preserve fixed actions, close old menus, stop old list
  emit(primary(fixture.toolbar, 0), 'click'); assert.equal(chosen.length, 3)
 })
 
-test('a fully hidden toolbar retains shortcuts and can restore its default layout', t => {
+test('hidden construction panels retain Select and shortcuts and can restore defaults', t => {
  browserFixture(t); const next = preferences(t), fixture = editorFixture(), chosen = []
  next.toolbar = []; updateSettings(next)
  const toolbar = createToolbar(fixture.toolbar, mode => chosen.push(mode)); t.after(() => toolbar.dispose())
- assert.equal(fixture.toolbar.children.length, 0)
+ assert.equal(fixture.toolbar.children.length, 1)
  fixture.panel.ownerDocument.activeElement = undefined
  emit(fixture.panel.ownerDocument, 'keydown', { key: 'p' })
  assert.deepEqual(chosen, ['point'])
  next.toolbar = defaultToolbar(); updateSettings(next)
  assert.equal(fixture.toolbar.children.length, 11)
- assert.equal(primary(fixture.toolbar, 1).dataset.mode, 'point')
+ assert.equal(primary(fixture.toolbar, 0).dataset.mode, 'point')
 })
 
 test('rebuilt construction buttons respect the inversion wizard until it closes', t => {
@@ -255,6 +312,9 @@ test('available and placed tools expose help only on separate question marks', t
  const fixture = settingsFixture()
  const ui = createToolbarSettings(fixture.root, updateSettings); t.after(() => ui.dispose())
  ui.render()
+ assert.equal(control(fixture.root, 'Add Select'), null)
+ assert.equal(control(fixture.root, 'Remove Select'), null)
+ assert.doesNotMatch(fixture.list.textContent, /Move|Select/)
  fixture.search.value = 'ninepointcenter'; emit(fixture.search, 'input')
  const tool = fixture.available.firstElementChild
  const add = tool.querySelector('.settings-toolbar-add'), help = tool.querySelector('.settings-help')
@@ -272,7 +332,7 @@ test('available and placed tools expose help only on separate question marks', t
  const placed = fixture.buttons.children.find(row => row.textContent.includes('Nine-point center'))
  assert.equal(placed.dataset.tooltip, undefined)
  assert.equal(placed.querySelector('.settings-help').dataset.tooltip, help.dataset.tooltip)
- fixture.list.value = '1'; emit(fixture.list, 'change')
+ fixture.list.value = '0'; emit(fixture.list, 'change')
  assert.match(fixture.buttons.firstElementChild.querySelector('.settings-help').dataset.tooltip, /Click to create a point/)
  emit(add, 'click') // The removed button must not add a second copy.
  assert.equal(getSettings().toolbar.flatMap(section => section.buttons).filter(id => id === 'command:NinePointCenter').length, 1)
@@ -328,33 +388,33 @@ test('layout editor adds, renames, orders, moves, hides, searches, removes secti
  const ui = createToolbarSettings(fixture.root, next => { saved++; return updateSettings(next) }); t.after(() => ui.dispose())
  ui.render()
  emit(fixture['section-add'], 'click')
- assert.equal(getSettings().toolbar.length, 12)
+ assert.equal(getSettings().toolbar.length, 11)
  fixture.name.value = 'Triangle'; emit(fixture.name, 'change')
  fixture.search.value = 'ninepointcenter'; emit(fixture.search, 'input')
  assert.equal(fixture.available.children.length, 1)
  emit(control(fixture.root, 'Add Nine-point center'), 'click')
- assert.deepEqual(getSettings().toolbar[11], { name: 'Triangle', buttons: ['command:NinePointCenter'] })
+ assert.deepEqual(getSettings().toolbar[10], { name: 'Triangle', buttons: ['command:NinePointCenter'] })
  fixture.search.value = 'symmedianpoint'; emit(fixture.search, 'input')
  emit(control(fixture.root, 'Add Symmedian point'), 'click')
  emit(control(fixture.root, 'Move Symmedian point up'), 'click')
- assert.deepEqual(getSettings().toolbar[11].buttons, ['command:SymmedianPoint', 'command:NinePointCenter'])
+ assert.deepEqual(getSettings().toolbar[10].buttons, ['command:SymmedianPoint', 'command:NinePointCenter'])
  emit(fixture['section-up'], 'click')
- assert.equal(getSettings().toolbar[10].name, 'Triangle')
+ assert.equal(getSettings().toolbar[9].name, 'Triangle')
  const destination = control(fixture.root, 'Section for Nine-point center')
  destination.value = '1'; emit(destination, 'change')
  assert.ok(getSettings().toolbar[1].buttons.includes('command:NinePointCenter'))
  emit(control(fixture.root, 'Remove Symmedian point'), 'click')
- assert.deepEqual(getSettings().toolbar[10].buttons, [])
+ assert.deepEqual(getSettings().toolbar[9].buttons, [])
  assert.ok(control(fixture.root, 'Add Symmedian point'))
  emit(fixture['section-remove'], 'click')
- assert.equal(getSettings().toolbar.length, 11)
+ assert.equal(getSettings().toolbar.length, 10)
  fixture.name.value = ' '; emit(fixture.name, 'change')
- assert.equal(fixture.name.value, getSettings().toolbar[10].name)
+ assert.equal(fixture.name.value, getSettings().toolbar[9].name)
  const shortcuts = getSettings().shortcuts
  emit(fixture.reset, 'click')
  assert.deepEqual(getSettings().toolbar, defaultToolbar())
  assert.deepEqual(getSettings().shortcuts, shortcuts)
- fixture.list.value = '1'; emit(fixture.list, 'change')
+ fixture.list.value = '0'; emit(fixture.list, 'change')
  emit(control(fixture.root, 'Remove Intersect'), 'click')
  fixture.search.value = 'Intersect'; emit(fixture.search, 'input')
  assert.ok(control(fixture.root, 'Add Intersect'))

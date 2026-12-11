@@ -236,7 +236,7 @@ for (const [platform, modifier, aria] of [['MacIntel','⌘','Meta'],['Win32','Ct
   browserFixture(t); const next=preferences(t), f=editorFixture()
   const toolbar=createToolbar(f.toolbar,()=>{});t.after(()=>toolbar.dispose())
   for (const binding of defaultShortcuts.filter(binding => !binding.tool.startsWith('action:'))) {
-   const item=f.toolbar.querySelector(`[data-choice="${binding.tool}"]`)
+   const item=binding.tool === 'pointer' ? f.tools.pointer : f.toolbar.querySelector(`[data-choice="${binding.tool}"]`)
    assert.ok(item.dataset.tooltip.includes(binding.keys.replace('Mod+',`${modifier}+`).replace('Alt+',`${alt}+`)),binding.tool)
    assert.equal(item.attributes['aria-keyshortcuts'],binding.keys.replace('Mod+',`${aria}+`))
    assert.ok(!item.dataset.tooltip.includes('Ctrl/⌘'))
