@@ -1,16 +1,16 @@
 /* Split tool buttons and menus, with a persistent selected-mode highlight. */
 .toolbar {
   display: flex;
-  --tool-button-width: 38px;
+  --tool-button-width: 40px;
   --ui-radius: 0px;
   --ui-popup-radius: 0px;
   align-items: stretch;
   gap: 0;
-  height: 50px;
+  height: 35px;
   flex-shrink: 0;
   padding: 0;
   border-block: 1px solid var(--ui-border);
-  background: #f5f5f5;
+  background: #f0f0f0;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -23,6 +23,7 @@
   display: flex;
   flex-shrink: 0;
   border-right: 1px solid var(--ui-border);
+  margin-right: 0px;
 }
 
 .toolbar :where(.select-mode, .tool-primary, .tool-toggle, .image-insert, .comment-insert, .wizard-menu-toggle) {
@@ -53,7 +54,7 @@
   left: 0;
   z-index: 1;
   flex-shrink: 0;
-  width: calc(2 * var(--tool-button-width));
+  width: calc(3 * var(--tool-button-width));
   border-right: 1px solid var(--ui-border);
   background: inherit;
 }
@@ -64,11 +65,12 @@
 }
 
 .toolbar .tool-toggle {
-  width: 15px;
+  width: 12px;
   padding: 0;
   border-left: 1px solid var(--ui-border);
   font-size: 11px;
   align-self: stretch;
+  color: var(--ui-muted);
 }
 
 .toolbar button:focus-visible {
@@ -182,8 +184,8 @@
 }
 
 .toolbar img {
-  width: 30px;
-  height: 30px;
+  width: 25px;
+  height: 25px;
 }
 
 .tool-menu {

@@ -116,7 +116,7 @@ cover both `index.html` and the generator, including its insertion parent/anchor
 Editing default HTML alone does not replace saved toolbar layouts.
 
 The toolbar is a continuous strip. Select is a fixed mode button at the left,
-twice the width of a tool button, and stays visible during horizontal scrolling.
+three times the width of a tool button, and stays visible during horizontal scrolling.
 It has no dropdown and is excluded from toolbar layouts, tool search, and available
 tools in settings. Its editable shortcut is listed under Modes. Saved/imported
 layouts discard old selection entries and selection-only sections, preserving
