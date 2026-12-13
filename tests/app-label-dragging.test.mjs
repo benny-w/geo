@@ -236,7 +236,7 @@ for (const [source, row, caption] of [
   test(`selected ${caption} captions support label gestures`, t => {
     const app = setup(t, source)
     app.open(row)
-    if (caption === 'r') app.set('label-visible', true)
+    app.set('label-visible', true)
     const before = labelNamed(app.render(), caption)
     assert.ok(before)
     const from = grab(before)

@@ -32,7 +32,7 @@ export function defaultSettings(): Settings {
     appearance: { ...appearancePresets.Sketch }, customPresets: [],
     editor: { selectOnFocus: true, suggestions: true, bracketPreview: true, requireClosedRestrict: true, renameReferences: true },
     memory: { deletedNames: true, lineHistory: true },
-    canvas: { curveOverlap: 'bands', returnToSelect: false, wheelZoom: true, zoomSpeed: 1, labelDragging: true, measurementLabels: true, constructionPreview: true, snapCurves: true, snapIntersections: true, snapRadius: 6, tooltips: true },
+    canvas: { curveOverlap: 'bands', returnToSelect: false, wheelZoom: true, zoomSpeed: 1, labelDragging: true, measurementLabels: false, constructionPreview: true, snapCurves: true, snapIntersections: true, snapRadius: 6, tooltips: true },
     shortcuts: defaultShortcuts.map(value => ({ ...value })), aliases: {}, disabledBuiltinAliases: [], toolbar: defaultToolbar(),
   }
 }

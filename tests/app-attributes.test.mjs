@@ -2,9 +2,10 @@
 import assert from 'node:assert/strict'
 import { assertEditorSource } from './helpers/editor-fixture.mjs'
 import { test } from 'node:test'
-import { emit, pointApp, attributeApp } from './helpers/app-fixture.mjs'
+import { emit, pointApp, attributeApp, enableMeasurementLabels } from './helpers/app-fixture.mjs'
 
 test('angle captions show whole degrees while editor annotations keep fractional precision', t => {
+  enableMeasurementLabels(t)
   const source = 'a=Angle((1,0),(0,0),(2,1))\nn=a+1'
   const app = attributeApp(t, source)
   app.calls.length = 0
@@ -16,6 +17,7 @@ test('angle captions show whole degrees while editor annotations keep fractional
 })
 
 test('angle display changes the canvas without changing its numeric annotation or rotation, with undo and refresh', t => {
+  enableMeasurementLabels(t)
   let saved
   const storage = { getItem: () => saved ?? null, setItem: (_key, value) => { saved = value } }
   const source = 'A=(1,0)\nB=(0,0)\nC=(0,-1)\na=Angle(A,B,C)\nd=DirectedAngle(A,B,C)\nn=a+1\nR=Rotate(A,a,B)'
@@ -62,6 +64,7 @@ test('angle display changes the canvas without changing its numeric annotation o
 })
 
 test('a mixed selection applies angle display to its angles together in one undo step', t => {
+  enableMeasurementLabels(t)
   const app = attributeApp(t, 'a=Angle((1,0),(0,0),(0,-1))\nb=Angle((1,0),(0,0),(1,-1))\nP=(0,0)')
   emit(app.elements['.editor-line-numbers'].children[0], 'click')
   emit(app.elements['.editor-line-numbers'].children[2], 'click', { shiftKey: true })
@@ -81,7 +84,8 @@ test('a mixed selection applies angle display to its angles together in one undo
     ['90°', '45°'])
 })
 
-test('angles show degree labels by default and update through point dragging, undo, and appearance changes', t => {
+test('visible degree labels update through point dragging, undo, and appearance changes', t => {
+  enableMeasurementLabels(t)
   const source = 'A=(2,0)\nB=(0,0)\nC=(0,2)\na=Angle(A,B,C)\nAngle(Line(A,B),Segment(B,C))'
   const app = attributeApp(t, source)
   const labels = () => {
@@ -576,6 +580,7 @@ test('empty and whitespace-only labels restore automatic labels and support undo
 })
 
 test('angle and distance captions can stay empty through blur, toggling, history, and refresh', t => {
+  enableMeasurementLabels(t)
   const entries = new Map(), storage = {
     getItem: key => entries.get(key) ?? null,
     setItem: (key, value) => entries.set(key, value),
@@ -618,6 +623,7 @@ test('angle and distance captions can stay empty through blur, toggling, history
 })
 
 test('multiple selections cannot change label text, including empty angle captions', t => {
+  enableMeasurementLabels(t)
   const app = attributeApp(t, 'A=(0,0)\nt=Angle((1,0),A,(0,1))')
   const numbers = app.elements['.editor-line-numbers'].children
   emit(numbers[0], 'click')

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { assertEditorSource } from './helpers/editor-fixture.mjs'
 import { test } from 'node:test'
-import { attributeApp, emit } from './helpers/app-fixture.mjs'
+import { attributeApp, emit, enableMeasurementLabels } from './helpers/app-fixture.mjs'
 
 const source='A=(0,0)\nB=(4,0)\nd=Distance(A,B)'
 function labels(app) {
@@ -21,6 +21,7 @@ for (const [expression,caption,anchor] of [
   ['d=Distance(Graph("y=2"),Graph("y=6"))','4.00',[400,60]],
   ['d=Distance(Graph("x=2"),Graph("y=3"))','0.00',[520,120]],
 ]) test(`Distance caption appears just above the measured gap midpoint (${expression})`, t => {
+  enableMeasurementLabels(t)
   const app=attributeApp(t,expression)
   const [label]=labels(app)
   assert.equal(label.label,caption)
@@ -32,6 +33,7 @@ for (const [expression,caption,anchor] of [
 })
 
 test('distance labels update through point movement, cancellation, undo, invalid input, and recovery', t => {
+  enableMeasurementLabels(t)
   const app=attributeApp(t,source)
   labels(app)
   app.drag(740,740,200)
@@ -53,6 +55,7 @@ test('distance labels update through point movement, cancellation, undo, invalid
 })
 
 test('world-space midpoints retain CSS-pixel label styling through pan, zoom, resize, and DPR changes', t => {
+  enableMeasurementLabels(t)
   const app=attributeApp(t,source)
   labels(app)
   app.pointer('pointerdown',700,500)
@@ -78,6 +81,7 @@ test('world-space midpoints retain CSS-pixel label styling through pan, zoom, re
 })
 
 test('distance rows expose visibility, caption, and color controls and preserve numeric editor results', t => {
+  enableMeasurementLabels(t)
   const app=attributeApp(t,source)
   labels(app)
   assert.ok(app.button(3))
@@ -102,6 +106,7 @@ test('distance rows expose visibility, caption, and color controls and preserve 
 })
 
 test('labels stay within the canvas near edges and hide when their midpoint is offscreen', t => {
+  enableMeasurementLabels(t)
   const app=attributeApp(t,'d=Distance((-6.5,4.8),(-6.5,4.9))')
   const [label]=labels(app)
   assert.equal(label.x,6)
@@ -113,6 +118,7 @@ test('labels stay within the canvas near edges and hide when their midpoint is o
 })
 
 test('distance labels and their appearance restore from the saved workspace', t => {
+  enableMeasurementLabels(t)
   const entries=new Map(), storage={getItem:key=>entries.get(key)??null,setItem:(key,value)=>entries.set(key,value)}
   const app=attributeApp(t,source,storage)
   app.open(3)
@@ -131,9 +137,6 @@ test('the default-label setting hides angle and distance labels while preserving
   const {defaultSettings,updateSettings}=await import((await import('./helpers/load-source.mjs')).moduleUrl('src/settings/model.ts'))
   t.after(()=>updateSettings(defaultSettings()))
   const app=attributeApp(t,'A=(0,0)\nB=(4,0)\nC=(0,3)\nd=Distance(A,B)\na=Angle(B,A,C)')
-  app.open(4);assert.equal(app.field('label-visible').checked,true)
-  app.open(5);assert.equal(app.field('label-visible').checked,true)
-  const next=defaultSettings();next.canvas.measurementLabels=false;updateSettings(next)
   app.open(4);assert.equal(app.field('label-visible').checked,false)
   app.open(5);assert.equal(app.field('label-visible').checked,false)
   assert.deepEqual(labels(app),[])
@@ -143,7 +146,11 @@ test('the default-label setting hides angle and distance labels while preserving
   app.open(5);assert.equal(app.field('label-visible').checked,true,'explicitly enabled angle stays visible')
   app.open(6);assert.equal(app.field('label-visible').checked,false)
   app.open(7);assert.equal(app.field('label-visible').checked,false)
-  next.canvas.measurementLabels=true;updateSettings(next)
+  const next=defaultSettings();next.canvas.measurementLabels=true;updateSettings(next)
   app.open(4);assert.equal(app.field('label-visible').checked,true)
   app.open(7);assert.equal(app.field('label-visible').checked,true)
+  assert.ok(labels(app).some(({label})=>label==='4.00'))
+  next.canvas.measurementLabels=false;updateSettings(next)
+  app.open(4);assert.equal(app.field('label-visible').checked,false)
+  app.open(5);assert.equal(app.field('label-visible').checked,true,'explicitly enabled angle stays visible')
 })

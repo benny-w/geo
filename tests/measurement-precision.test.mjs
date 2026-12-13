@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { moduleUrl } from './helpers/load-source.mjs'
-import { attributeApp, emit } from './helpers/app-fixture.mjs'
+import { attributeApp, emit, enableMeasurementLabels } from './helpers/app-fixture.mjs'
 import { assertEditorSource } from './helpers/editor-fixture.mjs'
 
 const { formatDistance } = await import(moduleUrl('src/utils/format-value.ts'))
@@ -24,6 +24,7 @@ test('decimal places round measurements and preserve trailing zeros', () => {
 })
 
 test('angle and distance precision previews, validates, resets, and survives undo and refresh', t => {
+  enableMeasurementLabels(t)
   let saved
   const storage = { getItem: () => saved ?? null, setItem: (_key, value) => { saved = value } }
   const source = 'a=Angle((1,0),(0,0),(2,1))\nd=Distance((0,0),(1,1))\nn=a+d'
@@ -65,6 +66,7 @@ test('angle and distance precision previews, validates, resets, and survives und
 })
 
 test('mixed angle and distance selections share precision and isolate other object types', t => {
+  enableMeasurementLabels(t)
   const app = attributeApp(t, 'a=Angle((1,0),(0,0),(2,1))\nd=Distance((0,0),(1,1))\nP=(0,0)')
   emit(app.elements['.editor-line-numbers'].children[0], 'click')
   emit(app.elements['.editor-line-numbers'].children[1], 'click', { shiftKey: true })
@@ -99,6 +101,7 @@ test('saved precision accepts supported integers and rejects malformed values', 
 })
 
 test('zero decimal places are selectable and explicit decimal places pad whole distances', t => {
+  enableMeasurementLabels(t)
   const app = attributeApp(t, 'a=Angle((1,0),(0,0),(2,1))\nd=Distance((0,0),(4,0))')
   app.open(1)
   app.set('precision', '0')

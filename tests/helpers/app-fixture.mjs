@@ -3,8 +3,14 @@ import { moduleUrl } from './load-source.mjs'
 import { editorFixture, toolSearchFixture } from './editor-fixture.mjs'
 
 // Most interaction fixtures use Classic so their pixel and color assertions stay explicit.
-const { defaultSettings, updateSettings, appearancePresets } = await import(moduleUrl('src/settings/model.ts'))
+const { defaultSettings, getSettings, updateSettings, appearancePresets } = await import(moduleUrl('src/settings/model.ts'))
 updateSettings({ ...defaultSettings(), appearance: { ...appearancePresets.Classic } })
+
+export function enableMeasurementLabels(t) {
+  const previous = getSettings()
+  updateSettings({ ...previous, canvas: { ...previous.canvas, measurementLabels: true } })
+  t.after(() => updateSettings(previous))
+}
 
 export const { startApp } = await import(moduleUrl('src/app.ts'))
 

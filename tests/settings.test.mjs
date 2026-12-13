@@ -207,17 +207,17 @@ test('new installations and new projects use Sketch by default', t => {
  assert.deepEqual(app.getAppearance().appearance, appearancePresets.Sketch)
 })
 
-test('angle and distance default labels are independently configurable and survive settings restoration', t => {
+test('angle and distance labels default to hidden and an enabled preference survives settings restoration', t => {
  const next=preferences(t)
- assert.equal(next.canvas.measurementLabels,true)
+ assert.equal(next.canvas.measurementLabels,false)
  const legacy=structuredClone(next);delete legacy.canvas.measurementLabels
- assert.equal(validateSettings(legacy).canvas.measurementLabels,true)
- next.canvas.measurementLabels=false
+ assert.equal(validateSettings(legacy).canvas.measurementLabels,false)
+ next.canvas.measurementLabels=true
  assert.equal(updateSettings(next),true)
  let saved
  const storage={setItem(key,value){saved=value},getItem(){return saved}}
  assert.equal(saveSettings(storage),true)
  updateSettings(defaultSettings());loadSettings(storage)
- assert.equal(getSettings().canvas.measurementLabels,false)
+ assert.equal(getSettings().canvas.measurementLabels,true)
  assert.equal(validateSettings({...next,canvas:{...next.canvas,measurementLabels:'no'}}),undefined)
 })

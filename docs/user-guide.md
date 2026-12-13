@@ -107,8 +107,10 @@ colors chosen with the sliders or hex field.
 
 Select an object, then drag its label. Names support scripts such as `A_{1}^2`;
 custom labels also support LaTeX, including `$\frac{a}{b}$` or bare `\alpha_1`.
-Invalid math stays visible for correction. Measurement labels have decimal-place
-controls and a default-visibility setting.
+Invalid math stays visible for correction. Angle and distance labels are hidden
+by default. To show them, turn on **Show angle and distance labels by default**
+in **Settings → Labels & display**. Individual labels have visibility and
+decimal-place controls.
 
 **Settings → Canvas default styles** applies a project preset, retaining individual
 overrides unless **Apply to all objects** is chosen. Custom preset libraries can
