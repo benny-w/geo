@@ -283,10 +283,8 @@ export function createConstructionController<T extends ConstructionSnapshot>(doc
     }
     const row = object?.row ?? existing?.row ?? editDocument(() => document.appendPoint(point, constraint))
     if (row === undefined) return
-    const unnamedSource = document.source
     const reference = editDocument(() => document.objectReference(row, geometry, object?.name))
     if (!reference) return
-    if (unnamedSource !== document.source) attributes.nameRow(row, reference)
     if (geometry.kind === 'point' && !object && !existing) createdPointRows.push(row)
     if (geometry.kind !== 'point' && constructionReferences.includes(reference)) return
     constructionReferences.push(reference)
@@ -386,10 +384,8 @@ export function createConstructionController<T extends ConstructionSnapshot>(doc
     constructionStart ??= before
     const row = placement.object?.row ?? placement.existing?.row ?? editDocument(() => document.appendPoint(placement.point, placement.constraint))
     if (row === undefined) return
-    const unnamedSource = document.source
     const reference = editDocument(() => document.objectReference(row, geometry, placement.object?.name))
     if (!reference) return
-    if (unnamedSource !== document.source) attributes.nameRow(row, reference)
     if (geometry.kind === 'point' && !placement.object && !placement.existing) createdPointRows.push(row)
     commandPicks.push({ reference, geometry })
     state.candidates = candidates
@@ -475,12 +471,7 @@ export function createConstructionController<T extends ConstructionSnapshot>(doc
       if (objects.some(object => !document.previewReference(object.row, object.equation, object.name))) return false
       const before = host.snapshot()
       constructionStart = before
-      const references = objects.map(object => {
-        const source = document.source
-        const reference = editDocument(() => object.name ?? document.objectReference(object.row, object.equation))!
-        if (source !== document.source) attributes.nameRow(object.row, reference)
-        return reference
-      })
+      const references = objects.map(object => editDocument(() => object.name ?? document.objectReference(object.row, object.equation))!)
       const ordered = order.map(index => references[index])
       let row: number
       try {

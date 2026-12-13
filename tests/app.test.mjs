@@ -36,11 +36,11 @@ test('project sessions reuse the page and keep region color controls working aft
     emit(field('color-boundary'), 'click')
     assert.equal(field('opacity').disabled, false)
     session.flush()
-    assert.equal(saved.attributes.named.get('c').fillColor, 'boundary')
+    assert.equal(saved.attributes.named.get('Circle:c').fillColor, 'boundary')
     emit(field('color-none'), 'click')
     assert.equal(field('opacity').disabled, true)
     session.flush()
-    assert.equal(saved.attributes.named.get('c').fillColor, 'none')
+    assert.equal(saved.attributes.named.get('Circle:c').fillColor, 'none')
     session()
     session = undefined
     assert.equal(browser.frames.size, 0)

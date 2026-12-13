@@ -323,13 +323,14 @@ object; a conflicting reference in the target row rejects the rename.
 
 ### Appearance memory
 
-Appearance resolves by remembered name, surviving row, then defaults. Partial edits,
-renames, errors, and non-geometry values retain fallback state. Full replacement,
-clearing, or deleting a definition clears its appearance history **including its
-remembered name**; redefining it starts with defaults. Undo restores deleted
-attributes. This differs from point-position memory, which survives name deletion.
-Both caches refresh on resolution/changes. Type-inapplicable dimensions remain
-stored for recovery if the row returns to that type. Snapshots retain both caches.
+Appearance follows a surviving row through partial edits, renames, errors, and
+non-geometry values. A rename keeps the row's appearance even if the destination
+name was used before. Clearing, deleting, or fully replacing a row drops its row
+history. A new completed definition recalls appearance by both name and object
+type, even on another row. Bracket previews skip this lookup. New objects without
+a match use current defaults. Type-inapplicable dimensions remain stored for
+recovery if the row returns to a compatible type. Snapshots retain both caches
+for undo, redo, and project saves.
 
 ## History and persistence
 

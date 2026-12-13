@@ -1,5 +1,6 @@
 /* Classifies displayed rows and their appearance capabilities without browser dependencies. */
 import type { ProgramResult } from '../language/types'
+import type { Equation } from '../geometry/types'
 import { formatNumber } from '../utils/format-number'
 import type { AttributeTarget } from './attribute-store'
 import { inversionFillRegion } from '../geometry/region-paths'
@@ -33,6 +34,19 @@ export function rowValue(result: ProgramResult, row: number) {
   return value?.kind === 'trace' ? value.object : value
 }
 
+function curveType(geometry: Equation, value: ReturnType<typeof rowValue>) {
+  if (geometry.kind === 'line') {
+    const bounds = geometry.inequality
+    if (!bounds) return 'Line'
+    return Number.isFinite(bounds.min) && Number.isFinite(bounds.max) ? 'Segment' : 'Ray'
+  }
+  if (value?.kind === 'curve' && value.parameterization.kind === 'conic') {
+    const e = value.parameterization.eccentricity
+    return e === 0 ? 'Circle' : e < 1 ? 'Ellipse' : e === 1 ? 'Parabola' : 'Hyperbola'
+  }
+  return 'Conic'
+}
+
 export function attributeObject(result: ProgramResult, row: number): AttributeObject | undefined {
   const slider = result.sliders.find(slider => slider.row === row)
   const graph = result.graphs.find(graph => graph.row === row)
@@ -53,14 +67,8 @@ export function attributeObject(result: ProgramResult, row: number): AttributeOb
       opacity: true, stroke: true, defaultLabel: region.name ?? '' }
   } else if (graph) {
     const geometry = graph.equation
-    let type = geometry.kind === 'point' ? 'Point' : geometry.kind === 'line' ?
-      (geometry.inequality ? (Number.isFinite(geometry.inequality.min) && Number.isFinite(geometry.inequality.max) ?
-        'Segment' : 'Ray') : 'Line') : geometry.kind === 'region' ? 'Region' : geometry.kind === 'angle' ? 'Angle' : 'Conic'
-    const value = rowValue(result, row)
-    if (geometry.kind === 'conic' && value?.kind === 'curve' && value.parameterization.kind === 'conic') {
-      const e = value.parameterization.eccentricity
-      type = e === 0 ? 'Circle' : e < 1 ? 'Ellipse' : e === 1 ? 'Parabola' : 'Hyperbola'
-    }
+    const type = geometry.kind === 'point' ? 'Point' : geometry.kind === 'region' ? 'Region' :
+      geometry.kind === 'angle' ? 'Angle' : curveType(geometry, rowValue(result, row))
     object = { row, name: graph.name, type, thickness: geometry.kind === 'line' || geometry.kind === 'conic' || geometry.kind === 'angle',
       point: geometry.kind === 'point', size: geometry.kind === 'point', opacity: geometry.kind === 'region' || geometry.kind === 'angle' || geometry.kind === 'conic' && !geometry.arc || (geometry.kind === 'line' || geometry.kind === 'conic') && !!inversionFillRegion(geometry),
       stroke: geometry.kind === 'line' || geometry.kind === 'conic' || geometry.kind === 'angle', defaultLabel: geometry.kind === 'angle' ? '' : graph.name ?? '',
@@ -77,26 +85,30 @@ export function attributeObject(result: ProgramResult, row: number): AttributeOb
 }
 
 export function attributeTargets(result: ProgramResult): AttributeTarget[] {
+  const preview = (row: number) => result.completions.has(row)
   // Multiple outputs on a polygon row share one target, keyed by the region name.
   const targets = new Map<number, AttributeTarget>()
   for (const graph of result.graphs) {
     const value = result.lineValues.get(graph.row)
+    const geometry = graph.equation
+    const displayed = rowValue(result, graph.row)
+    const type = geometry.kind === 'line' || geometry.kind === 'conic' ? curveType(geometry, displayed) : undefined
     const source = value?.kind === 'trace' && value.sourceName
     const traceSource = source ? result.dependencyGraph.definitions.get(source)?.values().next().value : undefined
-    targets.set(graph.row, { row: graph.row, name: graph.name, trace: !!graph.trace,
+    targets.set(graph.row, { row: graph.row, name: graph.name, trace: !!graph.trace, preview: preview(graph.row),
+      curveType: geometry.kind === 'conic' && geometry.arc ? 'Arc' : type,
       ...(traceSource !== undefined ? { traceSource } : {}),
       line: graph.equation.kind === 'line' && !graph.equation.inequality ||
         (graph.equation.kind === 'line' || graph.equation.kind === 'conic') && graph.equation.image?.source.kind === 'line',
       conic: graph.equation.kind === 'conic' && !graph.equation.arc ||
         (graph.equation.kind === 'line' || graph.equation.kind === 'conic') && !!inversionFillRegion(graph.equation),
-      segment: graph.equation.kind === 'line' && !!graph.equation.inequality &&
-        Number.isFinite(graph.equation.inequality.min) && Number.isFinite(graph.equation.inequality.max),
-      kind: rowValue(result, graph.row)?.kind === 'polygon' ? 'polygon' :
+      segment: type === 'Segment',
+      kind: displayed?.kind === 'polygon' ? 'polygon' :
         graph.equation.kind === 'point' ? 'point' : graph.equation.kind === 'region' ? 'region' : graph.equation.kind === 'angle' ? 'angle' : 'curve' })
   }
   return [
     ...targets.values(),
-    ...result.sliders.map(slider => ({ row: slider.row, name: slider.name, kind: 'slider' as const })),
-    ...result.measurements.map(measurement => ({ row: measurement.row, name: measurement.name, kind: 'measurement' as const })),
+    ...result.sliders.map(slider => ({ row: slider.row, name: slider.name, kind: 'slider' as const, preview: preview(slider.row) })),
+    ...result.measurements.map(measurement => ({ row: measurement.row, name: measurement.name, kind: 'measurement' as const, preview: preview(measurement.row) })),
   ]
 }

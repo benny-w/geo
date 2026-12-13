@@ -45,7 +45,13 @@ test('point rename popup updates source and labels together with one-step undo a
 
 test('reusing a deleted point name comments dangling rows in the same undo step', t => {
   const source = 'A=Point()\nB=(2,0)\ng=Segment(A,B)\nstale=Line(P,B)\nGraph("y=P.x")'
-  const app = attributeApp(t, source)
+  const prior = `${source}\nP=(4,0)`
+  const app = attributeApp(t, prior)
+  app.open(6)
+  app.color(2)
+  app.edit(source, { start: source.length, end: prior.length })
+  app.open(1)
+  app.color(3)
   const rename = openRename(app)
   rename.name.value = 'P'
   emit(rename.form, 'submit')
@@ -53,6 +59,7 @@ test('reusing a deleted point name comments dangling rows in the same undo step'
   assertEditorSource(app.input, renamed)
   assert.equal(app.canvasMenu.hidden, true)
   assert.equal(app.errors.textContent, '')
+  assert.equal(app.button(1).style['--object-color'], '#c74440')
   app.undo()
   assertEditorSource(app.input, source)
   app.undo(true)

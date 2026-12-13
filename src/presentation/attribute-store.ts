@@ -1,9 +1,19 @@
-/* Retains appearance by name and surviving line, forgetting deleted definitions. */
+/* Retains appearance by surviving line and by the name and type of finished objects. */
 import { reconcileLineInputs, type SourceEdit } from '../document/input-history'
-import { assignmentNames } from '../language/parser'
 import { attributeKeys, defaultAttributes, defaultTraceAttributes, presetAttributeKeys, restyleAttributes, type ObjectAttributes } from './attributes'
 
-export interface AttributeTarget { row: number; name?: string; kind: 'point' | 'curve' | 'slider' | 'region' | 'polygon' | 'angle' | 'measurement'; line?: boolean; conic?: boolean; segment?: boolean; trace?: boolean; traceSource?: number }
+export interface AttributeTarget {
+  row: number
+  name?: string
+  kind: 'point' | 'curve' | 'slider' | 'region' | 'polygon' | 'angle' | 'measurement'
+  curveType?: 'Line' | 'Ray' | 'Segment' | 'Arc' | 'Circle' | 'Ellipse' | 'Parabola' | 'Hyperbola' | 'Conic'
+  preview?: boolean
+  line?: boolean
+  conic?: boolean
+  segment?: boolean
+  trace?: boolean
+  traceSource?: number
+}
 // Only overrides are user choices; the other cached values follow current defaults.
 // automaticColor is read only to migrate workspaces from the earlier color-only fix.
 export type SavedAttributes = Omit<ObjectAttributes, 'size' | 'thickness' | 'opacity' | 'labelVisible'> &
@@ -12,6 +22,7 @@ export type SavedAttributes = Omit<ObjectAttributes, 'size' | 'thickness' | 'opa
     automaticColor?: boolean
   }
 export interface AttributeSnapshot {
+  // Keys are type:name, with a trace: prefix for traces. Older snapshots used bare names.
   named: ReadonlyMap<string, SavedAttributes>
   byLine: ReadonlyMap<number, SavedAttributes>
 }
@@ -22,6 +33,10 @@ const unlabeled = { labelVisible: false, label: undefined, labelPlacements: unde
 const strokeTarget = (target: AttributeTarget) => ['curve', 'polygon', 'angle'].includes(target.kind)
 const fillTarget = (target: AttributeTarget) => !!target.conic || ['region', 'polygon', 'angle'].includes(target.kind)
 const markerTarget = (target: AttributeTarget) => target.kind === 'curve' && target.segment || target.kind === 'angle'
+
+function appearanceKey(target: AttributeTarget): string | undefined {
+  if (target.name && !target.preview) return `${target.trace ? 'trace:' : ''}${target.curveType ?? target.kind}:${target.name}`
+}
 
 function markerAttributes(target: AttributeTarget, value: Pick<ObjectAttributes, 'markerStyle' | 'markerCount' | 'markerSize'>) {
   if (!markerTarget(target)) return {}
@@ -43,17 +58,14 @@ function sameAttribute(key: keyof ObjectAttributes, before: Partial<ObjectAttrib
 
 export function createAttributeStore(defaults: (target: AttributeTarget) => ObjectAttributes = target => ({
   ...defaultAttributes, labelVisible: ['point', 'slider', 'angle', 'measurement'].includes(target.kind),
-})) {
+}), { rememberNames = true } = {}) {
   let named = new Map<string, SavedAttributes>()
+  let legacyNames: string[] = []
   let byLine = new Map<number, SavedAttributes>()
   let targets = new Map<number, AttributeTarget>()
   let rows = new Map<number, ObjectAttributes>()
 
-  function retainNames(names: ReadonlySet<string>) {
-    named = new Map([...named].filter(([name]) => names.has(name)))
-  }
-
-  function remember(target: AttributeTarget, saved: SavedAttributes) {
+  function remember(target: AttributeTarget, saved: SavedAttributes, retainLine = true) {
     const base = baseAttributes(target)
     const overrides = (saved.overrides ?? legacyOverrides(saved)).filter(key => !target.trace || !traceLabelKeys.includes(key))
     const chosen = Object.fromEntries(overrides.map(key => [key, saved[key]]))
@@ -74,8 +86,9 @@ export function createAttributeStore(defaults: (target: AttributeTarget) => Obje
     if (target.trace) Object.assign(displayed, unlabeled)
     const { automaticColor: _automaticColor, ...cached } = saved
     const next = { ...cached, ...applicable(target, displayed), overrides }
-    if (target.name) named.set(target.name, next)
-    byLine.set(target.row, next)
+    const key = appearanceKey(target)
+    if (key && rememberNames) named.set(key, next)
+    if (retainLine) byLine.set(target.row, next)
     rows.set(target.row, displayed)
   }
 
@@ -89,7 +102,7 @@ export function createAttributeStore(defaults: (target: AttributeTarget) => Obje
   function refreshTraceColors() {
     for (const target of targets.values()) {
       const saved = byLine.get(target.row)
-      if (target.traceSource !== undefined && saved) remember(target, saved)
+      if (target.traceSource !== undefined) remember(target, saved ?? { ...baseAttributes(target), overrides: [] }, !!saved)
     }
   }
 
@@ -136,7 +149,8 @@ export function createAttributeStore(defaults: (target: AttributeTarget) => Obje
       let changed = false
       for (const target of targets.values()) {
         if (target.trace) continue
-        const saved = byLine.get(target.row)!
+        const saved = byLine.get(target.row)
+        if (!saved) continue
         const supplied = style(target), base = baseAttributes(target)
         const styled = restyleAttributes(rows.get(target.row)!, supplied)
         const overrides = new Set(saved.overrides)
@@ -154,13 +168,8 @@ export function createAttributeStore(defaults: (target: AttributeTarget) => Obje
     rebaseDefaults() {
       for (const target of targets.values()) {
         const saved = byLine.get(target.row)
-        if (!saved) continue
-        remember(target, saved)
+        remember(target, saved ?? { ...baseAttributes(target), overrides: [] }, !!saved)
       }
-    },
-    nameRow(row: number, name: string) {
-      const saved = byLine.get(row)
-      if (saved) named.set(name, saved)
     },
     renameReferences(previous: string, next: string) {
       updateEndpointReferences(value => value === `name:${previous}` ? `name:${next}` : value)
@@ -169,7 +178,9 @@ export function createAttributeStore(defaults: (target: AttributeTarget) => Obje
       targets = new Map(objects.map(object => [object.row, object]))
       rows = new Map()
       for (const object of objects) {
-        const saved = (object.name ? named.get(object.name) : undefined) ?? byLine.get(object.row)
+        const key = appearanceKey(object)
+        // Surviving rows keep their appearance even when the new name has a saved style.
+        const saved = byLine.get(object.row) ?? (key && object.name ? named.get(key) ?? named.get(object.name) : undefined)
         const base = baseAttributes(object)
         const legacy = saved && saved.overrides === undefined
         const value = {
@@ -190,8 +201,13 @@ export function createAttributeStore(defaults: (target: AttributeTarget) => Obje
             if (value[key] !== saved[key]) overrides.add(key)
           }
         }
-        remember(object, { ...saved, ...applicable(object, value), overrides: attributeKeys.filter(key => overrides.has(key)) })
+        // A fresh bracket preview must leave the row free to recall its style on completion.
+        remember(object, { ...saved, ...applicable(object, value), overrides: attributeKeys.filter(key => overrides.has(key)) },
+          !object.preview || !!saved)
       }
+      // Untyped entries can only be migrated against the objects present in the restored snapshot.
+      for (const name of legacyNames) named.delete(name)
+      legacyNames.length = 0
     },
     update(row: number, value: ObjectAttributes, explicitKeys: readonly (keyof ObjectAttributes)[] = []): boolean {
       const target = targets.get(row)
@@ -200,8 +216,8 @@ export function createAttributeStore(defaults: (target: AttributeTarget) => Obje
       const next = applicable(target, value)
       const previous = applicable(target, current)
       const keys = Object.keys({ ...previous, ...next }) as (keyof ObjectAttributes)[]
-      const saved = byLine.get(row)!
-      const overrides = new Set(saved.overrides)
+      const saved = byLine.get(row)
+      const overrides = new Set(saved?.overrides)
       let changed = false
       for (const key of keys) {
         if (!sameAttribute(key, previous, next)) {
@@ -236,17 +252,10 @@ export function createAttributeStore(defaults: (target: AttributeTarget) => Obje
       const nextRows = next.split('\n')
       const surviving = reconcileLineInputs(oldRows, nextRows,
         new Map(oldRows.map((_, index) => [index + 1, index + 1])), edit)
-      // Keep name priority only while its definition's text survives the edit.
-      retainNames(new Set([...surviving].flatMap(([row, oldRow]) => {
-        const before = assignmentNames(oldRows[oldRow - 1]!)
-        return assignmentNames(nextRows[row - 1]!).filter(name => before.includes(name))
-      })))
       moveEndpointRows(new Map([...surviving].map(([row, oldRow]) => [oldRow, row])))
       byLine = reconcileLineInputs(oldRows, nextRows, byLine, edit)
     },
-    deleteRows(removed: ReadonlySet<number>, source: string) {
-      retainNames(new Set(source.split('\n').flatMap((text, index) =>
-        removed.has(index + 1) ? [] : assignmentNames(text))))
+    deleteRows(removed: ReadonlySet<number>) {
       const deleted = [...removed].sort((a, b) => a - b)
       const endpointRows = new Set([...named.values(), ...byLine.values()].flatMap(value =>
         [value.lineExtent?.from, value.lineExtent?.to].flatMap(reference => reference?.startsWith('row:') ? [Number(reference.slice(4))] : [])))
@@ -258,6 +267,7 @@ export function createAttributeStore(defaults: (target: AttributeTarget) => Obje
     snapshot(): AttributeSnapshot { return { named: new Map(named), byLine: new Map(byLine) } },
     restore(state: AttributeSnapshot) {
       named = new Map(state.named)
+      legacyNames = [...named.keys()].filter(name => !name.includes(':'))
       byLine = new Map(state.byLine)
       targets = new Map()
       rows = new Map()

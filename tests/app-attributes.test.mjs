@@ -326,7 +326,7 @@ test('appearance popup clamps to the page, disables hidden controls, and edits i
   assert.equal(app.popup.hidden, true)
 })
 
-test('attributes survive errors and partial edits but reset after deletion', t => {
+test('attributes survive errors, partial edits, and deletion', t => {
   const app = pointApp(t, 'r=1\nc=Circle((0,0),r)\nP=(0,0)')
   const open = row => emit(app.elements['.editor-visibility-lines'].children[row - 1].children[0], 'contextmenu')
   const field = name => app.popupElements[`.attributes-${name}`]
@@ -363,8 +363,8 @@ test('attributes survive errors and partial edits but reset after deletion', t =
   app.edit('')
   app.edit('r=2\nc=Circle((0,0),r)')
   open(2)
-  assert.equal(field('label').value, 'c')
-  assert.equal(field('thickness').value, '2')
+  assert.equal(field('label').value, 'Round')
+  assert.equal(field('thickness').value, '7')
   app.undo()
   app.undo()
   open(2)
@@ -405,11 +405,11 @@ test('reusing a deleted point name starts a curve with default attributes', t =>
   assert.equal(app.button(3).attributes['aria-pressed'], 'true')
   app.set('visible', true)
   app.set('thickness', '8')
-  app.edit('C=Point()')
+  app.edit('C=Point()', { start: 0, end: app.input.value.trimEnd().length })
   app.open(1)
-  assert.equal(app.field('size').value, '8')
-  assert.equal(app.field('label').value, 'C')
-  app.edit('C=Line((0,0),(1,1))')
+  assert.equal(app.field('size').value, '28')
+  assert.equal(app.field('label').value, 'Original')
+  app.edit('C=Line((0,0),(1,1))', { start: 0, end: app.input.value.trimEnd().length })
   app.open(1)
   assert.equal(app.field('thickness').value, '8')
 })
@@ -527,7 +527,7 @@ test('attribute history restores both caches and discards redo after a new edit'
   assert.equal(app.button(1).style['--object-color'], '#8055ad', 'new edits discard the old redo branch')
   app.edit('')
   app.edit('A=(0,0)\nB=(1,0)\nC=(2,0)')
-  for (const row of [1, 2, 3]) assert.equal(app.button(row).style['--object-color'], '#333333')
+  assert.deepEqual([1, 2, 3].map(row => app.button(row).style['--object-color']), ['#3565b0', '#3565b0', '#8055ad'])
 })
 
 test('reselecting explicit attribute values does not consume an undo step', t => {
@@ -830,7 +830,7 @@ test('rays and reflected ray aliases have ray appearance controls and bounded re
   }
 })
 
-test('canvas deletion forgets appearance across name reuse, undo/redo, and refresh', t => {
+test('canvas deletion remembers appearance across name reuse, undo/redo, and refresh', t => {
   let saved
   const storage = { getItem: () => saved ?? null, setItem: (_key, value) => { saved = value } }
   const app = attributeApp(t, 'P=Point()\nQ=(3,0)', storage)
@@ -856,12 +856,48 @@ test('canvas deletion forgets appearance across name reuse, undo/redo, and refre
   const restored = attributeApp(t, '', storage)
   restored.edit('Q=(3,0)\nP=Point()')
   restored.open(2)
-  assert.equal(restored.field('label').value, 'P')
-  assert.equal(restored.field('size').value, '8')
-  assert.equal(restored.button(2).style['--object-color'], '#333333')
+  assert.equal(restored.field('label').value, 'Old point')
+  assert.equal(restored.field('size').value, '28')
+  assert.equal(restored.button(2).style['--object-color'], '#c74440')
   assert.equal(restored.button(1).style['--object-color'], '#8055ad')
-  // Appearance deletion does not change the separate Point() position cache.
-  assert.deepEqual(restored.dots(), [[580, 300], [460, 300]])
+  restored.calls.length = 0
+  restored.browser.flush()
+  assert.ok(restored.calls.some(([method, x, y, radius]) => method === 'arc' && x === 460 && y === 300 && radius === 14))
+})
+
+test('pasting a deleted definition in the editor recalls its style only once complete', t => {
+  const app = attributeApp(t, 'A = (0,0)')
+  app.open(1)
+  app.color(3)
+  app.set('size', '18')
+  app.edit('', { start: 0, end: 'A = (0,0)'.length })
+  app.input.selectionStart = app.input.selectionEnd = 0
+  emit(app.input, 'beforeinput', { inputType: 'insertFromPaste' })
+  app.input.value = 'n=2\nA = (0,0'
+  emit(app.input, 'input', { inputType: 'insertFromPaste' })
+  app.open(2)
+  assert.equal(app.button(2).style['--object-color'], '#333333')
+  assert.equal(app.field('size').value, '8')
+  app.edit('n=2\nA = (0,0)')
+  app.open(2)
+  assert.equal(app.button(2).style['--object-color'], '#c74440')
+  assert.equal(app.field('size').value, '18')
+})
+
+test('recreated lines and segments with the same name remember separate styles', t => {
+  const line = 'g=Line((0,0),(2,0))'
+  const segment = 'g=Segment((0,0),(2,0))'
+  const app = attributeApp(t, line)
+  app.open(1)
+  app.color(3)
+  app.edit(segment, { start: 0, end: line.length })
+  app.open(1)
+  assert.equal(app.button(1).style['--object-color'], '#333333')
+  app.color(2)
+  app.edit(line, { start: 0, end: segment.length })
+  assert.equal(app.button(1).style['--object-color'], '#c74440')
+  app.edit(segment, { start: 0, end: line.length })
+  assert.equal(app.button(1).style['--object-color'], '#8055ad')
 })
 
 test('right clicking the line number or visibility gutter opens that row attributes without toggling visibility', t => {

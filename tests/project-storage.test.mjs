@@ -73,7 +73,7 @@ test('projects and copies remain independent through edits, rename, switching, a
   const edited = await store.load(copy.id)
   edited.document.named.get('A').x = 99
   edited.sliderPositions.get(1).x = 77
-  edited.attributes.named.get('A').color = '#ffffff'
+  edited.attributes.named.get('point:A').color = '#ffffff'
   await store.save(copy.id, edited, '')
   await store.rename(copy.id, '  Renamed  ')
   await store.activate(copy.id)

@@ -55,7 +55,7 @@ test('Region appearance exposes opacity, defaults labels off, validates inputs, 
   assertEditorSource(app.input, source)
 })
 
-test('region attributes survive partial edits and family changes but reset after deletion', t => {
+test('region attributes survive partial edits, family changes, and deletion', t => {
   const definition = 'Region((0,0),(2,0),(0,2))'
   const app = attributeApp(t, `r=${definition}`)
   app.open(1)
@@ -77,13 +77,12 @@ test('region attributes survive partial edits and family changes but reset after
   app.edit('')
   app.edit(`n=2\ns=${definition}`)
   app.open(2)
-  assert.equal(app.field('opacity').value, '20')
-  assert.equal(app.field('label-visible').checked, false)
-  emit(app.field('color-boundary'), 'click')
+  assert.equal(app.field('opacity').value, '75')
+  assert.equal(app.field('label-visible').checked, true)
   app.set('opacity', '30')
   app.undo()
   app.open(2)
-  assert.equal(app.field('opacity').value, '20')
+  assert.equal(app.field('opacity').value, '75')
   app.undo(true)
   app.open(2)
   assert.equal(app.field('opacity').value, '30')
@@ -196,9 +195,9 @@ test('Polygon group appearance follows its region name and line history while al
   app.edit('')
   app.edit(`n=1\nc,a,b,r=${call}`)
   app.open(2)
-  assert.equal(app.field('thickness').value, '2', 'reusing a deleted region name starts with defaults')
-  assert.equal(app.field('opacity').value, '20')
-  assert.equal(app.field('colors').children[6].attributes['aria-pressed'], 'true')
+  assert.equal(app.field('thickness').value, '8')
+  assert.equal(app.field('opacity').value, '70')
+  assert.equal(app.field('colors').children[3].attributes['aria-pressed'], 'true')
 })
 
 test('Polygon edges and interior select their single source row, and deletion removes every output with undo support', t => {

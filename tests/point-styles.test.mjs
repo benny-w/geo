@@ -60,7 +60,7 @@ test('style presets refresh automatic colors and keep explicit point styles', ()
  assert.equal(store.rows.get(3).color,'#8475ff'); assert.equal(store.rows.get(3).fillColor,'boundary')
  const saved=emptyWorkspace(); saved.attributes=store.snapshot()
  const restored=decodeWorkspace(encodeWorkspace(saved))
- assert.equal(restored.attributes.named.get('A').pointStyle,'adaptive')
+ assert.equal(restored.attributes.named.get('point:A').pointStyle,'adaptive')
 })
 
 test('native Asymptote output preserves hollow and blended points and their labels', () => {

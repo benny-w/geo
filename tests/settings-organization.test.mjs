@@ -103,9 +103,9 @@ test('label, visibility, extent and lock shortcuts apply to selections with undo
  function key(letter, shiftKey = true) { app.canvas.focus(); emit(doc, 'keydown', { key: letter, shiftKey }) }
  function selected(rows) { rows.forEach((row, index) => emit(app.elements['.editor-line-numbers'].children[row - 1], 'click', { metaKey: index > 0 })) }
  selected([1,2]); key('l'); app.flush()
- assert.equal(new Map(stored.attributes.named).get('A').labelVisible, false)
- assert.equal(new Map(stored.attributes.named).get('B').labelVisible, false)
- app.undo(); app.flush(); assert.equal(new Map(stored.attributes.named).get('A').labelVisible, true)
+ assert.equal(new Map(stored.attributes.named).get('point:A').labelVisible, false)
+ assert.equal(new Map(stored.attributes.named).get('point:B').labelVisible, false)
+ app.undo(); app.flush(); assert.equal(new Map(stored.attributes.named).get('point:A').labelVisible, true)
  selected([1,2]); key('x'); app.flush(); assert.equal(new Map(stored.document.named).get('A').locked, true)
  assert.equal(new Map(stored.document.named).get('B').locked, true)
  // Locked points remain anchored when dragged; one undo restores both.

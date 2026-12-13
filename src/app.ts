@@ -103,7 +103,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
   let editorSelectionAnchor: number | undefined
   let editorSelectionSource = ''
   const attributes = createAttributeStore(target => appearanceAttributes(appearance, target, getSettings().canvas.measurementLabels))
-  const asymptoteAttributes = createAttributeStore()
+  const asymptoteAttributes = createAttributeStore(undefined, { rememberNames: false })
   if (asymptoteState) asymptoteAttributes.restore(asymptoteState.attributes)
   let asymptoteAttributesSource = document.source
   if (saved) attributes.restore(saved.attributes)
@@ -678,8 +678,8 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
         const traces = document.traceRows(row)
         if (traces.size) {
           const removed = document.deleteRows(traces)
-          attributes.deleteRows(removed, before.document.source)
-          asymptoteAttributes.deleteRows(removed, before.document.source)
+          attributes.deleteRows(removed)
+          asymptoteAttributes.deleteRows(removed)
           asymptoteAttributesSource = document.source
           selectedRows = new Set([...selectedRows].filter(row => !removed.has(row))
             .map(row => row - [...removed].filter(before => before < row).length))
@@ -687,7 +687,6 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
           const reference = document.objectReference(row, graph.equation, graph.name)
           if (!reference) return
           attributes.reconcile(before.document.source, document.source)
-          if (!graph.name) attributes.nameRow(row, reference)
           const source = document.source
           document.appendConstruction('Trace', [reference])
           attributes.reconcile(source, document.source)
@@ -1281,7 +1280,9 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     const before = document.result
     const previousSource = document.source
     const removed = document.deleteRows(selectedRows)
-    attributes.deleteRows(removed, previousSource)
+    attributes.deleteRows(removed)
+    asymptoteAttributes.deleteRows(removed)
+    asymptoteAttributesSource = document.source
     preserveLineEnds(before, previousSource, undefined, removed)
     selectedRows = new Set()
     present()
