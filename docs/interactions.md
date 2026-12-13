@@ -379,6 +379,9 @@ Search varies eligible original free/constrained inputs, including unmentioned
 free points; aliases share one input, locked points and sliders stay fixed.
 Calculated/extracted points follow definitions. Existing restrictions are included.
 Trials never modify the live document or its history and yield for cancellation.
+For numerical inequalities, some starts balance corrections by each condition's
+local sensitivity. The search can also retry from a half-turn of the starting
+diagram when the orientation can vary. Every candidate must satisfy all conditions.
 
 **Count as distinct** independently includes rotation, reflection, and translation;
 all start off. Congruence compares participating point identities/distances, with

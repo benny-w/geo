@@ -44,6 +44,92 @@ test('joint lengths, angles and inequalities solve from collapsed points without
   }
 })
 
+test('a coordinate inequality finds upright configurations from a rotated starting diagram', async () => {
+  const construction = `d, a, b, t = Polygon(A, B, D)
+C=Intersect(PerpendicularLine(B,AB),PerpendicularLine(D,AD))
+
+w=Circle(A,B,D)
+H=Foot(A,BD)
+
+S=Point(Segment(A,B))
+T=Point(Segment(A,D))
+
+Restrict(S,Angle(C,H,S)-Angle(C,S,B)==90)
+Restrict(T,Angle(T,H,C)-Angle(D,T,C)==90)
+
+c = Segment(S, H)
+e = Segment(H, T)
+f = Segment(H, C)
+g = Angle(C, H, S)
+h = Angle(T, H, C)
+i = Segment(S, C)
+j = Segment(C, T)
+
+k = Angle(C, S, B)
+l = Angle(C, T, D)
+m = Line(A, D)
+n = Line(A, B)
+
+T'=Intersect(PerpendicularLine(H,HT),AD)
+S'=Intersect(PerpendicularLine(H,HS),AB)
+
+o = Segment(S', H)
+p = Segment(H, T')
+
+IsogonalConjugate(H,S',S,T,T')
+q = Circle(T, H, C)
+r = Circle(S, H, C)
+
+Angle(T',S',H)
+Angle(D,H,T)
+
+s = Segment(T, S)
+F_2=Foot(H,ST)
+F_1=FOot(H,AB)
+
+u = Segment(F_1, H)
+v = Segment(F_2, H)
+z1, z2, z3, z4, z = Polygon(S', S, T, T')
+a1 = Segment(B, C)
+b1 = Segment(C, D)`
+  const equalities = "ST == 2\nS'T' == 7\nS.y == T.y"
+  const conditions = equalities + "\nS.y > S'.y"
+  const restrictions = 'Angle(C,H,S)-Angle(C,S,B)==90\nAngle(T,H,C)-Angle(D,T,C)==90'
+  const triangle = [['A', 5.182, -1.502], ['B', -3.642, -1.502], ['D', -0.4425, 4.165]]
+  for (const degrees of [0, 240]) {
+    const angle = degrees * Math.PI / 180
+    const points = triangle.map(([name, x, y]) =>
+      `${name}=(${x * Math.cos(angle) - y * Math.sin(angle)},${x * Math.sin(angle) + y * Math.cos(angle)})`)
+    const doc = createDocument([...points, construction].join('\n'))
+    const starts = [doc.snapshot()]
+    if (degrees) {
+      assert.ok(doc.getPoint('S').y < doc.getPoint("S'").y)
+      assert.equal((await doc.configurations(equalities, { limit: 3 })).length, 3)
+    } else {
+      const candidates = await doc.configurations(equalities)
+      const upsideDown = candidates.find(candidate => {
+        doc.restore(candidate)
+        return doc.getPoint('S').y < doc.getPoint("S'").y - 1
+      })
+      assert.ok(upsideDown, 'an equality-only result starts upside down')
+      starts.push(upsideDown)
+    }
+    for (const start of starts) {
+      doc.restore(start)
+      const before = doc.snapshot()
+      const candidates = await doc.configurations(conditions, { limit: 3 })
+      assert.equal(candidates.length, 3, `starting rotation ${degrees}°`)
+      assert.deepEqual(doc.snapshot(), before)
+      for (const candidate of candidates) {
+        doc.restore(candidate)
+        verify(doc, conditions + '\n' + restrictions)
+        assert.ok(doc.getPoint('S').y > doc.getPoint("S'").y)
+        assert.deepEqual(doc.result.errors, [])
+      }
+    }
+  }
+})
+
 test('one-dimensional circle, segment and moving-curve inputs stay constrained; aliases and computed points stay fixed', async () => {
   const doc = createDocument('A=(0,0)\nB=(4,0)\nc=Circle(A,4)\nP=Point(c)\nQ=Point(Segment(A,B))\nR=P\nF=A+B')
   const conditions = 'A.x==0\nA.y==0\nB.x==4\nB.y==0\nPB==4\nAQ==2\nR.y>0\nF.x==4'

@@ -4,7 +4,7 @@
  */
 import { dampedLeastSquaresStep } from './damped-system'
 import { conditionsHold } from './conditions'
-import { projectionResidual, projectionValue } from './projection-metric'
+import { projectionImproves, projectionResidual, projectionValue, projectionWeights } from './projection-metric'
 import type { ConditionResidual } from './types'
 import type { ConfigurationSymmetries } from './configuration-equivalence'
 import { configurationTangent, continuationStep, type ConfigurationTangent } from './configuration-continuation'
@@ -47,6 +47,7 @@ export async function configurationSearch(
   test: (coordinates: readonly number[], restart: number) => readonly ConditionResidual[] | undefined,
   accept: (coordinates: readonly number[], restart: number) => boolean,
   options: ConfigurationSearchOptions = {},
+  alternateStart?: number[],
 ): Promise<void> {
   const limit = Math.max(1, Math.min(configurationLimit, options.limit ?? configurationLimit))
   const budget = options.maxEvaluations ?? 18000
@@ -119,7 +120,9 @@ export async function configurationSearch(
     return undefined
   }
 
+  type InitialRetry = 'balanced' | 'alternate'
   let globalRestart = 0, continuationAttempt = 0
+  let initialRetry: InitialRetry | undefined
   report(0)
   for (let restart = 0; restart < restarts && !stopped(); restart++) {
     restartProgress = restart / Math.max(1, restarts)
@@ -127,17 +130,30 @@ export async function configurationSearch(
     await options.yieldControl?.()
     // Interleave continuation along known feasible families with global discovery.
     const nearby = restart % 4 ? await continueFromSolution(continuationAttempt++) : undefined
-    const branch = nearby?.restart ?? globalRestart++
+    const retry: InitialRetry | undefined = found ? undefined : initialRetry
+    initialRetry = undefined
+    const branch = nearby?.restart ?? (retry ? 0 : globalRestart++)
     const radius = [1, 3, 10, 30][Math.floor(branch / 8) % 4]
-    let x = nearby?.coordinates ?? Array.from({ length: dimensions }, (_, j) => branch ? radius * dispersed(branch, j) : 0)
+    const alternate = retry === 'alternate' ? alternateStart : undefined
+    let x = nearby?.coordinates ?? alternate ??
+      Array.from({ length: dimensions }, (_, j) => branch ? radius * dispersed(branch, j) : 0)
     let raw = nearby?.residuals ?? sample(x, branch)
     if (!raw) continue
     // Freeze normalization within a solve: varying scales must not create descent
     // merely by inflating the denominator of an unsatisfied comparison.
     const scales = raw.map(r => r.normalization ?? 1)
+    const hasInequality = raw.some(r => r.relation === 'lessEqual' && !r.discrete)
+    if (!nearby && branch === 0 && hasInequality) {
+      if (!retry) initialRetry = 'balanced'
+      if (retry === 'balanced' && alternateStart) initialRetry = 'alternate'
+    }
+    // A violated inequality can dominate the correction at one scale and barely
+    // affect it at another. Try locally balanced corrections as well as fixed scales.
+    const balance = !nearby && hasInequality && (retry === 'balanced' || branch % 2 === 1)
+    let weights = scales.map(() => 1)
     const vector = (values: readonly ConditionResidual[]) => values.map((r, i) =>
       projectionResidual(r) * (r.normalization ?? 1) / scales[i])
-    let r = vector(raw), cost = r.reduce((sum, v) => sum + v * v, 0), damping = 1e-3
+    let r = vector(raw), damping = 1e-3
     let columns: number[][] | undefined
     for (let iteration = 0; iteration < 90 && !stopped(); iteration++) {
       restartProgress = (restart + iteration / 90) / Math.max(1, restarts)
@@ -155,17 +171,20 @@ export async function configurationSearch(
       // Rejected steps only change damping. Reuse their Jacobian until x moves.
       if (!columns) {
         columns = await differences(x, raw, branch, vector)
+        if (columns && balance) {
+          weights = projectionWeights(columns)
+          columns = columns.map(column => column.map((v, i) => v * weights[i]))
+        }
       }
       if (!columns || stopped()) break
-      const delta = dampedLeastSquaresStep(columns, r, damping)
+      const delta = dampedLeastSquaresStep(columns, balance ? r.map((v, i) => v * weights[i]) : r, damping)
       if (!delta) break
       const length = Math.hypot(...delta), factor = Math.min(1, 8 / (length || 1))
       const trial = x.map((v, j) => v + delta[j] * factor)
       const values = sample(trial, branch)
       const next = values?.length === r.length ? vector(values) : undefined
-      const nextCost = next?.reduce((sum, v) => sum + v * v, 0) ?? Infinity
-      if (values && next && Number.isFinite(nextCost) && nextCost < cost) {
-        x = trial; raw = values; r = next; cost = nextCost
+      if (values && next && projectionImproves(r, next, weights)) {
+        x = trial; raw = values; r = next
         columns = undefined
         damping = Math.max(1e-12, damping / 3)
       } else {

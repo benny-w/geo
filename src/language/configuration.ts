@@ -148,6 +148,20 @@ export async function findConfigurations(
   const rigid = ![...stored.values()].some(input => input.locked) && permitsRigidMotion([...conditions.map(condition => condition.expression),
     ...lines.flatMap(line => relevant.has(line.row) && line.statement ? [line.statement.expression] : [])], initial)
   const { slots, dimensions } = inputSlots(lines, initial, stored, relevant, scale, rigid, options)
+  // A half-turn can reach the other side of a directional inequality while
+  // preserving lengths, angles, and relative heights that were already equal.
+  let alternateStart: number[] | undefined
+  if (!rigid && ![...stored.values()].some(input => input.locked || input.cp)) {
+    const free = slots.filter(slot => !slot.constrained && slot.axes.length === 2)
+    if (free.length > 1 && slots.every(slot => !slot.chart)) {
+      const center = free[0].input
+      alternateStart = Array(dimensions).fill(0)
+      for (const { input, offset } of free) {
+        alternateStart[offset] = 2 * (center.x - input.x) / scale
+        alternateStart[offset + 1] = 2 * (center.y - input.y) / scale
+      }
+    }
+  }
   const solutions: ConfigurationSolution[] = []
   const configurations: number[][] = []
   let latest: ProgramResult | undefined
@@ -223,7 +237,7 @@ export async function findConfigurations(
     configurations.push(distances)
     solutions.push({ inputs, intersections: latest.intersectionHistory })
     return true
-  }, options)
+  }, options, alternateStart)
   if (options.cancelled?.()) return []
   if (!evaluatedConditions && conditionError) throw conditionError
   return solutions
