@@ -198,6 +198,34 @@ test('multiline selection and manual horizontal scrolling retain the full docume
   assert.equal(app.scroller.scrollLeft, 1200)
 })
 
+test('backward mouse selection with native direction none follows the moving left endpoint', t => {
+  const line = '// ' + 'abcdefghijklmnopqrstuvwxyz'.repeat(12)
+  const app = scrollingEditor(t, `${line}\n`)
+  app.move(line.length)
+  emit(app.input, 'pointerdown', { button: 0, pointerId: 1, pointerType: 'mouse' })
+  // The browser places the initial caret after pointerdown's handlers run.
+  app.input.selectionStart = app.input.selectionEnd = line.length - 1
+  emit(app.panel.ownerDocument, 'selectionchange')
+  const end = app.input.selectionEnd
+  let previous = app.scroller.scrollLeft
+  for (let start = end - 10; start >= 0; start -= 10) {
+    app.input.selectionStart = start
+    app.input.selectionDirection = 'none'
+    emit(app.panel.ownerDocument, 'selectionchange')
+    assert.ok(app.scroller.scrollLeft <= previous)
+    previous = app.scroller.scrollLeft
+    assert.equal(app.input.selectionEnd, end)
+  }
+  app.input.selectionStart = 0
+  emit(app.panel.ownerDocument, 'selectionchange')
+  assert.equal(app.scroller.scrollLeft, 0)
+  emit(app.panel.ownerDocument, 'pointerup', { pointerId: 1 })
+  emit(app.input, 'select')
+  assert.equal(app.scroller.scrollLeft, 0)
+  app.move(line.length)
+  assert.ok(app.scroller.scrollLeft > 0, 'keyboard caret navigation still reveals the line end')
+})
+
 test('selection scroll bounds end on release, cancellation, focus loss, and disposal', t => {
   const source = '1' + '+1'.repeat(100) + '\nshort=123\n'
   const app = scrollingEditor(t, source)

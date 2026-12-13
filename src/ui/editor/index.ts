@@ -35,7 +35,7 @@ export function createEditor(panel: HTMLElement, onSourceChange: (source: string
   const annotations = createAnnotations(panel, onToggleVisibility, onAttributes, onSelectRow)
   const events = new AbortController()
   const options = { signal: events.signal }
-  bindSelectionScrolling(input, scroller, size, events.signal)
+  const selectionOffset = bindSelectionScrolling(input, scroller, size, events.signal)
   let pendingEdit: SourceEdit | undefined
   let pendingInput: TextInput | undefined
   const grouping = createEditGrouping()
@@ -68,7 +68,7 @@ export function createEditor(panel: HTMLElement, onSourceChange: (source: string
     const selection = selectionKey()
     if (panel.ownerDocument.activeElement !== input || (!force && selection === lastSelection)) return
     lastSelection = selection
-    revealCaret(input, scroller, size)
+    revealCaret(input, scroller, size, selectionOffset())
     syncScroll()
   }
 

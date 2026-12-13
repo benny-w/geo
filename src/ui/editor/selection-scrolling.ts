@@ -5,10 +5,12 @@ export function bindSelectionScrolling(input: HTMLTextAreaElement, scroller: HTM
   const doc = input.ownerDocument
   const options = { signal }
   let pointer: number | undefined
+  let anchor = input.selectionStart
 
   function constrainScroll() {
     if (pointer === undefined || !size.firstChild || !scroller.clientWidth) return
     const { value, selectionStart, selectionEnd } = input
+    if (selectionStart === selectionEnd) anchor = selectionStart
     const start = selectionStart === 0 ? 0 : value.lastIndexOf('\n', selectionStart - 1) + 1
     const newline = value.indexOf('\n', selectionStart)
     const end = newline === -1 ? value.length : newline
@@ -21,7 +23,10 @@ export function bindSelectionScrolling(input: HTMLTextAreaElement, scroller: HTM
   }
 
   input.addEventListener('pointerdown', event => {
-    if (event.button === 0 && event.isPrimary !== false && event.pointerType !== 'touch') pointer = event.pointerId
+    if (event.button === 0 && event.isPrimary !== false && event.pointerType !== 'touch') {
+      pointer = event.pointerId
+      anchor = input.selectionDirection === 'backward' ? input.selectionEnd : input.selectionStart
+    }
   }, options)
   for (const event of ['pointerup', 'pointercancel'] as const) doc.addEventListener(event, event => {
     if (event.pointerId !== pointer) return
@@ -34,4 +39,7 @@ export function bindSelectionScrolling(input: HTMLTextAreaElement, scroller: HTM
   scroller.addEventListener('scroll', constrainScroll, options)
   input.addEventListener('select', constrainScroll, options)
   doc.addEventListener('selectionchange', constrainScroll, options)
+  // Native mouse selections can report direction "none" even when dragged left.
+  return () => pointer !== undefined && input.selectionDirection === 'none'
+    ? input.selectionEnd === anchor ? input.selectionStart : input.selectionEnd : undefined
 }

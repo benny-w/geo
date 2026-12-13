@@ -54,7 +54,7 @@ export const conditionFunctions: Record<string, BuiltinFunction> = {
     arities: [2], argumentError: () => errors.conditionArguments('IsTangent', 'two curves'),
     evaluate([first, second]) {
       if (first.kind !== 'curve' || second.kind !== 'curve') throw errors.conditionArguments('IsTangent', 'two curves')
-      return { kind: 'condition', residuals: [tangentCondition(first, second)] }
+      return { kind: 'condition', residuals: tangentCondition(first, second) }
     },
   },
   IsDistinct: {

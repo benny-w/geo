@@ -53,6 +53,12 @@ test('nearly coincident circles do not become tangent merely as their centers ap
   }
 })
 
+test('a small secant circle cannot become tangent merely by shrinking onto a larger circle', () => {
+  for (const scale of [1e-10, 1, 1e10]) for (const ratio of [1e-5, 1e-9]) {
+    check(`Circle((0,0),${scale})`, `Circle((0,${scale * (1 - 0.3 * ratio)}),${scale * ratio})`, false)
+  }
+})
+
 test('general conics can touch even when they also have transverse intersections', () => {
   check('Graph("x^2/4+y^2=1")', 'Circle((3,0),1)', true)
   check('Graph("x^2/4+y^2=1")', 'Circle((1,0),1)', true)

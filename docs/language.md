@@ -333,6 +333,8 @@ IsTangent accepts lines/conics in either order. Coincident/overlapping, empty,
 singleton, asymptotic, infinite, and complex contacts fail. Real degenerate line
 components may contact proper conics; transverse crossings elsewhere do not
 invalidate a finite tangent contact. Bounds include endpoints.
+Circle contact accuracy also resolves the smaller radius, preventing a shrinking
+secant circle from counting as tangent just because it approaches the larger one.
 
 ### Numerical semantics
 
@@ -351,6 +353,10 @@ segment/ray bounds and retained families/components. No-solution errors describe
 bounded numerical search. Both live restrictions and Configuration use these truth
 rules and shared numerical primitives, with different search policies; see
 [engine ownership](architecture.md#restrictions-and-configuration-discovery).
+
+Joint restriction searches use retained unbounded-line directions to scale starts
+even when target points initially coincide. A continuous solution rejected by a
+Boolean guard can seed separate coordinate retries to find distinct roots.
 
 ## Point/vector arithmetic
 

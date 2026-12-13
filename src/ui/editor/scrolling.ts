@@ -21,9 +21,9 @@ export function scrollFromWheel(scroller: HTMLElement, event: WheelEvent): boole
   return scroller.scrollLeft !== left || scroller.scrollTop !== top
 }
 
-export function revealCaret(input: HTMLTextAreaElement, scroller: HTMLElement, size: HTMLElement) {
+export function revealCaret(input: HTMLTextAreaElement, scroller: HTMLElement, size: HTMLElement,
+  offset = input.selectionDirection === 'backward' ? input.selectionStart : input.selectionEnd) {
   if (!size.firstChild || !scroller.clientWidth || !scroller.clientHeight) return
-  const offset = input.selectionDirection === 'backward' ? input.selectionStart : input.selectionEnd
   const { row, column } = cursorPosition(input.value, offset)
   const range = input.ownerDocument.createRange()
   range.setStart(size.firstChild, offset)

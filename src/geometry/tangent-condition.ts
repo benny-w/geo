@@ -36,16 +36,24 @@ function conicContactDefect(first: Conic, second: Conic): number {
   return Number.isFinite(defect) ? defect : 1
 }
 
-export function tangentCondition(first: Curve, second: Curve): ConditionResidual {
+export function tangentCondition(first: Curve, second: Curve): ConditionResidual[] {
   const value = tangentResidual(first, second)
+  const a = circleFrame(first), b = circleFrame(second)
+  if (a && b && a.l && b.l) {
+    const distance = Math.hypot(a.focus.x - b.focus.x, a.focus.y - b.focus.y)
+    // Keep the smooth correction guide, but resolve contact on the smaller
+    // circle too: shrinking onto the larger circle is not itself tangency.
+    return [{ value, relation: 'equal' }, { value: value * Math.max(distance, a.l, b.l) / Math.min(a.l, b.l),
+      relation: 'equal', validationOnly: true }]
+  }
   if (first.equation.kind !== 'conic' || second.equation.kind !== 'conic' ||
     first.parameterization.kind !== 'conic' || second.parameterization.kind !== 'conic' ||
-    circleFrame(first) && circleFrame(second)) return { value, relation: 'equal' }
+    a && b) return [{ value, relation: 'equal' }]
   const defect = conicContactDefect(first.equation.conic, second.equation.conic)
   // Near real contact, the contact separation squared resolves corrections that
   // polynomial-discriminant cancellation can otherwise round to zero too early.
-  return { value: value < 0.1 ? Math.sign(defect || 1) * value * value : defect, relation: 'equal',
-    discrete: true, satisfied: Math.abs(value) <= conditionTolerance }
+  return [{ value: value < 0.1 ? Math.sign(defect || 1) * value * value : defect, relation: 'equal',
+    discrete: true, satisfied: Math.abs(value) <= conditionTolerance }]
 }
 
 function inBounds(curve: Curve, point: Point): boolean {

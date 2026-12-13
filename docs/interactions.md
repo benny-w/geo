@@ -80,6 +80,8 @@ source or create another editable column. Tags round for display only and expose
 full values on hover. Syntax/value errors retain their kind through reevaluation,
 appear on the source row, and have accessible summaries. Hidden results remain
 available to dependents but cannot be picked on the canvas.
+Mouse selection scrolling follows the moving endpoint, including backward drags
+when the browser reports no selection direction.
 
 Typing/repeated deletion joins edits of the same kind less than 500 ms apart.
 Pauses, caret/selection movement, clicks, and blur start a new chunk. Newlines,

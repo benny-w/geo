@@ -4,7 +4,7 @@
 import { prepareJointDerivatives, type JointDerivatives } from '../geometry/joint-derivatives'
 import { errors } from '../errors'
 import { jointDimensionLimit, jointProjection, jointResidualLimit, type ProjectionBounds } from '../geometry/joint-projection'
-import type { ConditionResidual, Curve, Point, PointInput } from '../geometry/types'
+import type { ConditionResidual, Point, PointInput } from '../geometry/types'
 import { literalPoint } from './editable-points'
 import { evaluateExpression } from './evaluator'
 import type { ProgramLine } from './program'
@@ -28,14 +28,8 @@ function restrictionSystem(origins: readonly ProgramLine[], result: ProgramResul
     return input
   })
   if (initial.filter(input => !input.locked).length > jointDimensionLimit / 2) throw errors.restrictionSystemLimit()
-  const scale = Math.max(1, ...initial.map(p => Math.hypot(p.x - initial[0].x, p.y - initial[0].y)))
-  let dimensions = 0
-  const retained: number[] = [], dragged: number[] = []
-  const bounds: ProjectionBounds[] = []
-  const slots = origins.map((origin, i) => {
-    const expression = origin.statement!.expression, input = initial[i]
-    const previous = stored.get(origin.row) ?? input
-    let curve: Curve | undefined
+  const curves = origins.map(origin => {
+    const expression = origin.statement!.expression
     if (expression.kind === 'call' && expression.name === 'Point' && expression.arguments.length) {
       const value = evaluateExpression(expression.arguments[0], name => {
         if ((result.dependencyGraph.definitions.get(name)?.values().next().value ?? Infinity) >= origin.row) throw errors.undefinedVariable(name)
@@ -44,8 +38,23 @@ function restrictionSystem(origins: readonly ProgramLine[], result: ProgramResul
         return value
       })
       if (value.kind !== 'curve') throw errors.pointArguments()
-      curve = value
+      return value
     }
+    return undefined
+  })
+  // Coincident starting points give no scene scale. Unbounded line inputs retain
+  // their construction direction, so use it to reach other parameter roots.
+  const scale = Math.max(1, ...initial.map(p => Math.hypot(p.x - initial[0].x, p.y - initial[0].y)),
+    ...curves.map(curve => {
+      const frame = curve?.projective ? undefined : curve?.parameterization
+      return frame?.kind === 'line' && !frame.segment && !frame.ray ? Math.hypot(frame.direction.x, frame.direction.y) : 0
+    }))
+  let dimensions = 0
+  const retained: number[] = [], dragged: number[] = []
+  const bounds: ProjectionBounds[] = []
+  const slots = origins.map((origin, i) => {
+    const expression = origin.statement!.expression, input = initial[i], curve = curves[i]
+    const previous = stored.get(origin.row) ?? input
     const frame = curve?.projective?undefined:curve?.parameterization
     if (frame?.kind === 'empty') throw errors.restrictionSystemUndefined()
     const parameter = frame && input.parameters?.find(p => p.kind === frame.kind)

@@ -26,6 +26,7 @@ export function jointProjection<T>(dimensions: number, test: (x: readonly number
   if (!dimensions || dimensions > jointDimensionLimit) return undefined
   let remaining = continuation ? jointContinuationEvaluationLimit : jointEvaluationLimit
   let references: number[] | undefined
+  let rejected: Sample<T> | undefined
   const samples = new Map<string, Sample<T> | undefined>()
   const sample = (coordinates: readonly number[]): Sample<T> | undefined => {
     const x = coordinates.map((v, j) => bounds[j] ? Math.max(bounds[j].min, Math.min(bounds[j].max, v)) : v)
@@ -44,6 +45,8 @@ export function jointProjection<T>(dimensions: number, test: (x: readonly number
       value: projectionValue(r) * (r.normalization || 1) / references![i] }))
     const cost = signed.reduce((sum, r) => sum + violation(r) ** 2, 0)
     const found = Number.isFinite(cost) ? { ...trial, x: [...x], signed, cost } : undefined
+    if (found && trial.residuals.some(row => row.discrete && row.satisfied === false) &&
+      conditionsHold(trial.residuals.filter(row => !row.discrete)) && (!rejected || cost < rejected.cost)) rejected = found
     samples.set(key, found)
     return found
   }
@@ -143,8 +146,28 @@ export function jointProjection<T>(dimensions: number, test: (x: readonly number
   if (!best && retained.some(v => v !== 0) && remaining > dimensions + 2) consider(project(retained, all, 48))
   // A few deterministic perturbations escape collapsed constructions/zero gradients.
   const radii = [0.25, 1, 0.05, 4]
+  let checked: Sample<T> | undefined, separated = false
   for (let seed = 0; !advanced() && seed < radii.length && remaining > dimensions + 2; seed++) {
+    const anchor = rejected
+    if (anchor && anchor !== checked) {
+      checked = anchor
+      const columns = differences(anchor, all)
+      separated = anchor.signed.some(row => row.relation === 'equal' && !row.discrete) &&
+        anchor.signed.every((row, i) => {
+          if (row.relation !== 'equal' || row.discrete) return true
+          const cutoff = 1e-5 * Math.max(...columns.map(column => Math.abs(column[i])))
+          return columns.filter(column => Math.abs(column[i]) > cutoff).length <= 1
+        })
+    }
     const start = target.map((_, j) => {
+      // Keep already solved equations while escaping a Boolean-excluded root.
+      // This only applies when the equality equations separate by coordinate;
+      // fully coupled systems need the simultaneous perturbations below.
+      if (anchor && separated) {
+        const value = anchor.x[j]
+        if (j !== seed % dimensions) return value
+        return value ? value * 2 ** -(seed + 1) : radii[seed]
+      }
       const spread = Math.sin((j + 1) * (seed + 2) * 2.399963229728653)
       const domain = bounds[j]
       return domain && Number.isFinite(domain.min) && Number.isFinite(domain.max)
