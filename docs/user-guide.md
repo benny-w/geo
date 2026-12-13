@@ -153,10 +153,11 @@ up to 5 MB. Images sit behind geometry, follow pan/zoom, and resize proportional
 from their handle. Selection, movement, deletion, and project saving are supported.
 
 **Insert note** places a sticky note. Type and choose **Done**; **Edit** reopens it.
-Drag its header to move, resize its width from the handle, use the swatch for
-color, and **−/+** to minimize/restore. Anchors follow navigation while screen
-size stays fixed. Focused header/resize handles support arrows: 10 CSS pixels
-normally, 1 with Shift. Notes save and undo with the drawing.
+Drag its header to move it and its bottom-right corner to resize it. Use the
+swatch for color and **−/+** to minimize or restore it. Anchors follow navigation
+while screen size stays fixed. Focus the header or resize handle and use the arrow
+keys to move or resize by 10 CSS pixels, or by 1 pixel with Shift.
+Notes save and undo with the drawing.
 
 Notes render inline math with `$…$` or `\(…\)` and display math with `$$…$$` or
 `\[…\]`; `\$` is a literal dollar sign. Malformed math remains visible.

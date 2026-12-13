@@ -3,7 +3,7 @@ import type { Point } from '../../geometry/types'
 import type { View } from '../../canvas/view'
 import { toScreen } from '../../canvas/view'
 import { keyboardDelta, nudgeWorldPoint } from '../../canvas/keyboard'
-import { defaultCommentWidth, minCommentWidth, maxCommentWidth, maxCommentLength,
+import { defaultCommentWidth, minCommentWidth, maxCommentWidth, defaultCommentHeight, minCommentHeight, maxCommentHeight, maxCommentLength,
   type CanvasComment, type CommentChange } from '../../document/comments'
 import { bindCommentEditing } from './editing'
 import { commentTextColor, createCommentColors } from './colors'
@@ -20,6 +20,19 @@ interface CommentActions {
   worldPoint(client: Point): Point
   focusCanvas(): void
   history(direction: -1 | 1): void
+}
+
+function resizedDimension(stored: number | undefined, fallback: number, delta: number, min: number, max: number) {
+  const start = stored ?? fallback
+  const size = Math.max(min, Math.min(max, start + delta))
+  return size === start ? stored : size
+}
+
+function resizedComment(start: CanvasComment, dx: number, dy: number) {
+  return {
+    width: resizedDimension(start.width, defaultCommentWidth, dx, minCommentWidth, maxCommentWidth),
+    height: resizedDimension(start.height, defaultCommentHeight, dy, minCommentHeight, maxCommentHeight),
+  }
 }
 
 export function createCanvasComments(layer: HTMLElement | null, insert: HTMLButtonElement | null, colorPopup: HTMLElement | null, recent: RecentColors, actions: CommentActions, canvas?: HTMLCanvasElement) {
@@ -47,7 +60,7 @@ export function createCanvasComments(layer: HTMLElement | null, insert: HTMLButt
     const body = doc.createElement('div'), preview = doc.createElement('div'), input = doc.createElement('textarea')
     const resize = doc.createElement('button')
     resize.type = 'button'; resize.className = 'comment-resize'
-    resize.setAttribute('aria-label', 'Resize note horizontally'); resize.dataset.tooltip = 'Drag to resize; arrow keys to adjust width'
+    resize.setAttribute('aria-label', 'Resize note'); resize.dataset.tooltip = 'Drag or use arrow keys to resize'
     body.className = 'comment-body'; preview.className = 'comment-preview'; input.className = 'comment-input'
     input.setAttribute('aria-label', 'Note text'); input.setAttribute('placeholder', 'Note… ($…$ for LaTeX)')
     input.maxLength = maxCommentLength; input.spellcheck = false
@@ -69,6 +82,7 @@ export function createCanvasComments(layer: HTMLElement | null, insert: HTMLButt
       body.hidden = next.minimized
       resize.hidden = next.minimized
       element.style.width = next.minimized || next.width === undefined ? '' : `${next.width}px`
+      body.style.height = `${next.height ?? defaultCommentHeight}px`
       input.hidden = !editing; preview.hidden = editing
       if (input.value !== next.text) { resetGrouping(); input.value = next.text }
       element.style.setProperty('--comment-color', commentTextColor(next.backgroundColor ?? '#fff3ab'))
@@ -116,14 +130,13 @@ export function createCanvasComments(layer: HTMLElement | null, insert: HTMLButt
       key.preventDefault(); key.stopPropagation()
       actions.change(current.id, { position: nudgeWorldPoint(current.position, currentView, delta) })
     })
-    const clampWidth = (width: number) => Math.max(minCommentWidth, Math.min(maxCommentWidth, width))
     on(resize, 'keydown', event => {
       const key = event as KeyboardEvent
       if (key.key === 'Escape' && cancelDrag) { key.preventDefault(); key.stopPropagation(); cancelDrag(); return }
-      if (!enabled || !['ArrowLeft', 'ArrowRight'].includes(key.key) || key.isComposing || key.altKey || key.ctrlKey || key.metaKey) return
+      const delta = keyboardDelta(key.key, key.shiftKey)
+      if (!enabled || !delta || key.isComposing || key.altKey || key.ctrlKey || key.metaKey) return
       key.preventDefault(); key.stopPropagation()
-      actions.change(current.id, { width: clampWidth((current.width ?? defaultCommentWidth) +
-        keyboardDelta(key.key, key.shiftKey)!.x) })
+      actions.change(current.id, resizedComment(current, delta.x, delta.y))
     })
     function beginDrag(control: HTMLButtonElement, pointer: PointerEvent, update: (event: PointerEvent) => boolean) {
       if (!enabled || pointer.button !== 0 || cancelDrag) return
@@ -142,7 +155,7 @@ export function createCanvasComments(layer: HTMLElement | null, insert: HTMLButt
       cancelDrag = () => finish(true)
       control.addEventListener('pointermove', event => {
         if (event.pointerId !== id) return
-        moved = update(event) || moved
+        moved = update(event)
       }, { signal: dragEvents.signal })
       for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) control.addEventListener(type, event => {
         if ((event as PointerEvent).pointerId === id) finish(type !== 'pointerup')
@@ -159,10 +172,11 @@ export function createCanvasComments(layer: HTMLElement | null, insert: HTMLButt
       })
     })
     on(resize, 'pointerdown', event => {
-      const pointer = event as PointerEvent, width = current.width ?? defaultCommentWidth
+      const pointer = event as PointerEvent, start = current
       beginDrag(resize, pointer, event => {
-        actions.updateDrag(current.id, { width: clampWidth(width + event.clientX - pointer.clientX) })
-        return event.clientX !== pointer.clientX
+        const size = resizedComment(start, event.clientX - pointer.clientX, event.clientY - pointer.clientY)
+        actions.updateDrag(current.id, size)
+        return size.width !== start.width || size.height !== start.height
       })
     })
     // Wheel gestures over a note must not move the underlying diagram.

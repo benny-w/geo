@@ -19,7 +19,7 @@ test('comments retain independent source, immutable snapshots, and saved history
   const state = workspace(), document = createDocument()
   document.restore(state.document)
   const position = { x: 5, y: 6 }
-  document.updateComment('comment-1', { position, width: 480, color: '#123456', backgroundColor: '#abcdef', text: '$$\\frac{1}{2}$$', minimized: true })
+  document.updateComment('comment-1', { position, width: 480, height: 214, color: '#123456', backgroundColor: '#abcdef', text: '$$\\frac{1}{2}$$', minimized: true })
   position.x = 99
   assert.deepEqual(document.comments[0].position, { x: 5, y: 6 })
   assert.deepEqual(state.document.comments[0].position, { x: 1, y: 2 })
@@ -30,7 +30,8 @@ test('comments retain independent source, immutable snapshots, and saved history
   assert.deepEqual(restored.document.comments, document.comments)
   assert.deepEqual(restored.history.entries[0].document.comments, state.document.comments)
   for (const change of [{ position: { x: Infinity, y: 0 } }, { text: 'x'.repeat(10001) }, { minimized: 'yes' },
-    { width: Infinity }, { width: 179 }, { width: 1201 }, { color: 'red' }, { backgroundColor: '#fff' }, { color: 42 }]) {
+    { width: Infinity }, { width: 179 }, { width: 1201 }, { height: Infinity }, { height: 89 }, { height: 351 },
+    { color: 'red' }, { backgroundColor: '#fff' }, { color: 42 }]) {
     assert.equal(document.updateComment('comment-1', change), false)
   }
   assert.equal(document.insertComment({ x: NaN, y: 0 }), undefined)
@@ -44,7 +45,7 @@ test('comments retain independent source, immutable snapshots, and saved history
 test('invalid note data is rejected and old projects without notes still load', () => {
   const state = workspace()
   for (const change of [{ position: { x: 'bad', y: 0 } }, { text: 5 }, { id: '' }, { minimized: 1 },
-    { width: '480' }, { width: -1 }, { color: 'red' }, { backgroundColor: 'url(evil)' }, { color: null }]) {
+    { width: '480' }, { width: -1 }, { height: '214' }, { height: -1 }, { color: 'red' }, { backgroundColor: 'url(evil)' }, { color: null }]) {
     const raw = JSON.parse(encodeWorkspace(state))
     Object.assign(raw.document.comments[0], change)
     assert.throws(() => decodeWorkspace(JSON.stringify(raw)), /comments/)
@@ -481,36 +482,50 @@ test('notes omit title controls, ignore legacy titles, and minimize to their fir
   assert.equal(app.field('handle').textContent, 'Opposite sides')
 })
 
-test('horizontal note resizing uses screen pixels, one undo step, persistent width, and capture rollback', t => {
+test('the note corner resizes both dimensions in screen pixels with shared undo and capture rollback', t => {
   const app = noteApp(t), original = app.current().position
-  const pointer = (type, x, id = 8) => emit(app.field('resize'), type,
-    { button: 0, pointerId: id, clientX: x, clientY: 200 })
-  pointer('pointerdown', 500); pointer('pointermove', 540); pointer('pointermove', 660); pointer('pointerup', 660)
+  const pointer = (type, x, y = 200) => emit(app.field('resize'), type,
+    { button: 0, pointerId: 8, clientX: x, clientY: y })
+  const size = () => { const { width, height } = app.current(); return [width, height] }
+  const shownSize = () => [app.note().style.width, app.field('body').style.height]
+  const initialHeight = parseFloat(app.field('body').style.height)
+  const resizedHeight = initialHeight + 60
+  assert.equal(app.field('resize').getAttribute('aria-label'), 'Resize note')
+  app.click('edit')
+  pointer('pointerdown', 500); pointer('pointermove', 540, 220); pointer('pointermove', 660, 260); pointer('pointerup', 660, 260)
   app.browser.flush()
-  assert.equal(app.current().width, 420)
-  assert.equal(app.note().style.width, '420px')
+  assert.deepEqual(size(), [420, resizedHeight])
+  assert.deepEqual(shownSize(), ['420px', `${resizedHeight}px`])
   assert.deepEqual(app.current().position, original)
+  app.click('edit')
+  assert.deepEqual(shownSize(), ['420px', `${resizedHeight}px`])
   app.undo(); app.browser.flush()
-  assert.equal(app.current().width, undefined)
+  assert.deepEqual(size(), [undefined, undefined])
   app.undo(true); app.browser.flush()
-  assert.equal(app.current().width, 420)
+  assert.deepEqual(size(), [420, resizedHeight])
   emit(app.canvas, 'wheel', { clientX: 500, clientY: 320, deltaY: -120, deltaMode: 0 }); app.browser.flush()
-  assert.equal(app.note().style.width, '420px')
+  assert.deepEqual(shownSize(), ['420px', `${resizedHeight}px`])
   for (const type of ['pointercancel', 'lostpointercapture', 'escape']) {
-    pointer('pointerdown', 500); pointer('pointermove', 620)
+    pointer('pointerdown', 500); pointer('pointermove', 620, 300)
     if (type === 'escape') emit(app.field('resize'), 'keydown', { key: 'Escape' })
-    else pointer(type, 620)
-    assert.equal(app.current().width, 420)
+    else pointer(type, 620, 300)
+    assert.deepEqual(size(), [420, resizedHeight])
     assert.equal(app.field('resize').hasPointerCapture(8), false)
   }
+  const historyIndex = app.saved().history.index
+  pointer('pointerdown', 500); pointer('pointermove', 620, 300); pointer('pointermove', 500); pointer('pointerup', 500)
+  assert.deepEqual(size(), [420, resizedHeight])
+  assert.equal(app.saved().history.index, historyIndex)
   emit(app.field('resize'), 'keydown', { key: 'ArrowRight' }); app.browser.flush()
-  assert.equal(app.current().width, 430)
+  assert.deepEqual(size(), [430, resizedHeight])
+  emit(app.field('resize'), 'keydown', { key: 'ArrowDown', shiftKey: true }); app.browser.flush()
+  assert.deepEqual(size(), [430, resizedHeight + 1])
   app.click('toggle'); assert.equal(app.field('resize').hidden, true)
-  app.click('toggle'); assert.equal(app.note().style.width, '430px')
-  pointer('pointerdown', 500); pointer('pointermove', 10000); pointer('pointerup', 10000)
-  assert.equal(app.current().width, 1200)
-  pointer('pointerdown', 500); pointer('pointermove', -10000); pointer('pointerup', -10000)
-  assert.equal(app.current().width, 180)
+  app.click('toggle'); assert.deepEqual(shownSize(), ['430px', `${resizedHeight + 1}px`])
+  pointer('pointerdown', 500); pointer('pointermove', 10000, 10000); pointer('pointerup', 10000, 10000)
+  assert.deepEqual(size(), [1200, 350])
+  pointer('pointerdown', 500); pointer('pointermove', -10000, -10000); pointer('pointerup', -10000, -10000)
+  assert.deepEqual(size(), [180, 90])
   pointer('pointerdown', 500); pointer('pointermove', 620)
   const resize = app.field('resize')
   app.dispose()

@@ -360,8 +360,9 @@ Image paste/upload/drop share validation/decoding. Images sit behind geometry,
 follow world navigation, resize proportionally, and participate in saving/history.
 Image and export-frame handles share rendering/hit areas/cursors.
 
-Notes use world anchors and CSS-pixel sizes. Header movement and width resizing
-use the shared spatial keyboard policy. Text grouping matches the editor;
+Notes use world anchors and CSS-pixel sizes. The corner handle resizes both
+dimensions in edit and preview modes. The header and resize handle use the shared
+spatial keyboard policy. Text grouping matches the editor;
 math renders on finishing edits with invalid formulas left visible. Creation,
 text/color edits, movement, resize, minimize, and delete save and undo together.
 
