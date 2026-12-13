@@ -34,6 +34,7 @@ export function createCanvasMenu(menu: HTMLElement, canvas: HTMLCanvasElement, r
   const labels = menu.querySelector<HTMLInputElement>('.canvas-menu-labels')!
   const locked = menu.querySelector<HTMLInputElement>('.canvas-menu-locked')!
   const status = menu.querySelector<HTMLElement>('.canvas-menu-status')!
+  const commands = [cut, copy, paste, rename, trace, expand, remove]
   let attributes: ObjectAttributes | undefined
   let renameTarget: { name: string; label: string } | undefined
   let position = { x: 0, y: 0 }
@@ -119,14 +120,13 @@ export function createCanvasMenu(menu: HTMLElement, canvas: HTMLCanvasElement, r
     if (menu.hidden) return
     if (event.key === 'Escape') { event.preventDefault(); close(true); return }
     if (main.hidden) return
-    const buttons = [paste, cut, copy, remove, rename, trace, expand]
-    navigateMenu(event, buttons, doc.activeElement)
+    navigateMenu(event, commands, doc.activeElement)
   }, options)
   doc.addEventListener('scroll', event => { if (!menu.contains(event.target as Node)) close() }, { ...options, capture: true })
   window.addEventListener('resize', () => close(), options)
   menu.addEventListener('toggle', () => { if (!menu.hidden) place() }, { ...options, capture: true })
   return { close, error,
-    ownsClipboardFocus: () => !menu.hidden && !main.hidden && [paste, copy, cut, remove, rename, trace, expand].includes(doc.activeElement as HTMLButtonElement),
+    ownsClipboardFocus: () => !menu.hidden && !main.hidden && commands.includes(doc.activeElement as HTMLButtonElement),
     open(point: { x: number; y: number }, value?: ObjectAttributes, target?: { name: string; label: string }, capabilities: { deletable?: boolean; trace?: boolean; tracing?: boolean; label?: boolean; objectCount?: number; lockable?: boolean; locked?: boolean } = {}) {
     close()
     position = point
@@ -144,6 +144,6 @@ export function createCanvasMenu(menu: HTMLElement, canvas: HTMLCanvasElement, r
     status.hidden = true
     sync()
     show()
-    paste.focus({ preventScroll: true })
+    commands.find(button => !button.hidden)?.focus({ preventScroll: true })
   }, dispose() { close(); lifetime.abort(); palette.dispose(); renameForm.dispose() } }
 }

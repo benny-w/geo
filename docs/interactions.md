@@ -262,10 +262,10 @@ visibility; a hold, right-click, or Shift+F10 opens attributes. Gutter context
 clicks open the same panel. Opening a selected object's panel preserves its group;
 an unselected object becomes the selection.
 
-The canvas context menu puts available object commands first, followed by
-quick color, visibility, label, and point-lock controls. **More attributes…**
-opens the full panel from the same group. Cut, Copy, and Paste share a row,
-with Delete below when applicable.
+The canvas context menu starts with Cut, Copy, and Paste in one row. Available
+object commands follow, then quick color, visibility, label, and point-lock
+controls. **More attributes…** opens the full panel from the same group.
+Delete appears at the bottom when applicable.
 
 Shared controls affect all applicable selected objects; type-specific sections
 affect only that type. Captions remain individual in a multi-selection. Each

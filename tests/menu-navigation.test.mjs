@@ -110,3 +110,17 @@ test('canvas menu keyboard navigation skips hidden object actions and leaves app
   assert.equal(app.canvasMenu.hidden, true)
   assert.equal(doc.activeElement, app.canvas)
 })
+
+test('canvas menu keyboard navigation starts with clipboard commands and ends with delete', t => {
+  const app = pointApp(t, 'P=(0,0)'), doc = app.canvas.ownerDocument
+  emit(app.canvas, 'contextmenu', { clientX: 500, clientY: 320 })
+  assert.equal(doc.activeElement, app.menuElements.cut)
+  for (const name of ['copy', 'paste', 'rename', 'trace', 'expand', 'delete', 'cut']) {
+    emit(doc, 'keydown', { key: 'ArrowDown' })
+    assert.equal(doc.activeElement, app.menuElements[name], name)
+  }
+  emit(doc, 'keydown', { key: 'End' })
+  assert.equal(doc.activeElement, app.menuElements.delete)
+  emit(doc, 'keydown', { key: 'Home' })
+  assert.equal(doc.activeElement, app.menuElements.cut)
+})

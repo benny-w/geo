@@ -1,28 +1,83 @@
-/* Compact canvas clipboard menu with inline appearance controls. */
+/* Canvas clipboard actions, object commands, and quick appearance controls. */
 .canvas-menu {
   z-index: 21;
-  width: 280px;
+  width: max-content;
   padding: 6px;
 }
 
+.canvas-menu:has(.canvas-menu-main:not([hidden]) .canvas-menu-appearance:not([hidden])) {
+  width: 294px;
+}
+
+.canvas-menu-action {
+  padding-block: 5px;
+}
+
 .canvas-menu-appearance {
-  margin: 6px 0;
-  padding: 12px 6px 6px;
-  border-top: 1px solid var(--ui-divider);
+  margin: 3px 0;
+  padding: 5px 0 2px;
+  border-block: 1px solid var(--ui-divider);
+}
+
+.canvas-menu-appearance .attributes-colors {
+  justify-content: space-between;
+  gap: 6px;
+  margin: 2px 6px 5px;
+}
+
+.canvas-menu-appearance .attributes-colors .attributes-color {
+  width: 24px;
+  height: 24px;
 }
 
 .canvas-menu-toggles {
   display: flex;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  padding: 0 6px;
+  font-size: 12px;
 }
 
 .canvas-menu-toggles label {
   display: flex;
   align-items: center;
   gap: 4px;
+  min-height: 24px;
+}
+
+.canvas-menu-toggles input {
+  margin: 0;
+}
+
+.canvas-menu-clipboard,
+.canvas-menu-object-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.canvas-menu-clipboard:has(+ .canvas-menu-object-actions > button:not([hidden])) {
+  margin-bottom: 3px;
+  padding-bottom: 3px;
+  border-bottom: 1px solid var(--ui-divider);
+}
+
+.canvas-menu-clipboard > button,
+.canvas-menu-object-actions > button {
+  flex: 1 1 0;
+  width: auto;
+}
+
+.canvas-menu-clipboard > button {
+  justify-content: center;
+}
+
+.canvas-menu-delete {
+  color: var(--ui-error);
 }
 
 .canvas-menu-status {
+  max-width: 250px;
   padding: 8px;
   color: var(--ui-error);
 }

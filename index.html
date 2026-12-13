@@ -363,13 +363,16 @@
       </div>
       <div class="canvas-menu ui-controls ui-popup" role="dialog" aria-label="Canvas menu" hidden>
         <div class="canvas-menu-main">
-          <button class="canvas-menu-action canvas-menu-paste ui-menu-item" data-shortcut-keys="Mod+v" type="button">Paste</button>
-          <button class="canvas-menu-action canvas-menu-cut ui-menu-item" data-shortcut-keys="Mod+x" type="button">Cut</button>
-          <button class="canvas-menu-action canvas-menu-copy ui-menu-item" data-shortcut-keys="Mod+c" type="button">Copy</button>
-          <button class="canvas-menu-action canvas-menu-delete ui-menu-item" type="button">Delete</button>
-          <button class="canvas-menu-action canvas-menu-rename ui-menu-item" data-shortcut-action="action:rename" type="button" hidden>Rename…</button>
-          <button class="canvas-menu-action canvas-menu-trace ui-menu-item" type="button" hidden>Trace</button>
-          <div class="canvas-menu-appearance">
+          <div class="canvas-menu-clipboard" role="group" aria-label="Clipboard">
+            <button class="canvas-menu-action canvas-menu-cut ui-menu-item" data-shortcut-keys="Mod+x" type="button">Cut</button>
+            <button class="canvas-menu-action canvas-menu-copy ui-menu-item" data-shortcut-keys="Mod+c" type="button">Copy</button>
+            <button class="canvas-menu-action canvas-menu-paste ui-menu-item" data-shortcut-keys="Mod+v" type="button">Paste</button>
+          </div>
+          <div class="canvas-menu-object-actions" role="group" aria-label="Object actions">
+            <button class="canvas-menu-action canvas-menu-rename ui-menu-item" data-shortcut-action="action:rename" type="button" hidden>Rename…</button>
+            <button class="canvas-menu-action canvas-menu-trace ui-menu-item" type="button" hidden>Trace</button>
+          </div>
+          <div class="canvas-menu-appearance" role="group" aria-label="Appearance">
             <div class="attributes-color-controls">
               <div class="attributes-colors" role="group" aria-label="Object color">
                 <button class="attributes-color attributes-color-picker-toggle" data-shortcut-action="action:color" type="button" aria-label="Custom color" data-tooltip="Custom color" aria-expanded="false"><span aria-hidden="true">+</span></button>
@@ -391,8 +394,9 @@
               <label><input class="canvas-menu-labels" data-shortcut-action="action:labels" type="checkbox" />Show labels</label>
               <label hidden><input class="canvas-menu-locked" data-shortcut-action="action:lock" type="checkbox" aria-label="Lock points" />Lock points</label>
             </div>
+            <button class="canvas-menu-action canvas-menu-expand ui-menu-item" data-shortcut-action="action:attributes" type="button">More attributes…</button>
           </div>
-          <button class="canvas-menu-action canvas-menu-expand ui-menu-item" data-shortcut-action="action:attributes" type="button">More attributes…</button>
+          <button class="canvas-menu-action canvas-menu-delete ui-menu-item" type="button">Delete</button>
           <div class="canvas-menu-status" role="status" hidden></div>
         </div>
         <form class="object-rename" hidden>
