@@ -493,6 +493,7 @@ test('the note corner resizes both dimensions in screen pixels with shared undo 
   const initialHeight = parseFloat(app.field('body').style.height)
   const resizedHeight = initialHeight + 60
   assert.equal(app.field('resize').getAttribute('aria-label'), 'Resize note')
+  assert.ok(!app.field('resize').dataset.tooltip)
   app.click('edit')
   pointer('pointerdown', 500); pointer('pointermove', 540, 220); pointer('pointermove', 660, 260); pointer('pointerup', 660, 260)
   app.browser.flush()

@@ -60,7 +60,7 @@ export function createCanvasComments(layer: HTMLElement | null, insert: HTMLButt
     const body = doc.createElement('div'), preview = doc.createElement('div'), input = doc.createElement('textarea')
     const resize = doc.createElement('button')
     resize.type = 'button'; resize.className = 'comment-resize'
-    resize.setAttribute('aria-label', 'Resize note'); resize.dataset.tooltip = 'Drag or use arrow keys to resize'
+    resize.setAttribute('aria-label', 'Resize note')
     body.className = 'comment-body'; preview.className = 'comment-preview'; input.className = 'comment-input'
     input.setAttribute('aria-label', 'Note text'); input.setAttribute('placeholder', 'Note… ($…$ for LaTeX)')
     input.maxLength = maxCommentLength; input.spellcheck = false
