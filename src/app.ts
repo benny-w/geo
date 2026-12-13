@@ -838,7 +838,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
       labels: () => viewport.asymptoteLabels(),
       async source() {
         await canvas.ownerDocument.fonts?.ready
-        return viewport.asymptote()
+        return viewport.asymptote({ lines: document.programLines, result: document.result })
       },
     })
   }

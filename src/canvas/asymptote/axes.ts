@@ -5,17 +5,22 @@ import { toScreen, type View } from '../view'
 import { measureLabelText } from '../rendering/label-text'
 import { drawLabelRun, measureLatexLabel } from '../rendering/latex-label'
 
+// World offsets are converted from print units by both Asymptote source modes.
+export const axisMetrics = {
+  maxIntervals: 400, tick: 2.5, numberGap: 6, labelInset: 10, xLabelLift: 14, yLabelGap: 8,
+}
+
 interface AxisLine { a: Point; b: Point; grid?: boolean; arrow?: boolean; tick?: boolean }
 interface AxisLabel { point: Point; text: string; align: 'S' | 'W' }
 export function axisLayout(bounds: Bounds, axes: AsymptoteAxes, unitSizeCm: number) {
   const lines: AxisLine[] = [], labels: AxisLabel[] = []
   const { origin: o } = axes
-  const pt = 2.54 / 72 / unitSizeCm, tick = 2.5 * pt
+  const pt = 2.54 / 72 / unitSizeCm, tick = axisMetrics.tick * pt
   const values = (low: number, high: number, origin: number, step: number) => {
     // Bound the work even for a tiny interval or very large clipping rectangle.
-    step *= Math.max(1, Math.ceil((high - low) / step / 400))
+    step *= Math.max(1, Math.ceil((high - low) / step / axisMetrics.maxIntervals))
     const values: number[] = []
-    for (let i = Math.ceil((low - origin) / step); i <= Math.floor((high - origin) / step) && values.length <= 400; i++) values.push(i * step)
+    for (let i = Math.ceil((low - origin) / step); i <= Math.floor((high - origin) / step) && values.length <= axisMetrics.maxIntervals; i++) values.push(i * step)
     return values
   }
   const scale = (axes.scalePercent ?? 100) / 100
@@ -34,11 +39,11 @@ export function axisLayout(bounds: Bounds, axes: AsymptoteAxes, unitSizeCm: numb
       if (axes.ticks) lines.push({ a: { x: x - (axis === 'y' ? tick : 0), y: y - (axis === 'x' ? tick : 0) },
         b: { x: x + (axis === 'y' ? tick : 0), y: y + (axis === 'x' ? tick : 0) }, tick: true })
       if (axes.numbers && Math.abs(value) > 1e-12) labels.push({ text: String(Number((value / scale).toPrecision(5))),
-        point: { x: x - (axis === 'y' ? 6 * pt : 0), y: y - (axis === 'x' ? 6 * pt : 0) }, align: axis === 'x' ? 'S' : 'W' })
+        point: { x: x - (axis === 'y' ? axisMetrics.numberGap * pt : 0), y: y - (axis === 'x' ? axisMetrics.numberGap * pt : 0) }, align: axis === 'x' ? 'S' : 'W' })
     }
   }
-  if (horizontal && axes.labelX) labels.push({ point: { x: bounds.right - 10 * pt, y: o.y + 14 * pt }, text: axes.labelX, align: 'S' })
-  if (vertical && axes.labelY) labels.push({ point: { x: o.x - 8 * pt, y: bounds.top - 10 * pt }, text: axes.labelY, align: 'W' })
+  if (horizontal && axes.labelX) labels.push({ point: { x: bounds.right - axisMetrics.labelInset * pt, y: o.y + axisMetrics.xLabelLift * pt }, text: axes.labelX, align: 'S' })
+  if (vertical && axes.labelY) labels.push({ point: { x: o.x - axisMetrics.yLabelGap * pt, y: bounds.top - axisMetrics.labelInset * pt }, text: axes.labelY, align: 'W' })
   return { lines, labels }
 }
 

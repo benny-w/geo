@@ -423,6 +423,15 @@ text/dimming/frame are preview-only. Export axes are separate from normal canvas
 moves their origin/grid. Closing restores normal view/axes/appearance. Export
 preferences, placement, units, labels, and paper navigation save with the project.
 
+**Symbolic Asymptote** puts editable clipping corners, free coordinates, and
+curve parameters at the top of the generated file. Derived constructions use
+Asymptote expressions. Restricted inputs start at their current solved values
+and can be edited freely in the file. The checkbox is saved with the project's
+wizard preferences and is independent of export style presets. Trace samples
+and infinity markers retain their exported positions. Constructions that use
+unsupported complex operations may include evaluated snapshots, marked in the
+generated source.
+
 Output preserves drawing order, named point coordinates, bounded paths, colors,
 solid fills, point styles, line styles, axes, and trace samples, using native
 Asymptote paths/text. White label outlines follow font size in both the preview

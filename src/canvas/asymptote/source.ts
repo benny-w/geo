@@ -19,15 +19,22 @@ import { createPens } from './styles'
 import { labelAlignment } from './label-alignment'
 import { realAffinePoint } from '../../geometry/projective'
 import { infinityMarkerScreens } from '../rendering/projective-points'
+import type { ProgramLine } from '../../language/program'
+import type { ProgramResult } from '../../language/types'
+import { compileSymbolic } from './symbolic'
+import { symbolicDrawing, type SymbolicObject } from './symbolic-drawing'
+import { coordinate } from './symbolic-values'
+import { symbolicAxesSource } from './symbolic-axes'
 
 export interface NamedPoint { name: string; point: Point }
 export interface AsymptoteScene {
   view: View
-  objects: DiagramObject[]
+  objects: SymbolicObject[]
   labels?: readonly ScreenLabel[]
   points?: readonly NamedPoint[]
   traces?: readonly (readonly DiagramObject[])[]
   labelPlacements?: Readonly<Record<string, LabelPlacement>>
+  program?: { lines: readonly ProgramLine[]; result: ProgramResult }
 }
 
 // Pattern fills are deferred in both the export and its temporary preview.
@@ -54,7 +61,7 @@ export function asymptoteObjects<T extends DiagramObject>(objects: readonly T[],
   }), settings.hideShading)
 }
 
-interface Paint { kind: 'fill' | 'draw'; path: string; pen: string; comment: string }
+interface Paint { kind: 'fill' | 'draw'; path: string; pen: string; comment: string; when?: string }
 interface ExportLabel { text: string; size: number; layout: LabelLayout }
 interface Dot { source: string; fill: string; comment: string }
 
@@ -63,10 +70,11 @@ function paint(operations: readonly Paint[]): string[] {
   const result: string[] = []
   for (let i = 0; i < operations.length; i++) {
     const operation = operations[i], next = operations[i + 1]
-    if (operation.kind === 'fill' && next?.kind === 'draw' && operation.path === next.path && operation.comment === next.comment) {
-      result.push(`filldraw(${operation.path}, ${operation.pen}, ${next.pen}); // ${operation.comment}`)
+    const guard = operation.when ? `if (${operation.when}) ` : ''
+    if (operation.kind === 'fill' && next?.kind === 'draw' && operation.path === next.path && operation.comment === next.comment && operation.when === next.when) {
+      result.push(`${guard}filldraw(${operation.path}, ${operation.pen}, ${next.pen}); // ${operation.comment}`)
       i++
-    } else result.push(`${operation.kind}(${operation.path}, ${operation.pen}); // ${operation.comment}`)
+    } else result.push(`${guard}${operation.kind}(${operation.path}, ${operation.pen}); // ${operation.comment}`)
   }
   return result
 }
@@ -77,6 +85,11 @@ export function asymptoteSource(ctx: CanvasRenderingContext2D, scene: AsymptoteS
   const objects = asymptoteObjects(scene.objects, settings)
   const layoutObjects = asymptoteObjects(scene.objects, settings, view.scale)
   const pointDefinitions: string[] = [], definitions: string[] = []
+  const crop = settings.clipBounds ?? bounds
+  const program = settings.symbolic ? scene.program : undefined
+  const clip = program ? { min: unique('clipMin'), max: unique('clipMax') } : undefined
+  const compiler = program && compileSymbolic(program.lines, program.result, unique)
+  const symbolic = compiler && symbolicDrawing(compiler, program.result, view, clip!, unique, definitions)
   const conicFills: Paint[] = [], regions: Paint[] = [], angleFills: Paint[] = [], curves: Paint[] = []
   let usesGraph = false, usesHollowDots = false
   const named = new Map<string, string>(), pointNames = new Map<DiagramObject, string>()
@@ -88,12 +101,12 @@ export function asymptoteSource(ctx: CanvasRenderingContext2D, scene: AsymptoteS
     if (!anonymous) named.set(original, name)
     return name
   }
-  for (const entry of scene.points ?? []) if(!entry.point.cp || realAffinePoint(entry.point.cp)) definePoint(entry.name, entry.point)
+  if (!symbolic) for (const entry of scene.points ?? []) if(!entry.point.cp || realAffinePoint(entry.point.cp)) definePoint(entry.name, entry.point)
   for (const object of objects) if (object.equation.kind === 'point') {
     if(object.equation.point.cp&&!realAffinePoint(object.equation.point.cp))continue
-    pointNames.set(object, definePoint(object.name ?? `P${pointNames.size + 1}`, object.equation.point, !object.name))
+    pointNames.set(object, symbolic?.point(object) ?? definePoint(object.name ?? `P${pointNames.size + 1}`, object.equation.point, !object.name))
   }
-  const point = references.endpoint
+  const point = symbolic ? pair : references.endpoint
   const options = exportLabelOptions(settings, view.scale, scene.labelPlacements)
   const pointLabels = new Map<DiagramObject, ExportLabel>(), labels: string[] = []
   const layouts = labelLayouts(ctx, view, layoutObjects, scene.labels, options)
@@ -105,11 +118,13 @@ export function asymptoteSource(ctx: CanvasRenderingContext2D, scene: AsymptoteS
     const object = objects.find(object => object.row === layout.row && (object.labelKey ?? '') === layout.key)
     const size = settings.labelSizes[labelId(layout.row, layout.key)] ?? settings.fontSizePt
     const color = colors.at(layout.color)
-    const text = outline ? `${outline}(${asyString(texLabel(layout.text))}, ${color})` : asyString(texLabel(layout.text))
+    const caption = object && symbolic?.angleCaption(object) || asyString(texLabel(layout.text))
+    const text = outline ? `${outline}(${caption}, ${color})` : caption
     if (object?.equation.kind === 'point') pointLabels.set(object, { text: asyString(texLabel(layout.text)), size, layout })
     else {
       const align = labelAlignment(layout, (0.28 * size + 0.25) / pixelsToPoints)
-      labels.push(`label(${text}, ${point(toWorld(layout.anchor, view))}, ${align}, ${pens.at(`${color}${fontPen(size)}`, 'labelPen')}); // Label ${drawingComment(object, layout.row)}`)
+      const anchor = object && symbolic?.labelAnchor(object, layout) || point(toWorld(layout.anchor, view))
+      labels.push(`label(${text}, ${anchor}, ${align}, ${pens.at(`${color}${fontPen(size)}`, 'labelPen')}); // Label ${drawingComment(object, layout.row)}`)
     }
   }
   function stroke(attributes: ObjectAttributes, solid = false) {
@@ -120,7 +135,7 @@ export function asymptoteSource(ctx: CanvasRenderingContext2D, scene: AsymptoteS
   const fill = (attributes: ObjectAttributes, evenodd = false) => pens.at(`${colors.at(regionColor(attributes))}+opacity(${number(attributes.opacity)})${evenodd ? '+evenodd' : ''}`, 'fillPen')
   let dots: Dot[] = []
   const dotFills = new Map<string, number>()
-  function addObject(object: DiagramObject, layer: readonly DiagramObject[], trace = false) {
+  function addObject(object: SymbolicObject, layer: readonly DiagramObject[], trace = false) {
     const geometry = object.equation
     const comment = `${trace ? 'Trace of ' : ''}${drawingComment(object)}`
     const attributes = object.attributes ?? (geometry.kind === 'angle' ? defaultAngleAttributes : defaultAttributes)
@@ -146,9 +161,17 @@ export function asymptoteSource(ctx: CanvasRenderingContext2D, scene: AsymptoteS
     }
     if (geometry.kind === 'region') {
       if (geometry.points.length < 3) return
-      const path = `${geometry.points.map(point).join('--')}--cycle`
+      const path = (!trace && symbolic?.region(object)) || `${geometry.points.map(point).join('--')}--cycle`
       if (hasFill(attributes)) regions.push({ kind: 'fill', path, pen: fill(attributes, true), comment })
       if (object.regionOutline !== false) regions.push({ kind: 'draw', path, pen: stroke(attributes, true), comment })
+      return
+    }
+    const dynamic = !trace && symbolic?.paths(object, attributes)
+    if (dynamic) {
+      if (dynamic.fill && hasFill(attributes)) (geometry.kind === 'angle' ? angleFills : conicFills)
+        .push({ kind: 'fill', path: dynamic.fill, pen: fill(attributes), comment })
+      curves.push({ kind: 'draw', path: dynamic.stroke, pen: stroke(attributes), comment, when: dynamic.when })
+      for (const marker of dynamic.markers) curves.push({ kind: 'draw', path: marker, pen: stroke(attributes, true), comment: `Marker for ${comment}` })
       return
     }
     const paths = objectPaths(geometry, view, attributes).map(path => path.kind === 'point' ?
@@ -162,7 +185,7 @@ export function asymptoteSource(ctx: CanvasRenderingContext2D, scene: AsymptoteS
     definitions.push(...native.definitions)
     usesGraph ||= native.expressions.some(expression => expression.includes('graph('))
     // Retained construction frames make clipped endpoints meaningful references.
-    if (geometry.kind === 'line' && object.parameterization?.kind === 'line') {
+    if (!symbolic && geometry.kind === 'line' && object.parameterization?.kind === 'line') {
       const frame = object.parameterization, origin = references.at(frame.origin)
       const end = { x: frame.origin.x + frame.direction.x, y: frame.origin.y + frame.direction.y }
       const destination = references.at(end)
@@ -207,16 +230,25 @@ export function asymptoteSource(ctx: CanvasRenderingContext2D, scene: AsymptoteS
   let defaultDotFill = 'Fill'
   for (const [fill, count] of dotFills) if (count > (dotFills.get(defaultDotFill) ?? 0)) defaultDotFill = fill
   const dotSource = (dot: Dot) => `${dot.source}${dot.fill === defaultDotFill ? '' : `, filltype=${dot.fill}`}); // ${dot.comment}`
-  const axes = settings.axes?.visible ? axesSource(settings.clipBounds ?? bounds, settings, colors.at, pens.at) : []
+  const symbolicAxes = clip && settings.axes?.visible ? symbolicAxesSource(clip, settings, unique, colors.at, pens.at) : undefined
+  const axes = symbolicAxes?.drawing ?? (settings.axes?.visible ? axesSource(crop, settings, colors.at, pens.at) : [])
+  const constructionHelpers = compiler?.helpers() ?? []
   const penDefinitions = pens.definitions()
   const sections = [
     '// Coordinates are in world units.',
-    ...(usesGraph ? ['import graph;'] : []),
+    ...(compiler ? ['import geometry;'] : []),
+    ...(usesGraph || constructionHelpers.some(line => line.includes('graph(')) ? ['import graph;'] : []),
     ...(outline ? ['usepackage("contour");',
       `texpreamble(${asyString(`\\contourlength{${number(1.5 / 14)}em}`)});`] : []),
     `unitsize(${number(settings.unitSizeCm)}cm);`,
     'real px = 0.75pt;',
     `defaultpen(roundcap+roundjoin+fontsize(${number(settings.fontSizePt)}));`,
+    ...(compiler && clip ? ['', '// Editable clipping box (lower-left and upper-right, in world units)',
+      `pair ${clip.min} = ${coordinate({ x: crop.left, y: crop.bottom })};`,
+      `pair ${clip.max} = ${coordinate({ x: crop.right, y: crop.top })};`,
+      ...(compiler.inputs.length ? ['', '// Editable construction inputs', ...compiler.inputs] : []),
+      ...(constructionHelpers.length ? ['', '// Construction helpers', ...constructionHelpers] : []),
+      ...(compiler.definitions.length ? ['', '// Construction', ...compiler.definitions] : [])] : []),
     usesHollowDots ? 'dotfactor=1/0.22; // Hollow dot border/diameter ratio.' : 'dotfactor=1;', '', '// Colors', ...colors.definitions,
     ...(penDefinitions.length ? ['', '// Shared styles', ...penDefinitions] : []),
     ...(defaultDotFill !== 'Fill' ? ['', `dotfilltype=${defaultDotFill};`] : []),
@@ -225,13 +257,14 @@ export function asymptoteSource(ctx: CanvasRenderingContext2D, scene: AsymptoteS
       `  return ${asyString('\\textcolor[rgb]{')}+string(c[0])+","+string(c[1])+","+string(c[2])+${asyString('}{\\contour{white}{')}+text+"}}";`, '}'] : []),
     ...(dotLabel ? ['', `void ${dotLabel}(string text, pair position, pair alignment, pen p, filltype filltype=dotfilltype) {`,
       `  dot(${outline}(text, p), position, alignment, p, filltype=filltype);`, '}'] : []),
-    '', '// Points', ...pointDefinitions,
-    ...(definitions.length ? ['', '// Angles and parametric curves', ...definitions] : []),
+    ...(!compiler || pointDefinitions.length ? ['', compiler ? '// Point snapshots' : '// Points', ...pointDefinitions] : []),
+    ...(definitions.length ? ['', compiler ? '// Paths and drawing helpers' : '// Angles and parametric curves', ...definitions] : []),
+    ...(symbolicAxes ? ['', ...symbolicAxes.definitions] : []),
     '', '// Drawing', ...axes, ...trails.map(command => typeof command === 'string' ? command : dotSource(command)),
     ...paint([...conicFills, ...regions, ...angleFills, ...curves]), ...dots.map(dotSource),
     ...(labels.length ? ['', '// Labels', ...labels] : []),
     ...(settings.clipBounds ? ['', '// Clip drawing',
-      `clip(currentpicture, box(${pair({ x: settings.clipBounds.left, y: settings.clipBounds.bottom })}, ${pair({ x: settings.clipBounds.right, y: settings.clipBounds.top })}));`] : []), '',
+      `clip(currentpicture, box(${clip?.min ?? pair({ x: crop.left, y: crop.bottom })}, ${clip?.max ?? pair({ x: crop.right, y: crop.top })}));`] : []), '',
   ]
   return pens.resolve(sections.join('\n'))
 }

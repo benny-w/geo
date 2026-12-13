@@ -31,13 +31,14 @@ function measureContext() {
     },
   }
 }
-function scene(source) {
+function scene(source, symbolic = false) {
   const doc = createDocument(source)
   assert.deepEqual(doc.result.errors, [])
   const frames = new Map(doc.placementCurves.map(curve => [curve.equation, curve.parameterization]))
-  return { view, objects: doc.result.graphs.map(graph => ({ ...graph, parameterization: frames.get(graph.equation) })) }
+  return { view, ...(symbolic ? { program: { lines: doc.programLines, result: doc.result } } : {}),
+    objects: doc.result.graphs.map(graph => ({ ...graph, parameterization: frames.get(graph.equation) })) }
 }
-const exportSource = (source, options = settings) => asymptoteSource(measureContext(), scene(source), options)
+const exportSource = (source, options = settings) => asymptoteSource(measureContext(), scene(source, options.symbolic), options)
 
 function drawingCommands(source) {
   const pens = new Map([...source.matchAll(/^pen (\w+) = ([^;]+);$/gm)].map(match => [match[1], match[2]]))
@@ -483,11 +484,86 @@ function nativePixels(directory, name, source) {
   const header = /^P6\s+(?:#[^\n]*\n\s*)*(\d+)\s+(\d+)\s+255\s/.exec(ppm.subarray(0, 256).toString('ascii'))
   assert.ok(header)
   const width = Number(header[1]), height = Number(header[2]), offset = header[0].length
-  return { width, height, at(x, y) {
+  return { width, height, data: ppm.subarray(offset), at(x, y) {
     const index = offset + 3 * (Math.floor(y) * width + Math.floor(x))
     return [...ppm.subarray(index, index + 3)]
   } }
 }
+
+test('symbolic edits propagate through curve parameters, aliases, and derived points after restrictions are removed', { skip: !hasAsymptote }, () => {
+  const directory = mkdtempSync(join(tmpdir(), 'geometry-symbolic-edit-'))
+  try {
+    const source = exportSource('A=(-2,0)\nB=(2,0)\ns=Segment(A,B)\nP=Point(s)\nQ=P\nM=Midpoint(Q,B)\nRestrict(P,P.x==1)',
+      { ...settings, symbolic: true, clipBounds: { left: -5, right: 4, bottom: -3, top: 3 } })
+    assert.match(source, /^pair A = \(-2, 0\);$/m)
+    const parameter = /^real P_t = ([^;]+);$/m
+    assert.ok(Math.abs(Number(source.match(parameter)?.[1]) - 0.75) < 1e-10)
+    assert.doesNotMatch(source, /Restrict\(/)
+    const edited = source.replace('pair A = (-2, 0);', 'pair A = (-4, 2);').replace(parameter, 'real P_t = 0.25;')
+    writeFileSync(join(directory, 'edited.asy'), edited + '\nwrite(P);\nwrite(Q);\nwrite(M);\n')
+    const result = spawnSync('asy', ['-f', 'pdf', '-noV', 'edited.asy'], { cwd: directory, encoding: 'utf8', timeout: 30000 })
+    assert.equal(result.status, 0, result.stderr)
+    assert.deepEqual(result.stdout.trim().split('\n'), ['(-2.5,1.5)', '(-2.5,1.5)', '(-0.25,0.75)'])
+  } finally { rmSync(directory, { recursive: true, force: true }) }
+})
+
+test('symbolic intersections keep distinct branches when the construction translates', { skip: !hasAsymptote }, () => {
+  const directory = mkdtempSync(join(tmpdir(), 'geometry-symbolic-branches-'))
+  try {
+    const source = exportSource(`A=(0,0)
+B=(2,0)
+g=Line(A,B)
+c=Circle(A,B)
+P=Intersect(g,c,1)
+Q=Intersect(g,c,2)`, { ...settings, symbolic: true })
+    const edited = source.replace('pair A = (0, 0);', 'pair A = (10, 5);').replace('pair B = (2, 0);', 'pair B = (12, 5);')
+    writeFileSync(join(directory, 'branches.asy'), edited + '\nwrite(P);\nwrite(Q);\n')
+    const result = spawnSync('asy', ['-f', 'pdf', '-noV', 'branches.asy'], { cwd: directory, encoding: 'utf8', timeout: 30000 })
+    assert.equal(result.status, 0, result.stderr)
+    assert.deepEqual(result.stdout.trim().split('\n').sort(), ['(12,5)', '(8,5)'])
+  } finally { rmSync(directory, { recursive: true, force: true }) }
+})
+
+test('symbolic paths preserve the standard render and expand into an edited clipping box', { skip: !hasAsymptote || !hasGhostscript }, () => {
+  const directory = mkdtempSync(join(tmpdir(), 'geometry-symbolic-render-'))
+  try {
+    const drawing = scene(`A=(-3,-2)
+B=(3,-2)
+C=(1,3)
+I=Incenter(A,B,C)
+D=Foot(I,Line(A,B))
+c=Circle(I,D)
+s=Segment(A,B)
+g=Line(A,C)
+a=Angle(A,B,C)
+u=Arc(A,C,B)
+r=Region(A,B,C)
+e=Graph("x^2+2y^2=2")
+k=Graph("y=x^2/2-2")
+h=Graph("x^2-y^2=6")`, true)
+    drawing.objects = drawing.objects.map(object => ({ ...object, attributes: {
+      ...defaultAttributes, lineStyle: object.name === 'g' ? 'dashed' : 'solid', pointStyle: 'ring',
+      fillColor: ['r', 'c', 'a', 'h', 'k'].includes(object.name) ? '#efc8ac' : 'none', opacity: 0.35,
+      markerStyle: object.name === 's' ? 'crosses' : object.name === 'a' ? 'arcs' : 'none', markerCount: 2,
+    } }))
+    drawing.view = { ...view, width: 500, height: 400 }
+    const options = { ...settings, axes: { ...defaultAsymptoteAxes(), visible: true, grid: true },
+      clipBounds: { left: -5, right: 5, bottom: -4, top: 4 } }
+    const normal = nativePixels(directory, 'standard', asymptoteSource(measureContext(), drawing, options))
+    const source = asymptoteSource(measureContext(), drawing, { ...options, symbolic: true })
+    const symbolic = nativePixels(directory, 'symbolic', source)
+    assert.equal(symbolic.width, normal.width)
+    assert.equal(symbolic.height, normal.height)
+    let changed = 0
+    for (let i = 0; i < normal.data.length; i += 3) {
+      if ([0, 1, 2].some(channel => Math.abs(normal.data[i + channel] - symbolic.data[i + channel]) > 16)) changed++
+    }
+    assert.ok(changed / (normal.width * normal.height) < 0.005, `${changed} significantly different pixels`)
+    const cropped = nativePixels(directory, 'expanded', source.replace('pair clipMax = (5, 4);', 'pair clipMax = (6, 5);'))
+    assert.ok(cropped.width > symbolic.width + 60)
+    assert.ok(cropped.height > symbolic.height + 60)
+  } finally { rmSync(directory, { recursive: true, force: true }) }
+})
 
 test('native renders retain hollow centers, marker sizes, blended points, and underlying shading at different scales', { skip: !hasAsymptote || !hasGhostscript }, () => {
   const directory = mkdtempSync(join(tmpdir(), 'geometry-asy-point-appearance-'))

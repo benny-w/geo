@@ -30,7 +30,7 @@ import { createThumbnail } from './thumbnail'
 import { createTraceLayer } from './rendering/traces'
 import type { PlacementCurve, PointPlacement } from '../document/point-placement'
 import { exportLabelOptions, type AsymptoteSettings } from '../presentation/asymptote'
-import { asymptoteSource, asymptoteObjects, type NamedPoint } from './asymptote/source'
+import { asymptoteSource, asymptoteObjects, type AsymptoteScene, type NamedPoint } from './asymptote/source'
 import { cropCursor, cropSides, cropEdge, cropRectangle, drawCropBox, startCropDrag } from './asymptote/crop'
 import { diagramBounds, frameCenter, type AsymptoteLayout } from '../presentation/asymptote-layout'
 import { initialUnitSize } from '../presentation/asymptote'
@@ -662,11 +662,11 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
         id: labelId(layout.row, layout.key), text: layout.text,
       }))
     },
-    asymptote() {
+    asymptote(program?: AsymptoteScene['program']) {
       if (!exportPreview) throw new Error('Open the Asymptote wizard first.')
       const { view: frameView, settings } = exportPreview
       return asymptoteSource(context, { view: frameView, objects: getGraphs(), labels: screenLabels(frameView),
-        points: options.namedPoints?.(), traces: traces.objects(),
+        points: options.namedPoints?.(), traces: traces.objects(), program,
         labelPlacements: options.asymptoteLabels?.placements() }, settings)
     },
     thumbnail: () => createThumbnail(canvas.ownerDocument, view, getGraphs(), options.images?.(),

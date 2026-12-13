@@ -891,6 +891,7 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
     },
     get source() { return sourceLines.join('\n') },
     get result() { return result },
+    get programLines(): readonly ProgramLine[] { return lines },
     get movingPointDrivers() { return getMovingPointDrivers(lines, result) },
     analyzeMovingPoints(row: number, degree: number) { return analyzeMovingPoints(lines, result, row, degree) },
     get translationTargets() { return translationTargets(lines, result) },

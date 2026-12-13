@@ -131,8 +131,10 @@ uses custom aliases or preferences; project files contain project appearance.
 
 Open **Wizards → Asymptote wizard**, frame the figure, set scale/typography, adjust
 preview labels, then generate/download `.asy` source. Export presets live in
-**Settings → Asymptote styles**, independent of Canvas defaults. Render with an
-Asymptote installation:
+**Settings → Asymptote styles**, independent of Canvas defaults. To edit the
+construction after exporting, enable **Symbolic Asymptote** below **Clipping
+box**. Edit the inputs and clipping corners near the top of the generated file.
+Render with an Asymptote installation:
 
 ```sh
 asy -f pdf diagram.asy

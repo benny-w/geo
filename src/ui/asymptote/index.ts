@@ -39,6 +39,7 @@ export function createAsymptoteWizard(element: HTMLElement, toggle: HTMLButtonEl
   const axisInputs = Object.fromEntries(['grid', 'ticks', 'numbers', 'axis-scale', 'step-x', 'step-y', 'axis-style', 'axis-x', 'axis-y', 'axis-font', 'origin-x', 'origin-y'].map(key => [key, find<HTMLInputElement>(`.asymptote-${key}`)]))
   const font = find<HTMLInputElement>('.asymptote-font'), automatic = find<HTMLInputElement>('.asymptote-automatic')
   const outline = find<HTMLInputElement>('.asymptote-outline'), hideShading = find<HTMLInputElement>('.asymptote-hide-shading')
+  const symbolic = find<HTMLInputElement>('.asymptote-symbolic')
   const labels = find<HTMLElement>('.asymptote-labels'), status = find<HTMLOutputElement>('.asymptote-status')
   const source = find<HTMLTextAreaElement>('.asymptote-source')
   const preset = find<HTMLSelectElement>('.asymptote-preset')
@@ -97,8 +98,8 @@ export function createAsymptoteWizard(element: HTMLElement, toggle: HTMLButtonEl
   stylePreset.addEventListener('change', () => {
     const selected = listAsymptotePresets(getSettings().customAsymptotePresets).find(entry => entry.id === stylePreset.value)
     if (!selected) return
-    const { layout, clipBounds, unitSizeCm, appearance, presetId } = settings
-    settings = { ...createAsymptoteSettings(selected.defaults), layout, clipBounds, unitSizeCm, appearance, presetId, stylePresetId: selected.id }
+    const { layout, clipBounds, unitSizeCm, appearance, presetId, symbolic } = settings
+    settings = { ...createAsymptoteSettings(selected.defaults), layout, clipBounds, unitSizeCm, appearance, presetId, symbolic, stylePresetId: selected.id }
     applyDefaultSizing(settings, selected.defaults)
     restore({ settings }, true)
   }, options)
@@ -137,6 +138,7 @@ export function createAsymptoteWizard(element: HTMLElement, toggle: HTMLButtonEl
     for (const input of [unitSize, font, ...dimensions.inputs, ...Object.values(axisInputs)]) input.setAttribute('aria-invalid', 'false')
     unitSize.value = concise(settings.unitSizeCm); font.value = concise(settings.fontSizePt)
     automatic.checked = settings.automatic; outline.checked = settings.labelOutline !== false; hideShading.checked = !!settings.hideShading
+    symbolic.checked = !!settings.symbolic
     renderAppearancePresets()
     renderAxes(); actions.axesVisible?.(settings.axes!.visible)
     dimensions.render(); renderCrop(); renderLabels(); renderStylePresets(); preview(record, true)
@@ -196,6 +198,7 @@ export function createAsymptoteWizard(element: HTMLElement, toggle: HTMLButtonEl
     renderAxes(); actions.axesVisible?.(settings.axes!.visible)
     font.value = concise(settings.fontSizePt); automatic.checked = settings.automatic
     outline.checked = settings.labelOutline !== false; hideShading.checked = !!settings.hideShading
+    symbolic.checked = !!settings.symbolic
     dimensions.render()
     renderAppearancePresets()
     renderStylePresets()
@@ -265,6 +268,7 @@ export function createAsymptoteWizard(element: HTMLElement, toggle: HTMLButtonEl
   automatic.addEventListener('change', () => { settings.automatic = automatic.checked; preview() }, options)
   outline.addEventListener('change', () => { settings.labelOutline = outline.checked; preview() }, options)
   hideShading.addEventListener('change', () => { settings.hideShading = hideShading.checked; preview() }, options)
+  symbolic.addEventListener('change', () => { settings.symbolic = symbolic.checked; preview(true, true) }, options)
   preset.addEventListener('change', () => {
     if (preset.value === 'saved:appearance') return
     const selected = presets.find(entry => entry.id === preset.value)

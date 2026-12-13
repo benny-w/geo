@@ -831,6 +831,32 @@ test('axes controls and canvas button synchronize; axes drag separately and toge
   assert.equal(app.axesToggle.attributes['aria-pressed'], 'false')
 })
 
+test('symbolic output is opt-in, undoable, and independent of the selected print style', async t => {
+  const app = previewApp(t, 'A=(0,0)\nB=(2,0)\nM=Midpoint(A,B)')
+  const nodes = app.asymptoteNodes
+  nodes['style-preset'].value = 'builtin:Default'; emit(nodes['style-preset'], 'change')
+  const numeric = await app.generate()
+  assert.equal(nodes.symbolic.checked, false)
+  assert.ok(!numeric.includes('// Editable construction inputs'))
+  const preview = app.previewMetrics()
+  nodes.symbolic.checked = true; emit(nodes.symbolic, 'change')
+  assert.equal(nodes.source.value, '')
+  assert.equal(nodes.download.disabled, true)
+  assert.equal(nodes['style-preset'].value, 'builtin:Default')
+  assert.deepEqual(app.previewMetrics(), preview)
+  const symbolic = await app.generate()
+  assert.match(symbolic, /\/\/ Editable construction inputs/)
+  assert.match(symbolic, /clip\(currentpicture, box\(clipMin, clipMax\)\)/)
+  app.undo()
+  assert.equal(nodes.symbolic.checked, false)
+  assert.equal(await app.generate(), numeric)
+  app.undo(true)
+  assert.equal(nodes.symbolic.checked, true)
+  app.close(); app.reopen()
+  assert.equal(nodes.symbolic.checked, true)
+  assert.equal(await app.generate(), symbolic)
+})
+
 test('the toolbar hides in the Asymptote wizard and returns on close and disposal', t => {
   const app = pointApp(t, 'A=(0,0)')
   emit(app.asymptoteToggle, 'click')

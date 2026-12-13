@@ -38,6 +38,7 @@ export interface AsymptoteSettings {
   automatic: boolean
   labelOutline?: boolean
   hideShading?: boolean
+  symbolic?: boolean
   clipBounds?: Bounds
   appearance?: AppearanceSettings
   pointScale?: number

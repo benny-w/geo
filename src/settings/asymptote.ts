@@ -7,7 +7,7 @@ import { validatePresetLibrary } from './preset-library'
 
 export type ImageSize = Omit<ExportSize, 'unit'> & { unit: Exclude<ExportSize['unit'], '%'> }
 export type AsymptoteStyle = Omit<AsymptoteSettings,
-  'unitSizeCm' | 'appearance' | 'presetId' | 'layout' | 'clipBounds' | 'labelSizes' | 'stylePresetId'>
+  'unitSizeCm' | 'appearance' | 'presetId' | 'layout' | 'clipBounds' | 'labelSizes' | 'stylePresetId' | 'symbolic'>
 export interface AsymptoteDefaults {
   width: ImageSize
   height: ImageSize
@@ -33,7 +33,7 @@ export function validateAsymptoteDefaults(value: unknown): AsymptoteDefaults | u
   if (!value || typeof value !== 'object') return
   const input = value as AsymptoteDefaults & { sizing?: string; sizeCm?: number }
   const style = validateAsymptoteSettings({ ...input.style, unitSizeCm: 1, labelSizes: {},
-    layout: undefined, clipBounds: undefined, appearance: undefined, presetId: undefined, stylePresetId: undefined })
+    layout: undefined, clipBounds: undefined, appearance: undefined, presetId: undefined, stylePresetId: undefined, symbolic: undefined })
   if (!style) return
   let { width, height } = input
   if (width === undefined && height === undefined && input.sizing !== undefined) {
@@ -45,7 +45,7 @@ export function validateAsymptoteDefaults(value: unknown): AsymptoteDefaults | u
   const validWidth = validateImageSize(width), validHeight = validateImageSize(height)
   if (!validWidth || !validHeight) return
   const { layout: _layout, clipBounds: _bounds, labelSizes: _labels, unitSizeCm: _unit, appearance: _appearance,
-    presetId: _canvasPreset, stylePresetId: _preset, ...rest } = style
+    presetId: _canvasPreset, stylePresetId: _preset, symbolic: _symbolic, ...rest } = style
   return { width: validWidth, height: validHeight, style: rest }
 }
 
