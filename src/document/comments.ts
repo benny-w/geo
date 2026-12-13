@@ -18,7 +18,6 @@ export const minCommentWidth = 180
 export const maxCommentWidth = 1200
 export const defaultCommentHeight = 132
 export const minCommentHeight = 90
-export const maxCommentHeight = 350
 
 const validColor = (value: unknown) => value === undefined || typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)
 
@@ -31,7 +30,7 @@ export function validCanvasComment(value: unknown): value is CanvasComment {
     (comment.width === undefined || typeof comment.width === 'number' && Number.isFinite(comment.width) &&
       comment.width >= minCommentWidth && comment.width <= maxCommentWidth) &&
     (comment.height === undefined || typeof comment.height === 'number' && Number.isFinite(comment.height) &&
-      comment.height >= minCommentHeight && comment.height <= maxCommentHeight) &&
+      comment.height >= minCommentHeight) &&
     typeof comment.minimized === 'boolean' && !!comment.position &&
     typeof comment.position.x === 'number' && Number.isFinite(comment.position.x) &&
     typeof comment.position.y === 'number' && Number.isFinite(comment.position.y)

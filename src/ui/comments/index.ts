@@ -3,7 +3,7 @@ import type { Point } from '../../geometry/types'
 import type { View } from '../../canvas/view'
 import { toScreen } from '../../canvas/view'
 import { keyboardDelta, nudgeWorldPoint } from '../../canvas/keyboard'
-import { defaultCommentWidth, minCommentWidth, maxCommentWidth, defaultCommentHeight, minCommentHeight, maxCommentHeight, maxCommentLength,
+import { defaultCommentWidth, minCommentWidth, maxCommentWidth, defaultCommentHeight, minCommentHeight, maxCommentLength,
   type CanvasComment, type CommentChange } from '../../document/comments'
 import { bindCommentEditing } from './editing'
 import { commentTextColor, createCommentColors } from './colors'
@@ -22,7 +22,7 @@ interface CommentActions {
   history(direction: -1 | 1): void
 }
 
-function resizedDimension(stored: number | undefined, fallback: number, delta: number, min: number, max: number) {
+function resizedDimension(stored: number | undefined, fallback: number, delta: number, min: number, max = Infinity) {
   const start = stored ?? fallback
   const size = Math.max(min, Math.min(max, start + delta))
   return size === start ? stored : size
@@ -31,7 +31,7 @@ function resizedDimension(stored: number | undefined, fallback: number, delta: n
 function resizedComment(start: CanvasComment, dx: number, dy: number) {
   return {
     width: resizedDimension(start.width, defaultCommentWidth, dx, minCommentWidth, maxCommentWidth),
-    height: resizedDimension(start.height, defaultCommentHeight, dy, minCommentHeight, maxCommentHeight),
+    height: resizedDimension(start.height, defaultCommentHeight, dy, minCommentHeight),
   }
 }
 
@@ -51,7 +51,7 @@ export function createCanvasComments(layer: HTMLElement | null, insert: HTMLButt
     element.className = 'canvas-comment'; element.setAttribute('aria-label', 'Note')
     header.className = 'comment-header'
     const handle = doc.createElement('button')
-    handle.type = 'button'; handle.className = 'comment-handle'; handle.textContent = 'Note'
+    handle.type = 'button'; handle.className = 'comment-handle'
     handle.setAttribute('aria-label', 'Move note')
     const toggle = doc.createElement('button'), edit = doc.createElement('button'), remove = doc.createElement('button')
     for (const button of [toggle, edit, remove]) button.type = 'button'
@@ -101,7 +101,7 @@ export function createCanvasComments(layer: HTMLElement | null, insert: HTMLButt
       toggle.dataset.tooltip = next.minimized ? 'Open note' : 'Minimize note'
       edit.hidden = next.minimized; edit.textContent = editing ? 'Done' : 'Edit'
       edit.setAttribute('aria-label', editing ? 'Finish editing note' : 'Edit note')
-      handle.textContent = (next.minimized ? next.text.split('\n')[0].trim() : '') || 'Note'
+      handle.textContent = next.minimized ? next.text.split('\n')[0].trim() : ''
     }
     function startEditing() {
       if (!enabled || current.minimized) return

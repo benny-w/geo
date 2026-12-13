@@ -13,11 +13,19 @@
   pointer-events: auto;
   background: var(--comment-background, #fff3ab);
   color: var(--comment-color, #222);
-  border: 1px solid color-mix(in srgb, var(--comment-background, #fff3ab) 87%, currentColor);
   border-radius: 6px;
   box-shadow: 0 2px 8px #0002;
   font-size: 12px;
   line-height: 1.5;
+}
+
+.canvas-comment::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid color-mix(in srgb, var(--comment-background, #fff3ab) 87%, currentColor);
+  border-radius: inherit;
+  pointer-events: none;
 }
 
 .canvas-comment.minimized {
@@ -29,13 +37,13 @@
   align-items: center;
   gap: 3px;
   padding: 4px 7px;
-  border-radius: 5px 5px 0 0;
+  border-radius: 6px 6px 0 0;
   background: color-mix(in srgb, var(--comment-background, #fff3ab) 95%, #000);
   color: var(--comment-color, #514822);
 }
 
 .minimized .comment-header {
-  border-radius: 5px;
+  border-radius: inherit;
 }
 
 .comment-header button {
@@ -48,12 +56,13 @@
   cursor: pointer;
 }
 
-.comment-header button:hover {
+.comment-header button:where(:not(.comment-handle)):hover {
   background: #0001;
 }
 
 .comment-header .comment-handle {
   flex: 1;
+  align-self: stretch;
   min-width: 0;
   text-align: left;
   overflow: hidden;
@@ -67,10 +76,6 @@
 .comment-toggle,
 .comment-delete {
   min-width: 24px;
-}
-
-.comment-body {
-  padding: 14px 16px 18px;
 }
 
 .comment-resize {
@@ -107,6 +112,7 @@
 .comment-input {
   width: 100%;
   height: 100%;
+  padding: 14px 16px 18px;
   overflow: auto;
 }
 
@@ -125,7 +131,6 @@
 .comment-input {
   display: block;
   resize: none;
-  padding: 0;
   border: 0;
   background: transparent;
   color: inherit;

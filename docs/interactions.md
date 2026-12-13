@@ -262,6 +262,11 @@ visibility; a hold, right-click, or Shift+F10 opens attributes. Gutter context
 clicks open the same panel. Opening a selected object's panel preserves its group;
 an unselected object becomes the selection.
 
+The canvas context menu puts available object commands first, followed by
+quick color, visibility, label, and point-lock controls. **More attributes…**
+opens the full panel from the same group. Cut, Copy, and Paste share a row,
+with Delete below when applicable.
+
 Shared controls affect all applicable selected objects; type-specific sections
 affect only that type. Captions remain individual in a multi-selection. Each
 property edit is one undo step and leaves other properties unchanged. When all
@@ -361,10 +366,11 @@ follow world navigation, resize proportionally, and participate in saving/histor
 Image and export-frame handles share rendering/hit areas/cursors.
 
 Notes use world anchors and CSS-pixel sizes. The corner handle resizes both
-dimensions in edit and preview modes. The header and resize handle use the shared
-spatial keyboard policy. Text grouping matches the editor;
-math renders on finishing edits with invalid formulas left visible. Creation,
-text/color edits, movement, resize, minimize, and delete save and undo together.
+dimensions in edit and preview modes, and height has no upper limit. The header
+and resize handle use the shared spatial keyboard policy. Text grouping matches
+the editor. Math renders on finishing edits with invalid formulas left visible.
+Creation, text/color edits, movement, resize, minimize, and delete save and undo
+together.
 
 ## Configuration wizard
 

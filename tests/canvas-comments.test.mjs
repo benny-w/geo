@@ -19,7 +19,7 @@ test('comments retain independent source, immutable snapshots, and saved history
   const state = workspace(), document = createDocument()
   document.restore(state.document)
   const position = { x: 5, y: 6 }
-  document.updateComment('comment-1', { position, width: 480, height: 214, color: '#123456', backgroundColor: '#abcdef', text: '$$\\frac{1}{2}$$', minimized: true })
+  document.updateComment('comment-1', { position, width: 480, height: 720, color: '#123456', backgroundColor: '#abcdef', text: '$$\\frac{1}{2}$$', minimized: true })
   position.x = 99
   assert.deepEqual(document.comments[0].position, { x: 5, y: 6 })
   assert.deepEqual(state.document.comments[0].position, { x: 1, y: 2 })
@@ -30,7 +30,7 @@ test('comments retain independent source, immutable snapshots, and saved history
   assert.deepEqual(restored.document.comments, document.comments)
   assert.deepEqual(restored.history.entries[0].document.comments, state.document.comments)
   for (const change of [{ position: { x: Infinity, y: 0 } }, { text: 'x'.repeat(10001) }, { minimized: 'yes' },
-    { width: Infinity }, { width: 179 }, { width: 1201 }, { height: Infinity }, { height: 89 }, { height: 351 },
+    { width: Infinity }, { width: 179 }, { width: 1201 }, { height: Infinity }, { height: 89 },
     { color: 'red' }, { backgroundColor: '#fff' }, { color: 42 }]) {
     assert.equal(document.updateComment('comment-1', change), false)
   }
@@ -468,18 +468,20 @@ test('notes omit title controls, ignore legacy titles, and minimize to their fir
   initial.document.comments[0].title='Legacy title'
   const app = noteApp(t,decodeWorkspace(JSON.stringify(initial)))
   assert.equal(app.field('title'),null)
-  assert.equal(app.field('handle').textContent,'Note')
+  assert.equal(app.field('handle').textContent, '')
   app.click('edit')
   assert.equal(app.field('title'),null)
   app.field('input').value = 'Opposite sides\nSecond line'; emit(app.field('input'), 'input'); app.browser.flush()
   app.click('edit')
-  assert.equal(app.field('handle').textContent, 'Note')
+  assert.equal(app.field('handle').textContent, '')
   app.undo(); app.browser.flush()
   assert.equal(app.current().text, 'Area: $a^2$')
   app.undo(true); app.browser.flush()
   assert.equal(app.current().text, 'Opposite sides\nSecond line')
   app.click('toggle')
   assert.equal(app.field('handle').textContent, 'Opposite sides')
+  app.click('toggle')
+  assert.equal(app.field('handle').textContent, '')
 })
 
 test('the note corner resizes both dimensions in screen pixels with shared undo and capture rollback', t => {
@@ -523,7 +525,7 @@ test('the note corner resizes both dimensions in screen pixels with shared undo 
   app.click('toggle'); assert.equal(app.field('resize').hidden, true)
   app.click('toggle'); assert.deepEqual(shownSize(), ['430px', `${resizedHeight + 1}px`])
   pointer('pointerdown', 500); pointer('pointermove', 10000, 10000); pointer('pointerup', 10000, 10000)
-  assert.deepEqual(size(), [1200, 350])
+  assert.deepEqual(size(), [1200, resizedHeight + 1 + 9800])
   pointer('pointerdown', 500); pointer('pointermove', -10000, -10000); pointer('pointerup', -10000, -10000)
   assert.deepEqual(size(), [180, 90])
   pointer('pointerdown', 500); pointer('pointermove', 620)
