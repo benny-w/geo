@@ -6,19 +6,26 @@ import type { Angle, CurvePath, Geometry, Point } from '../../geometry/types'
 import type { ObjectAttributes } from '../../presentation/attributes'
 import type { View } from '../view'
 
-export function angleMarkerRadius(angle: Angle, attributes?: ObjectAttributes): number {
-  const acute = Math.max(0, 1 - Math.abs(angle.sweep) / (Math.PI / 2))
-  const scale = attributes?.markerStyle === 'arcs' ? (attributes.markerSize ?? 10) / 10 : 1
-  return (14 + 20 * acute * acute) * scale
+export function angleRadiusScale(attributes?: ObjectAttributes, scale = 1): number {
+  return (attributes?.markerStyle === 'arcs' ? (attributes.markerSize ?? 10) / 10 : 1) * scale
 }
 
-const arcSpacing = (attributes: ObjectAttributes) => Math.max(4, (attributes.markerSize ?? 10) / 2, attributes.thickness + 2)
+export function angleMarkerRadius(angle: Angle, attributes?: ObjectAttributes, scale = 1): number {
+  const acute = Math.max(0, 1 - Math.abs(angle.sweep) / (Math.PI / 2))
+  return (14 + 20 * acute * acute) * angleRadiusScale(attributes, scale)
+}
 
-export function angleMarkerOuterRadius(angle: Angle, attributes: ObjectAttributes): number {
-  const radius = angleMarkerRadius(angle, attributes)
+export const markerLength = (attributes: ObjectAttributes, scale = 1) => (attributes.markerSize ?? 10) * scale
+export const arcMarkerSpacing = (attributes: ObjectAttributes, scale = 1) =>
+  Math.max(4, markerLength(attributes) / 2, attributes.thickness + 2) * scale
+export const tickMarkerSpacing = (attributes: ObjectAttributes, scale = 1) =>
+  Math.max(attributes.thickness + 2, attributes.markerStyle === 'crosses' ? markerLength(attributes) * 0.8 : 5) * scale
+
+export function angleMarkerOuterRadius(angle: Angle, attributes: ObjectAttributes, view: View): number {
+  const radius = angleMarkerRadius(angle, attributes, view.angleScale)
   if (!angle.sweep || !attributes.markerStyle || attributes.markerStyle === 'none') return radius
   return radius + (attributes.markerStyle === 'arcs' ?
-    ((attributes.markerCount ?? 1) - 1) * arcSpacing(attributes) : (attributes.markerSize ?? 10) / 2)
+    ((attributes.markerCount ?? 1) - 1) * arcMarkerSpacing(attributes, view.markerScale) : markerLength(attributes, view.markerScale) / 2)
 }
 
 function strokes(center: Point, along: Point, normal: Point, style: string, size: number): CurvePath[] {
@@ -38,14 +45,14 @@ export function markerPaths(geometry: Geometry, view: View, attributes?: ObjectA
   if (arrows.length) return arrows
   const style = attributes?.markerStyle
   if (!attributes || !style || style === 'none') return []
-  const count = attributes.markerCount ?? 1, size = (attributes.markerSize ?? 10) / view.scale
-  const spacing = Math.max(attributes.thickness + 2, style === 'crosses' ? size * view.scale * 0.8 : 5) / view.scale
+  const count = attributes.markerCount ?? 1, size = markerLength(attributes, view.markerScale) / view.scale
+  const spacing = tickMarkerSpacing(attributes, view.markerScale) / view.scale
   if (geometry.kind === 'angle') {
     const angle = angleForDisplay(geometry, attributes.angleDisplay === 'directional')
     if (!angle.sweep) return []
-    const radius = angleMarkerRadius(angle, attributes) / view.scale
+    const radius = angleMarkerRadius(angle, attributes, view.angleScale) / view.scale
     if (style === 'arcs') return Array.from({ length: count - 1 }, (_, index) => ({
-      kind: 'arc', center: angle.vertex, radius: radius + (index + 1) * arcSpacing(attributes) / view.scale,
+      kind: 'arc', center: angle.vertex, radius: radius + (index + 1) * arcMarkerSpacing(attributes, view.markerScale) / view.scale,
       start: angle.start, sweep: angle.sweep,
     }))
     const step = Math.min(spacing / radius, Math.abs(angle.sweep) / (count + 1))

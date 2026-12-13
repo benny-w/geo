@@ -7,7 +7,7 @@ import { drawLabelRun, measureLatexLabel } from '../rendering/latex-label'
 
 // World offsets are converted from print units by both Asymptote source modes.
 export const axisMetrics = {
-  maxIntervals: 400, tick: 2.5, numberGap: 6, labelInset: 10, xLabelLift: 14, yLabelGap: 8,
+  maxIntervals: 400, tick: 2.5, numberGap: 6, labelInset: 10, xLabelLift: 14, yLabelGap: 8, arrowLength: 5,
 }
 
 interface AxisLine { a: Point; b: Point; grid?: boolean; arrow?: boolean; tick?: boolean }
@@ -66,7 +66,8 @@ export function drawExportAxes(ctx: CanvasRenderingContext2D, view: View, bounds
     ctx.setLineDash(!line.grid && !line.tick && axes.style === 'dashed' ? [3 * px, 2 * px] : [])
     ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke()
     if (line.arrow) {
-      const angle = Math.atan2(b.y - a.y, b.x - a.x), length = 5 * px
+      const angle = Math.atan2(b.y - a.y, b.x - a.x)
+      const length = axisMetrics.arrowLength * (view.arrowScale ?? 1) * px
       ctx.beginPath(); ctx.moveTo(b.x, b.y)
       ctx.lineTo(b.x - length * Math.cos(angle - 0.4), b.y - length * Math.sin(angle - 0.4))
       ctx.lineTo(b.x - length * Math.cos(angle + 0.4), b.y - length * Math.sin(angle + 0.4)); ctx.closePath(); ctx.fill()

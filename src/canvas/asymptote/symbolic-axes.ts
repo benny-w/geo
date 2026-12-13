@@ -1,4 +1,4 @@
-import type { AsymptoteSettings } from '../../presentation/asymptote'
+import { exportDecorationScales, type AsymptoteSettings } from '../../presentation/asymptote'
 import { axisMetrics } from './axes'
 import { number } from './names'
 import { asyString, texLabel } from './text'
@@ -12,7 +12,7 @@ export function symbolicAxesSource(bounds: { min: string; max: string }, setting
   const scale = (axes.scalePercent ?? 100) / 100
   const stroke = `${color('#555555')}+linewidth(0.6pt)`
   const dash = axes.style === 'dashed' ? '+linetype(new real[] {3pt, 2pt}, scale=false, adjust=false)' : ''
-  const arrow = axes.style === 'arrows' ? ', Arrow(size=5)' : ''
+  const arrow = axes.style === 'arrows' ? `, Arrow(size=${number(axisMetrics.arrowLength * exportDecorationScales(settings).arrowScale)})` : ''
   const axisPen = style(stroke + dash, 'axisPen')
   const tickPen = axes.ticks ? style(stroke, 'axisPen') : ''
   const labelPen = axes.numbers || axes.labelX || axes.labelY ?

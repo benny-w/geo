@@ -3,13 +3,13 @@ import type { Geometry } from '../../geometry/types'
 import { lineThroughPoints, lineRange } from '../../geometry/lines'
 import { circleThroughPoints, circleWithRadius } from '../../geometry/circles'
 import { focalConic } from '../../geometry/focal-conics'
-import { angleThroughPoints } from '../../geometry/angles'
+import { angleThroughPoints, directedAngle } from '../../geometry/angles'
 import { draw, type DiagramObject } from '../../canvas/rendering/renderer'
 import { toScreen } from '../../canvas/view'
 import { appearanceAttributes } from '../../settings/appearance'
 import type { AppearanceSettings } from '../../presentation/appearance-defaults'
 import { asymptoteObjects } from '../../canvas/asymptote/source'
-import { exportLabelOptions, type AsymptoteSettings } from '../../presentation/asymptote'
+import { exportDecorationScales, exportLabelOptions, type AsymptoteSettings } from '../../presentation/asymptote'
 import { diagramBounds } from '../../presentation/asymptote-layout'
 import { drawExportAxes } from '../../canvas/asymptote/axes'
 import type { AttributeTarget } from '../../presentation/attribute-store'
@@ -52,13 +52,21 @@ export function createStylePreview(canvas: HTMLCanvasElement) {
     const ratio = window.devicePixelRatio || 1
     canvas.width = Math.round(rect.width * ratio); canvas.height = Math.round(rect.height * ratio)
     const view = { width: rect.width, height: rect.height, center: { x: 0.8, y: 0.1 },
-      scale: Math.min((rect.width - 40) / 7.4, (rect.height - 42) / 4.3) }
+      scale: Math.min((rect.width - 40) / 7.4, (rect.height - 42) / 4.3),
+      ...(exportSettings && exportDecorationScales(exportSettings)) }
     const frame = exportSettings?.layout?.frame
     if (frame && exportSettings) view.scale = Math.min((rect.width - 24) / (frame.right - frame.left),
       (rect.height - 24) / (frame.top - frame.bottom)) * exportSettings.unitSizeCm
     const labels = appearance.measurementLabels ? [{ text: '2.90', row: 20,
       anchor: toScreen({ x: -0.75, y: -1.65 }, view), color: appearance.curveColor }] : []
     const objects = previewObjects(appearance)
+    if (exportSettings) {
+      const angle = objects.find(object => object.equation.kind === 'angle')
+      if (angle?.equation.kind === 'angle') {
+        angle.equation = directedAngle(angle.equation)
+        angle.attributes = { ...angle.attributes!, markerStyle: 'ticks' }
+      }
+    }
     const bounds = frame && exportSettings ? diagramBounds(exportSettings) : undefined
     const corner = bounds ? toScreen({ x: bounds.left, y: bounds.top }, view) : undefined
     draw(context, view, exportSettings ? asymptoteObjects(objects, exportSettings, view.scale) : objects,

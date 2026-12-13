@@ -1,5 +1,5 @@
 /* Validate optional export preferences without allowing damaged preferences to break a drawing. */
-import { defaultAsymptoteAxes, type AsymptoteSettings } from './asymptote'
+import { decorationKinds, decorationSizePercent, defaultAsymptoteAxes, type AsymptoteSettings } from './asymptote'
 import { validateAppearance } from './appearance-defaults'
 import { sizeUnits } from './asymptote-units'
 
@@ -15,6 +15,10 @@ export function validateAsymptoteSettings(value: unknown): AsymptoteSettings | u
     !Object.values(value.labelSizes).every(v => range(v, 1, 144))) return
   for (const key of ['labelOutline', 'hideShading', 'symbolic']) if (value[key] !== undefined && typeof value[key] !== 'boolean') return
   for (const key of ['pointScale', 'strokeScale']) if (value[key] !== undefined && !range(value[key], 1e-8, 1e6)) return
+  for (const kind of decorationKinds) {
+    const size = value[`${kind}SizePercent`]
+    if (size !== undefined && !range(size, decorationSizePercent.min, decorationSizePercent.max)) return
+  }
   for (const key of ['pointSize', 'strokeWidth']) {
     const size = value[key]
     if (size !== undefined && (!record(size) || !range(size.value, 1e-6, 1e6) || !sizeUnits.includes(size.unit as never))) return

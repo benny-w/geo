@@ -29,7 +29,7 @@ import { pointPlacement } from './point-placement'
 import { createThumbnail } from './thumbnail'
 import { createTraceLayer } from './rendering/traces'
 import type { PlacementCurve, PointPlacement } from '../document/point-placement'
-import { exportLabelOptions, type AsymptoteSettings } from '../presentation/asymptote'
+import { exportDecorationScales, exportLabelOptions, type AsymptoteSettings } from '../presentation/asymptote'
 import { asymptoteSource, asymptoteObjects, type AsymptoteScene, type NamedPoint } from './asymptote/source'
 import { cropCursor, cropSides, cropEdge, cropRectangle, drawCropBox, startCropDrag } from './asymptote/crop'
 import { diagramBounds, frameCenter, type AsymptoteLayout } from '../presentation/asymptote-layout'
@@ -157,7 +157,8 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
   }
 
   function previewLabelAt(pointer: ScreenPoint) {
-    const { view, settings } = exportPreview!
+    const { view: frameView, settings } = exportPreview!
+    const view = { ...frameView, ...exportDecorationScales(settings) }
     return hitTestLabels(labelLayouts(context!, view, asymptoteObjects(getGraphs(), settings, view.scale), screenLabels(view), previewLabelOptions()),
       toScreen(toWorld(pointer, previewView), view))
   }
@@ -254,15 +255,16 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
     const graphs = getGraphs()
     options.onRender?.(exportPreview ? undefined : view)
     if (exportPreview) {
-      const { view: frameView, settings } = exportPreview
-      const appearance = (objects: readonly DiagramObject[]) => asymptoteObjects(objects, settings, frameView.scale)
+      const { view: exportView, settings } = exportPreview
       const { ratio, x, y } = previewFrame()
+      const frameView = { ...exportView, ...exportDecorationScales(settings) }
+      const appearance = (objects: readonly DiagramObject[]) => asymptoteObjects(objects, settings, frameView.scale)
       previewCanvas ??= canvas.ownerDocument.createElement('canvas')
       // Large physical sizes must not allocate an unbounded backing bitmap.
       previewCanvas.width = Math.max(1, Math.min(4096, Math.round(frameView.width * ratio * dpr)))
       previewCanvas.height = Math.max(1, Math.min(4096, Math.round(frameView.height * ratio * dpr)))
       const previewContext = previewCanvas.getContext('2d')!
-      traces.update(graphs, frameView, previewCanvas.width, previewCanvas.height, options.traceKeys?.())
+      traces.update(graphs, exportView, previewCanvas.width, previewCanvas.height, options.traceKeys?.())
       draw(previewContext, frameView, appearance(graphs), new Set(), screenLabels(frameView), new Set(), undefined, undefined,
         false, (ctx, view) => traces.draw(ctx, view, appearance), previewLabelOptions(),
         (ctx, view) => { if (settings.axes) drawExportAxes(ctx, view, settings.clipBounds!, settings.axes, settings.unitSizeCm) })
@@ -656,7 +658,7 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
       invalidate()
     },
     asymptoteLabels() {
-      const frameView = exportPreview?.view ?? view
+      const frameView = exportPreview ? { ...exportPreview.view, ...exportDecorationScales(exportPreview.settings) } : view
       const objects = exportPreview ? asymptoteObjects(getGraphs(), exportPreview.settings, frameView.scale) : getGraphs()
       return labelLayouts(context, frameView, objects, screenLabels(frameView), exportPreview ? previewLabelOptions() : options.labels).map(layout => ({
         id: labelId(layout.row, layout.key), text: layout.text,

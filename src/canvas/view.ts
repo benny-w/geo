@@ -6,7 +6,10 @@
 import type { Bounds, Point } from '../geometry/types'
 
 // Scale is CSS pixels per world unit; center always stays in world units.
-export interface View { center: Point; scale: number; width: number; height: number; rotation?: number }
+export interface View {
+  center: Point; scale: number; width: number; height: number; rotation?: number
+  arrowScale?: number; angleScale?: number; markerScale?: number
+}
 export type ViewState = Pick<View, 'center' | 'scale' | 'rotation'>
 export interface ScreenPoint { x: number; y: number }
 export interface ScreenRect { left: number; top: number; right: number; bottom: number }

@@ -5,6 +5,10 @@ import type { AsymptoteLayout } from './asymptote-layout'
 import type { ExportSize } from './asymptote-units'
 import type { AppearanceSettings } from './appearance-defaults'
 
+export const decorationKinds = ['arrow', 'angle', 'marker'] as const
+export type DecorationSizeField = `${typeof decorationKinds[number]}SizePercent`
+export const decorationSizePercent = { min: 1, max: 1000, default: 100 }
+
 export interface AsymptoteAxes {
   scalePercent: number
   visible: boolean
@@ -25,7 +29,7 @@ export function defaultAsymptoteAxes(): AsymptoteAxes {
     stepX: 1, stepY: 1, style: 'arrows', labelX: 'x', labelY: 'y', fontSizePt: 10 }
 }
 
-export interface AsymptoteSettings {
+export interface AsymptoteSettings extends Partial<Record<DecorationSizeField, number>> {
   layout?: AsymptoteLayout
   presetId?: string // Copied Canvas appearance.
   stylePresetId?: string // Selected Asymptote preset; cleared after export overrides.
@@ -43,6 +47,11 @@ export interface AsymptoteSettings {
   appearance?: AppearanceSettings
   pointScale?: number
   strokeScale?: number
+}
+
+export function exportDecorationScales(settings: AsymptoteSettings) {
+  const percent = (field: DecorationSizeField) => (settings[field] ?? decorationSizePercent.default) / 100
+  return { arrowScale: percent('arrowSizePercent'), angleScale: percent('angleSizePercent'), markerScale: percent('markerSizePercent') }
 }
 
 // Object dimensions are CSS pixels (0.75pt), independent of camera zoom or unitsize.

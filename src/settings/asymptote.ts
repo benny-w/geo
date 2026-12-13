@@ -1,5 +1,5 @@
 /* Export presets contain output dimensions and typography, independent of wizard scale and Canvas appearance. */
-import { defaultAsymptoteAxes, type AsymptoteSettings } from '../presentation/asymptote'
+import { decorationSizePercent, defaultAsymptoteAxes, type AsymptoteSettings } from '../presentation/asymptote'
 import { validateAsymptoteSettings } from '../presentation/asymptote-validation'
 import { convertSize, sizeUnits, type ExportSize } from '../presentation/asymptote-units'
 import { diagramBounds, frameCenter } from '../presentation/asymptote-layout'
@@ -13,9 +13,12 @@ export interface AsymptoteDefaults {
   height: ImageSize
   style: AsymptoteStyle
 }
+const decorationDefaults = {
+  arrowSizePercent: decorationSizePercent.default, angleSizePercent: decorationSizePercent.default, markerSizePercent: decorationSizePercent.default,
+}
 export function defaultAsymptoteDefaults(): AsymptoteDefaults {
   return { width: { value: 14, unit: 'cm' }, height: { value: 10, unit: 'cm' },
-    style: { axes: { ...defaultAsymptoteAxes(), fontSizePt: 8 }, fontSizePt: 8,
+    style: { ...decorationDefaults, axes: { ...defaultAsymptoteAxes(), fontSizePt: 8 }, fontSizePt: 8,
       automatic: false, labelOutline: true, hideShading: false, pointScale: 1, strokeScale: 1 } }
 }
 export function createAsymptoteSettings(defaults: AsymptoteDefaults): AsymptoteSettings {
@@ -32,7 +35,7 @@ function validateImageSize(value: unknown): ImageSize | undefined {
 export function validateAsymptoteDefaults(value: unknown): AsymptoteDefaults | undefined {
   if (!value || typeof value !== 'object') return
   const input = value as AsymptoteDefaults & { sizing?: string; sizeCm?: number }
-  const style = validateAsymptoteSettings({ ...input.style, unitSizeCm: 1, labelSizes: {},
+  const style = validateAsymptoteSettings({ ...decorationDefaults, ...input.style, unitSizeCm: 1, labelSizes: {},
     layout: undefined, clipBounds: undefined, appearance: undefined, presetId: undefined, stylePresetId: undefined, symbolic: undefined })
   if (!style) return
   let { width, height } = input

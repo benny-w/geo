@@ -88,9 +88,15 @@ test('export library edits and previews copied presets, preserves sizes on unit 
   for (const key of ['library', 'name', 'fields', 'create', 'clone', 'delete', 'width', 'height', 'width-unit', 'height-unit']) controls[`.settings-asymptote-${key}`] = doc.createElement('input')
   controls['.settings-style-preview canvas'] = canvas
   const field = doc.createElement('input'); field.type = 'number'; field.dataset.asymptoteDefault = 'style.fontSizePt'
+  const sizes = ['arrowSizePercent', 'angleSizePercent', 'markerSizePercent'].map(key => {
+    const input = doc.createElement('input')
+    input.type = 'number'; input.min = '1'; input.max = '1000'; input.dataset.asymptoteDefault = `style.${key}`
+    return [key, input]
+  })
   const events = new AbortController(), errors = []
-  const ui = createAsymptoteDefaultsUI({ ownerDocument: doc, querySelector: selector => controls[selector], querySelectorAll: () => [field] }, updateSettings, text => errors.push(text), events.signal)
+  const ui = createAsymptoteDefaultsUI({ ownerDocument: doc, querySelector: selector => controls[selector], querySelectorAll: () => [field, ...sizes.map(([, input]) => input)] }, updateSettings, text => errors.push(text), events.signal)
   ui.render()
+  assert.deepEqual(sizes.map(([, input]) => input.value), ['100', '100', '100'])
   const library = controls['.settings-asymptote-library'], width = controls['.settings-asymptote-width']
   assert.equal(controls['.settings-asymptote-fields'].disabled, true)
   assert.equal(library.children.length, 1)
@@ -100,6 +106,10 @@ test('export library edits and previews copied presets, preserves sizes on unit 
   const id = library.value
   assert.ok(id.startsWith('custom:'))
   assert.equal(controls['.settings-asymptote-fields'].disabled, false)
+  for (const [key, input] of sizes) {
+    input.value = '150'; ui.edit(input, false)
+    assert.equal(getSettings().customAsymptotePresets[0].defaults.style[key], 150)
+  }
   width.value = '12.5'; emit(width, 'input')
   const height = controls['.settings-asymptote-height']; height.value = '8'; emit(height, 'input')
   field.value = '18'; ui.edit(field, false)

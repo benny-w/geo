@@ -144,7 +144,7 @@ function angleLabelLayout(ctx: CanvasRenderingContext2D, view: View, angle: Angl
   const middle = angle.start + angle.sweep / 2 + (view.rotation ?? 0)
   const dx = Math.cos(middle), dy = -Math.sin(middle)
   // Keep the reserved label box just outside the arc in every quadrant.
-  const distance = angleMarkerOuterRadius(angle, attributes) + attributes.thickness / 2 + 2 * size / 14 + Math.abs(dx) * width / 2 + Math.abs(dy) * height / 2
+  const distance = angleMarkerOuterRadius(angle, attributes, view) + attributes.thickness / 2 + 2 * size / 14 + Math.abs(dx) * width / 2 + Math.abs(dy) * height / 2
   const vertex = toScreen(angle.vertex, view)
   const center = { x: vertex.x + distance * dx, y: vertex.y + distance * dy }
   const x = center.x - (right - left) / 2, y = center.y + (ascent - descent) / 2

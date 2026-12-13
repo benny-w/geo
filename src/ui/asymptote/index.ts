@@ -1,5 +1,5 @@
 /* Sidebar controls and downloadable source; rendering stays in the viewport. */
-import { initialUnitSize, type AsymptoteAxes, type AsymptoteSettings } from '../../presentation/asymptote'
+import { decorationKinds, decorationSizePercent, initialUnitSize, type AsymptoteAxes, type AsymptoteSettings } from '../../presentation/asymptote'
 import type { Bounds } from '../../geometry/types'
 import { wizardAnchor } from '../toolbar/wizards'
 import { applyDefaultSizing, createAsymptoteSettings, listAsymptotePresets } from '../../settings/asymptote'
@@ -38,6 +38,7 @@ export function createAsymptoteWizard(element: HTMLElement, toggle: HTMLButtonEl
   const axes = find<HTMLInputElement>('.asymptote-axes'), axisOptions = find<HTMLElement>('.asymptote-axes-options')
   const axisInputs = Object.fromEntries(['grid', 'ticks', 'numbers', 'axis-scale', 'step-x', 'step-y', 'axis-style', 'axis-x', 'axis-y', 'axis-font', 'origin-x', 'origin-y'].map(key => [key, find<HTMLInputElement>(`.asymptote-${key}`)]))
   const font = find<HTMLInputElement>('.asymptote-font'), automatic = find<HTMLInputElement>('.asymptote-automatic')
+  const decorationInputs = decorationKinds.map(kind => [find<HTMLInputElement>(`.asymptote-${kind}-scale`), `${kind}SizePercent`] as const)
   const outline = find<HTMLInputElement>('.asymptote-outline'), hideShading = find<HTMLInputElement>('.asymptote-hide-shading')
   const symbolic = find<HTMLInputElement>('.asymptote-symbolic')
   const labels = find<HTMLElement>('.asymptote-labels'), status = find<HTMLOutputElement>('.asymptote-status')
@@ -131,12 +132,19 @@ export function createAsymptoteWizard(element: HTMLElement, toggle: HTMLButtonEl
     invalidate(); actions.preview(structuredClone(settings))
     if (record && before && JSON.stringify(before) !== JSON.stringify(lastPreview)) actions.changed?.(before)
   }
+  function renderDecorationSizes() {
+    for (const [input, field] of decorationInputs) {
+      input.value = concise(settings[field] ?? decorationSizePercent.default)
+      input.setAttribute('aria-invalid', 'false')
+    }
+  }
   function restore(state: AsymptoteEditorSnapshot, record = false) {
     const restored = structuredClone(state)
     settings = restored.settings
     invalidInputs.clear()
     for (const input of [unitSize, font, ...dimensions.inputs, ...Object.values(axisInputs)]) input.setAttribute('aria-invalid', 'false')
     unitSize.value = concise(settings.unitSizeCm); font.value = concise(settings.fontSizePt)
+    renderDecorationSizes()
     automatic.checked = settings.automatic; outline.checked = settings.labelOutline !== false; hideShading.checked = !!settings.hideShading
     symbolic.checked = !!settings.symbolic
     renderAppearancePresets()
@@ -197,6 +205,7 @@ export function createAsymptoteWizard(element: HTMLElement, toggle: HTMLButtonEl
     unitSize.value = concise(settings.unitSizeCm)
     renderAxes(); actions.axesVisible?.(settings.axes!.visible)
     font.value = concise(settings.fontSizePt); automatic.checked = settings.automatic
+    renderDecorationSizes()
     outline.checked = settings.labelOutline !== false; hideShading.checked = !!settings.hideShading
     symbolic.checked = !!settings.symbolic
     dimensions.render()
@@ -264,6 +273,12 @@ export function createAsymptoteWizard(element: HTMLElement, toggle: HTMLButtonEl
     if (value === undefined) return
     settings.fontSizePt = value; settings.labelSizes = {}
     renderLabels(); preview()
+  }, options)
+  for (const [input, field] of decorationInputs) input.addEventListener('input', () => {
+    const value = valid(input, decorationSizePercent.min, decorationSizePercent.max)
+    if (value === undefined) return
+    settings[field] = value
+    preview()
   }, options)
   automatic.addEventListener('change', () => { settings.automatic = automatic.checked; preview() }, options)
   outline.addEventListener('change', () => { settings.labelOutline = outline.checked; preview() }, options)

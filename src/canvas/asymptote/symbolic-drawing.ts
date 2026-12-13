@@ -8,7 +8,7 @@ import { pointsOnLine } from '../../presentation/line-extent'
 import { toWorld, type View } from '../view'
 import type { LabelLayout } from '../rendering/labels'
 import { extendedLineGeometry } from '../rendering/line-arrows'
-import { markerPaths } from '../rendering/markers'
+import { angleRadiusScale, arcMarkerSpacing, markerLength, markerPaths, tickMarkerSpacing } from '../rendering/markers'
 import type { DiagramObject } from '../rendering/renderer'
 import { nativePath } from './paths'
 import type { compileSymbolic } from './symbolic'
@@ -130,8 +130,8 @@ export function symbolicDrawing(compiler: ReturnType<typeof compileSymbolic>, re
     const directional = attributes.angleDisplay === 'directional'
     const sweep = directional ? remember('real', `${name}Sweep`, displaySweep(ref, !!directed, true)) : displaySweep(ref, !!directed, false)
     const style = attributes.markerStyle ?? 'none', count = attributes.markerCount ?? 1
-    const size = attributes.markerSize ?? 10
-    const scale = (style === 'arcs' ? size / 10 : 1) / view.scale
+    const size = markerLength(attributes, view.markerScale)
+    const scale = angleRadiusScale(attributes, view.angleScale) / view.scale
     const radius = remember('real', `${name}Radius`, `${real(scale)}*(14 + 20*max(0, 1-abs(${sweep})/(pi/2))^2)`)
     const marker = findHelper('anglePath', name => `path ${name}(${type} a, real sweep, real radius, bool square) {
   pair first = expi(a.start), last = expi(a.start+sweep);
@@ -145,23 +145,24 @@ export function symbolicDrawing(compiler: ReturnType<typeof compileSymbolic>, re
     const stroke = remember('path', `${name}Path`, call(marker, ref, sweep, radius, String(style === 'none')))
     const markers: string[] = []
     if (directed || directional) {
+      const arrowScale = (view.arrowScale ?? 1) / (view.angleScale ?? 1)
       const arrow = findHelper('angleArrow', name => `path[] ${name}(${type} a, real sweep, real radius) {
   if (sweep == 0 || abs(abs(sweep)-pi/2) < 1e-10) return new path[];
   pair radial = expi(a.start+sweep);
   pair tip = a.vertex+radius*radial;
-  real depth = radius*min(0.22,sweep/2);
+  real depth = radius*min(0.22,sweep/2)${arrowScale === 1 ? '' : `*${real(arrowScale)}`};
   pair tail = tip-depth*I*radial, wing = depth/2*radial;
   return new path[] {tail+wing--tip--tail-wing};
 }`)
       markers.push(call(arrow, ref, sweep, radius))
     }
     if (style === 'arcs') {
-      const spacing = Math.max(4, size / 2, attributes.thickness + 2) / view.scale
+      const spacing = arcMarkerSpacing(attributes, view.markerScale) / view.scale
       for (let i = 1; i < count; i++) {
         markers.push(`(${sweep} == 0 ? new path[] : new path[] {${call(marker, ref, sweep, `${radius}+${real(i * spacing)}`, 'false')}})`)
       }
     } else if (style !== 'none') {
-      const spacing = Math.max(attributes.thickness + 2, style === 'crosses' ? size * 0.8 : 5) / view.scale
+      const spacing = tickMarkerSpacing(attributes, view.markerScale) / view.scale
       const ticks = findHelper('angleTicks', name => `path[] ${name}(${type} a, real sweep, real radius, int count, real size, real spacing, real[] slants) {
   path[] paths;
   if (sweep == 0) return paths;

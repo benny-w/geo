@@ -22,8 +22,9 @@ export function objectBasePaths(geometry: Geometry, view: View, attributes?: Obj
   if (geometry.kind === 'angle') {
     const directional = attributes?.angleDisplay === 'directional'
     const angle = angleForDisplay(geometry, directional)
-    const radius = angleMarkerRadius(angle, attributes) / view.scale
-    const paths = anglePaths(angle, radius, !!geometry.directed || directional)
+    const angleScale = view.angleScale ?? 1
+    const radius = angleMarkerRadius(angle, attributes, angleScale) / view.scale
+    const paths = anglePaths(angle, radius, !!geometry.directed || directional, (view.arrowScale ?? 1) / angleScale)
     if (attributes?.markerStyle && attributes.markerStyle !== 'none' && angle.sweep) {
       paths[0] = { kind: 'arc', center: angle.vertex, radius, start: angle.start, sweep: angle.sweep }
     }

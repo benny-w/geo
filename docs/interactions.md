@@ -421,6 +421,12 @@ Point/stroke units include percentages, app pixels (0.75bp), pt, bp, pc, mm, cm,
 and inches. Unit switching converts sizes; percentages preserve relative object
 customizations, absolute sizes apply uniformly. Print dimensions stay independent
 of zoom and unitsize. Preview uses the same conversions.
+**Arrow size (%)** scales arrowheads on axes, extended lines, and directed
+angles. **Angle size (%)** scales angle radii. **Equality marker size (%)**
+scales ticks, slashes, crosses, and spacing between matching arcs. At 100%,
+each uses its standard size. These settings apply in the preview and both
+source modes. Set defaults in **Settings → Asymptote styles** and override them
+per project in the wizard.
 
 Inside the frame, scrolling scales the diagram within a fixed frame and empty-space
 dragging pans it without editing world coordinates. Outside, gestures navigate the

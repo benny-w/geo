@@ -68,7 +68,7 @@ export function anglePoint(angle: Angle, radius: number, fraction = 0.5): Point 
   return { x: angle.vertex.x + radius * Math.cos(t), y: angle.vertex.y + radius * Math.sin(t) }
 }
 
-export function anglePaths(angle: Angle, radius: number, arrow = !!angle.directed): CurvePath[] {
+export function anglePaths(angle: Angle, radius: number, arrow = !!angle.directed, arrowScale = 1): CurvePath[] {
   if (!angle.sweep) return [{ kind: 'point', point: anglePoint(angle, radius) }]
   if (Math.abs(Math.abs(angle.sweep) - Math.PI / 2) < 1e-10) {
     // Keep the outer corner at the same radius as an ordinary arc.
@@ -81,7 +81,7 @@ export function anglePaths(angle: Angle, radius: number, arrow = !!angle.directe
   const paths: CurvePath[] = [{ kind: 'arc', center: angle.vertex, radius, start: angle.start, sweep: angle.sweep }]
   if (arrow) {
     const tip = anglePoint(angle, radius, 1), end = angle.start + angle.sweep
-    const length = radius * Math.min(0.22, angle.sweep / 2), width = length / 2
+    const length = radius * Math.min(0.22, angle.sweep / 2) * arrowScale, width = length / 2
     const tail = { x: tip.x + length * Math.sin(end), y: tip.y - length * Math.cos(end) }
     paths.push({ kind: 'polyline', points: [
       { x: tail.x + width * Math.cos(end), y: tail.y + width * Math.sin(end) }, tip,

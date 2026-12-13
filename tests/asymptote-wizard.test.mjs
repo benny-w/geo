@@ -33,6 +33,7 @@ test('fresh wizards use the first export preset despite a former default, while 
   updateSettings(defaultSettings()); t.after(() => updateSettings(defaultSettings()))
   const next = defaultSettings(), defaults = structuredClone(next.asymptote)
   defaults.width.value = 12; defaults.height.value = 6; defaults.style.fontSizePt = 17
+  Object.assign(defaults.style, { arrowSizePercent: 140, angleSizePercent: 160, markerSizePercent: 180 })
   next.customAsymptotePresets = [{ id: 'custom:print', name: 'Print', defaults }]
   next.asymptote = defaults; next.defaultAsymptotePresetId = 'custom:print'
   assert.ok(updateSettings(next))
@@ -44,6 +45,7 @@ test('fresh wizards use the first export preset despite a former default, while 
   assert.ok(Math.abs((settings.clipBounds.right - settings.clipBounds.left) * settings.unitSizeCm - 14) < 1e-10)
   assert.ok(Math.abs((settings.clipBounds.top - settings.clipBounds.bottom) * settings.unitSizeCm - 10) < 1e-10)
   f.nodes['style-preset'].value = 'custom:print'; emit(f.nodes['style-preset'], 'change')
+  assert.deepEqual(['arrow', 'angle', 'marker'].map(kind => f.nodes[`${kind}-scale`].value), ['140', '160', '180'])
   const saved = f.wizard.snapshot().settings
   emit(f.nodes.close, 'click'); emit(f.toggle, 'click')
   assert.equal(f.nodes['style-preset'].value, 'custom:print')
@@ -229,6 +231,16 @@ function previewApp(t, source, storage) {
       for (const preview of previews) preview.calls.length = 0
       app.browser.flush()
       return previews.flatMap(preview => preview.calls.filter(call => call[0] === 'fillText').map(([, text, x, y]) => ({ text, x, y })))
+    },
+    axisArrowLengths() {
+      app.browser.flush()
+      const calls = previews.at(-1).calls
+      const frame = calls.slice(calls.findLastIndex(call => call[0] === 'clearRect'))
+      return frame.flatMap(([method], i) => {
+        if (method !== 'closePath' || frame.slice(i - 3, i).map(([name]) => name).join() !== 'moveTo,lineTo,lineTo') return []
+        const [[, x, y], [, wingX, wingY]] = frame.slice(i - 3, i - 1)
+        return [Math.hypot(x - wingX, y - wingY)]
+      })
     },
     labelGesture(label, dx, dy, finish = 'pointerup') {
       app.browser.flush()
@@ -831,6 +843,39 @@ test('axes controls and canvas button synchronize; axes drag separately and toge
   assert.equal(app.axesToggle.attributes['aria-pressed'], 'false')
 })
 
+test('arrow size updates the preview and both source modes, with validation and undo', async t => {
+  const app = previewApp(t, 'A=(0,0)')
+  const nodes = app.asymptoteNodes, input = nodes['arrow-scale']
+  emit(app.axesToggle, 'click')
+  assert.equal(input.value, '100')
+  assert.match(await app.generate(), /Arrow\(size=5\)/)
+  const original = app.axisArrowLengths()
+  assert.equal(original.length, 2)
+
+  input.value = '0'; emit(input, 'input')
+  assert.equal(nodes.generate.disabled, true)
+  assert.equal(input.getAttribute('aria-invalid'), 'true')
+  assert.deepEqual(app.axisArrowLengths(), original)
+
+  input.value = '200'; emit(input, 'input')
+  assert.equal(nodes.generate.disabled, false)
+  assert.equal(input.getAttribute('aria-invalid'), 'false')
+  assert.equal(nodes.source.value, '')
+  app.axisArrowLengths().forEach((length, i) => assert.ok(Math.abs(length / original[i] - 2) < 1e-10))
+  assert.match(await app.generate(), /Arrow\(size=10\)/)
+  app.undo()
+  assert.equal(input.value, '100')
+  assert.deepEqual(app.axisArrowLengths(), original)
+  app.undo(true)
+  assert.equal(input.value, '200')
+  nodes.symbolic.checked = true; emit(nodes.symbolic, 'change')
+  const symbolic = await app.generate()
+  assert.match(symbolic, /void drawCoordinateAxes\(/)
+  assert.match(symbolic, /Arrow\(size=10\)/)
+  nodes['style-preset'].value = 'builtin:Default'; emit(nodes['style-preset'], 'change')
+  assert.equal(input.value, '100')
+})
+
 test('symbolic output is opt-in, undoable, and independent of the selected print style', async t => {
   const app = previewApp(t, 'A=(0,0)\nB=(2,0)\nM=Midpoint(A,B)')
   const nodes = app.asymptoteNodes
@@ -957,6 +1002,9 @@ test('wizard preferences and label positions persist after closing, app disposal
   n.unitsize.value = '1.25'; emit(n.unitsize, 'input')
   n.axes.checked = true; emit(n.axes, 'change')
   n['axis-scale'].value = '125'; emit(n['axis-scale'], 'input')
+  n['arrow-scale'].value = '150'; emit(n['arrow-scale'], 'input')
+  n['angle-scale'].value = '175'; emit(n['angle-scale'], 'input')
+  n['marker-scale'].value = '80'; emit(n['marker-scale'], 'input')
   n.grid.checked = true; emit(n.grid, 'change')
   const source = await app.generate()
   app.close(); app.flush(); app.dispose()
@@ -969,6 +1017,9 @@ test('wizard preferences and label positions persist after closing, app disposal
   assert.equal(restored.asymptoteNodes['point-unit'].value, 'mm')
   assert.equal(restored.asymptoteNodes['stroke-unit'].value, 'pt')
   assert.equal(restored.asymptoteNodes['axis-scale'].value, '125')
+  assert.equal(restored.asymptoteNodes['arrow-scale'].value, '150')
+  assert.equal(restored.asymptoteNodes['angle-scale'].value, '175')
+  assert.equal(restored.asymptoteNodes['marker-scale'].value, '80')
   emit(restored.asymptoteNodes.generate, 'click'); await new Promise(resolve => setImmediate(resolve))
   assert.equal(restored.asymptoteNodes.source.value, source)
   restored.dispose()

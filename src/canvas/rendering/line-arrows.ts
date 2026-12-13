@@ -32,7 +32,7 @@ export function lineArrowPaths(geometry: Geometry, view: View, attributes?: Obje
   if (attributes?.lineExtent?.arrows === false) return []
   const line = outermostLine(geometry, view, attributes)
   if (!line) return []
-  const size = Math.max(7, (attributes?.thickness ?? 1) * 2 + 4) / view.scale
+  const size = Math.max(7, (attributes?.thickness ?? 1) * 2 + 4) * (view.arrowScale ?? 1) / view.scale
   return [line.a, line.b].map((tip, index) => {
     const sign = index === 0 ? 1 : -1
     const dx = line.along.x * size * sign, dy = line.along.y * size * sign
