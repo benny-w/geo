@@ -1,4 +1,4 @@
-/* Exercise Vite's development pipeline, including note styles and bundled math fonts. */
+/* Exercise Vite's development pipeline for component styles and bundled math fonts. */
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
@@ -20,6 +20,7 @@ test('startup styles load in development with hot reload and resolvable LaTeX fo
   const compiled = styles.map(style => style.result.code).join('\n')
   assert.match(compiled, /\.canvas-panel/)
   assert.match(compiled, /\.canvas-comment/)
+  assert.match(compiled, /\.renaming-object/)
   assert.match(compiled, /\.katex-display/)
   for (const style of styles) {
     assert.match(style.result.code, /import\.meta\.hot\.accept\(/, style.url)

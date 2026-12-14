@@ -3,6 +3,7 @@
  * Loads preferences and starts projects, settings, and shared tooltips with hot reload cleanup.
  */
 import './style.css'
+import './ui/renaming/renaming.css'
 import 'katex/dist/katex.min.css'
 import './ui/comments/comments.css'
 import { rememberStyleChoice } from './settings/onboarding'

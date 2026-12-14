@@ -106,8 +106,9 @@ browser developer tools, then copy them into source.
 
 Use two-space indentation, one CSS declaration per line, each comma-separated
 selector on its own line, and blank lines between rules. Preserve cascade order.
-`src/style.css` imports most component styles; note styles and bundled KaTeX CSS
-are imported in `src/main.ts`. Do not edit `node_modules/` or generated `dist/`.
+`src/style.css` imports most component styles. `src/main.ts` imports the notes and
+renaming wizard styles alongside bundled KaTeX CSS. Do not edit `node_modules/`
+or generated `dist/`.
 
 Preserve IDs, classes, data bindings, and accessibility attributes when moving
 markup. Parent/child selectors and runtime placement may need adjustment.
