@@ -2,14 +2,14 @@
 import type { Bounds, Point } from '../../geometry/types'
 import { conicFillPaths } from '../../geometry/conic-fill'
 import { defaultAngleAttributes, defaultAttributes, defaultTraceAttributes, hasFill, lineDash, regionColor, restyleAttributes, type LabelPlacement, type ObjectAttributes } from '../../presentation/attributes'
-import { exportDecorationScales, exportLabelOptions, exportPixelScale, type AsymptoteSettings } from '../../presentation/asymptote'
+import { axisArrowSizeBp, exportDecorations, exportLabelOptions, exportPixelScale, type AsymptoteSettings } from '../../presentation/asymptote'
 import { appearanceAttributes } from '../../settings/appearance'
 import { toWorld, visibleBounds, type View } from '../view'
 import { labelId, labelLayouts, type LabelLayout, type ScreenLabel } from '../rendering/labels'
 import { objectBasePaths, objectPaths } from '../rendering/paths'
 import type { DiagramObject } from '../rendering/renderer'
 import { sizeInPixels } from '../../presentation/asymptote-units'
-import { axisLayout, axisMetrics } from './axes'
+import { axisLayout } from './axes'
 import { createNames, createPointReferences, number, pair } from './names'
 import { analyticConicPaths, nativePath } from './paths'
 import { asyString, texLabel } from './text'
@@ -80,7 +80,7 @@ function paint(operations: readonly Paint[]): string[] {
 }
 
 export function asymptoteSource(ctx: CanvasRenderingContext2D, scene: AsymptoteScene, settings: AsymptoteSettings): string {
-  const view = { ...scene.view, ...exportDecorationScales(settings) }, bounds = visibleBounds(view)
+  const view = { ...scene.view, decorations: exportDecorations(settings, scene.view.scale) }, bounds = visibleBounds(view)
   const unique = createNames(), references = createPointReferences(), colors = createColors(unique), pens = createPens(unique)
   const objects = asymptoteObjects(scene.objects, settings)
   const layoutObjects = asymptoteObjects(scene.objects, settings, view.scale)
@@ -166,7 +166,8 @@ export function asymptoteSource(ctx: CanvasRenderingContext2D, scene: AsymptoteS
       if (object.regionOutline !== false) regions.push({ kind: 'draw', path, pen: stroke(attributes, true), comment })
       return
     }
-    const dynamic = !trace && symbolic?.paths(object, attributes)
+    const pathAttributes = { ...attributes, thickness: attributes.thickness * view.decorations.pixelsPerAppPixel }
+    const dynamic = !trace && symbolic?.paths(object, pathAttributes)
     if (dynamic) {
       if (dynamic.fill && hasFill(attributes)) (geometry.kind === 'angle' ? angleFills : conicFills)
         .push({ kind: 'fill', path: dynamic.fill, pen: fill(attributes), comment })
@@ -174,10 +175,10 @@ export function asymptoteSource(ctx: CanvasRenderingContext2D, scene: AsymptoteS
       for (const marker of dynamic.markers) curves.push({ kind: 'draw', path: marker, pen: stroke(attributes, true), comment: `Marker for ${comment}` })
       return
     }
-    const paths = objectPaths(geometry, view, attributes).map(path => path.kind === 'point' ?
+    const paths = objectPaths(geometry, view, pathAttributes).map(path => path.kind === 'point' ?
       { kind: 'arc' as const, center: path.point, radius: 1 / view.scale, start: 0, sweep: 2 * Math.PI } : path)
     if (!paths.length) return
-    const baseCount = objectBasePaths(geometry, view, attributes).length
+    const baseCount = objectBasePaths(geometry, view, pathAttributes).length
     const name = geometry.kind === 'angle' ? unique(object.name ?? 'angle') : object.name ?? 'curve'
     const native = geometry.kind === 'conic' && !geometry.arc ?
       analyticConicPaths(geometry.conic, paths, name, unique, point) :
@@ -284,7 +285,7 @@ function drawingComment(object?: DiagramObject, row?: number): string {
 function axesSource(bounds: Bounds, settings: AsymptoteSettings, color: (hex: string) => string, style: (expression: string, role: string) => string): string[] {
   const axes = settings.axes!, { lines, labels } = axisLayout(bounds, axes, settings.unitSizeCm)
   const result = ['// Coordinate axes']
-  const arrow = `, Arrow(size=${number(axisMetrics.arrowLength * exportDecorationScales(settings).arrowScale)})`
+  const arrow = `, Arrow(size=${number(axisArrowSizeBp(settings))})`
   for (const line of lines) {
     const pen = `${color(line.grid ? '#dddddd' : '#555555')}+linewidth(${line.grid ? '0.3' : '0.6'}pt)`
     const dash = !line.grid && !line.tick && axes.style === 'dashed' ? '+linetype(new real[] {3pt, 2pt}, scale=false, adjust=false)' : ''

@@ -412,21 +412,26 @@ world unit; typography uses print units. Geometry edits persist. Preview appeara
 A separate session history stops at opening; closing groups retained document
 changes into one main-history step.
 
+Choose the export style above **Figure**, then use **Figure** to set image
+dimensions, scale, and clipping bounds. **Geometry** holds temporary Canvas
+appearance, print sizes, and shading. **Labels** and **Axes** have their own
+controls. The export actions stay visible below the settings. Generating source
+opens it for inspection in the sidebar.
+
 Asymptote styles apply physical width/height and export typography while retaining
 unitsize, diagram position, and temporary Canvas appearance. New sessions start
 from the built-in export style unless project preferences are restored; there is
 no browser-default selector in the export preset library. Temporary Canvas
 appearance is independent of export typography and project styling.
-Point/stroke units include percentages, app pixels (0.75bp), pt, bp, pc, mm, cm,
-and inches. Unit switching converts sizes; percentages preserve relative object
-customizations, absolute sizes apply uniformly. Print dimensions stay independent
-of zoom and unitsize. Preview uses the same conversions.
-**Arrow size (%)** scales arrowheads on axes, extended lines, and directed
-angles. **Angle size (%)** scales angle radii. **Equality marker size (%)**
-scales ticks, slashes, crosses, and spacing between matching arcs. At 100%,
-each uses its standard size. These settings apply in the preview and both
-source modes. Set defaults in **Settings → Asymptote styles** and override them
-per project in the wizard.
+Point diameter, curve width, arrow size, angle radius, and equality mark size
+accept percentages, app pixels (0.75bp), pt, bp, pc, mm, cm, and inches.
+Percentages scale each object's standard size. Physical units set the arrowhead
+length, angle radius, mark length, or spacing between matching arcs directly.
+Switching to a physical unit uses the standard reference size for the field.
+Print dimensions stay fixed when zooming the figure inside its frame or changing
+diagram scale. Zooming the paper magnifies the entire preview. The preview and
+both source modes use the same conversions. Set defaults in **Settings →
+Asymptote styles** and override them per project in the wizard.
 
 Inside the frame, scrolling scales the diagram within a fixed frame and empty-space
 dragging pans it without editing world coordinates. Outside, gestures navigate the

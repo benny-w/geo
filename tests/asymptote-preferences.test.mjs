@@ -13,6 +13,7 @@ const { defaultAttributes } = await import(moduleUrl('src/presentation/attribute
 const preferences = () => ({ unitSizeCm: 1.25, fontSizePt: 10, labelSizes: { '1:': 12 }, automatic: true, symbolic: true,
   axes: { ...defaultAsymptoteAxes(), visible: true, scalePercent: 150 },
   pointSize: { value: 2, unit: 'mm' }, strokeWidth: { value: 0.7, unit: 'pt' }, presetId: 'builtin:Sketch',
+  arrowSize: { value: 5, unit: 'bp' }, angleSize: { value: 4, unit: 'mm' }, markerSize: { value: 120, unit: '%' },
   layout: { frame: { left: -6, right: 6, bottom: -4, top: 4 }, center: { x: 2, y: -3 }, paperScale: 20, paperOffset: { x: 15, y: 25 } } })
 
 test('TeX and physical size units agree on one inch and unit switches preserve dimensions', () => {
@@ -55,4 +56,14 @@ test('damaged optional export preferences do not prevent restoring the document'
     assert.equal(restored.document.source, 'A=(0,0)')
     assert.equal(restored.asymptote, undefined)
   }
+})
+
+test('legacy decoration percentages migrate when a saved project is opened', () => {
+  const { arrowSize, angleSize, markerSize, ...settings } = preferences()
+  const state = emptyWorkspace()
+  state.asymptote = { settings: { ...settings, arrowSizePercent: 140, angleSizePercent: 160, markerSizePercent: 80 },
+    attributes: { named: new Map(), byLine: new Map() } }
+  const restored = decodeWorkspace(encodeWorkspace(state)).asymptote.settings
+  assert.deepEqual(restored, { ...settings, arrowSize: { value: 140, unit: '%' },
+    angleSize: { value: 160, unit: '%' }, markerSize: { value: 80, unit: '%' } })
 })

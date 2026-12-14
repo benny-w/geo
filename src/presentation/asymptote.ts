@@ -2,12 +2,12 @@
 import type { Bounds } from '../geometry/types'
 import type { LabelPlacement } from './attributes'
 import type { AsymptoteLayout } from './asymptote-layout'
-import type { ExportSize } from './asymptote-units'
+import { sizeInPixels, type ExportSize } from './asymptote-units'
 import type { AppearanceSettings } from './appearance-defaults'
 
 export const decorationKinds = ['arrow', 'angle', 'marker'] as const
-export type DecorationSizeField = `${typeof decorationKinds[number]}SizePercent`
-export const decorationSizePercent = { min: 1, max: 1000, default: 100 }
+type DecorationKind = typeof decorationKinds[number]
+export const decorationReferencePx = { arrow: 5 / 0.75, angle: 14, marker: 10 }
 
 export interface AsymptoteAxes {
   scalePercent: number
@@ -29,12 +29,15 @@ export function defaultAsymptoteAxes(): AsymptoteAxes {
     stepX: 1, stepY: 1, style: 'arrows', labelX: 'x', labelY: 'y', fontSizePt: 10 }
 }
 
-export interface AsymptoteSettings extends Partial<Record<DecorationSizeField, number>> {
+export interface AsymptoteSettings {
   layout?: AsymptoteLayout
   presetId?: string // Copied Canvas appearance.
   stylePresetId?: string // Selected Asymptote preset; cleared after export overrides.
   pointSize?: ExportSize
   strokeWidth?: ExportSize
+  arrowSize?: ExportSize
+  angleSize?: ExportSize
+  markerSize?: ExportSize
   axes?: AsymptoteAxes
   unitSizeCm: number
   fontSizePt: number
@@ -49,9 +52,22 @@ export interface AsymptoteSettings extends Partial<Record<DecorationSizeField, n
   strokeScale?: number
 }
 
-export function exportDecorationScales(settings: AsymptoteSettings) {
-  const percent = (field: DecorationSizeField) => (settings[field] ?? decorationSizePercent.default) / 100
-  return { arrowScale: percent('arrowSizePercent'), angleScale: percent('angleSizePercent'), markerScale: percent('markerSizePercent') }
+export interface ExportDecorations extends Partial<Record<DecorationKind, ExportSize>> {
+  pixelsPerAppPixel: number
+}
+
+export function exportDecorations(settings: AsymptoteSettings, scale: number): ExportDecorations {
+  return { arrow: settings.arrowSize, angle: settings.angleSize, marker: settings.markerSize,
+    pixelsPerAppPixel: exportPixelScale(settings, scale) }
+}
+
+export function decorationPixels(dimensions: ExportDecorations | undefined, kind: DecorationKind, defaultPixels: number): number {
+  const size = dimensions?.[kind]
+  return (size ? sizeInPixels(size, defaultPixels) : defaultPixels) * (dimensions?.pixelsPerAppPixel ?? 1)
+}
+
+export function axisArrowSizeBp(settings: AsymptoteSettings): number {
+  return (settings.arrowSize ? sizeInPixels(settings.arrowSize, decorationReferencePx.arrow) : decorationReferencePx.arrow) * 0.75
 }
 
 // Object dimensions are CSS pixels (0.75pt), independent of camera zoom or unitsize.

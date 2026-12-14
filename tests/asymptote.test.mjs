@@ -80,7 +80,7 @@ test('equality marks export alongside their segments and angles with solid decor
   const segment = scene('s=Segment((-2,0),(2,0))')
   segment.objects[0].attributes = { ...defaultAttributes, markerStyle: 'ticks', markerSize: 12, labelVisible: false }
   const marked = asymptoteSource(measureContext(), segment, settings)
-  assert.match(marked, /draw\(\(0, -0\.12\)--\(0, 0\.12\),/, 'tick endpoints remain off the supporting line')
+  assert.match(marked, /draw\(\(0, -0\.127\)--\(0, 0\.127\),/, 'the 9 bp tick stays centered on the supporting line')
 })
 
 test('exported dot diameters and stroke widths have fixed physical sizes across camera zoom and unitsize',()=>{
@@ -721,7 +721,7 @@ test('outermost line exports and temporary presets retain the extended shaft and
   assert.equal(lines.length, 3)
   assert.match(lines[0], /-0\.07\*\(4, 0\)/); assert.match(lines[0], /1\.07\*\(4, 0\)/)
   assert.match(lines[1], /--.*--/); assert.match(lines[2], /--.*--/)
-  const larger = asymptoteSource(measureContext(), drawing, { ...settings, appearance, arrowSizePercent: 200 })
+  const larger = asymptoteSource(measureContext(), drawing, { ...settings, appearance, arrowSize: { value: 200, unit: '%' } })
     .split('\n').filter(line => line.startsWith('draw('))
   assert.equal(larger[0], lines[0])
   assert.notEqual(larger[1], lines[1])
@@ -733,12 +733,12 @@ test('arrow scaling resizes the directed angle decoration while preserving its a
   const construction = 'A=(1,0)\nB=(0,0)\nC=(1,1)\na=DirectedAngle(A,B,C)'
   const anglePaths = source => source.split('\n').filter(line => /^path a(?:_\d+)? =/.test(line))
   const original = anglePaths(exportSource(construction))
-  const scaled = anglePaths(exportSource(construction, { ...settings, arrowSizePercent: 200 }))
+  const arrowSize = { value: 200, unit: '%' }
+  const scaled = anglePaths(exportSource(construction, { ...settings, arrowSize }))
   assert.equal(scaled.length, 2)
   assert.equal(scaled[0], original[0])
   assert.notEqual(scaled[1], original[1])
-  const symbolic = exportSource(construction, { ...settings, symbolic: true, arrowSizePercent: 200 })
-  assert.match(symbolic, /real depth = radius\*min\(0\.22,sweep\/2\)\*2\.0;/)
+  const symbolic = exportSource(construction, { ...settings, symbolic: true, arrowSize })
   assert.match(symbolic, /draw\(angleArrow\(/)
 })
 
@@ -753,15 +753,38 @@ test('angle size scales the angle arc and equality marker size scales its ticks'
   const arc = source => source.match(/^path a = .*$/m)?.[0]
   const tick = source => source.match(/^path a_2 = .*$/m)?.[0]
   const standard = exportMarked({})
-  const largeArc = exportMarked({ angleSizePercent: 200 })
-  const largeTick = exportMarked({ markerSizePercent: 200 })
+  const largeArc = exportMarked({ angleSize: { value: 200, unit: '%' } })
+  const largeTick = exportMarked({ markerSize: { value: 200, unit: '%' } })
   assert.ok(arc(standard) && tick(standard))
   assert.notEqual(arc(largeArc), arc(standard))
   assert.equal(arc(largeTick), arc(standard))
   assert.notEqual(tick(largeTick), tick(standard))
-  const symbolic = exportMarked({ symbolic: true, angleSizePercent: 200, markerSizePercent: 200 })
-  assert.match(symbolic, /real aRadius = 0\.04\*/)
-  assert.match(symbolic, /draw\(angleTicks\(a, a\.sweep, aRadius, 1, 0\.4,/)
+})
+
+test('physical arrow lengths, angle radii, and mark lengths stay fixed at different export scales', () => {
+  const construction = 'A=(1,0)\nB=(0,0)\nC=(1,1)\na=DirectedAngle(A,B,C)\ns=Segment(A,B)'
+  const sizes = { arrowSize: { value: 0.1, unit: 'in' }, angleSize: { value: 14.4, unit: 'bp' },
+    markerSize: { value: 0.127, unit: 'cm' }, axes: { ...defaultAsymptoteAxes(), visible: true } }
+  const points = line => [...line.matchAll(/\((-?[\d.]+), (-?[\d.]+)\)/g)].map(([, x, y]) => [Number(x), Number(y)])
+  for (const [unitSizeCm, factor] of [[2.54, 1], [5.08, 2]]) {
+    const drawing = scene(construction, true)
+    drawing.objects.find(object => object.name === 's').attributes = { ...defaultAttributes, markerStyle: 'ticks' }
+    const options = { ...settings, ...sizes, unitSizeCm }
+    const numeric = asymptoteSource(measureContext(), drawing, options)
+    assert.match(numeric, /Arrow\(size=7\.2\)/)
+    const radius = Number(numeric.match(/^path a = arc\(B, ([\d.]+),/m)?.[1])
+    assert.ok(Math.abs(radius * factor - 0.2) < 1e-10)
+    const [tip, tail] = points(numeric.match(/^path a_2 = .*$/m)[0]).slice(1)
+    const arrowDepth = ((tail[0] - tip[0]) - (tail[1] - tip[1])) / Math.SQRT2
+    assert.ok(Math.abs(arrowDepth * factor - 0.1) < 2e-5)
+    const [first, last] = points(numeric.match(/^draw\(.*\/\/ Marker for Segment s$/m)[0])
+    assert.ok(Math.abs(Math.hypot(last[0] - first[0], last[1] - first[1]) * factor - 0.05) < 1e-10)
+
+    const symbolic = asymptoteSource(measureContext(), drawing, { ...options, symbolic: true })
+    assert.match(symbolic, /Arrow\(size=7\.2\)/)
+    assert.ok(symbolic.includes(`real aRadius = ${0.2 / factor};`))
+    assert.ok(symbolic.includes(`draw(angleArrow(a, a.sweep, aRadius, ${0.1 / factor}),`))
+  }
 })
 
 test('repeated drawing styles appear once and each command identifies its geometry', () => {

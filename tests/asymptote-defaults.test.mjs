@@ -84,17 +84,14 @@ test('export library edits and previews copied presets, preserves sizes on unit 
   const browser = browserFixture(t)
   updateSettings(defaultSettings()); t.after(() => updateSettings(defaultSettings()))
   const doc = editorFixture().panel.ownerDocument, { canvas, calls } = canvasFixture(); canvas.ownerDocument = doc
-  const controls = Object.fromEntries(['point-scale', 'point-unit', 'stroke-scale', 'stroke-unit'].map(key => [`.asymptote-${key}`, doc.createElement('input')]))
+  const dimensions = ['point', 'stroke', 'arrow', 'angle', 'marker']
+  const controls = Object.fromEntries(dimensions.flatMap(kind => ['scale', 'unit'].map(part => [`.asymptote-${kind}-${part}`, doc.createElement('input')])))
   for (const key of ['library', 'name', 'fields', 'create', 'clone', 'delete', 'width', 'height', 'width-unit', 'height-unit']) controls[`.settings-asymptote-${key}`] = doc.createElement('input')
   controls['.settings-style-preview canvas'] = canvas
   const field = doc.createElement('input'); field.type = 'number'; field.dataset.asymptoteDefault = 'style.fontSizePt'
-  const sizes = ['arrowSizePercent', 'angleSizePercent', 'markerSizePercent'].map(key => {
-    const input = doc.createElement('input')
-    input.type = 'number'; input.min = '1'; input.max = '1000'; input.dataset.asymptoteDefault = `style.${key}`
-    return [key, input]
-  })
+  const sizes = dimensions.slice(2).map(kind => [kind, controls[`.asymptote-${kind}-scale`], controls[`.asymptote-${kind}-unit`]])
   const events = new AbortController(), errors = []
-  const ui = createAsymptoteDefaultsUI({ ownerDocument: doc, querySelector: selector => controls[selector], querySelectorAll: () => [field, ...sizes.map(([, input]) => input)] }, updateSettings, text => errors.push(text), events.signal)
+  const ui = createAsymptoteDefaultsUI({ ownerDocument: doc, querySelector: selector => controls[selector], querySelectorAll: () => [field] }, updateSettings, text => errors.push(text), events.signal)
   ui.render()
   assert.deepEqual(sizes.map(([, input]) => input.value), ['100', '100', '100'])
   const library = controls['.settings-asymptote-library'], width = controls['.settings-asymptote-width']
@@ -106,9 +103,10 @@ test('export library edits and previews copied presets, preserves sizes on unit 
   const id = library.value
   assert.ok(id.startsWith('custom:'))
   assert.equal(controls['.settings-asymptote-fields'].disabled, false)
-  for (const [key, input] of sizes) {
-    input.value = '150'; ui.edit(input, false)
-    assert.equal(getSettings().customAsymptotePresets[0].defaults.style[key], 150)
+  for (const [kind, input, unit] of sizes) {
+    unit.value = 'bp'; emit(unit, 'change')
+    input.value = '6'; emit(input, 'input')
+    assert.deepEqual(getSettings().customAsymptotePresets[0].defaults.style[`${kind}Size`], { value: 6, unit: 'bp' })
   }
   width.value = '12.5'; emit(width, 'input')
   const height = controls['.settings-asymptote-height']; height.value = '8'; emit(height, 'input')

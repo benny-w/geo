@@ -1,5 +1,5 @@
 /* Validate optional export preferences without allowing damaged preferences to break a drawing. */
-import { decorationKinds, decorationSizePercent, defaultAsymptoteAxes, type AsymptoteSettings } from './asymptote'
+import { decorationKinds, defaultAsymptoteAxes, type AsymptoteSettings } from './asymptote'
 import { validateAppearance } from './appearance-defaults'
 import { sizeUnits } from './asymptote-units'
 
@@ -15,11 +15,7 @@ export function validateAsymptoteSettings(value: unknown): AsymptoteSettings | u
     !Object.values(value.labelSizes).every(v => range(v, 1, 144))) return
   for (const key of ['labelOutline', 'hideShading', 'symbolic']) if (value[key] !== undefined && typeof value[key] !== 'boolean') return
   for (const key of ['pointScale', 'strokeScale']) if (value[key] !== undefined && !range(value[key], 1e-8, 1e6)) return
-  for (const kind of decorationKinds) {
-    const size = value[`${kind}SizePercent`]
-    if (size !== undefined && !range(size, decorationSizePercent.min, decorationSizePercent.max)) return
-  }
-  for (const key of ['pointSize', 'strokeWidth']) {
+  for (const key of ['pointSize', 'strokeWidth', 'arrowSize', 'angleSize', 'markerSize']) {
     const size = value[key]
     if (size !== undefined && (!record(size) || !range(size.value, 1e-6, 1e6) || !sizeUnits.includes(size.unit as never))) return
   }
@@ -38,7 +34,17 @@ export function validateAsymptoteSettings(value: unknown): AsymptoteSettings | u
     !['labelX', 'labelY'].every(key => typeof axes[key] === 'string' && axes[key].length <= 1000) ||
     !range(axes.stepX, 1e-6, 1e6) || !range(axes.stepY, 1e-6, 1e6) || !range(axes.fontSizePt, 1, 144) ||
     axes.scalePercent !== undefined && !range(axes.scalePercent, 0.01, 1e6))) return
-  return { ...value as unknown as AsymptoteSettings,
+  const settings = { ...value as unknown as AsymptoteSettings,
     ...(value.appearance ? { appearance: validateAppearance(value.appearance)! } : {}),
     axes: { ...defaultAsymptoteAxes(), ...axes as object } }
+  for (const kind of decorationKinds) {
+    const key = `${kind}Size` as const, legacy = `${kind}SizePercent`
+    const percent = value[legacy]
+    if (settings[key] === undefined && percent !== undefined) {
+      if (!range(percent, 1, 1000)) return
+      settings[key] = { value: percent, unit: '%' }
+    }
+    delete (settings as unknown as Record<string, unknown>)[legacy]
+  }
+  return settings
 }

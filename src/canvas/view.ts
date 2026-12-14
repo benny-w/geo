@@ -4,11 +4,12 @@
  * visibleBounds() returns the world bounding box of the rotated viewport.
  */
 import type { Bounds, Point } from '../geometry/types'
+import type { ExportDecorations } from '../presentation/asymptote'
 
 // Scale is CSS pixels per world unit; center always stays in world units.
 export interface View {
   center: Point; scale: number; width: number; height: number; rotation?: number
-  arrowScale?: number; angleScale?: number; markerScale?: number
+  decorations?: ExportDecorations
 }
 export type ViewState = Pick<View, 'center' | 'scale' | 'rotation'>
 export interface ScreenPoint { x: number; y: number }

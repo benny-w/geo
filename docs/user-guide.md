@@ -131,11 +131,12 @@ uses custom aliases or preferences; project files contain project appearance.
 
 ### Export a figure for a document
 
-Open **Wizards → Asymptote wizard**, frame the figure, set scale/typography, adjust
-preview labels, then generate/download `.asy` source. Export presets live in
-**Settings → Asymptote styles**, independent of Canvas defaults. To edit the
-construction after exporting, enable **Symbolic Asymptote** below **Clipping
-box**. Edit the inputs and clipping corners near the top of the generated file.
+Open **Wizards → Asymptote wizard** and set the frame and scale under **Figure**.
+Adjust print sizes under **Geometry**, and use **Labels** and **Axes** to finish
+the layout. Export presets live in **Settings → Asymptote styles**.
+Use **Generate source** to inspect the output and **Download .asy** to save it.
+For an editable construction, enable **Symbolic Asymptote** beside the export
+actions and edit the inputs and clipping corners near the top of the file.
 Render with an Asymptote installation:
 
 ```sh

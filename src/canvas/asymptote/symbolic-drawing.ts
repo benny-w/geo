@@ -4,6 +4,7 @@ import { parameterizeEquation } from '../../geometry/parameterization'
 import type { Geometry } from '../../geometry/types'
 import type { ProgramResult } from '../../language/types'
 import { hasFill, type ObjectAttributes } from '../../presentation/attributes'
+import { decorationPixels, decorationReferencePx } from '../../presentation/asymptote'
 import { pointsOnLine } from '../../presentation/line-extent'
 import { toWorld, type View } from '../view'
 import type { LabelLayout } from '../rendering/labels'
@@ -130,9 +131,14 @@ export function symbolicDrawing(compiler: ReturnType<typeof compileSymbolic>, re
     const directional = attributes.angleDisplay === 'directional'
     const sweep = directional ? remember('real', `${name}Sweep`, displaySweep(ref, !!directed, true)) : displaySweep(ref, !!directed, false)
     const style = attributes.markerStyle ?? 'none', count = attributes.markerCount ?? 1
-    const size = markerLength(attributes, view.markerScale)
-    const scale = angleRadiusScale(attributes, view.angleScale) / view.scale
-    const radius = remember('real', `${name}Radius`, `${real(scale)}*(14 + 20*max(0, 1-abs(${sweep})/(pi/2))^2)`)
+    const dimensions = view.decorations
+    const size = markerLength(attributes, dimensions)
+    const baseRadius = `(${decorationReferencePx.angle} + 20*max(0, 1-abs(${sweep})/(pi/2))^2)`
+    const dimension = (kind: 'arrow' | 'angle', base: string) => {
+      const pixels = real(decorationPixels(dimensions, kind, 1) / view.scale)
+      return dimensions?.[kind] && dimensions[kind].unit !== '%' ? pixels : `${pixels}*${base}`
+    }
+    const radius = remember('real', `${name}Radius`, dimension('angle', `${real(angleRadiusScale(attributes))}*${baseRadius}`))
     const marker = findHelper('anglePath', name => `path ${name}(${type} a, real sweep, real radius, bool square) {
   pair first = expi(a.start), last = expi(a.start+sweep);
   if (sweep == 0) return circle(a.vertex+radius*first, ${real(1 / view.scale)});
@@ -145,24 +151,23 @@ export function symbolicDrawing(compiler: ReturnType<typeof compileSymbolic>, re
     const stroke = remember('path', `${name}Path`, call(marker, ref, sweep, radius, String(style === 'none')))
     const markers: string[] = []
     if (directed || directional) {
-      const arrowScale = (view.arrowScale ?? 1) / (view.angleScale ?? 1)
-      const arrow = findHelper('angleArrow', name => `path[] ${name}(${type} a, real sweep, real radius) {
+      const arrow = findHelper('angleArrow', name => `path[] ${name}(${type} a, real sweep, real radius, real depth) {
   if (sweep == 0 || abs(abs(sweep)-pi/2) < 1e-10) return new path[];
   pair radial = expi(a.start+sweep);
   pair tip = a.vertex+radius*radial;
-  real depth = radius*min(0.22,sweep/2)${arrowScale === 1 ? '' : `*${real(arrowScale)}`};
   pair tail = tip-depth*I*radial, wing = depth/2*radial;
   return new path[] {tail+wing--tip--tail-wing};
 }`)
-      markers.push(call(arrow, ref, sweep, radius))
+      const depth = dimension('arrow', `${real(angleRadiusScale(attributes))}*${baseRadius}*min(0.22,(${sweep})/2)`)
+      markers.push(call(arrow, ref, sweep, radius, depth))
     }
     if (style === 'arcs') {
-      const spacing = arcMarkerSpacing(attributes, view.markerScale) / view.scale
+      const spacing = arcMarkerSpacing(attributes, dimensions) / view.scale
       for (let i = 1; i < count; i++) {
         markers.push(`(${sweep} == 0 ? new path[] : new path[] {${call(marker, ref, sweep, `${radius}+${real(i * spacing)}`, 'false')}})`)
       }
     } else if (style !== 'none') {
-      const spacing = tickMarkerSpacing(attributes, view.markerScale) / view.scale
+      const spacing = tickMarkerSpacing(attributes, dimensions) / view.scale
       const ticks = findHelper('angleTicks', name => `path[] ${name}(${type} a, real sweep, real radius, int count, real size, real spacing, real[] slants) {
   path[] paths;
   if (sweep == 0) return paths;

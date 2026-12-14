@@ -320,48 +320,60 @@
         </aside>
         <aside id="asymptote-wizard" class="asymptote-wizard ui-controls ui-sidebar" aria-label="Asymptote wizard" hidden>
           <div class="asymptote-header ui-panel-header"><span>Asymptote wizard</span><button type="button" class="asymptote-close icon-close" aria-label="Close Asymptote wizard" data-tooltip="Close Asymptote wizard"><span aria-hidden="true">×</span></button></div>
-          <details><summary>Appearance</summary>
+          <div class="asymptote-body">
             <label>Asymptote style<select class="asymptote-style-preset" aria-label="Asymptote style" data-tooltip="Manage presets in Settings → Asymptote styles"></select></label>
-            <label>unitsize (cm)<input class="asymptote-unitsize" type="number" min="0.000001" max="10000" step="0.05" /></label>
-            <label>Temporary canvas appearance<select class="asymptote-preset" aria-label="Temporary canvas appearance"></select></label>
-            <label>Point diameter<span class="asymptote-dimension"><input class="asymptote-point-scale" type="number" min="0.000001" max="1000000" step="any" value="100" aria-label="Point diameter" /><select class="asymptote-point-unit" aria-label="Point diameter unit"><option value="%">%</option><option value="px">px (app)</option><option value="pt">pt</option><option value="bp">bp</option><option value="pc">pc</option><option value="mm">mm</option><option value="cm">cm</option><option value="in">in</option></select></span></label>
-            <label>Curve width<span class="asymptote-dimension"><input class="asymptote-stroke-scale" type="number" min="0.000001" max="1000000" step="any" value="100" aria-label="Curve width" /><select class="asymptote-stroke-unit" aria-label="Curve width unit"><option value="%">%</option><option value="px">px (app)</option><option value="pt">pt</option><option value="bp">bp</option><option value="pc">pc</option><option value="mm">mm</option><option value="cm">cm</option><option value="in">in</option></select></span></label>
-            <label>Arrow size (%)<input class="asymptote-arrow-scale" type="number" min="1" max="1000" step="any" value="100" /></label>
-            <label>Angle size (%)<input class="asymptote-angle-scale" type="number" min="1" max="1000" step="any" value="100" /></label>
-            <label>Equality marker size (%)<input class="asymptote-marker-scale" type="number" min="1" max="1000" step="any" value="100" /></label>
-            <label>Label size (pt)<input class="asymptote-font" type="number" min="1" max="144" step="0.5" value="8" /></label>
-            <label><span>Automatic label positions</span><input class="asymptote-automatic" type="checkbox" /></label>
-            <label><span>White label outlines</span><input class="asymptote-outline" type="checkbox" checked /></label>
-            <label><span>Hide shading</span><input class="asymptote-hide-shading" type="checkbox" /></label>
-            <details><summary>Individual label sizes (pt)</summary><div class="asymptote-labels"></div></details>
-          </details>
-          <label><span>Axes</span><input class="asymptote-axes" type="checkbox" /></label>
-          <details class="asymptote-axes-options" hidden><summary>Axes options</summary>
-            <label>Scale (%)<input class="asymptote-axis-scale" type="number" min="0.01" max="1000000" step="any" value="100" /></label>
-            <label><span>Gridlines</span><input class="asymptote-grid" type="checkbox" /></label>
-            <label><span>Tick marks</span><input class="asymptote-ticks" type="checkbox" checked /></label>
-            <label><span>Tick numbers</span><input class="asymptote-numbers" type="checkbox" checked /></label>
-            <label>Horizontal tick spacing<input class="asymptote-step-x" type="number" min="0.000001" max="1000000" step="any" value="1" /></label>
-            <label>Vertical tick spacing<input class="asymptote-step-y" type="number" min="0.000001" max="1000000" step="any" value="1" /></label>
-            <label>Style<select class="asymptote-axis-style"><option value="arrows">Arrows</option><option value="plain">Plain</option><option value="dashed">Dashed</option></select></label>
-            <label>Horizontal label<input class="asymptote-axis-x" type="text" value="x" aria-label="Horizontal axis label" /></label>
-            <label>Vertical label<input class="asymptote-axis-y" type="text" value="y" aria-label="Vertical axis label" /></label>
-            <label>Label size (pt)<input class="asymptote-axis-font" type="number" min="1" max="144" step="0.5" value="8" /></label>
-            <label>Origin x<input class="asymptote-origin-x" type="number" step="any" value="0" /></label>
-            <label>Origin y<input class="asymptote-origin-y" type="number" step="any" value="0" /></label>
-          </details>
-          <details class="asymptote-crop"><summary>Clipping box (coordinate units)</summary>
-            <label>Left<input class="asymptote-crop-left" type="number" step="any" /></label>
-            <label>Right<input class="asymptote-crop-right" type="number" step="any" /></label>
-            <label>Bottom<input class="asymptote-crop-bottom" type="number" step="any" /></label>
-            <label>Top<input class="asymptote-crop-top" type="number" step="any" /></label>
-            <label>Width<span class="asymptote-dimension"><input class="asymptote-image-width" type="number" min="0.000001" step="any" aria-label="Image width" /><select class="asymptote-image-width-unit" aria-label="Image width unit"><option value="coordinate">units</option><option value="cm" selected>cm</option><option value="mm">mm</option><option value="in">in</option><option value="pt">pt</option><option value="bp">bp</option><option value="pc">pc</option><option value="px">px</option></select></span></label>
-            <label>Height<span class="asymptote-dimension"><input class="asymptote-image-height" type="number" min="0.000001" step="any" aria-label="Image height" /><select class="asymptote-image-height-unit" aria-label="Image height unit"><option value="coordinate">units</option><option value="cm" selected>cm</option><option value="mm">mm</option><option value="in">in</option><option value="pt">pt</option><option value="bp">bp</option><option value="pc">pc</option><option value="px">px</option></select></span></label>
-          </details>
-          <label><span>Symbolic Asymptote</span><input class="asymptote-symbolic" type="checkbox" /></label>
-          <div class="asymptote-actions"><button type="button" class="asymptote-generate">Generate source</button><button type="button" class="asymptote-download" disabled>Download .asy</button></div>
-          <output class="asymptote-status" role="status" aria-live="polite"></output>
-          <textarea class="asymptote-source ui-code" aria-label="Asymptote source" readonly spellcheck="false" wrap="off"></textarea>
+            <details class="asymptote-figure" open><summary>Figure</summary>
+              <label>Image width<span class="asymptote-dimension"><input class="asymptote-image-width" type="number" min="0.000001" step="any" aria-label="Image width" /><select class="asymptote-image-width-unit" aria-label="Image width unit"><option value="coordinate">units</option><option value="cm" selected>cm</option><option value="mm">mm</option><option value="in">in</option><option value="pt">pt</option><option value="bp">bp</option><option value="pc">pc</option><option value="px">px</option></select></span></label>
+              <label>Image height<span class="asymptote-dimension"><input class="asymptote-image-height" type="number" min="0.000001" step="any" aria-label="Image height" /><select class="asymptote-image-height-unit" aria-label="Image height unit"><option value="coordinate">units</option><option value="cm" selected>cm</option><option value="mm">mm</option><option value="in">in</option><option value="pt">pt</option><option value="bp">bp</option><option value="pc">pc</option><option value="px">px</option></select></span></label>
+              <label>Diagram scale (cm per unit)<input class="asymptote-unitsize" type="number" min="0.000001" max="10000" step="0.05" /></label>
+              <details class="asymptote-crop"><summary>Clipping bounds (coordinates)</summary>
+                <label>Left<input class="asymptote-crop-left" type="number" step="any" /></label>
+                <label>Right<input class="asymptote-crop-right" type="number" step="any" /></label>
+                <label>Bottom<input class="asymptote-crop-bottom" type="number" step="any" /></label>
+                <label>Top<input class="asymptote-crop-top" type="number" step="any" /></label>
+              </details>
+            </details>
+            <details><summary>Geometry</summary>
+              <label>Temporary canvas appearance<select class="asymptote-preset" aria-label="Temporary canvas appearance"></select></label>
+              <label>Point diameter<span class="asymptote-dimension"><input class="asymptote-point-scale" type="number" min="0.000001" max="1000000" step="any" value="100" aria-label="Point diameter" /><select class="asymptote-point-unit" aria-label="Point diameter unit"><option value="%">%</option><option value="px">px (app)</option><option value="pt">pt</option><option value="bp">bp</option><option value="pc">pc</option><option value="mm">mm</option><option value="cm">cm</option><option value="in">in</option></select></span></label>
+              <label>Curve width<span class="asymptote-dimension"><input class="asymptote-stroke-scale" type="number" min="0.000001" max="1000000" step="any" value="100" aria-label="Curve width" /><select class="asymptote-stroke-unit" aria-label="Curve width unit"><option value="%">%</option><option value="px">px (app)</option><option value="pt">pt</option><option value="bp">bp</option><option value="pc">pc</option><option value="mm">mm</option><option value="cm">cm</option><option value="in">in</option></select></span></label>
+              <label>Arrow size<span class="asymptote-dimension"><input class="asymptote-arrow-scale" type="number" min="0.000001" max="1000000" step="any" aria-label="Arrow size" /><select class="asymptote-arrow-unit" aria-label="Arrow size unit"><option value="%">%</option><option value="px">px (app)</option><option value="pt">pt</option><option value="bp">bp</option><option value="pc">pc</option><option value="mm">mm</option><option value="cm">cm</option><option value="in">in</option></select></span></label>
+              <label>Angle radius<span class="asymptote-dimension"><input class="asymptote-angle-scale" type="number" min="0.000001" max="1000000" step="any" aria-label="Angle radius" /><select class="asymptote-angle-unit" aria-label="Angle radius unit"><option value="%">%</option><option value="px">px (app)</option><option value="pt">pt</option><option value="bp">bp</option><option value="pc">pc</option><option value="mm">mm</option><option value="cm">cm</option><option value="in">in</option></select></span></label>
+              <label>Equality mark size<span class="asymptote-dimension"><input class="asymptote-marker-scale" type="number" min="0.000001" max="1000000" step="any" aria-label="Equality mark size" /><select class="asymptote-marker-unit" aria-label="Equality mark size unit"><option value="%">%</option><option value="px">px (app)</option><option value="pt">pt</option><option value="bp">bp</option><option value="pc">pc</option><option value="mm">mm</option><option value="cm">cm</option><option value="in">in</option></select></span></label>
+              <label><span>Hide shading</span><input class="asymptote-hide-shading" type="checkbox" /></label>
+            </details>
+            <details><summary>Labels</summary>
+              <label>Label size (pt)<input class="asymptote-font" type="number" min="1" max="144" step="0.5" value="8" /></label>
+              <label><span>Automatic label positions</span><input class="asymptote-automatic" type="checkbox" /></label>
+              <label><span>White label outlines</span><input class="asymptote-outline" type="checkbox" checked /></label>
+              <details><summary>Individual label sizes (pt)</summary><div class="asymptote-labels"></div></details>
+            </details>
+            <details><summary>Axes</summary>
+              <label><span>Show axes</span><input class="asymptote-axes" type="checkbox" /></label>
+              <div class="asymptote-axes-options" hidden>
+                <label>Style<select class="asymptote-axis-style"><option value="arrows">Arrows</option><option value="plain">Plain</option><option value="dashed">Dashed</option></select></label>
+                <label><span>Gridlines</span><input class="asymptote-grid" type="checkbox" /></label>
+                <label><span>Tick marks</span><input class="asymptote-ticks" type="checkbox" checked /></label>
+                <label><span>Tick numbers</span><input class="asymptote-numbers" type="checkbox" checked /></label>
+                <label>Scale (%)<input class="asymptote-axis-scale" type="number" min="0.01" max="1000000" step="any" value="100" /></label>
+                <label>Horizontal tick spacing<input class="asymptote-step-x" type="number" min="0.000001" max="1000000" step="any" value="1" /></label>
+                <label>Vertical tick spacing<input class="asymptote-step-y" type="number" min="0.000001" max="1000000" step="any" value="1" /></label>
+                <label>Horizontal label<input class="asymptote-axis-x" type="text" value="x" aria-label="Horizontal axis label" /></label>
+                <label>Vertical label<input class="asymptote-axis-y" type="text" value="y" aria-label="Vertical axis label" /></label>
+                <label>Label size (pt)<input class="asymptote-axis-font" type="number" min="1" max="144" step="0.5" value="8" /></label>
+                <label>Origin x<input class="asymptote-origin-x" type="number" step="any" value="0" /></label>
+                <label>Origin y<input class="asymptote-origin-y" type="number" step="any" value="0" /></label>
+              </div>
+            </details>
+            <details class="asymptote-generated" hidden><summary>Generated source</summary>
+              <textarea class="asymptote-source ui-code" aria-label="Asymptote source" readonly spellcheck="false" wrap="off"></textarea>
+            </details>
+          </div>
+          <div class="asymptote-export">
+            <label><span>Symbolic Asymptote</span><input class="asymptote-symbolic" type="checkbox" /></label>
+            <div class="asymptote-actions"><button type="button" class="asymptote-generate">Generate source</button><button type="button" class="asymptote-download" disabled>Download .asy</button></div>
+            <output class="asymptote-status" role="status" aria-live="polite"></output>
+          </div>
         </aside>
       </div>
       <div class="canvas-menu ui-controls ui-popup" role="dialog" aria-label="Canvas menu" hidden>
@@ -647,9 +659,9 @@
                     <label class="setting-row"><span>Image height</span><span class="asymptote-dimension"><input class="settings-asymptote-height" type="number" min="0.000001" max="1000000" step="any" aria-label="Preset image height" /><select class="settings-asymptote-height-unit" aria-label="Preset image height unit"><option value="cm" selected>cm</option><option value="mm">mm</option><option value="in">in</option><option value="px">px</option><option value="pt">pt</option><option value="bp">bp</option><option value="pc">pc</option></select></span></label>
                     <label class="setting-row"><span>Point diameter</span><span class="asymptote-dimension"><input class="asymptote-point-scale" type="number" min="0.000001" max="1000000" step="any" aria-label="Default point diameter" /><select class="asymptote-point-unit" aria-label="Default point diameter unit"><option value="%">%</option><option value="px">px</option><option value="pt">pt</option><option value="bp">bp</option><option value="pc">pc</option><option value="mm">mm</option><option value="cm">cm</option><option value="in">in</option></select></span></label>
                     <label class="setting-row"><span>Curve width</span><span class="asymptote-dimension"><input class="asymptote-stroke-scale" type="number" min="0.000001" max="1000000" step="any" aria-label="Default curve width" /><select class="asymptote-stroke-unit" aria-label="Default curve width unit"><option value="%">%</option><option value="px">px</option><option value="pt">pt</option><option value="bp">bp</option><option value="pc">pc</option><option value="mm">mm</option><option value="cm">cm</option><option value="in">in</option></select></span></label>
-                    <label class="setting-row"><span>Arrow size (%)</span><input data-asymptote-default="style.arrowSizePercent" type="number" min="1" max="1000" step="any" /></label>
-                    <label class="setting-row"><span>Angle size (%)</span><input data-asymptote-default="style.angleSizePercent" type="number" min="1" max="1000" step="any" /></label>
-                    <label class="setting-row"><span>Equality marker size (%)</span><input data-asymptote-default="style.markerSizePercent" type="number" min="1" max="1000" step="any" /></label>
+                    <label class="setting-row"><span>Arrow size</span><span class="asymptote-dimension"><input class="asymptote-arrow-scale" type="number" min="0.000001" max="1000000" step="any" aria-label="Preset arrow size" /><select class="asymptote-arrow-unit" aria-label="Preset arrow size unit"><option value="%">%</option><option value="px">px (app)</option><option value="pt">pt</option><option value="bp">bp</option><option value="pc">pc</option><option value="mm">mm</option><option value="cm">cm</option><option value="in">in</option></select></span></label>
+                    <label class="setting-row"><span>Angle radius</span><span class="asymptote-dimension"><input class="asymptote-angle-scale" type="number" min="0.000001" max="1000000" step="any" aria-label="Preset angle radius" /><select class="asymptote-angle-unit" aria-label="Preset angle radius unit"><option value="%">%</option><option value="px">px (app)</option><option value="pt">pt</option><option value="bp">bp</option><option value="pc">pc</option><option value="mm">mm</option><option value="cm">cm</option><option value="in">in</option></select></span></label>
+                    <label class="setting-row"><span>Equality mark size</span><span class="asymptote-dimension"><input class="asymptote-marker-scale" type="number" min="0.000001" max="1000000" step="any" aria-label="Preset equality mark size" /><select class="asymptote-marker-unit" aria-label="Preset equality mark size unit"><option value="%">%</option><option value="px">px (app)</option><option value="pt">pt</option><option value="bp">bp</option><option value="pc">pc</option><option value="mm">mm</option><option value="cm">cm</option><option value="in">in</option></select></span></label>
                     <label class="setting-row"><span>Label size (pt)</span><input data-asymptote-default="style.fontSizePt" type="number" min="1" max="144" step="any" /></label>
                     <label class="setting-row"><span>White label outlines</span><input data-asymptote-default="style.labelOutline" type="checkbox" /></label>
                     <label class="setting-row"><span>Hide shading</span><input data-asymptote-default="style.hideShading" type="checkbox" /></label>

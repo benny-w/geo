@@ -33,7 +33,8 @@ test('fresh wizards use the first export preset despite a former default, while 
   updateSettings(defaultSettings()); t.after(() => updateSettings(defaultSettings()))
   const next = defaultSettings(), defaults = structuredClone(next.asymptote)
   defaults.width.value = 12; defaults.height.value = 6; defaults.style.fontSizePt = 17
-  Object.assign(defaults.style, { arrowSizePercent: 140, angleSizePercent: 160, markerSizePercent: 180 })
+  Object.assign(defaults.style, { arrowSize: { value: 140, unit: '%' },
+    angleSize: { value: 16, unit: 'bp' }, markerSize: { value: 1.8, unit: 'mm' } })
   next.customAsymptotePresets = [{ id: 'custom:print', name: 'Print', defaults }]
   next.asymptote = defaults; next.defaultAsymptotePresetId = 'custom:print'
   assert.ok(updateSettings(next))
@@ -45,7 +46,8 @@ test('fresh wizards use the first export preset despite a former default, while 
   assert.ok(Math.abs((settings.clipBounds.right - settings.clipBounds.left) * settings.unitSizeCm - 14) < 1e-10)
   assert.ok(Math.abs((settings.clipBounds.top - settings.clipBounds.bottom) * settings.unitSizeCm - 10) < 1e-10)
   f.nodes['style-preset'].value = 'custom:print'; emit(f.nodes['style-preset'], 'change')
-  assert.deepEqual(['arrow', 'angle', 'marker'].map(kind => f.nodes[`${kind}-scale`].value), ['140', '160', '180'])
+  assert.deepEqual(['arrow', 'angle', 'marker'].map(kind => [f.nodes[`${kind}-scale`].value, f.nodes[`${kind}-unit`].value]),
+    [['140', '%'], ['16', 'bp'], ['1.8', 'mm']])
   const saved = f.wizard.snapshot().settings
   emit(f.nodes.close, 'click'); emit(f.toggle, 'click')
   assert.equal(f.nodes['style-preset'].value, 'custom:print')
@@ -849,11 +851,13 @@ test('arrow size updates the preview and both source modes, with validation and 
   emit(app.axesToggle, 'click')
   assert.equal(input.value, '100')
   assert.match(await app.generate(), /Arrow\(size=5\)/)
+  assert.equal(nodes.generated.hidden, false)
   const original = app.axisArrowLengths()
   assert.equal(original.length, 2)
 
   input.value = '0'; emit(input, 'input')
   assert.equal(nodes.generate.disabled, true)
+  assert.equal(nodes.generated.hidden, true)
   assert.equal(input.getAttribute('aria-invalid'), 'true')
   assert.deepEqual(app.axisArrowLengths(), original)
 
@@ -872,6 +876,12 @@ test('arrow size updates the preview and both source modes, with validation and 
   const symbolic = await app.generate()
   assert.match(symbolic, /void drawCoordinateAxes\(/)
   assert.match(symbolic, /Arrow\(size=10\)/)
+  const sizeBeforeSwitch = app.axisArrowLengths()
+  nodes['arrow-unit'].value = 'bp'; emit(nodes['arrow-unit'], 'change')
+  assert.equal(input.value, '10')
+  assert.deepEqual(app.axisArrowLengths(), sizeBeforeSwitch)
+  app.wheel(0, 0, -120)
+  assert.match(await app.generate(), /Arrow\(size=10\)/)
   nodes['style-preset'].value = 'builtin:Default'; emit(nodes['style-preset'], 'change')
   assert.equal(input.value, '100')
 })
@@ -1003,8 +1013,10 @@ test('wizard preferences and label positions persist after closing, app disposal
   n.axes.checked = true; emit(n.axes, 'change')
   n['axis-scale'].value = '125'; emit(n['axis-scale'], 'input')
   n['arrow-scale'].value = '150'; emit(n['arrow-scale'], 'input')
-  n['angle-scale'].value = '175'; emit(n['angle-scale'], 'input')
-  n['marker-scale'].value = '80'; emit(n['marker-scale'], 'input')
+  n['angle-unit'].value = 'mm'; emit(n['angle-unit'], 'change')
+  n['angle-scale'].value = '3'; emit(n['angle-scale'], 'input')
+  n['marker-unit'].value = 'bp'; emit(n['marker-unit'], 'change')
+  n['marker-scale'].value = '4'; emit(n['marker-scale'], 'input')
   n.grid.checked = true; emit(n.grid, 'change')
   const source = await app.generate()
   app.close(); app.flush(); app.dispose()
@@ -1018,8 +1030,10 @@ test('wizard preferences and label positions persist after closing, app disposal
   assert.equal(restored.asymptoteNodes['stroke-unit'].value, 'pt')
   assert.equal(restored.asymptoteNodes['axis-scale'].value, '125')
   assert.equal(restored.asymptoteNodes['arrow-scale'].value, '150')
-  assert.equal(restored.asymptoteNodes['angle-scale'].value, '175')
-  assert.equal(restored.asymptoteNodes['marker-scale'].value, '80')
+  assert.equal(restored.asymptoteNodes['angle-scale'].value, '3')
+  assert.equal(restored.asymptoteNodes['angle-unit'].value, 'mm')
+  assert.equal(restored.asymptoteNodes['marker-scale'].value, '4')
+  assert.equal(restored.asymptoteNodes['marker-unit'].value, 'bp')
   emit(restored.asymptoteNodes.generate, 'click'); await new Promise(resolve => setImmediate(resolve))
   assert.equal(restored.asymptoteNodes.source.value, source)
   restored.dispose()

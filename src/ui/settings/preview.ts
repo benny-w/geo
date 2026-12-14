@@ -5,11 +5,11 @@ import { circleThroughPoints, circleWithRadius } from '../../geometry/circles'
 import { focalConic } from '../../geometry/focal-conics'
 import { angleThroughPoints, directedAngle } from '../../geometry/angles'
 import { draw, type DiagramObject } from '../../canvas/rendering/renderer'
-import { toScreen } from '../../canvas/view'
+import { toScreen, type View } from '../../canvas/view'
 import { appearanceAttributes } from '../../settings/appearance'
 import type { AppearanceSettings } from '../../presentation/appearance-defaults'
 import { asymptoteObjects } from '../../canvas/asymptote/source'
-import { exportDecorationScales, exportLabelOptions, type AsymptoteSettings } from '../../presentation/asymptote'
+import { exportDecorations, exportLabelOptions, type AsymptoteSettings } from '../../presentation/asymptote'
 import { diagramBounds } from '../../presentation/asymptote-layout'
 import { drawExportAxes } from '../../canvas/asymptote/axes'
 import type { AttributeTarget } from '../../presentation/attribute-store'
@@ -51,12 +51,12 @@ export function createStylePreview(canvas: HTMLCanvasElement) {
     if (!rect.width || !rect.height) return
     const ratio = window.devicePixelRatio || 1
     canvas.width = Math.round(rect.width * ratio); canvas.height = Math.round(rect.height * ratio)
-    const view = { width: rect.width, height: rect.height, center: { x: 0.8, y: 0.1 },
-      scale: Math.min((rect.width - 40) / 7.4, (rect.height - 42) / 4.3),
-      ...(exportSettings && exportDecorationScales(exportSettings)) }
+    const view: View = { width: rect.width, height: rect.height, center: { x: 0.8, y: 0.1 },
+      scale: Math.min((rect.width - 40) / 7.4, (rect.height - 42) / 4.3) }
     const frame = exportSettings?.layout?.frame
     if (frame && exportSettings) view.scale = Math.min((rect.width - 24) / (frame.right - frame.left),
       (rect.height - 24) / (frame.top - frame.bottom)) * exportSettings.unitSizeCm
+    if (exportSettings) view.decorations = exportDecorations(exportSettings, view.scale)
     const labels = appearance.measurementLabels ? [{ text: '2.90', row: 20,
       anchor: toScreen({ x: -0.75, y: -1.65 }, view), color: appearance.curveColor }] : []
     const objects = previewObjects(appearance)
@@ -74,7 +74,7 @@ export function createStylePreview(canvas: HTMLCanvasElement) {
       exportSettings ? exportLabelOptions(exportSettings, view.scale) : { fontSize: appearance.labelSize, outline: appearance.labelOutline },
       bounds && corner ? ctx => {
         ctx.save(); ctx.beginPath(); ctx.rect(corner.x, corner.y, (bounds.right - bounds.left) * view.scale, (bounds.top - bounds.bottom) * view.scale); ctx.clip()
-        if (exportSettings?.axes) drawExportAxes(ctx, view, bounds, exportSettings.axes, exportSettings.unitSizeCm)
+        if (exportSettings) drawExportAxes(ctx, view, bounds, exportSettings)
       } : undefined)
     if (bounds && corner) {
       context.restore(); context.save(); context.strokeStyle = '#ddd'; context.lineWidth = 1

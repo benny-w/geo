@@ -1,4 +1,34 @@
 /* Export controls and a clearly marked, temporary canvas preview. */
+.asymptote-wizard:not([hidden]) {
+  --ui-sidebar-width: 320px;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+
+.asymptote-header {
+  flex: none;
+  margin: 0;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--ui-divider);
+}
+
+.asymptote-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  padding: 0 12px 8px;
+  container-type: inline-size;
+}
+
+.asymptote-export {
+  flex: none;
+  padding: 0 12px 8px;
+  border-top: 1px solid var(--ui-divider);
+}
+
 .asymptote-wizard label {
   display: flex;
   align-items: center;
@@ -10,6 +40,7 @@
 .asymptote-wizard input[type='number'],
 .asymptote-wizard input[type='text'] {
   width: 80px;
+  min-width: 0;
 }
 
 .asymptote-wizard select {
@@ -18,9 +49,16 @@
 }
 
 .asymptote-wizard details {
-  margin: 12px 0;
+  margin: 0;
   border-top: 1px solid var(--ui-divider);
-  padding-top: 4px;
+}
+
+.asymptote-wizard details details {
+  margin-left: 12px;
+}
+
+.asymptote-wizard details:has([aria-invalid='true']) > summary {
+  color: var(--ui-error);
 }
 
 .asymptote-labels span {
@@ -30,7 +68,7 @@
 
 .asymptote-wizard summary {
   cursor: pointer;
-  padding: 6px 0;
+  padding: 9px 0;
 }
 
 .asymptote-preview .fit-all,
@@ -41,8 +79,8 @@
 
 .asymptote-actions {
   display: flex;
-  gap: 8px;
-  margin: 12px 0;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .asymptote-source {
@@ -55,8 +93,11 @@
 
 .asymptote-status {
   display: block;
-  margin: 8px 0;
   overflow-wrap: anywhere;
+}
+
+.asymptote-status:not(:empty) {
+  margin-top: 6px;
 }
 
 .asymptote-preview-badge {
@@ -85,4 +126,12 @@
 .asymptote-dimension select {
   max-width: none;
   width: 74px;
+}
+
+@container (max-width: 225px) {
+  .asymptote-body label:has(.asymptote-dimension) {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 4px;
+  }
 }

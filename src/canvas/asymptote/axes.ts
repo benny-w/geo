@@ -1,13 +1,13 @@
 /* Shared printed axis geometry and labels for the preview and source generator. */
 import type { Bounds, Point } from '../../geometry/types'
-import type { AsymptoteAxes } from '../../presentation/asymptote'
+import { axisArrowSizeBp, type AsymptoteAxes, type AsymptoteSettings } from '../../presentation/asymptote'
 import { toScreen, type View } from '../view'
 import { measureLabelText } from '../rendering/label-text'
 import { drawLabelRun, measureLatexLabel } from '../rendering/latex-label'
 
 // World offsets are converted from print units by both Asymptote source modes.
 export const axisMetrics = {
-  maxIntervals: 400, tick: 2.5, numberGap: 6, labelInset: 10, xLabelLift: 14, yLabelGap: 8, arrowLength: 5,
+  maxIntervals: 400, tick: 2.5, numberGap: 6, labelInset: 10, xLabelLift: 14, yLabelGap: 8,
 }
 
 interface AxisLine { a: Point; b: Point; grid?: boolean; arrow?: boolean; tick?: boolean }
@@ -55,8 +55,9 @@ export function axisHit(point: Point, view: View, bounds: Bounds, axes?: Asympto
   return hits
 }
 
-export function drawExportAxes(ctx: CanvasRenderingContext2D, view: View, bounds: Bounds, axes: AsymptoteAxes, unit: number) {
-  if (!axes.visible) return
+export function drawExportAxes(ctx: CanvasRenderingContext2D, view: View, bounds: Bounds, settings: AsymptoteSettings) {
+  const { axes, unitSizeCm: unit } = settings
+  if (!axes?.visible) return
   const { lines, labels } = axisLayout(bounds, axes, unit), px = view.scale * 2.54 / 72 / unit
   ctx.save()
   for (const line of lines) {
@@ -67,7 +68,7 @@ export function drawExportAxes(ctx: CanvasRenderingContext2D, view: View, bounds
     ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke()
     if (line.arrow) {
       const angle = Math.atan2(b.y - a.y, b.x - a.x)
-      const length = axisMetrics.arrowLength * (view.arrowScale ?? 1) * px
+      const length = axisArrowSizeBp(settings) * px
       ctx.beginPath(); ctx.moveTo(b.x, b.y)
       ctx.lineTo(b.x - length * Math.cos(angle - 0.4), b.y - length * Math.sin(angle - 0.4))
       ctx.lineTo(b.x - length * Math.cos(angle + 0.4), b.y - length * Math.sin(angle + 0.4)); ctx.closePath(); ctx.fill()

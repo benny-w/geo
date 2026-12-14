@@ -7,6 +7,7 @@
 import { extendedLineGeometry } from './line-arrows'
 import { angleForDisplay, anglePaths } from '../../geometry/angles'
 import type { ObjectAttributes } from '../../presentation/attributes'
+import { decorationPixels } from '../../presentation/asymptote'
 import { curvePaths } from '../../geometry/curves'
 import type { Angle, CurvePath, Geometry, Point } from '../../geometry/types'
 import { toScreen, visibleBounds, type View } from '../view'
@@ -22,9 +23,10 @@ export function objectBasePaths(geometry: Geometry, view: View, attributes?: Obj
   if (geometry.kind === 'angle') {
     const directional = attributes?.angleDisplay === 'directional'
     const angle = angleForDisplay(geometry, directional)
-    const angleScale = view.angleScale ?? 1
-    const radius = angleMarkerRadius(angle, attributes, angleScale) / view.scale
-    const paths = anglePaths(angle, radius, !!geometry.directed || directional, (view.arrowScale ?? 1) / angleScale)
+    const radius = angleMarkerRadius(angle, attributes, view.decorations) / view.scale
+    const size = angleMarkerRadius(angle, attributes) * Math.min(0.22, angle.sweep / 2)
+    const arrowLength = decorationPixels(view.decorations, 'arrow', size) / view.scale
+    const paths = anglePaths(angle, radius, !!geometry.directed || directional, arrowLength)
     if (attributes?.markerStyle && attributes.markerStyle !== 'none' && angle.sweep) {
       paths[0] = { kind: 'arc', center: angle.vertex, radius, start: angle.start, sweep: angle.sweep }
     }
