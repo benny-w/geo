@@ -340,14 +340,16 @@ object; a conflicting reference in the target row rejects the rename.
 ### Renaming wizard
 
 Open **Wizards → Renaming wizard** or press **Shift+J**. Edit variable names and
-display labels in the canvas popovers. Hidden, offscreen, or crowded objects
-appear in the scrollable tray at the bottom. You can pan and zoom while editing.
-Named polygon sides have their own variable fields.
+display labels in the canvas popovers. A label that differs from the variable
+name has its own field. Other objects use a single-line name field. Hidden,
+offscreen, or crowded objects appear in the scrollable tray at the bottom.
+You can pan and zoom while editing. Named polygon sides have their own variable
+fields.
 
 Apply validates the final names together, so names can be swapped or cycled in
-one step. The wizard updates references and saves the names and labels in one
-undo step. An empty label field uses the automatic label. Cancel or Escape
-discards the draft.
+one step. Conflict messages identify the object and requested name. The wizard
+updates references and saves the names and labels in one undo step. An empty
+label field uses the automatic label. Cancel or Escape discards the draft.
 
 ### Appearance memory
 

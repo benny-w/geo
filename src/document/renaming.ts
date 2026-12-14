@@ -17,10 +17,15 @@ export function prepareObjectRenames(source: string, edits: readonly ObjectRenam
   const promotions = new Map<number, string>()
   const changedRows = new Set<number>()
   const changes: ObjectRename[] = []
+  const describe = ({ row, side }: ObjectRename) => {
+    const name = side ?? assignments[row - 1]?.at(-1)
+    return name ? `“${name}”` : `the object on line ${row}`
+  }
+  const cannotRename = (edit: ObjectRename) => `Cannot rename ${describe(edit)} to “${edit.name}”.`
   for (const { row, name, side } of edits) {
     const next = name.trim()
     if (!next || nameAtStart.exec(next)?.[0] !== next) return 'Enter a valid object name.'
-    if (isReservedName(next)) return `“${next}” is reserved.`
+    if (isReservedName(next)) return `${cannotRename({ row, name: next, side })} That name is reserved.`
     const names = assignments[row - 1]
     if (!names) return 'This object is no longer available.'
     // A polygon's final assignment names its region.
@@ -37,13 +42,25 @@ export function prepareObjectRenames(source: string, edits: readonly ObjectRenam
   for (const name of [...assignments.flat().map(name => replacements.get(name) ?? name), ...promotions.values()]) {
     counts.set(name, (counts.get(name) ?? 0) + 1)
   }
-  for (const { name } of changes) {
-    if (counts.get(name)! > 1) return `“${name}” is already in use.`
+  for (const change of changes) {
+    const { name } = change
+    if (counts.get(name)! <= 1) continue
+    const occupiedRow = replacements.has(name) ? 0 : assignments.findIndex(names => names.includes(name)) + 1
+    if (occupiedRow) return `${cannotRename(change)} That name is already in use on line ${occupiedRow}.`
+    const other = changes.find(edit => edit !== change && edit.name === name)
+    return other ? `${cannotRename(change)} That name was also requested for ${describe(other)}.`
+      : `${cannotRename(change)} That name is already in use.`
   }
   // Dangling references to newly introduced names must not acquire the renamed objects.
   const introduced = new Map(changes.filter(({ name }) => !original.has(name)).map(({ name }) => [name, '']))
   const references = renameVariableReferences(source, introduced, points).split('\n')
-  if ([...changedRows].some(row => references[row - 1] !== rows[row - 1])) return 'A new name is already referenced by an object being renamed.'
+  const referenceRow = [...changedRows].find(row => references[row - 1] !== rows[row - 1])
+  if (referenceRow !== undefined) {
+    const conflict = changes.find(({ name }) => introduced.has(name) &&
+      renameVariableReferences(source, new Map([[name, '']]), points).split('\n')[referenceRow - 1] !== rows[referenceRow - 1])
+    return conflict ? `${cannotRename(conflict)} That name is already referenced on line ${referenceRow}.`
+      : `A new name is already referenced on line ${referenceRow}.`
+  }
   const commented = rows.map((text, index) => references[index] === text ? text : text.replace(/^(\s*)/, '$1// '))
   const renamed = renameSymbols(commented.join('\n'), replacements, points).split('\n')
   for (const [row, name] of promotions) renamed[row - 1] = renamed[row - 1].replace(/^(\s*)/, `$1${name} = `)

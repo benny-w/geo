@@ -25,11 +25,12 @@
 }
 
 .renaming-header strong { margin-inline: 3px 6px; }
-.renaming-status { flex-basis: 100%; color: var(--ui-error); }
+.renaming-status { flex-basis: 100%; color: var(--ui-error); overflow-wrap: anywhere; }
 
 .renaming-objects {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-start;
   gap: 6px;
   padding: 2px;
   margin-inline: 6px;
@@ -66,6 +67,22 @@
 }
 
 .renaming-object input { font-size: 12px; }
+
+.renaming-compact {
+  width: 96px;
+  padding: 2px 4px;
+}
+
+.renaming-compact label {
+  grid-template-columns: fit-content(42%) minmax(0, 1fr);
+}
+
+.renaming-compact label span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .renaming-anchored {
   position: absolute;
   left: var(--renaming-left);

@@ -112,6 +112,14 @@ test('a rename cannot comment out its own definition or change dangling referenc
   assert.equal(document.source, before.source)
 })
 
+test('a reference conflict identifies the requested name, its original object, and the reference row', () => {
+  const source = 'A=(0,0)\nB=(2,0)\nAB'
+  const document = createDocument(source)
+  assert.equal(document.renameObjects([{ row: 3, name: 'AB' }]),
+    'Cannot rename the object on line 3 to “AB”. That name is already referenced on line 3.')
+  assert.equal(document.source, source)
+})
+
 test('explicit renames retain tangent identities and branch ordering', () => {
   const document = createDocument('O=(0,0)\nc=Circle(O,1)\nA=Point()\nt=TangentList(A,c)')
   document.beginPointMove(3).move({ x: 2, y: 0 })

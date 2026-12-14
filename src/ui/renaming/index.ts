@@ -25,29 +25,32 @@ export function createRenamingWizard(form: HTMLFormElement, toggle: HTMLButtonEl
   const events = new AbortController(), options = { signal: events.signal }
   let drafts: ReturnType<typeof makeDraft>[] = []
 
-  function field(card: HTMLElement, caption: string, title: string, value: string, placeholder = '') {
+  function field(card: HTMLElement, caption: string, accessibleName: string, value: string, placeholder = '') {
     const label = doc.createElement('label')
+    const text = doc.createElement('span')
     const input = doc.createElement('input')
-    label.textContent = caption === 'Variable name' ? 'Variable' : caption
+    text.textContent = caption
     input.value = value
     input.placeholder = placeholder
     input.autocomplete = 'off'
     input.spellcheck = false
-    input.setAttribute('aria-label', `${caption} for ${title}`)
-    label.append(input)
+    input.setAttribute('aria-label', accessibleName)
+    label.append(text, input)
     card.append(label)
     return input
   }
 
   function makeDraft(object: RenamingObject) {
     const card = doc.createElement('div')
-    card.className = 'renaming-object ui-popup'
+    card.className = object.label ? 'renaming-object ui-popup' : 'renaming-object renaming-compact ui-popup'
     const title = object.name || `Line ${object.row}`
-    const heading = doc.createElement('strong')
-    heading.textContent = title
-    card.append(heading)
-    const name = field(card, 'Variable name', title, object.name)
-    const label = object.label && field(card, 'Label', title, object.label.text, object.label.automatic)
+    if (object.label) {
+      const heading = doc.createElement('strong')
+      heading.textContent = title
+      card.append(heading)
+    } else card.dataset.tooltip = title
+    const name = field(card, object.label ? 'Variable' : title, `Variable name for ${title}`, object.name)
+    const label = object.label && field(card, 'Label', `Label for ${title}`, object.label.text, object.label.automatic)
     return { object, card, name, label }
   }
 

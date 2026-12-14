@@ -763,8 +763,11 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
           const object = attributeObject(document.result, row)
           if (!object) continue
           for (const side of sides.get(row) ?? []) entries.push({ row, key: labelId(row, `edge:${side}`), name: side, side })
-          entries.push({ row, key: labelId(row), name: object.name ?? '',
-            ...(object.label ? { label: { text: rowAttributes(row).label ?? '', automatic: object.defaultLabel } } : {}) })
+          const name = object.name ?? ''
+          const style = rowAttributes(row)
+          const text = style.label ?? (style.labelVisible && !style.hidden ? object.defaultLabel : '')
+          entries.push({ row, key: labelId(row), name,
+            ...(object.label && text.trim() && text !== name ? { label: { text: style.label ?? '', automatic: object.defaultLabel } } : {}) })
         }
         return entries
       },
@@ -775,8 +778,8 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
           if (side) continue
           const object = attributeObject(document.result, row)
           const current = attributes.rows.get(row)?.label
-          if (current && current === object?.defaultLabel && name.trim() !== object.name) {
-            labels.set(row, { label: undefined })
+          if (current && current === object?.name) {
+            labels.set(row, { label: current === object.defaultLabel ? undefined : name.trim() })
           }
         }
         for (const { row, text } of edits) labels.set(row, { label: text.trim() ? text : undefined })
