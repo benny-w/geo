@@ -316,6 +316,16 @@
             <div id="configuration-function-suggestions" class="function-suggestions ui-popup" role="listbox" aria-label="Functions" hidden></div>
             <textarea id="configuration-conditions" class="configuration-conditions ui-code" aria-label="Configuration conditions"
               wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+            <label for="configuration-alignment">Line alignment</label>
+            <select id="configuration-alignment" class="configuration-alignment">
+              <option value="">None</option>
+              <option value="horizontal">Horizontal</option>
+              <option value="vertical">Vertical</option>
+            </select>
+            <div class="configuration-alignment-points" hidden>
+              <label>First point<select class="configuration-alignment-first"></select></label>
+              <label>Second point<select class="configuration-alignment-second"></select></label>
+            </div>
             <fieldset class="configuration-symmetries">
               <legend>Count as distinct</legend>
               <label><input type="checkbox" class="configuration-count-rotations" /> Rotations</label>

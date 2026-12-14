@@ -3,7 +3,7 @@
  * systems; deterministic dispersed restarts escape local minima and singular seeds.
  */
 import { dampedLeastSquaresStep } from './damped-system'
-import { conditionsHold } from './conditions'
+import { conditionsHold, restrictionPrecision } from './conditions'
 import { projectionImproves, projectionResidual, projectionValue, projectionWeights } from './projection-metric'
 import type { ConditionResidual } from './types'
 import type { ConfigurationSymmetries } from './configuration-equivalence'
@@ -27,6 +27,12 @@ export interface ConfigurationSearchOptions extends ConfigurationSymmetries {
   onProgress?: (fraction: number) => void
 }
 
+interface ConfigurationStarts {
+  preferred?: readonly number[][]
+  center?: readonly number[]
+  spread?: readonly number[]
+}
+
 const primes = [2]
 
 // Halton samples spread restarts across all coordinates without random global state.
@@ -47,11 +53,11 @@ export async function configurationSearch(
   test: (coordinates: readonly number[], restart: number) => readonly ConditionResidual[] | undefined,
   accept: (coordinates: readonly number[], restart: number) => boolean,
   options: ConfigurationSearchOptions = {},
-  alternateStart?: number[],
+  starts: ConfigurationStarts = {},
 ): Promise<void> {
   const limit = Math.max(1, Math.min(configurationLimit, options.limit ?? configurationLimit))
-  const budget = options.maxEvaluations ?? 18000
-  const restarts = options.restarts ?? 64
+  const budget = options.maxEvaluations ?? 48000
+  const restarts = options.restarts ?? 256
   let evaluations = 0, found = 0
   let restartProgress = 0, reportedPercent = -1
   function report(fraction: number) {
@@ -120,47 +126,53 @@ export async function configurationSearch(
     return undefined
   }
 
-  type InitialRetry = 'balanced' | 'alternate'
-  let globalRestart = 0, continuationAttempt = 0
-  let initialRetry: InitialRetry | undefined
+  const preferred = [Array<number>(dimensions).fill(0), ...(starts.preferred ?? [])]
+  const radii = [0.5, 1, 0.25, 2, 0.125, 4, 8, 16]
+  let globalRestart = 0, continuationAttempt = 0, retryInitial = false
   report(0)
   for (let restart = 0; restart < restarts && !stopped(); restart++) {
     restartProgress = restart / Math.max(1, restarts)
     reportWork()
     await options.yieldControl?.()
-    // Interleave continuation along known feasible families with global discovery.
-    const nearby = restart % 4 ? await continueFromSolution(continuationAttempt++) : undefined
-    const retry: InitialRetry | undefined = found ? undefined : initialRetry
-    initialRetry = undefined
+    // Reserve global starts even when a known family can supply many tangents.
+    const nearby = globalRestart >= preferred.length && restart % 2 === 1
+      ? await continueFromSolution(continuationAttempt++) : undefined
+    const retry = retryInitial && !found && !nearby
+    retryInitial = false
     const branch = nearby?.restart ?? (retry ? 0 : globalRestart++)
-    const radius = [1, 3, 10, 30][Math.floor(branch / 8) % 4]
-    const alternate = retry === 'alternate' ? alternateStart : undefined
-    let x = nearby?.coordinates ?? alternate ??
-      Array.from({ length: dimensions }, (_, j) => branch ? radius * dispersed(branch, j) : 0)
+    const dispersedIndex = branch - preferred.length
+    let x = nearby?.coordinates ?? preferred[branch] ??
+      Array.from({ length: dimensions }, (_, j) => {
+        const centered = dispersedIndex % 3 !== 2
+        const radius = radii[dispersedIndex % radii.length]
+        return (centered ? starts.center?.[j] ?? 0 : 0) +
+          radius * (centered ? starts.spread?.[j] ?? 1 : 1) * dispersed(dispersedIndex, j)
+      })
     let raw = nearby?.residuals ?? sample(x, branch)
     if (!raw) continue
     // Freeze normalization within a solve: varying scales must not create descent
     // merely by inflating the denominator of an unsatisfied comparison.
     const scales = raw.map(r => r.normalization ?? 1)
     const hasInequality = raw.some(r => r.relation === 'lessEqual' && !r.discrete)
-    if (!nearby && branch === 0 && hasInequality) {
-      if (!retry) initialRetry = 'balanced'
-      if (retry === 'balanced' && alternateStart) initialRetry = 'alternate'
-    }
+    if (!restart && hasInequality) retryInitial = true
     // A violated inequality can dominate the correction at one scale and barely
     // affect it at another. Try locally balanced corrections as well as fixed scales.
-    const balance = !nearby && hasInequality && (retry === 'balanced' || branch % 2 === 1)
+    const balance = !nearby && (retry || branch % 3 === 1)
     let weights = scales.map(() => 1)
     const vector = (values: readonly ConditionResidual[]) => values.map((r, i) =>
       projectionResidual(r) * (r.normalization ?? 1) / scales[i])
     let r = vector(raw), damping = 1e-3
     let columns: number[][] | undefined
-    for (let iteration = 0; iteration < 90 && !stopped(); iteration++) {
-      restartProgress = (restart + iteration / 90) / Math.max(1, restarts)
+    // Give shallow starts a chance across the whole domain before spending
+    // longer on any one basin. Keep extra correction time for the live diagram,
+    // continuation, and periodic deeper starts.
+    const iterations = nearby || branch < preferred.length || branch % 5 === 0 ? 90 : 28
+    for (let iteration = 0; iteration < iterations && !stopped(); iteration++) {
+      restartProgress = (restart + iteration / iterations) / Math.max(1, restarts)
       reportWork()
       if (iteration % 3 === 0) await options.yieldControl?.()
       if (stopped()) break
-      if (conditionsHold(raw, 1e-9)) {
+      if (conditionsHold(raw, restrictionPrecision)) {
         if (accept(x, branch)) {
           found++
           seeds.push({ coordinates: [...x], residuals: raw, restart: branch })

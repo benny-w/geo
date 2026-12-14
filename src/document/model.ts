@@ -33,8 +33,7 @@ import { isRestriction, restrictedPointOrigins } from '../language/restrictions'
 import { literalPoint } from '../language/editable-points'
 import { createDefinitionRenamer, prepareObjectRenames, type ObjectRename, type ObjectRenameConflict } from './renaming'
 import { remapConstructionHistory } from '../language/clipboard-history'
-import { configurationConditions, configurationResiduals, findConfigurations } from '../language/configuration'
-import type { ConfigurationSearchOptions } from '../geometry/configuration-search'
+import { configurationConditions, configurationResiduals, findConfigurations, type ConfigurationOptions } from '../language/configuration'
 import { conditionsHold } from '../geometry/conditions'
 import { uncommented } from '../language/comments'
 import { restrictionContinuation } from './restriction-continuation'
@@ -535,24 +534,24 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
     return true
   }
 
-  async function configurations(conditions: string, options: ConfigurationSearchOptions = {}): Promise<DocumentSnapshot[]> {
+  async function configurations(conditions: string, options: ConfigurationOptions = {}): Promise<DocumentSnapshot[]> {
     const before = snapshot()
     const allowedErrors = new Set(result.errors.map(error => error.row))
     const restrictionRows = new Set(lines.flatMap(line => line.statement && isRestriction(line.statement.expression) ? [line.row] : []))
-    const candidates = await findConfigurations(before.source, result.pointInputs, result.sliderInputs,
-      before.intersections, conditions, options)
-    const prepared = configurationConditions(conditions)
+    const prepared = configurationConditions(conditions, options.alignment)
     const isolated = createDocument()
     const snapshots: DocumentSnapshot[] = []
-    for (const candidate of candidates) {
+    await findConfigurations(before.source, result.pointInputs, result.sliderInputs, before.intersections, prepared, candidate => {
       isolated.restore(before)
-      if (!isolated.applyConfiguration(candidate.inputs, candidate.intersections)) continue
-      if (isolated.result.errors.some(error => restrictionRows.has(error.row) || !allowedErrors.has(error.row))) continue
+      if (!isolated.applyConfiguration(candidate.inputs, candidate.intersections)) return false
+      if (isolated.result.errors.some(error => restrictionRows.has(error.row) || !allowedErrors.has(error.row))) return false
       try {
-        if (conditionsHold(configurationResiduals(prepared, isolated.result))) snapshots.push(isolated.snapshot())
-      } catch { /* A restored candidate must still satisfy every condition. */ }
-    }
-    return snapshots
+        if (!conditionsHold(configurationResiduals(prepared, isolated.result, options.alignment))) return false
+      } catch { return false }
+      snapshots.push(isolated.snapshot())
+      return true
+    }, options)
+    return options.cancelled?.() ? [] : snapshots
   }
 
   function usedNames() { return new Set([

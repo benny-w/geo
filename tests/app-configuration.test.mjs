@@ -140,6 +140,55 @@ test('symmetry checkboxes change result counts and invalidate stale choices', as
   assert.equal(app.wizardResults.children.length, 0)
 })
 
+test('aligning a pair of points constrains candidates and treats rotations as equivalent', async t => {
+  const app = pointApp(t, 'A=(0,0)\nB=(1,2)\nMidpoint(A,B)\nn=1')
+  const { direction, points, first, second } = app.wizardAlignment
+  const rotations = app.wizardSymmetries.rotations
+  emit(app.wizardToggle, 'click')
+  assert.deepEqual(first.children.map(option => option.textContent), ['Choose point', 'A', 'B', 'Row 3'])
+  assert.equal(points.hidden, true)
+
+  rotations.checked = true
+  direction.value = 'horizontal'
+  emit(direction, 'change')
+  assert.equal(points.hidden, false)
+  assert.equal(rotations.checked, false)
+  assert.equal(rotations.disabled, true)
+  first.value = second.value = 'B'
+  search(app, 'AB==3')
+  assert.equal(app.wizardStatus.textContent, 'Choose two different points for alignment.')
+
+  second.value = 'row:3'
+  emit(second, 'change')
+  search(app, 'AB==3')
+  await finished(app)
+  assert.equal(app.wizardResults.children.length, 1)
+  emit(app.wizardResults.children[0], 'click')
+  const [, b, c] = app.dots()
+  assert.ok(Math.abs(b[1] - c[1]) < 0.001)
+  assert.ok(Math.abs(b[0] - c[0]) > 1)
+
+  direction.value = 'vertical'
+  emit(direction, 'change')
+  assert.equal(app.wizardResults.children.length, 0)
+  search(app, 'AB==3')
+  await finished(app)
+  assert.equal(app.wizardResults.children.length, 1)
+  emit(app.wizardResults.children[0], 'click')
+  const [, verticalB, verticalC] = app.dots()
+  assert.ok(Math.abs(verticalB[0] - verticalC[0]) < 0.001)
+  assert.ok(Math.abs(verticalB[1] - verticalC[1]) > 1)
+
+  app.edit('A=(0,0)\nD=(1,2)')
+  assert.deepEqual(second.children.map(option => option.value), ['', 'A', 'D'])
+  assert.equal(second.value, '')
+  direction.value = ''
+  emit(direction, 'change')
+  assert.equal(points.hidden, true)
+  assert.equal(rotations.checked, true)
+  assert.equal(rotations.disabled, false)
+})
+
 test('browsing large and small configurations refits zoom in both directions with undo and redo', async t => {
   const app = pointApp(t, 'A=(0,0)\nB=(1,0)\nC=(A+B)/2+(0,1)')
   search(app, 'AB>=1\nAB<=100')

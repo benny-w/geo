@@ -335,7 +335,15 @@ export function editorFixture(source = '') {
     checkbox.checked = false
     return [name, checkbox]
   }))
-  wizardForm.append(wizardInput, ...Object.values(wizardSymmetries), wizardSubmit)
+  const wizardAlignment = Object.fromEntries(['direction', 'points', 'first', 'second'].map(name => {
+    const node = doc.createElement(name === 'points' ? 'div' : 'select')
+    node.className = name === 'direction' ? 'configuration-alignment' : `configuration-alignment-${name}`
+    node.value = ''
+    return [name, node]
+  }))
+  wizardAlignment.points.hidden = true
+  wizardAlignment.points.append(wizardAlignment.first, wizardAlignment.second)
+  wizardForm.append(wizardInput, wizardAlignment.direction, wizardAlignment.points, ...Object.values(wizardSymmetries), wizardSubmit)
   wizard.append(wizardClose, wizardForm, wizardProgress, wizardStatus, wizardResults)
   const asymptoteToggle = doc.createElement('button'), asymptoteBadge = doc.createElement('div')
   const asymptote = doc.createElement('aside')
@@ -350,7 +358,7 @@ export function editorFixture(source = '') {
   return { panel, input, axesToggle, numberInput, numberForm, numberField, numberError, numberCancel, toggles, menus, choices, popup, popupElements, toolbar, tools,
     commandDialog, commandForm, commandFields, constructionFeedback,
     canvasMenu, menuElements, commentColorPopup,
-    wizard, wizardToggle, wizardForm, wizardInput, wizardSubmit, wizardClose, wizardStatus, wizardProgress, wizardResults, wizardSymmetries,
+    wizard, wizardToggle, wizardForm, wizardInput, wizardSubmit, wizardClose, wizardStatus, wizardProgress, wizardResults, wizardSymmetries, wizardAlignment,
     asymptote, asymptoteToggle, asymptoteBadge, asymptoteNodes,
     errors: elements['[role="status"]'], elements }
 }

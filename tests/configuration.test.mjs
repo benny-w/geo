@@ -130,6 +130,79 @@ b1 = Segment(C, D)`
   }
 })
 
+test('a line-restricted circle configuration is recovered from distorted or undefined starting diagrams', async () => {
+  const source = `A = (-3.126,2.041)
+B = (-3.394,-1.507)
+C = (-2.932,-2.244)
+c, a, b, t = Polygon(A, B, C)
+G=Centroid(A,B,C)
+D=Point(Line(A,B))
+w=Circle(B,D,C)
+E=Intersect(AC,w)
+Restrict(D,GD==GE)
+P=Foot(A,BC)
+X=Intersect(Segment(A,P),w)
+Y=Intersect(AX,Circle(B,X,C),2)
+Circumradius(C,E,B)`
+  const lengths = 'AX==3\nAY==10\nAG==4'
+  const upright = lengths + '\nB.y == C.y < A.y'
+  const starts = [
+    { label: 'original', conditions: lengths, moves: [] },
+    { label: 'original with upright condition', conditions: upright, moves: [] },
+    { label: 'distorted', conditions: lengths, moves: [[3, 1, 4], [2, -6, 2]] },
+    { label: 'upside down', conditions: upright, moves: [[1, 3, -6], [2, -3, 0], [3, 2, 0]] },
+    { label: 'coincident', conditions: upright, moves: [[2, -2.932, -2.244]] },
+  ]
+  for (const { label, conditions, moves } of starts) {
+    const doc = createDocument(source)
+    for (const [row, x, y] of moves) assert.ok(doc.beginPointMove(row).move({ x, y }))
+    const before = doc.snapshot()
+    const candidates = await doc.configurations(conditions)
+    assert.deepEqual(doc.snapshot(), before)
+    assert.equal(candidates.length, 1, `unique configuration from the ${label} diagram`)
+    doc.restore(candidates[0])
+    assert.deepEqual(doc.result.errors, [])
+    verify(doc, conditions + '\nGD==GE\nAB==4*sqrt(3)\nAC==AB\nBC==AB\nCircumradius(C,E,B)==3.5')
+  }
+})
+
+test('a slope condition preserves the freedom to rotate a starting diagram', async () => {
+  const doc = createDocument('A=(2,1)\nB=(4,5)')
+  const conditions = 'AB==3\nSlope(AB)==0'
+  const [candidate] = await doc.configurations(conditions, { limit: 1 })
+  assert.ok(candidate)
+  doc.restore(candidate)
+  verify(doc, conditions)
+})
+
+test('numeric length targets set a search scale even when the initial points coincide', async () => {
+  const doc = createDocument('A=Point()\nB=Point()')
+  const conditions = 'AB==1000000'
+  const [candidate] = await doc.configurations(conditions, { limit: 1 })
+  assert.ok(candidate)
+  doc.restore(candidate)
+  verify(doc, conditions)
+})
+
+test('explicit alignment quotients out rotations and keeps the two reflected triangle shapes', async () => {
+  const source = 'A=(2,1)\nB=(4,5)\nC=(3,2)'
+  const lengths = 'AB==3\nBC==4\nAC==5'
+  for (const [direction, axis] of [['horizontal', 'y'], ['vertical', 'x']]) {
+    const doc = createDocument(source)
+    const alignment = { direction, first: 'A', second: 'B' }
+    const candidates = await doc.configurations(lengths, { alignment, countRotations: true, countReflections: true })
+    assert.equal(candidates.length, 2, direction)
+    const handedness = new Set()
+    for (const candidate of candidates) {
+      doc.restore(candidate)
+      verify(doc, lengths + `\nA.${axis}==B.${axis}`)
+      const a = doc.getPoint('A'), b = doc.getPoint('B'), c = doc.getPoint('C')
+      handedness.add(Math.sign((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)))
+    }
+    assert.deepEqual(handedness, new Set([-1, 1]), direction)
+  }
+})
+
 test('one-dimensional circle, segment and moving-curve inputs stay constrained; aliases and computed points stay fixed', async () => {
   const doc = createDocument('A=(0,0)\nB=(4,0)\nc=Circle(A,4)\nP=Point(c)\nQ=Point(Segment(A,B))\nR=P\nF=A+B')
   const conditions = 'A.x==0\nA.y==0\nB.x==4\nB.y==0\nPB==4\nAQ==2\nR.y>0\nF.x==4'

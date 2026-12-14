@@ -12,7 +12,7 @@ const settle = () => new Promise(resolve => setTimeout(resolve, 0))
 function sidebar(t) {
   const dom = editorFixture(), pending = []
   const wizard = createConfigurationWizard(dom.wizard, dom.wizardToggle, {
-    open() {}, choose() { return true },
+    open() {}, pointReferences: () => [], choose() { return true },
     search(source, symmetries, cancelled, progress) {
       return new Promise((resolve, reject) => pending.push({ resolve, reject, cancelled, progress }))
     },

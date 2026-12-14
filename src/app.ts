@@ -28,6 +28,7 @@ import { lineDisplayGeometry, lineExtentAfterPointChanges, pointsOnLine, setOute
 import { extendedLineGeometry } from './canvas/rendering/line-arrows'
 import { createConfigurationWizard } from './ui/configuration/index'
 import type { ProgramResult } from './language/types'
+import { realAffinePoint } from './geometry/projective'
 import { viewContainingPoints, type ScreenPoint } from './canvas/view'
 import { keyboardDelta, nudgeWorldPoint } from './canvas/keyboard'
 import { createRecentColors, type RecentColors } from './presentation/recent-colors'
@@ -798,7 +799,11 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
   if (wizardElement?.querySelector('.configuration-conditions') && wizardToggle) {
     wizard = createConfigurationWizard(wizardElement, wizardToggle, {
       open() { renaming?.close(); movingPoints?.close(false); asymptote?.close(); cancelDrags(); construction.cancel(); popup.close() },
-      async search(source, symmetries, cancelled, onProgress) {
+      pointReferences: () => document.result.graphs.flatMap(({ row, name, equation, trace }) => {
+        if (trace || equation.kind !== 'point' || equation.point.cp && !realAffinePoint(equation.point.cp)) return []
+        return [name ?? row]
+      }),
+      async search(source, searchOptions, cancelled, onProgress) {
         cancelDrags()
         construction.cancel()
         configurationResult = document.result
@@ -806,7 +811,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
         configurations = []
         let lastYield = 0
         const candidates = await document.configurations(source, {
-          ...symmetries,
+          ...searchOptions,
           cancelled: () => cancelled() || owner !== document.result,
           onProgress(fraction) { if (!cancelled() && owner === document.result) onProgress(fraction) },
           async yieldControl() {
@@ -1431,6 +1436,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
       configurations = []
       configurationResult = undefined
     }
+    wizard?.refreshPoints()
     popup.close()
     canvasMenu?.close()
     refreshInversion()

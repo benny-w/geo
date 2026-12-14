@@ -407,16 +407,25 @@ Search varies eligible original free/constrained inputs, including unmentioned
 free points; aliases share one input, locked points and sliders stay fixed.
 Calculated/extracted points follow definitions. Existing restrictions are included.
 Trials never modify the live document or its history and yield for cancellation.
-For numerical inequalities, some starts balance corrections by each condition's
-local sensitivity. The search can also retry from a half-turn of the starting
-diagram when the orientation can vary. Every candidate must satisfy all conditions.
+The wizard tries the current drawing, rotated and spread-out starting layouts
+where applicable, and dispersed starts at several scales. It follows feasible
+families while continuing to search for separate solutions. Numerical corrections
+can balance conditions by their local sensitivity. A candidate counts only when
+it still satisfies the conditions after restoration into an isolated document.
+
+Under **Line alignment**, choose **Horizontal** or **Vertical** and select two
+different points. Unnamed points appear by row number. The line through the
+points must have the selected orientation in every result. This can be the only
+condition. Alignment automatically groups rotations and leaves the reflection
+and translation options available.
 
 **Count as distinct** independently includes rotation, reflection, and translation;
 all start off. Congruence compares participating point identities/distances, with
 centroid, pair direction, and handedness according to those options. Translation
 normalization centers the actual diagram only when fixed geometry and every
-condition permit it, using a single-axis shift if needed. Samples are numerical,
-not uniform or exhaustive; failure proves no impossibility.
+condition permit it, using a single-axis shift if needed. Results are samples
+from a bounded numerical search. Narrow, distant, or nearly singular solutions
+can still be missed, and an empty result leaves feasibility undecided.
 
 For finite complex configurations, comparison packs bilinear squared distances,
 complex centroid/direction, and oriented area as required by these options.

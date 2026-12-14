@@ -1,13 +1,20 @@
 /* Sidebar events, cancellable searches, and candidate selection; no evaluation. */
 import { wizardAnchor } from '../toolbar/wizards'
+import { setSelectOptions } from '../select-options'
 import { getSettings, subscribeSettings } from '../../settings/model'
 import { bindSuggestions } from '../editor/suggestions'
 import type { ConfigurationSymmetries } from '../../geometry/configuration-equivalence'
 import { configurationLimit } from '../../geometry/configuration-search'
+import type { ConfigurationAlignment } from '../../language/configuration'
+
+type PointReference = ConfigurationAlignment['first']
+const pointOptionId = (point: PointReference) => typeof point === 'number' ? `row:${point}` : point
 
 export interface ConfigurationActions {
   open(): void
-  search(source: string, symmetries: ConfigurationSymmetries, cancelled: () => boolean, onProgress: (fraction: number) => void): Promise<number>
+  pointReferences(): PointReference[]
+  search(source: string, options: ConfigurationSymmetries & { alignment?: ConfigurationAlignment },
+    cancelled: () => boolean, onProgress: (fraction: number) => void): Promise<number>
   choose(index: number): boolean
 }
 
@@ -24,9 +31,36 @@ export function createConfigurationWizard(element: HTMLElement, toggle: HTMLButt
   const rotations = element.querySelector<HTMLInputElement>('.configuration-count-rotations')!
   const reflections = element.querySelector<HTMLInputElement>('.configuration-count-reflections')!
   const translations = element.querySelector<HTMLInputElement>('.configuration-count-translations')!
+  const direction = element.querySelector<HTMLSelectElement>('.configuration-alignment')!
+  const endpoints = element.querySelector<HTMLElement>('.configuration-alignment-points')!
+  const first = element.querySelector<HTMLSelectElement>('.configuration-alignment-first')!
+  const second = element.querySelector<HTMLSelectElement>('.configuration-alignment-second')!
   let generation = 0, busy = false
   let selected = -1
   let resultEvents = new AbortController()
+  let points: PointReference[] | undefined
+  let countUnalignedRotations = false
+
+  function refreshPoints() {
+    if (element.hidden) return
+    const references = actions.pointReferences()
+    if (points?.length === references.length && points.every((point, i) => point === references[i])) return
+    points = references
+    const choices = [{ id: '', name: 'Choose point' }, ...references.map(point => ({
+      id: pointOptionId(point), name: typeof point === 'number' ? `Row ${point}` : point,
+    }))]
+    for (const select of [first, second]) setSelectOptions(select, choices, choices.some(choice => choice.id === select.value) ? select.value : '')
+  }
+
+  function updateAlignmentControls() {
+    const aligned = !!direction.value
+    if (aligned && !rotations.disabled) {
+      countUnalignedRotations = rotations.checked
+      rotations.checked = false
+    } else if (!aligned && rotations.disabled) rotations.checked = countUnalignedRotations
+    rotations.disabled = aligned
+    endpoints.hidden = !aligned
+  }
 
   function invalidate() {
     generation++
@@ -55,11 +89,17 @@ export function createConfigurationWizard(element: HTMLElement, toggle: HTMLButt
     actions.open()
     element.hidden = false
     toggle.setAttribute('aria-expanded', 'true')
+    refreshPoints()
     input.focus()
   }, options)
   closeButton.addEventListener('click', close, options)
   input.addEventListener('input', invalidate, options)
   for (const checkbox of [rotations, reflections, translations]) checkbox.addEventListener('change', invalidate, options)
+  direction.addEventListener('change', () => {
+    updateAlignmentControls()
+    invalidate()
+  }, options)
+  for (const select of [first, second]) select.addEventListener('change', invalidate, options)
   element.addEventListener('keydown', event => {
     if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(); return }
     // Native text selection and text undo belong to the condition editor.
@@ -70,6 +110,17 @@ export function createConfigurationWizard(element: HTMLElement, toggle: HTMLButt
     event.preventDefault()
     if (busy) { invalidate(); return }
     invalidate()
+    const axis = direction.value
+    let alignment: ConfigurationAlignment | undefined
+    if (axis === 'horizontal' || axis === 'vertical') {
+      const from = points?.find(point => pointOptionId(point) === first.value)
+      const to = points?.find(point => pointOptionId(point) === second.value)
+      if (from === undefined || to === undefined || from === to) {
+        status.textContent = 'Choose two different points for alignment.'
+        return
+      }
+      alignment = { direction: axis, first: from, second: to }
+    }
     const current = generation
     const cancelled = () => current !== generation || events.signal.aborted
     busy = true
@@ -79,7 +130,8 @@ export function createConfigurationWizard(element: HTMLElement, toggle: HTMLButt
     status.textContent = 'Searching…'
     try {
       const count = await actions.search(input.value, {
-        countRotations: !!rotations.checked, countReflections: !!reflections.checked, countTranslations: !!translations.checked,
+        countRotations: !alignment && !!rotations.checked, countReflections: !!reflections.checked, countTranslations: !!translations.checked,
+        alignment,
       }, cancelled, fraction => {
         if (!cancelled()) progress.value = Math.max(progress.value, Math.min(0.99, fraction))
       })
@@ -120,5 +172,15 @@ export function createConfigurationWizard(element: HTMLElement, toggle: HTMLButt
     if (JSON.stringify(next.aliases) !== JSON.stringify(previous.aliases) ||
       JSON.stringify(next.disabledBuiltinAliases) !== JSON.stringify(previous.disabledBuiltinAliases)) invalidate()
   })
-  return { close, invalidate, dispose() { unsubscribe(); suggestions.dispose(); invalidate(); events.abort(); resultEvents.abort(); element.hidden = true; toggle.setAttribute('aria-expanded', 'false') } }
+  return { close, invalidate, refreshPoints, dispose() {
+    unsubscribe()
+    suggestions.dispose()
+    invalidate()
+    events.abort()
+    resultEvents.abort()
+    direction.value = first.value = second.value = ''
+    updateAlignmentControls()
+    element.hidden = true
+    toggle.setAttribute('aria-expanded', 'false')
+  } }
 }

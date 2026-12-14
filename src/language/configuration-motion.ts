@@ -29,7 +29,7 @@ function translatedValue(before: Value, after: Value, shift: Point): boolean {
 
 // Conservative: coordinate access, fixed inline points, and implicit equations may
 // anchor a construction to the world. Keep all search freedoms in those cases.
-export function permitsRigidMotion(expressions: readonly Expression[], result: ProgramResult): boolean {
+export function permitsRigidMotion(expressions: readonly Expression[], result: ProgramResult, translationOnly = false): boolean {
   if ([...result.pointInputs.values()].some(p => p.cp)) return false
   function visit(expression: Expression, root = false): boolean {
     switch (expression.kind) {
@@ -40,6 +40,12 @@ export function permitsRigidMotion(expressions: readonly Expression[], result: P
         return visit(expression.operand)
       }
       case 'binary': {
+        if (translationOnly && ['==', '!=', '<', '<=', '>', '>='].includes(expression.operator)) {
+          const { left, right } = expression
+          if (left.kind === 'member' && right.kind === 'member' &&
+            (left.name === 'x' || left.name === 'y') && left.name === right.name)
+            return visit(left.object) && visit(right.object)
+        }
         if (!['==', '!=', '<', '<=', '>', '>=', '&&'].includes(expression.operator)) {
           try { if (evaluateInProgram(expression, result, 'configuration-motion').kind === 'point') return false } catch { /* A collapsed figure can recover. */ }
         }
@@ -47,6 +53,12 @@ export function permitsRigidMotion(expressions: readonly Expression[], result: P
       }
       case 'call':
         return expression.name !== 'Graph' && (expression.name !== 'Point' || root) &&
+          (expression.name !== 'Slope' || translationOnly) &&
+          !['Dot', 'Cross', 'UnitVector', 'PerpendicularVector', 'Translate'].includes(expression.name) &&
+          (expression.name !== 'Length' || !translationOnly || expression.arguments.some(argument => {
+            try { return evaluateInProgram(argument, result, 'configuration-motion').kind === 'curve' }
+            catch { return false }
+          })) &&
           expression.arguments.every(arg => visit(arg)) && (!expression.conditionExpression || visit(expression.conditionExpression))
       case 'index': return visit(expression.object) && visit(expression.index)
       case 'list': return expression.items.every(item => visit(item))
