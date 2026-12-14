@@ -297,15 +297,16 @@ ellipse interiors, parabola focus side, and hyperbola focus-containing lobes;
 arcs and degenerate/empty conics have no such fill. Drawing and filled-area picking
 share the same geometry.
 
-Infinite-line extent modes are **Entire screen**, **Between points**, and
-**Outermost points**. Eligible endpoints require proven incidence, including
-hidden points; coordinate overlap is insufficient. Missing endpoints retain their
-choices for recovery and hide a bounded display until two are available. Display
-extent affects drawing, labels, picking, box selection, and snapping; calculations
-and constrained points use the full line. Multi-line edits preserve each line's
-endpoint choices. Outermost endpoints show arrows by default; **Show arrows**
-can hide the arrowheads while retaining draggable endpoints and extension distances.
-Segments/rays retain mathematical bounds.
+**Limit line to outermost points** bounds an infinite line by its outermost points.
+With the checkbox cleared, the line extends across the viewport. Eligible points
+require proven incidence, and hidden points count. A checked line is hidden until
+at least two eligible points are available. Display extent affects drawing, labels,
+picking, box selection, and snapping. Calculations and constrained points use the
+full line. **Show arrows** controls the arrowheads while retaining draggable
+endpoints and extension distances. Both the checkbox and the line extent shortcut
+preserve each line’s arrow settings. Segments and rays keep their mathematical
+bounds. Saved projects using **Between points** open with **Limit line to outermost
+points** checked.
 
 ### Labels and renaming
 

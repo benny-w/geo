@@ -6,7 +6,6 @@ import type { IntersectionTrack } from './geometry/intersection-tracking'
 import type { AttributeSnapshot, SavedAttributes } from './presentation/attribute-store'
 import type { ViewState } from './canvas/view'
 import { trimHistory, type HistoryState } from './document/history'
-import { namedReference } from './language/names'
 import { validColor } from './presentation/recent-colors'
 import { validCanvasComment } from './document/comments'
 import { validCanvasImage } from './document/images'
@@ -85,11 +84,9 @@ function attributes(value: unknown): value is SavedAttributes {
     (value.fillColor === undefined || value.fillColor === 'none' || value.fillColor === 'boundary' || validColor(value.fillColor)) &&
     (value.fillStyle === undefined || ['none', 'solid', 'striped', 'dotted', 'crosshatched'].includes(value.fillStyle as string)) &&
     (value.lineExtent === undefined || record(value.lineExtent) &&
-      ['screen', 'points', 'outermost'].includes(value.lineExtent.mode as string) &&
+      (value.lineExtent.mode === 'screen' || value.lineExtent.mode === 'outermost') &&
       (value.lineExtent.arrows === undefined || typeof value.lineExtent.arrows === 'boolean') &&
-      [value.lineExtent.startExtension, value.lineExtent.endExtension].every(distance => distance === undefined || finite(distance) && distance >= 0 && distance <= 1e12) &&
-      [value.lineExtent.from, value.lineExtent.to].every(reference => reference === undefined ||
-        text(reference) && (namedReference.test(reference) || /^row:(0|[1-9]\d*)$/.test(reference)))) &&
+      [value.lineExtent.startExtension, value.lineExtent.endExtension].every(distance => distance === undefined || finite(distance) && distance >= 0 && distance <= 1e12)) &&
     ['size', 'thickness'].every(key => value[key] === undefined || finite(value[key]) && value[key] > 0) &&
     (value.opacity === undefined || finite(value.opacity) && value.opacity >= 0 && value.opacity <= 1)
 }
@@ -110,7 +107,7 @@ function readMap<K, V>(value: unknown, key: (value: unknown) => value is K, item
   return new Map(value)
 }
 
-// Preserve choices and undo history saved under the earlier caption precision name.
+// Update retired attribute formats in both live and historical snapshots.
 function migrateAttributeEntries(value: unknown): unknown {
   if (!Array.isArray(value)) return value
   return value.map(entry => {
@@ -120,11 +117,23 @@ function migrateAttributeEntries(value: unknown): unknown {
       throw new Error('Invalid caption precision')
     }
     if (saved.decimalPlaces === undefined && significantFigures !== undefined) saved.decimalPlaces = significantFigures
+    if (record(saved.lineExtent)) {
+      const { from: _from, to: _to, ...extent } = saved.lineExtent
+      if (extent.mode === 'points') extent.mode = 'outermost'
+      saved.lineExtent = extent
+    }
     if (Array.isArray(saved.overrides)) {
       saved.overrides = saved.overrides.map(key => key === 'significantFigures' ? 'decimalPlaces' : key)
     }
     return [entry[0], saved]
   })
+}
+
+function readAttributeSnapshot(state: Record<string, unknown>): AttributeSnapshot {
+  return {
+    named: readMap(migrateAttributeEntries(state.named), text, attributes),
+    byLine: readMap(migrateAttributeEntries(state.byLine), positiveInteger, attributes),
+  }
 }
 
 function readSnapshot(state: unknown, legacy = false, fallbackAppearance?: AppearanceSettings, fallbackPreset?: string): WorkspaceSnapshot {
@@ -158,10 +167,7 @@ function readSnapshot(state: unknown, legacy = false, fallbackAppearance?: Appea
       lineSliders: readMap(document.lineSliders, positiveInteger, sliderInput),
       intersections: { pairs: readMap(document.intersections, text, track) },
     },
-    attributes: {
-      named: readMap(migrateAttributeEntries(state.attributes.named), text, attributes),
-      byLine: readMap(migrateAttributeEntries(state.attributes.byLine), positiveInteger, attributes),
-    },
+    attributes: readAttributeSnapshot(state.attributes),
     view: { center: state.view.center, scale: state.view.scale, ...(state.view.rotation ? { rotation: state.view.rotation as number } : {}) },
     axesVisible: legacy ? true : state.axesVisible as boolean,
   }
@@ -208,9 +214,7 @@ export function decodeWorkspace(raw: string): WorkspaceState {
   if (record(state.asymptote)) {
     try {
       const settings = validateAsymptoteSettings(state.asymptote.settings), a = state.asymptote.attributes
-      if (settings && record(a)) asymptote = { settings, attributes: {
-        named: readMap(a.named, text, attributes), byLine: readMap(a.byLine, positiveInteger, attributes),
-      } }
+      if (settings && record(a)) asymptote = { settings, attributes: readAttributeSnapshot(a) }
     } catch { /* Ignore damaged export preferences while retaining the drawing. */ }
   }
   const recentColors = Array.isArray(state.recentColors) ? state.recentColors.filter(validColor).slice(0, 12) : []

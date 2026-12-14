@@ -99,6 +99,11 @@ type: colors, point styles, dimensions, dashes, fills, labels, and marks.
 Locking a free point anchors its original input and aliases during dragging and
 solving; explicit coordinate edits still apply.
 
+Check **Limit line to outermost points** in a line’s attributes to bound its
+display. Clear it to extend the line across the viewport. Press **Shift+R** to
+toggle the checkbox for selected lines. Presets in **Settings → Canvas default
+styles** have a **Limit lines to outermost points** default.
+
 In object or note color controls, open **Custom color** (+) and click the
 eyedropper beside the preview, then click a visible canvas color, including an
 imported image. The sampled color applies immediately and is saved to the toolkit
@@ -201,6 +206,7 @@ Shortcuts**; tooltips show current bindings. Text fields retain native editing.
 | Rename / delete selection | Enter / Delete or Backspace |
 | Select / Point / Line / Segment / Circle / Intersect | V / P / L / S / C / I |
 | Fit all / Axes | F / Shift+G |
+| Toggle line extent for selected lines | Shift+R |
 | Insert note / image | Shift+O / Shift+U |
 
 During construction, undo first resets unfinished inputs; after completion it

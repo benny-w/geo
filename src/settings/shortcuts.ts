@@ -14,7 +14,7 @@ export const actionShortcutTargets = [
   { id: 'action:rename', label: 'Rename object', group: 'Object attributes', description: 'Rename the selected object and update its references.' },
   { id: 'action:labels', label: 'Toggle labels', group: 'Object attributes', description: 'Show or hide labels for the selected objects.' },
   { id: 'action:color', label: 'Change color', group: 'Object attributes', description: 'Open the color picker for the selected objects.' },
-  { id: 'action:extent', label: 'Toggle line extent', group: 'Object attributes', description: 'Switch selected infinite lines between the full screen and outermost points with arrows.' },
+  { id: 'action:extent', label: 'Toggle line extent', group: 'Object attributes', description: 'Toggle Limit line to outermost points for selected infinite lines.' },
   { id: 'action:visibility', label: 'Toggle visibility', group: 'Object attributes', description: 'Show or hide all selected objects in one undo step.' },
   { id: 'action:lock', label: 'Toggle point lock', group: 'Object attributes', description: 'Lock or unlock selected free points in one undo step.' },
   { id: 'action:attributes', label: 'Object attributes', group: 'Object attributes', description: 'Open all appearance controls for the selected objects.' },

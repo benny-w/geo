@@ -126,23 +126,6 @@ export function createAttributeStore(defaults: (target: AttributeTarget) => Obje
     }
   }
 
-  function updateEndpointReferences(reference: (value: string | undefined) => string | undefined) {
-    function update<K>(entries: Map<K, SavedAttributes>) {
-      for (const [key, value] of entries) {
-        if (!value.lineExtent) continue
-        entries.set(key, { ...value, lineExtent: { ...value.lineExtent,
-          from: reference(value.lineExtent.from), to: reference(value.lineExtent.to) } })
-      }
-    }
-    update(named)
-    update(byLine)
-  }
-
-  function moveEndpointRows(mapping: ReadonlyMap<number, number>) {
-    updateEndpointReferences(value => value?.startsWith('row:') ?
-      `row:${mapping.get(Number(value.slice(4))) ?? 0}` : value)
-  }
-
   return {
     get rows(): ReadonlyMap<number, ObjectAttributes> { return rows },
     applyStyle(style: (target: AttributeTarget) => ObjectAttributes): boolean {
@@ -170,9 +153,6 @@ export function createAttributeStore(defaults: (target: AttributeTarget) => Obje
         const saved = byLine.get(target.row)
         remember(target, saved ?? { ...baseAttributes(target), overrides: [] }, !!saved)
       }
-    },
-    renameReferences(previous: string, next: string) {
-      updateEndpointReferences(value => value === `name:${previous}` ? `name:${next}` : value)
     },
     initializePointAppearance(row: number) {
       byLine.set(row, { ...baseAttributes({ row, kind: 'point' }), overrides: [] })
@@ -253,17 +233,10 @@ export function createAttributeStore(defaults: (target: AttributeTarget) => Obje
     reconcile(previous: string, next: string, edit?: SourceEdit) {
       const oldRows = previous.split('\n')
       const nextRows = next.split('\n')
-      const surviving = reconcileLineInputs(oldRows, nextRows,
-        new Map(oldRows.map((_, index) => [index + 1, index + 1])), edit)
-      moveEndpointRows(new Map([...surviving].map(([row, oldRow]) => [oldRow, row])))
       byLine = reconcileLineInputs(oldRows, nextRows, byLine, edit)
     },
     deleteRows(removed: ReadonlySet<number>) {
       const deleted = [...removed].sort((a, b) => a - b)
-      const endpointRows = new Set([...named.values(), ...byLine.values()].flatMap(value =>
-        [value.lineExtent?.from, value.lineExtent?.to].flatMap(reference => reference?.startsWith('row:') ? [Number(reference.slice(4))] : [])))
-      moveEndpointRows(new Map([...endpointRows].filter(row => !removed.has(row))
-        .map(row => [row, row - deleted.filter(before => before < row).length])))
       byLine = new Map([...byLine].filter(([row]) => !removed.has(row))
         .map(([row, value]) => [row - deleted.filter(before => before < row).length, value]))
     },

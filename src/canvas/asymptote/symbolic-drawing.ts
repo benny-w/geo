@@ -67,14 +67,13 @@ export function symbolicDrawing(compiler: ReturnType<typeof compileSymbolic>, re
     let displayed = ref
     const style = attributes.lineExtent
     if (!source.inequality && geometry.inequality) {
-      if (!style || style.mode === 'screen') return
-      const onLine = pointsOnLine(result, source)
-      const endpoints = style.mode === 'points' ? [style.from, style.to].map(id => onLine.find(point => point.reference === id)) : onLine
-      if (endpoints.length < 2 || endpoints.some(point => !point)) return
+      if (style?.mode !== 'outermost') return
+      const endpoints = pointsOnLine(result, source)
+      if (endpoints.length < 2) return
       const points = endpoints.map(endpoint => {
-        const reference = endpoint!.reference
+        const reference = endpoint.reference
         const graph = result.graphs.find(graph => graph.equation.kind === 'point' && (graph.name ? `name:${graph.name}` : `row:${graph.row}`) === reference)
-        return graph && compiler.geometry(graph.row, graph.name)?.expression || coordinate(endpoint!.point)
+        return graph && compiler.geometry(graph.row, graph.name)?.expression || coordinate(endpoint.point)
       })
       const extent = findHelper('lineExtent', name => `${compiler.require('GeoCurve')} ${name}(GeoCurve line, pair[] points, real before, real after) {
   pair direction = unit(line.direction);
@@ -83,8 +82,8 @@ export function symbolicDrawing(compiler: ReturnType<typeof compileSymbolic>, re
   real first = min(positions)-before, last = max(positions)+after;
   return ${compiler.require('geoLine')}(line.origin+first*direction, (last-first)*direction, 1);
 }`)
-      const start = style.mode === 'outermost' ? style.startExtension ?? 14 / view.scale : 0
-      const end = style.mode === 'outermost' ? style.endExtension ?? 14 / view.scale : 0
+      const start = style.startExtension ?? 14 / view.scale
+      const end = style.endExtension ?? 14 / view.scale
       displayed = remember(compiler.require('GeoCurve'), `${object.name ?? 'line'}Extent`,
         call(extent, ref, array('pair', points), real(reversed ? end : start), real(reversed ? start : end)))
     }

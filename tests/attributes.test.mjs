@@ -120,23 +120,21 @@ test('angle display persists by name and snapshot while staying dormant on other
   assert.equal(store.rows.get(1).angleDisplay, 'directional')
 })
 
-test('line extent endpoints follow anonymous rows and snapshots without attaching to replacement points', () => {
-  const source = 'n=1\ng=Graph("y=0")\nPoint(g)\nPoint(g)'
+test('line extent and its extensions follow the line through row shifts and snapshot restore', () => {
+  const source = 'n=1\ng=Graph("y=0")\nPoint(g)'
   const line = row => ({ ...curve('g', row), line: true })
-  const { store, change, edit } = appearance(source, [line(2), point(undefined, 3), point(undefined, 4)])
-  change(2, { lineExtent: { mode: 'points', from: 'row:3', to: 'row:4' } })
+  const { store, change, edit } = appearance(source, [line(2), point(undefined, 3)])
+  const extent = { mode: 'outermost', startExtension: 2, endExtension: 3, arrows: false }
+  change(2, { lineExtent: extent })
   const original = store.snapshot()
-  edit(`x=2\n${source}`, [line(3), point(undefined, 4), point(undefined, 5)], { start: 0, end: 0 })
-  assert.deepEqual(store.rows.get(3).lineExtent, { mode: 'points', from: 'row:4', to: 'row:5' })
+  edit(`x=2\n${source}`, [line(3), point(undefined, 4)], { start: 0, end: 0 })
+  assert.deepEqual(store.rows.get(3).lineExtent, extent)
   store.deleteRows(new Set([1]))
-  store.resolve([line(2), point(undefined, 3), point(undefined, 4)])
-  assert.deepEqual(store.rows.get(2).lineExtent, { mode: 'points', from: 'row:3', to: 'row:4' })
-  store.deleteRows(new Set([3]))
   store.resolve([line(2), point(undefined, 3)])
-  assert.deepEqual(store.rows.get(2).lineExtent, { mode: 'points', from: 'row:0', to: 'row:3' })
+  assert.deepEqual(store.rows.get(2).lineExtent, extent)
   store.restore(original)
-  store.resolve([line(2), point(undefined, 3), point(undefined, 4)])
-  assert.deepEqual(store.rows.get(2).lineExtent, { mode: 'points', from: 'row:3', to: 'row:4' })
+  store.resolve([line(2), point(undefined, 3)])
+  assert.deepEqual(store.rows.get(2).lineExtent, extent)
 })
 
 test('line extent stays dormant through family changes and unrelated batch edits', () => {

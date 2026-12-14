@@ -185,7 +185,7 @@ test('successive inversions do not introduce projection candidates off the suppo
 test('line extent formatting inverts its displayed domain and survives project export', async () => {
   const { invertedLineDisplay } = await import(moduleUrl('src/presentation/inversion.ts'))
   const document = createDocument('O=(0,0)\nA=(0,1)\nB=(1,1)\nl=Line(A,B)')
-  const extent = { mode: 'points', from: 'name:A', to: 'name:B' }
+  const extent = { mode: 'outermost' }
   const image = invertedProgram(document.result, 'O', inversion).variables.get('l').equation
   const display = invertedLineDisplay(image, extent, document.result)
   assert.equal(withinImage(display, { x: -2, y: 2 }), false)

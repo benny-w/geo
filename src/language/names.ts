@@ -7,4 +7,3 @@ export const assignmentPrefix = new RegExp(`^\\s*${namePattern}\\s*=\\s*`)
 export const assignmentTargets = new RegExp(`^\\s*(${namePattern}(?:\\s*,\\s*${namePattern})*)\\s*=(?!=)`)
 // Include unfinished scripts so reference renames can wait for a valid name.
 export const definitionPattern = /^(\s*)([A-Za-z_][A-Za-z_0-9{}^']*)?(\s*=(?!=)[\s\S]*)$/
-export const namedReference = new RegExp(`^name:${namePattern}$`)

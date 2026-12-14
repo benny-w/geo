@@ -210,7 +210,7 @@ test('the preview renders at device resolution and stops painting after disposal
  assert.equal(calls.length,0)
 })
 
-test('all preset color pickers preview edits and explicitly save to the current project toolkit', t => {
+test('preset line extent and colors update defaults, and color pickers save to the project toolkit', t => {
  browserFixture(t)
  t.after(() => updateSettings(defaultSettings()))
  updateSettings(named())
@@ -225,13 +225,27 @@ test('all preset color pickers preview edits and explicitly save to the current 
  const selectors = ['list', 'new-default', 'project-default', 'project-name', 'name', 'fields', 'create', 'clone', 'delete', 'apply-all']
  const elements = Object.fromEntries(selectors.map(key => [`.settings-style-${key}`, doc.createElement('div')]))
  elements['.settings-style-preview canvas'] = canvas
- elements['.settings-style-fields'].querySelectorAll = selector => selector === '[data-appearance-color]' ? roots : []
+ const extent = doc.createElement('input')
+ extent.type = 'checkbox'
+ extent.dataset.appearance = 'lineExtent'
+ const fields = elements['.settings-style-fields']
+ fields.querySelectorAll = selector => selector === '[data-appearance-color]' ? roots : [extent]
  let toolkit = createRecentColors()
  const firstToolkit = toolkit
  const panel = createAppearanceSettings({ ownerDocument: doc, querySelector: selector => elements[selector] },
   { current: () => undefined, apply: () => false, colorToolkit: () => toolkit }, updateSettings, () => {})
  t.after(() => panel.dispose())
  panel.render()
+ assert.equal(extent.checked, false)
+ extent.checked = true
+ const change = new Event('change')
+ Object.defineProperty(change, 'target', { value: extent })
+ fields.dispatchEvent(change)
+ assert.equal(getSettings().customPresets[0].appearance.lineExtent, 'outermost')
+ assert.equal(getSettings().appearance.lineExtent, 'outermost')
+ extent.checked = false
+ panel.render()
+ assert.equal(extent.checked, true)
  for (const [index, root] of roots.entries()) {
   const input = root.querySelector('.attributes-custom-color')
   const color = ['#c0ffee', '#abcdef', '#fedcba'][index]

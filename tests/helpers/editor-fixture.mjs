@@ -127,10 +127,10 @@ export function editorFixture(source = '') {
   const popup = doc.createElement('div')
   const popupSelectors = ['.attributes-title', '.attributes-visible', '.attributes-controls', '.attributes-colors',
     '.attributes-point-style-row', '.attributes-point-style', '.attributes-thickness-row', '.attributes-size-row', '.attributes-opacity-row', '.attributes-thickness', '.attributes-size', '.attributes-opacity',
-    '.attributes-precision-row', '.attributes-precision', '.attributes-label-visible', '.attributes-label', '.attributes-angle-row', '.attributes-angle-display', '.attributes-extent', '.attributes-extent-mode',
-    '.attributes-extent-arrows-row', '.attributes-extent-arrows', '.attributes-endpoints', '.attributes-extent-from', '.attributes-extent-to', '.attributes-extent-status',
+    '.attributes-precision-row', '.attributes-precision', '.attributes-label-visible', '.attributes-label', '.attributes-angle-row', '.attributes-angle-display', '.attributes-extent', '.attributes-extent-outermost',
+    '.attributes-extent-arrows-row', '.attributes-extent-arrows', '.attributes-extent-status',
     '.attributes-line-label-position-row', '.attributes-line-label-position',
-    '.attributes-line-controls', '.attributes-line-endpoints', '.attributes-line-endpoint-groups',
+    '.attributes-line-controls',
     '.attributes-type-controls', '.attributes-dimensions', '.attributes-groups', '.attributes-label-row', '.attributes-label-toggle-text',
     '.attributes-custom-color', '.attributes-recent-colors', '.attributes-line-style-row', '.attributes-line-style',
     '.attributes-fill-style-row', '.attributes-fill-style', '.attributes-fill-controls',
@@ -154,9 +154,7 @@ export function editorFixture(source = '') {
   nest('controls', 'color-controls', 'type-controls', 'line-controls', 'label-row', 'line-label-position-row', 'groups')
   nest('line-controls', 'extent')
   nest('extent-arrows-row', 'extent-arrows')
-  nest('extent', 'extent-arrows-row', 'extent-mode', 'line-endpoints', 'line-endpoint-groups')
-  nest('line-endpoints', 'endpoints', 'extent-status')
-  nest('endpoints', 'extent-from', 'extent-to')
+  nest('extent', 'extent-outermost', 'extent-arrows-row', 'extent-status')
   nest('color-controls', 'colors', 'color-picker')
   nest('colors', 'color-picker-toggle')
   nest('color-picker', 'color-picker-menu')

@@ -729,6 +729,19 @@ test('outermost line exports and temporary presets retain the extended shaft and
  }
 })
 
+test('symbolic outermost line export uses all proven points and excludes coincidental overlap', async () => {
+ const { pointsOnLine, lineDisplayGeometry } = await import(moduleUrl('src/presentation/line-extent.ts'))
+ const drawing = scene('A=(-2,0)\nB=(2,0)\ng=Line(A,B)\nP=Foot((4,1),g)\nQ=(6,0)', true)
+ const line = drawing.objects.find(object => object.name === 'g')
+ const extent = { mode: 'outermost', arrows: false, startExtension: 1, endExtension: 2 }
+ line.sourceEquation = line.equation
+ line.equation = lineDisplayGeometry(line.equation, extent, pointsOnLine(drawing.program.result, line.equation))
+ line.attributes = { ...defaultAttributes, lineExtent: extent }
+ const source = asymptoteSource(measureContext(), drawing, { ...settings, symbolic: true })
+ assert.match(source, /gExtent = lineExtent\(g, new pair\[\] \{A, B, P\}, 1\.0, 2\.0\);/)
+ assert.match(source, /geoLinePath\(gExtent,/)
+})
+
 test('arrow scaling resizes the directed angle decoration while preserving its arc', () => {
   const construction = 'A=(1,0)\nB=(0,0)\nC=(1,1)\na=DirectedAngle(A,B,C)'
   const anglePaths = source => source.split('\n').filter(line => /^path a(?:_\d+)? =/.test(line))

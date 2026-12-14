@@ -147,27 +147,47 @@ test('saved angle display accepts both modes and rejects malformed values', t =>
   storage.dispose()
 })
 
-test('saved line extents reject invalid modes and endpoint references without blocking startup', t => {
+test('saved line extents reject malformed modes, arrows, and extensions without blocking startup', t => {
   const browser = browserFixture(t)
   browser.window.localStorage = memoryStorage()
   const document = createDocument('g=Graph("y=0")')
   const attributes = createAttributeStore()
   attributes.resolve([{ row: 1, name: 'g', kind: 'curve', line: true }])
-  attributes.update(1, { ...attributes.rows.get(1), lineExtent: { mode: 'points', arrows: false, from: 'row:0', to: 'name:B_{52}^2' } })
+  attributes.update(1, { ...attributes.rows.get(1), lineExtent: { mode: 'outermost', arrows: false, endExtension: 4 } })
   const state = { document: document.snapshot(), attributes: attributes.snapshot(),
     view: { center: { x: 0, y: 0 }, scale: 60 }, sliderPositions: new Map() }
   const storage = createWorkspaceStorage(() => state)
   emit(browser.window, 'pagehide')
   const raw = browser.window.localStorage.getItem('geometryapp.workspace')
   assert.deepEqual(storage.load().attributes, state.attributes)
-  for (const extent of [null, { mode: 'bad' }, { mode: 'outermost', arrows: 'false' }, { mode: 'points', from: 1 }, { mode: 'points', to: 'row:-1' },
-    { mode: 'points', to: 'name:B_{52' }, { mode: 'points', to: 'name:B^2' }]) {
+  for (const extent of [null, { mode: 'bad' }, { mode: 'outermost', arrows: 'false' },
+    { mode: 'outermost', startExtension: -1 }, { mode: 'outermost', endExtension: '4' }]) {
     const invalid = JSON.parse(raw)
     invalid.attributes.named[0][1].lineExtent = extent
     browser.window.localStorage.setItem('geometryapp.workspace', JSON.stringify(invalid))
     assert.equal(storage.load(), undefined)
   }
   storage.dispose()
+})
+
+test('legacy line extents migrate in project attributes, undo history, and export preferences', () => {
+  const state = emptyWorkspace()
+  const style = { hidden: false, color: '#333333', overrides: ['lineExtent'] }
+  const before = { ...style, lineExtent: { mode: 'screen', from: 'name:A', to: 'name:B' } }
+  const after = { ...style, lineExtent: { mode: 'points', from: 'row:2', to: 'name:B', arrows: false, endExtension: 3 } }
+  const attributes = (value) => ({ named: new Map([['line:g', value]]), byLine: new Map([[1, value]]) })
+  const current = { ...state, attributes: attributes(after) }
+  const restored = decodeWorkspace(encodeWorkspace({ ...current,
+    history: { entries: [{ ...state, attributes: attributes(before) }, current], index: 1 },
+    asymptote: { settings: { unitSizeCm: 1, fontSizePt: 12, automatic: false, labelSizes: {} }, attributes: attributes(after) },
+  }))
+  const migrated = { mode: 'outermost', arrows: false, endExtension: 3 }
+  for (const snapshot of [restored, restored.history.entries[1], restored.asymptote]) {
+    assert.deepEqual(snapshot.attributes.byLine.get(1).lineExtent, migrated)
+    assert.deepEqual(snapshot.attributes.named.get('line:g').lineExtent, migrated)
+  }
+  assert.deepEqual(restored.history.entries[0].attributes.byLine.get(1).lineExtent, { mode: 'screen' })
+  assert.equal(encodeWorkspace(restored).includes('"mode":"points"'), false)
 })
 
 test('refresh restores exact code, full-precision points, constrained parameters, sliders, appearance, and view', t => {

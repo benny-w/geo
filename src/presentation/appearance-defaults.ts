@@ -1,8 +1,8 @@
 /* Project appearance defaults shared by settings, saving, and presentation. */
-import type { PointStyle } from './attributes'
+import type { LineExtent, PointStyle } from './attributes'
 
 export interface AppearanceSettings {
-  lineExtent: 'screen' | 'outermost'
+  lineExtent: LineExtent['mode']
   pointColor: string; curveColor: string; conicColor: string
   pointStyle: PointStyle; pointSize: number; thickness: number
   fill: boolean; fillConics: boolean; opacity: number

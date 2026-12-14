@@ -111,8 +111,11 @@ test('label, visibility, extent and lock shortcuts apply to selections with undo
  // Locked points remain anchored when dragged; one undo restores both.
  const source = app.input.value; app.drag(500, 560); assert.equal(app.input.value, source)
  app.undo(); app.flush()
- selected([3]); key('r'); app.open(3); assert.equal(app.field('extent-mode').value, 'outermost')
- key('r'); app.open(3); assert.equal(app.field('extent-mode').value, 'screen')
+ selected([3]); key('r'); app.open(3); assert.equal(app.field('extent-outermost').checked, true)
+ app.set('extent-arrows', false)
+ key('r'); app.open(3); assert.equal(app.field('extent-outermost').checked, false)
+ key('r'); app.open(3); assert.equal(app.field('extent-outermost').checked, true)
+ assert.equal(app.field('extent-arrows').checked, false)
  key('h'); app.open(3); assert.equal(app.field('visible').checked, false)
  app.undo(); app.open(3); assert.equal(app.field('visible').checked, true)
  assert.equal(app.input.value, source)

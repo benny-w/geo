@@ -23,7 +23,7 @@ import { createWorkspaceStorage, savedHistoryLimit, type WorkspaceSnapshot, type
 import { createNumberInput } from './ui/number-input/index'
 import { createConstructionController } from './construction'
 import { createAxesToggle, createViewActions } from './ui/view-controls/index'
-import { lineDisplayGeometry, lineExtentAfterPointChanges, pointsOnLine } from './presentation/line-extent'
+import { lineDisplayGeometry, lineExtentAfterPointChanges, pointsOnLine, setOutermostPoints } from './presentation/line-extent'
 import { extendedLineGeometry } from './canvas/rendering/line-arrows'
 import { createConfigurationWizard } from './ui/configuration/index'
 import type { ProgramResult } from './language/types'
@@ -176,7 +176,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
         // A custom polygon label belongs to the region; edges keep their own names.
         const polygon = rowValue(document.result, graph.row)?.kind === 'polygon'
         const edge = polygon && graph.equation.kind !== 'region'
-        const equation = value?.lineExtent && graph.equation.kind === 'line' ?
+        const equation = value?.lineExtent?.mode === 'outermost' && graph.equation.kind === 'line' ?
           lineDisplayGeometry(graph.equation, value.lineExtent, pointsOnLine(document.result, graph.equation)) : graph.equation
         const displayed = equation.kind === 'line' || equation.kind === 'conic' ? invertedLineDisplay(equation, value?.lineExtent, document.result) : equation
         return { ...graph, constructionColors: constructionHighlights.get(graph.row), equation: displayed, sourceEquation: graph.equation, regionOutline: !polygon,
@@ -527,8 +527,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     attributes.reconcile(document.source, prepared.source, prepared.edit)
     asymptoteAttributes.reconcile(document.source, prepared.source, prepared.edit)
     asymptoteAttributesSource = prepared.source
-    const rename = document.updateSource(prepared.source, prepared.edit, true)
-    if (rename) attributes.renameReferences(rename.previous, rename.next)
+    document.updateSource(prepared.source, prepared.edit, true)
     preserveLineEnds(previousResult, previousSource, prepared.edit)
     selectedRows = new Set()
     present()
@@ -648,7 +647,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
       const byLine = new Map(appearance.byLine)
       for (const [row, value] of fragment.workspace.attributes.byLine) {
         const target = pasted.mapping.get(row)
-        if (target) byLine.set(target, remapAttributes(value, pasted.names, pasted.mapping))
+        if (target) byLine.set(target, remapAttributes(value, pasted.names))
       }
       document.restore(pasted.document)
       attributes.restore({ named: appearance.named, byLine })
@@ -701,7 +700,6 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
         if (typeof rename === 'string') return rename
         for (const store of [attributes, asymptoteAttributes]) {
           store.reconcile(before.document.source, rename.definitionSource, rename.edit)
-          if (rename.previous) store.renameReferences(rename.previous, rename.next)
         }
         asymptoteAttributesSource = document.source
         resolveAttributes()
@@ -1044,7 +1042,9 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     } else if (id === 'extent') {
       const targets = rows.filter(row => attributeObject(document.result, row)?.linePoints !== undefined)
       const outermost = !targets.every(row => rowAttributes(row).lineExtent?.mode === 'outermost')
-      updateAttributeRows(targets, { lineExtent: { mode: outermost ? 'outermost' : 'screen' } })
+      updateAttributeChanges(targets.map(row => ({ row, patch: {
+        lineExtent: setOutermostPoints(rowAttributes(row).lineExtent, outermost),
+      } })))
     } else if (id === 'lock') {
       const targets = rows.filter(row => document.isPointLockable(row))
       const locked = !targets.every(row => document.isPointLocked(row))

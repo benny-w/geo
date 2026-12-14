@@ -11,11 +11,11 @@ const { pointPlacement } = await import(moduleUrl('src/canvas/point-placement.ts
 const bounds = { left: -10, right: 10, bottom: -10, top: 10 }
 const view = { center: { x: 0, y: 0 }, scale: 60, width: 800, height: 600 }
 
-test('endpoint choices follow constructions, aliases and extracted lists, excluding accidental overlap', () => {
+test('eligible points follow constructions, aliases and extracted lists, excluding accidental overlap', () => {
   const doc = createDocument('A=(-2,0)\nB=(2,0)\ng=Line(A,B)\nh=g\nP=Point(h)\nc=Circle((0,0),3)\nxs=IntersectList(g,c)\nX=xs[1]\nF=Foot((1,2),g)\nQ=A\nAccidental=(1,0)\nPoint(g)')
   assert.deepEqual(doc.result.errors, [])
   const g = doc.result.variables.get('g').equation
-  assert.deepEqual(pointsOnLine(doc.result, g).map(point => point.label), ['A', 'B', 'P', 'X', 'F', 'Q', 'Point (row 12)'])
+  assert.deepEqual(pointsOnLine(doc.result, g).map(point => point.reference), ['name:A', 'name:B', 'name:P', 'name:X', 'name:F', 'name:Q', 'row:12'])
   assert.deepEqual(pointsOnLine(doc.result, doc.result.variables.get('h').equation), pointsOnLine(doc.result, g))
 })
 
@@ -28,7 +28,7 @@ test('reconstructed lines recognize inline intersections in either definition or
         assert.deepEqual(doc.result.errors, [])
         const equation = doc.result.variables.get('ai').equation
         const points = pointsOnLine(doc.result, equation)
-        assert.deepEqual(points.map(point => point.label), ['A', 'I', 'X'])
+        assert.deepEqual(points.map(point => point.reference), ['name:A', 'name:I', 'name:X'])
         assert.deepEqual(lineDisplayGeometry(equation, { mode: 'outermost' }, points).inequality,
           { axis: 'x', min: -2, max: 3 })
       }
@@ -41,7 +41,7 @@ test('two proven points determine a line through movement, cancellation and inva
   const check = () => {
     assert.deepEqual(doc.result.errors, [])
     const equation = doc.result.variables.get('ai').equation
-    assert.deepEqual(pointsOnLine(doc.result, equation).map(point => point.label), ['A', 'I', 'X'])
+    assert.deepEqual(pointsOnLine(doc.result, equation).map(point => point.reference), ['name:A', 'name:I', 'name:X'])
     assert.deepEqual(lineDisplayGeometry(equation, { mode: 'outermost' }, pointsOnLine(doc.result, equation)).inequality,
       { axis: 'x', min: -2, max: 3 })
   }
@@ -61,13 +61,13 @@ test('two proven points determine a line through movement, cancellation and inva
 test('coincident coordinates and bounded lines do not share infinite-line incidence', () => {
   const doc = createDocument('A=(-2,0)\nB=(2,0)\nX=Intersect(Line(A,B),Line((4,-1),(4,1)))\nC=(-2,0)\nD=(2,0)\ng=Line(C,D)\ns=Segment(A,B)\nr=Ray(A,B)')
   assert.deepEqual(doc.result.errors, [])
-  for (const [name, labels] of [['g', ['C', 'D']], ['s', ['A', 'B']], ['r', ['A', 'B']]]) {
+  for (const [name, labels] of [['g', ['name:C', 'name:D']], ['s', ['name:A', 'name:B']], ['r', ['name:A', 'name:B']]]) {
     const equation = doc.result.variables.get(name).equation
-    assert.deepEqual(pointsOnLine(doc.result, equation).map(point => point.label), labels)
+    assert.deepEqual(pointsOnLine(doc.result, equation).map(point => point.reference), labels)
   }
 })
 
-test('chosen endpoints follow movement; outermost uses geometric order on steep and reversed lines', () => {
+test('outermost extent follows movement and uses geometric order on steep and reversed lines', () => {
   for (const [a, b, axis] of [['(0,-2)', '(0,3)', 'y'], ['(3,3)', '(-2,-2)', 'x']]) {
     const doc = createDocument(`A=${a}\nB=${b}\ng=Line(A,B)\nP=Point(g)`)
     const line = () => doc.result.variables.get('g').equation
@@ -77,25 +77,22 @@ test('chosen endpoints follow movement; outermost uses geometric order on steep 
     assert.deepEqual(display({ mode: 'outermost' }).inequality, { axis, min: -2, max: 3 })
     doc.beginPointMove(4).move(axis === 'y' ? { x: 0, y: 6 } : { x: 6, y: 6 })
     assert.deepEqual(display({ mode: 'outermost' }).inequality, { axis, min: -2, max: 6 })
-    assert.deepEqual(display({ mode: 'points', from: 'name:B', to: 'name:A' }).inequality, { axis, min: -2, max: 3 })
     assert.equal(line().inequality, undefined)
   }
 })
 
-test('missing endpoints hide the segment and recover without changing the saved extent', () => {
-  const doc = createDocument('A=(-2,0)\nB=(2,0)\ng=Line(A,B)\nP=Point(g)')
-  const extent = { mode: 'points', from: 'name:P', to: 'name:B' }
+test('bounded lines vanish below two proven points and recover when points return', () => {
+  const doc = createDocument('g=Graph("y=0")\nP=Point(g)\nQ=Point(g)')
+  doc.beginPointMove(3).move({ x: 2, y: 0 })
   const paths = () => {
     const line = doc.result.variables.get('g').equation
-    return curvePaths(lineDisplayGeometry(line, extent, pointsOnLine(doc.result, line)), bounds, 0.01)
+    return curvePaths(lineDisplayGeometry(line, { mode: 'outermost' }, pointsOnLine(doc.result, line)), bounds, 0.01)
   }
-  assert.deepEqual(paths()[0].points, [{ x: 0, y: 0 }, { x: 2, y: 0 }])
-  doc.updateSource(doc.source.replace('P=Point(g)', 'P=bad('))
+  assert.deepEqual(paths()[0].points.map(point => point.x).sort((a, b) => a - b), [0, 2])
+  doc.updateSource(doc.source.replace('Q=Point(g)', 'Q=bad('))
   assert.deepEqual(paths(), [])
-  doc.updateSource(doc.source.replace('P=bad(', 'P=Point(g)'))
+  doc.updateSource(doc.source.replace('Q=bad(', 'Q=Point(g)'))
   assert.equal(paths().length, 1)
-  const graph = createDocument('g=Graph("y=0")').result.variables.get('g').equation
-  assert.deepEqual(curvePaths(lineDisplayGeometry(graph, { mode: 'outermost' }, []), bounds, 0.01), [])
 })
 
 test('drawing paths, click picking, box picking, and snapping respect display endpoints', () => {
@@ -124,7 +121,7 @@ test('segment and ray bounds are preserved even with a cached line setting', () 
   }
 })
 
-test('outermost arrows extend fourteen pixels at any zoom, share picking paths, and leave chosen segments exact', async () => {
+test('outermost arrows extend fourteen pixels at any zoom, and share picking paths', async () => {
  const { objectPaths } = await import(moduleUrl('src/canvas/rendering/paths.ts'))
  const { defaultAttributes } = await import(moduleUrl('src/presentation/attributes.ts'))
  const { toScreen } = await import(moduleUrl('src/canvas/view.ts'))
@@ -142,7 +139,6 @@ test('outermost arrows extend fourteen pixels at any zoom, share picking paths, 
    assert.ok(Math.abs(Math.hypot(screen.x - original.x, screen.y - original.y) - 14) < 1e-8)
    assert.deepEqual(hitTestRectangle(camera, [equation], { left: screen.x - 1, right: screen.x + 1, top: screen.y - 1, bottom: screen.y + 1 }, () => attributes), [0])
   }
-  assert.equal(objectPaths(equation, view, { ...attributes, lineExtent: { mode: 'points' } }).length, 1)
   assert.equal(geometry.inequality, undefined)
  }
 })
@@ -157,8 +153,8 @@ test('new outermost points consume extension distances in the line direction, in
     const extent = { mode: 'outermost', startExtension: 2, endExtension: 3 }
     const tips = outermostLine(lineDisplayGeometry(equation, extent, before), view, { lineExtent: extent })
     const after = [...before,
-      { reference: 'name:C', label: 'C', point: tips.a },
-      { reference: 'name:D', label: 'D', point: tips.b }]
+      { reference: 'name:C', point: tips.a },
+      { reference: 'name:D', point: tips.b }]
     const adjusted = lineExtentAfterPointChanges(equation, extent, before, after, 14 / view.scale)
     const next = outermostLine(lineDisplayGeometry(equation, adjusted, after), view, { lineExtent: adjusted })
     for (const key of ['a', 'b']) assert.ok(Math.hypot(next[key].x - tips[key].x, next[key].y - tips[key].y) < 1e-10)

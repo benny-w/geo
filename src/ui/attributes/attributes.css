@@ -364,36 +364,11 @@
   margin-bottom: 12px;
 }
 
-.attributes-extent-row {
+.attributes-extent-row,
+.attributes-extent-arrows-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.attributes-extent-mode {
-  min-width: 0;
-  max-width: 190px;
-  flex: 1;
-}
-
-.attributes-endpoints {
-  display: flex;
-  gap: 10px;
-  margin-top: 8px;
-}
-
-.attributes-endpoints label {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  flex: 1;
-  min-width: 0;
-}
-
-.attributes-endpoints select {
-  min-width: 0;
-  width: 100%;
+  gap: 6px;
 }
 
 .attributes-extent-status {

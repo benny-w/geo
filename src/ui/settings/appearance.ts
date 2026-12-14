@@ -77,8 +77,9 @@ export function createAppearanceSettings(root: HTMLElement, projects: ProjectApp
     for (const input of fields.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-appearance]')) {
       if (keepDraft && doc.activeElement === input) continue
       const key = input.dataset.appearance! as keyof AppearanceSettings
-      if (input instanceof HTMLInputElement && input.type === 'checkbox') input.checked = selected.appearance[key] as boolean
-      else input.value = String(selected.appearance[key])
+      if (input.type === 'checkbox') {
+        (input as HTMLInputElement).checked = key === 'lineExtent' ? selected.appearance.lineExtent === 'outermost' : selected.appearance[key] as boolean
+      } else input.value = String(selected.appearance[key])
       input.setAttribute('aria-invalid', 'false')
     }
     const nextToolkit = projects.colorToolkit() ?? fallbackToolkit
@@ -181,7 +182,8 @@ export function createAppearanceSettings(root: HTMLElement, projects: ProjectApp
     const next = draft(), preset = next.customPresets.find(preset => preset.id === selectedId)
     if (!preset) return
     const key = input.dataset.appearance as keyof AppearanceSettings
-    const value = input.type === 'checkbox' ? input.checked : input.type === 'number' ?
+    const value = key === 'lineExtent' ? (input.checked ? 'outermost' : 'screen') :
+      input.type === 'checkbox' ? input.checked : input.type === 'number' ?
       numericInputValue(input, input.min ? Number(input.min) : -Infinity, input.max ? Number(input.max) : Infinity) : input.value
     if (value === undefined) { if (complete) render(); return }
     if (preset.appearance[key] === value) return
