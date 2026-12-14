@@ -346,10 +346,12 @@ offscreen, or crowded objects appear in the scrollable tray at the bottom.
 You can pan and zoom while editing. Named polygon sides have their own variable
 fields.
 
-Apply validates the final names together, so names can be swapped or cycled in
-one step. Conflict messages identify the object and requested name. The wizard
-updates references and saves the names and labels in one undo step. An empty
-label field uses the automatic label. Cancel or Escape discards the draft.
+Press Enter or click Apply to validate the final names together so names can be
+swapped or cycled in one step. If a name is taken, the wizard selects it in the
+other object's field when available. Conflict messages identify the object and
+requested name. The wizard updates references and saves the names and labels in
+one undo step. An empty label field uses the automatic label. Cancel or Escape
+discards the draft.
 
 ### Appearance memory
 

@@ -6,10 +6,13 @@ import { definitionPattern, nameAtStart } from '../language/names'
 import { changedRange, type SourceEdit } from './input-history'
 
 interface DefinitionRename { source: string; previous: string; next: string }
-export interface ObjectRename { row: number; name: string; side?: string }
+interface RenameTarget { row: number; side?: string }
+export interface ObjectRename extends RenameTarget { name: string }
+export interface ObjectRenameConflict { requested: RenameTarget; conflicting?: RenameTarget }
 
 // Validate final assignments before rewriting references so occupied names can be swapped.
-export function prepareObjectRenames(source: string, edits: readonly ObjectRename[], points: ReadonlySet<string>) {
+export function prepareObjectRenames(source: string, edits: readonly ObjectRename[], points: ReadonlySet<string>,
+  onConflict?: (conflict: ObjectRenameConflict) => void) {
   const rows = source.split('\n')
   const assignments = rows.map(assignmentNames)
   const original = new Set(assignments.flat())
@@ -46,8 +49,13 @@ export function prepareObjectRenames(source: string, edits: readonly ObjectRenam
     const { name } = change
     if (counts.get(name)! <= 1) continue
     const occupiedRow = replacements.has(name) ? 0 : assignments.findIndex(names => names.includes(name)) + 1
-    if (occupiedRow) return `${cannotRename(change)} That name is already in use on line ${occupiedRow}.`
+    if (occupiedRow) {
+      const side = assignments[occupiedRow - 1].at(-1) === name ? undefined : name
+      onConflict?.({ requested: change, conflicting: { row: occupiedRow, side } })
+      return `${cannotRename(change)} That name is already in use on line ${occupiedRow}.`
+    }
     const other = changes.find(edit => edit !== change && edit.name === name)
+    onConflict?.({ requested: change, conflicting: other })
     return other ? `${cannotRename(change)} That name was also requested for ${describe(other)}.`
       : `${cannotRename(change)} That name is already in use.`
   }
@@ -58,6 +66,7 @@ export function prepareObjectRenames(source: string, edits: readonly ObjectRenam
   if (referenceRow !== undefined) {
     const conflict = changes.find(({ name }) => introduced.has(name) &&
       renameVariableReferences(source, new Map([[name, '']]), points).split('\n')[referenceRow - 1] !== rows[referenceRow - 1])
+    if (conflict) onConflict?.({ requested: conflict })
     return conflict ? `${cannotRename(conflict)} That name is already referenced on line ${referenceRow}.`
       : `A new name is already referenced on line ${referenceRow}.`
   }

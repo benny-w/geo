@@ -31,7 +31,7 @@ import { constructionPreview } from './construction-preview'
 import { triangleCenterName } from './construction-names'
 import { isRestriction, restrictedPointOrigins } from '../language/restrictions'
 import { literalPoint } from '../language/editable-points'
-import { createDefinitionRenamer, prepareObjectRenames, type ObjectRename } from './renaming'
+import { createDefinitionRenamer, prepareObjectRenames, type ObjectRename, type ObjectRenameConflict } from './renaming'
 import { remapConstructionHistory } from '../language/clipboard-history'
 import { configurationConditions, configurationResiduals, findConfigurations } from '../language/configuration'
 import type { ConfigurationSearchOptions } from '../geometry/configuration-search'
@@ -471,11 +471,11 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
     result = evaluate()
   }
 
-  function renameObjects(edits: readonly ObjectRename[]) {
+  function renameObjects(edits: readonly ObjectRename[], onConflict?: (conflict: ObjectRenameConflict) => void) {
     const objects = new Set([...result.graphs, ...result.measurements, ...result.sliders].map(object => object.row))
     if (edits.some(({ row }) => !objects.has(row))) return 'This object is no longer available.'
     const points = new Set([...result.variables].filter(([, value]) => value.kind === 'point').map(([name]) => name))
-    const rename = prepareObjectRenames(sourceLines.join('\n'), edits, points)
+    const rename = prepareObjectRenames(sourceLines.join('\n'), edits, points, onConflict)
     if (typeof rename === 'string' || !rename.changes.length) return rename
     renamer.reset()
     // Row inputs survive cycles and take precedence over the destination's name cache.

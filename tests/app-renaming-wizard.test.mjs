@@ -29,6 +29,7 @@ test('the shortcut opens a batch editor for labels and names, and swaps undo tog
   field(app, 'Label', 'A').value = 'New origin'
   submit(app)
   assert.equal(app.renamingFields.status.textContent, 'Cannot rename “A” to “B”. That name is already in use on line 2.')
+  assert.equal(app.canvas.ownerDocument.activeElement, field(app, 'Variable name', 'B'))
   assertEditorSource(app.input, source)
   name(app, 'B', 'A')
   name(app, 'Line 5', 'P')
@@ -78,8 +79,40 @@ test('a duplicate draft names both objects and leaves their source unchanged', t
   name(app, 'Line 2', 'P')
   submit(app)
   assert.equal(app.renamingFields.status.textContent, 'Cannot rename “A” to “P”. That name was also requested for the object on line 2.')
+  assert.equal(app.canvas.ownerDocument.activeElement, field(app, 'Variable name', 'Line 2'))
   assertEditorSource(app.input, source)
   assert.equal(app.renamingForm.hidden, false)
+})
+
+test('a conflict selects the occupied name and reveals its field after layout', t => {
+  const app = attributeApp(t, 'X=(0,0)\nY=(40,0)')
+  app.renamingFields.header.offsetHeight = 40
+  app.renamingFields.objects.offsetHeight = 30
+  emit(app.renamingToggle, 'click')
+  const target = field(app, 'Variable name', 'Y')
+  let revealed = 0
+  target.scrollIntoView = () => { revealed++ }
+  name(app, 'X', 'Y')
+  submit(app)
+  assert.equal(app.canvas.ownerDocument.activeElement, target)
+  assert.equal(target.selectionStart, 0)
+  assert.equal(target.selectionEnd, 1)
+  app.browser.flush()
+  assert.equal(revealed, 1)
+  name(app, 'Y', 'X')
+  submit(app)
+  assertEditorSource(app.input, 'Y=(0,0)\nX=(40,0)')
+})
+
+test('conflicts focus the exact polygon side, or the draft when the name has no wizard field', t => {
+  const app = attributeApp(t, 'A=(0,0)\nB=(2,0)\nC=(0,2)\na,b,c,shape=Polygon(A,B,C)\nn=7')
+  emit(app.renamingToggle, 'click')
+  name(app, 'A', 'a')
+  submit(app)
+  assert.equal(app.canvas.ownerDocument.activeElement, field(app, 'Variable name', 'a'))
+  name(app, 'A', 'n')
+  submit(app)
+  assert.equal(app.canvas.ownerDocument.activeElement, field(app, 'Variable name', 'A'))
 })
 
 test('Escape discards drafts, and source edits dismiss a stale renaming wizard', t => {

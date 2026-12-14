@@ -9,7 +9,7 @@ import { createViewport, type SelectionMode } from './canvas/viewport'
 import { createHistory } from './document/history'
 import { reconcileLineInputs, type SourceEdit } from './document/input-history'
 import { createDocument, type DocumentSnapshot, type PointMove, type SliderMove, type TranslationMove } from './document/model'
-import type { ObjectRename } from './document/renaming'
+import type { ObjectRename, ObjectRenameConflict } from './document/renaming'
 import { createEditor, type RowSelectionMode } from './ui/editor/index'
 import { createSliders } from './ui/sliders/index'
 import { createAttributes, type AttributeAnchor, type AttributeChange } from './ui/attributes/index'
@@ -714,10 +714,11 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     })
   }
 
-  function applyObjectRenames(names: readonly ObjectRename[], labels: ReadonlyMap<number, Partial<ObjectAttributes>>) {
+  function applyObjectRenames(names: readonly ObjectRename[], labels: ReadonlyMap<number, Partial<ObjectAttributes>>,
+    onConflict?: (conflict: ObjectRenameConflict) => void) {
     viewport.flushView()
     const before = snapshot()
-    const rename = document.renameObjects(names)
+    const rename = document.renameObjects(names, onConflict)
     if (typeof rename === 'string') return rename
     let changed = !!rename.changes.length
     if (changed) {
@@ -771,7 +772,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
         }
         return entries
       },
-      apply(names, edits) {
+      apply(names, edits, onConflict) {
         if (renamingSource !== document.source) return 'The diagram changed. Reopen the renaming wizard.'
         const labels = new Map<number, Partial<ObjectAttributes>>()
         for (const { row, name, side } of names) {
@@ -783,7 +784,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
           }
         }
         for (const { row, text } of edits) labels.set(row, { label: text.trim() ? text : undefined })
-        return applyObjectRenames(names, labels)
+        return applyObjectRenames(names, labels, onConflict)
       },
       redraw() {
         viewport.invalidate()

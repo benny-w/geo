@@ -1,5 +1,5 @@
 import type { ScreenPoint, ScreenRect, View } from '../../canvas/view'
-import type { ObjectRename } from '../../document/renaming'
+import type { ObjectRename, ObjectRenameConflict } from '../../document/renaming'
 import { wizardAnchor } from '../toolbar/wizards'
 
 export interface RenamingObject {
@@ -14,7 +14,7 @@ export interface LabelRename { row: number; text: string }
 
 export function createRenamingWizard(form: HTMLFormElement, toggle: HTMLButtonElement, canvas: HTMLElement, actions: {
   open(): RenamingObject[] | undefined
-  apply(names: ObjectRename[], labels: LabelRename[]): string | undefined
+  apply(names: ObjectRename[], labels: LabelRename[], onConflict: (conflict: ObjectRenameConflict) => void): string | undefined
   redraw(): void
 }) {
   const header = form.querySelector<HTMLElement>('.renaming-header')!
@@ -24,6 +24,7 @@ export function createRenamingWizard(form: HTMLFormElement, toggle: HTMLButtonEl
   const doc = form.ownerDocument
   const events = new AbortController(), options = { signal: events.signal }
   let drafts: ReturnType<typeof makeDraft>[] = []
+  let revealField: HTMLInputElement | undefined
 
   function field(card: HTMLElement, caption: string, accessibleName: string, value: string, placeholder = '') {
     const label = doc.createElement('label')
@@ -66,6 +67,7 @@ export function createRenamingWizard(form: HTMLFormElement, toggle: HTMLButtonEl
       toggle.setAttribute('aria-expanded', 'false')
       objects.replaceChildren()
       drafts = []
+      revealField = undefined
       actions.redraw()
     }
     focus?.focus({ preventScroll: true })
@@ -94,7 +96,14 @@ export function createRenamingWizard(form: HTMLFormElement, toggle: HTMLButtonEl
       if (name.value.trim() !== object.name) names.push({ row: object.row, name: name.value, side: object.side })
       if (label && label.value !== object.label?.text) labels.push({ row: object.row, text: label.value })
     }
-    const error = actions.apply(names, labels)
+    const error = actions.apply(names, labels, ({ requested, conflicting }) => {
+      const fieldFor = (target: ObjectRenameConflict['requested']) => drafts.find(({ object }) =>
+        object.row === target.row && object.side === target.side)?.name
+      const input = (conflicting && fieldFor(conflicting)) ?? fieldFor(requested)
+      input?.focus({ preventScroll: true })
+      input?.select()
+      revealField = input
+    })
     if (error) showStatus(error)
     else close(canvas)
   }, options)
@@ -150,6 +159,9 @@ export function createRenamingWizard(form: HTMLFormElement, toggle: HTMLButtonEl
         card.style.setProperty('--leader-length', `${Math.hypot(anchor.x - x, anchor.y - y)}px`)
         card.style.setProperty('--leader-angle', `${Math.atan2(anchor.y - y, anchor.x - x)}rad`)
       })
+      // The error message can move the focused field into the scrollable tray.
+      if (revealField && doc.activeElement === revealField) revealField.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+      revealField = undefined
     },
     dispose() { events.abort(); close() },
   }
