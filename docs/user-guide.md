@@ -182,6 +182,7 @@ Numerical solving/search can miss solutions; failure is not proof of impossibili
 | [Inversion](interactions.md#inversion-wizard) | Linked original/inverse panes; optionally create an independent project |
 | [Method of Moving Points](moving-points.md) | Choose `Point(curve)` and compute construction degree bounds |
 | [Asymptote](interactions.md#asymptote-wizard) | Prepare a print figure and `.asy` source |
+| [Renaming](interactions.md#renaming-wizard) | Edit or swap variable names and edit display labels in one step |
 
 ## Customize the app
 
@@ -204,6 +205,7 @@ Shortcuts**; tooltips show current bindings. Text fields retain native editing.
 | Toggle editor comments | Ctrl+/ |
 | Move one selected movable point | Arrows; Shift for finer movement |
 | Rename / delete selection | Enter / Delete or Backspace |
+| Renaming wizard | Shift+J |
 | Select / Point / Line / Segment / Circle / Intersect | V / P / L / S / C / I |
 | Fit all / Axes | F / Shift+G |
 | Toggle line extent for selected lines | Shift+R |

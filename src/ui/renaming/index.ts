@@ -1,0 +1,167 @@
+import type { ScreenPoint, ScreenRect, View } from '../../canvas/view'
+import type { ObjectRename } from '../../document/renaming'
+import { wizardAnchor } from '../toolbar/wizards'
+
+export interface RenamingObject {
+  row: number
+  key: string
+  name: string
+  side?: string
+  label?: { text: string; automatic: string }
+}
+
+export interface LabelRename { row: number; text: string }
+
+export function createRenamingWizard(form: HTMLFormElement, toggle: HTMLButtonElement, canvas: HTMLElement, actions: {
+  open(): RenamingObject[] | undefined
+  apply(names: ObjectRename[], labels: LabelRename[]): string | undefined
+  redraw(): void
+}) {
+  const header = form.querySelector<HTMLElement>('.renaming-header')!
+  const objects = form.querySelector<HTMLElement>('.renaming-objects')!
+  const apply = form.querySelector<HTMLButtonElement>('.renaming-apply')!
+  const status = form.querySelector<HTMLOutputElement>('.renaming-status')!
+  const doc = form.ownerDocument
+  const events = new AbortController(), options = { signal: events.signal }
+  let drafts: ReturnType<typeof makeDraft>[] = []
+
+  function field(card: HTMLElement, caption: string, title: string, value: string, placeholder = '') {
+    const label = doc.createElement('label')
+    const input = doc.createElement('input')
+    label.textContent = caption === 'Variable name' ? 'Variable' : caption
+    input.value = value
+    input.placeholder = placeholder
+    input.autocomplete = 'off'
+    input.spellcheck = false
+    input.setAttribute('aria-label', `${caption} for ${title}`)
+    label.append(input)
+    card.append(label)
+    return input
+  }
+
+  function makeDraft(object: RenamingObject) {
+    const card = doc.createElement('div')
+    card.className = 'renaming-object ui-popup'
+    const title = object.name || `Line ${object.row}`
+    const heading = doc.createElement('strong')
+    heading.textContent = title
+    card.append(heading)
+    const name = field(card, 'Variable name', title, object.name)
+    const label = object.label && field(card, 'Label', title, object.label.text, object.label.automatic)
+    return { object, card, name, label }
+  }
+
+  function showStatus(message?: string) {
+    status.textContent = message ?? ''
+    status.hidden = !message
+    actions.redraw()
+  }
+
+  function close(focus?: HTMLElement) {
+    if (!form.hidden) {
+      form.hidden = true
+      toggle.setAttribute('aria-expanded', 'false')
+      objects.replaceChildren()
+      drafts = []
+      actions.redraw()
+    }
+    focus?.focus({ preventScroll: true })
+  }
+  const cancel = () => close(wizardAnchor(toggle))
+
+  toggle.addEventListener('click', () => {
+    if (!form.hidden) { cancel(); return }
+    const entries = actions.open()
+    if (!entries) return
+    drafts = entries.map(makeDraft)
+    objects.replaceChildren(...drafts.map(({ card }) => card))
+    form.hidden = false
+    toggle.setAttribute('aria-expanded', 'true')
+    apply.disabled = !drafts.length
+    showStatus(drafts.length ? undefined : 'No objects to rename.')
+    const first = drafts[0]?.name
+    if (first) { first.focus({ preventScroll: true }); first.select() }
+    else form.querySelector<HTMLButtonElement>('.renaming-cancel')?.focus()
+  }, options)
+  form.addEventListener('submit', event => {
+    event.preventDefault()
+    if (form.hidden || !drafts.length) return
+    const names: ObjectRename[] = [], labels: LabelRename[] = []
+    for (const { object, name, label } of drafts) {
+      if (name.value.trim() !== object.name) names.push({ row: object.row, name: name.value, side: object.side })
+      if (label && label.value !== object.label?.text) labels.push({ row: object.row, text: label.value })
+    }
+    const error = actions.apply(names, labels)
+    if (error) showStatus(error)
+    else close(canvas)
+  }, options)
+  form.addEventListener('input', () => { if (!status.hidden) showStatus() }, options)
+  form.querySelector<HTMLButtonElement>('.renaming-cancel')!.addEventListener('click', cancel, options)
+
+  return {
+    get isOpen() { return !form.hidden },
+    close,
+    cancel,
+    layout(view: View, anchors: ReadonlyMap<string, ScreenPoint>) {
+      if (form.hidden) return
+      const tray = Math.floor(view.height * 0.3)
+      objects.style.maxHeight = `${tray}px`
+      const top = header.offsetHeight + 18
+      const sizes = drafts.map(({ card }) => ({ width: card.offsetWidth, height: card.offsetHeight }))
+      function place(bottom: number) {
+        const placed: ScreenRect[] = []
+        return drafts.map(({ object }, index) => {
+          const anchor = anchors.get(object.key)
+          if (!anchor || anchor.x < 0 || anchor.y < 0 || anchor.x > view.width || anchor.y > view.height) return
+          const { width, height } = sizes[index]
+          const box = popoverPosition(anchor, width, height, { left: 8, right: view.width - 8, top, bottom }, placed)
+          if (!box) return
+          placed.push(box)
+          return { box, anchor }
+        })
+      }
+      const placements = place(view.height - 48)
+      const overflow = placements.some(item => !item)
+      objects.classList.toggle('renaming-overflow', overflow)
+      // Measure the tray after moving cards between the canvas and the list.
+      let layout = placements
+      let reserved = 0
+      while (overflow) {
+        drafts.forEach(({ card }, index) => card.classList.toggle('renaming-anchored', !!layout[index]))
+        const height = objects.offsetHeight
+        if (height <= reserved) break
+        reserved = height
+        layout = place(view.height - 56 - reserved)
+      }
+      drafts.forEach(({ card }, index) => {
+        const item = layout[index]
+        card.classList.toggle('renaming-anchored', !!item)
+        if (!item) return
+        const { box, anchor } = item
+        card.style.setProperty('--renaming-left', `${box.left}px`)
+        card.style.setProperty('--renaming-top', `${box.top}px`)
+        const x = Math.max(box.left, Math.min(box.right, anchor.x))
+        const y = Math.max(box.top, Math.min(box.bottom, anchor.y))
+        card.style.setProperty('--leader-x', `${x - box.left}px`)
+        card.style.setProperty('--leader-y', `${y - box.top}px`)
+        card.style.setProperty('--leader-length', `${Math.hypot(anchor.x - x, anchor.y - y)}px`)
+        card.style.setProperty('--leader-angle', `${Math.atan2(anchor.y - y, anchor.x - x)}rad`)
+      })
+    },
+    dispose() { events.abort(); close() },
+  }
+}
+
+function popoverPosition({ x, y }: ScreenPoint, width: number, height: number, bounds: ScreenRect, placed: readonly ScreenRect[]) {
+  const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value))
+  const left = clamp(x - width / 2, bounds.left, bounds.right - width)
+  const top = clamp(y - height / 2, bounds.top, bounds.bottom - height)
+  for (const [l, t] of [[left, y - height - 12], [left, y + 12], [x + 12, top], [x - width - 12, top],
+    [x + width / 2 + 12, top], [x - width * 1.5 - 12, top]]) {
+    const box = { left: l, top: t, right: l + width, bottom: t + height }
+    if (box.left < bounds.left || box.right > bounds.right || box.top < bounds.top || box.bottom > bounds.bottom) continue
+    if (placed.some(other => box.left < other.right + 6 && box.right > other.left - 6 &&
+      box.top < other.bottom + 6 && box.bottom > other.top - 6)) continue
+    return box
+  }
+}

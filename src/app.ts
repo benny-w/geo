@@ -9,6 +9,7 @@ import { createViewport, type SelectionMode } from './canvas/viewport'
 import { createHistory } from './document/history'
 import { reconcileLineInputs, type SourceEdit } from './document/input-history'
 import { createDocument, type DocumentSnapshot, type PointMove, type SliderMove, type TranslationMove } from './document/model'
+import type { ObjectRename } from './document/renaming'
 import { createEditor, type RowSelectionMode } from './ui/editor/index'
 import { createSliders } from './ui/sliders/index'
 import { createAttributes, type AttributeAnchor, type AttributeChange } from './ui/attributes/index'
@@ -18,7 +19,7 @@ import type { ObjectAttributes } from './presentation/attributes'
 import { createAttributeStore } from './presentation/attribute-store'
 import { attributeObject, attributeTargets, rowValue, type AttributeObject } from './presentation/objects'
 import { formatDistance } from './utils/format-value'
-import type { WorldLabel } from './canvas/rendering/labels'
+import { labelId, type WorldLabel } from './canvas/rendering/labels'
 import { createWorkspaceStorage, savedHistoryLimit, type WorkspaceSnapshot, type WorkspaceState } from './workspace-storage'
 import { createNumberInput } from './ui/number-input/index'
 import { createConstructionController } from './construction'
@@ -47,6 +48,7 @@ import { createCanvasComments } from './ui/comments/index'
 
 import { createInversionWizard } from './ui/inversion/index'
 import { createMovingPointsWizard, degreeText } from './ui/moving-points/index'
+import { createRenamingWizard, type RenamingObject } from './ui/renaming/index'
 import { chooseInversionRadius, prepareInvertedDocument, invertedPointLabel, inversionPositions, invertedLineDisplay, invertedAttributes } from './presentation/inversion'
 import { createLinkedInversion } from './document/inversion'
 
@@ -117,6 +119,8 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
   let wizard: ReturnType<typeof createConfigurationWizard> | undefined
   let asymptote: ReturnType<typeof createAsymptoteWizard> | undefined
   let movingPoints: ReturnType<typeof createMovingPointsWizard> | undefined
+  let renaming: ReturnType<typeof createRenamingWizard> | undefined
+  let renamingSource: string | undefined
   let movingPointsResult: ProgramResult | undefined
   let movingPointBadges = new Map<number, string>()
   let configurationResult: ProgramResult | undefined
@@ -167,7 +171,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
   })
   const canvas = root.querySelector<HTMLCanvasElement>('canvas')!
   const panel = root.querySelector<HTMLElement>('.equation-panel')!
-  const viewport = createViewport(canvas, () => {
+  const viewport: ReturnType<typeof createViewport> = createViewport(canvas, () => {
     const constructionHighlights = construction.highlights
     const frames = new Map(document.placementCurves.map(curve => [curve.equation, curve.parameterization]))
     return document.result.graphs.filter(graph => !attributes.rows.get(graph.row)?.hidden)
@@ -217,7 +221,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     ...sliders.getLabels().map(label => ({ ...label, placement: label.row === undefined ? undefined : rowAttributes(label.row).labelPlacements?.[''] })),
     ...distanceLabels(includeUnlabeled),
   ], {
-    isActive: () => construction.active && !constructionBlocked(),
+    isActive: () => !renaming?.isOpen && construction.active && !constructionBlocked(),
     curves: view => document.placementCurves.filter(curve => !attributes.rows.get(curve.row)?.hidden).map(curve => {
       const value = attributes.rows.get(curve.row)
       const extent = value?.lineExtent
@@ -237,7 +241,9 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     onRender(view) {
       comments?.render(document.comments, view, !inversionState)
       sliders.selectRows(selectedRows)
+      if (view && renaming?.isOpen) renaming.layout(view, viewport.objectAnchors())
     },
+    navigationOnly: () => !!renaming?.isOpen,
     images: () => document.images,
     selectedImage: () => selectedImage,
     selectImage(id) {
@@ -315,7 +321,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     },
   })
   const sliders = createSliders(root.querySelector<HTMLElement>('.canvas-sliders')!, canvas, {
-    isBlocked: () => !!asymptote?.isOpen,
+    isBlocked: () => !!asymptote?.isOpen || !!renaming?.isOpen,
     select(row, toggle) {
       cancelDrags()
       selectObjects([row], toggle ? 'toggle' : 'replace')
@@ -494,6 +500,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
   })
   const toolbarElement = root.querySelector<HTMLElement>('.toolbar')!
   const toolbar = createToolbar(toolbarElement, (next, keyboard, persistent) => {
+    renaming?.close()
     commandDialog?.clearFeedback()
     cancelDrags()
     construction.cancel()
@@ -508,6 +515,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     if (keyboard) canvas.focus({ preventScroll: true })
   }, (command, anchor, persistent) => {
     if (inversionState) return
+    renaming?.close()
     commandDialog?.clearFeedback()
     cancelDrags(); construction.cancel(); popup.close()
     if (construction.constructSelected(selectedConstructionObjects(), { command })) return
@@ -693,23 +701,10 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
         const row = renameObjectRow
         const object = row === undefined ? undefined : attributeObject(document.result, row)
         if (row === undefined || !object || inversionState) return 'This object is no longer available.'
-        idlePreparation?.cancel()
-        const before = snapshot()
         const current = rowAttributes(row)
-        const rename = document.renameObject(row, name)
-        if (typeof rename === 'string') return rename
-        for (const store of [attributes, asymptoteAttributes]) {
-          store.reconcile(before.document.source, rename.definitionSource, rename.edit)
-        }
-        asymptoteAttributesSource = document.source
-        resolveAttributes()
         const label = current.label ?? object.defaultLabel
-        const labelChanged = attributes.update(row, { ...rowAttributes(row), label: updateLabel ? undefined : label,
-          ...(!updateLabel && !label ? { labelVisible: false } : {}) })
-        if (document.source === before.document.source && !labelChanged) return
-        history.replaceCurrent(before)
-        present()
-        history.record(snapshot())
+        return applyObjectRenames([{ row, name }], new Map([[row, { label: updateLabel ? undefined : label,
+          ...(!updateLabel && !label ? { labelVisible: false } : {}) }]]))
       },
       change: patch => updateAttributeRows([...selectedRows], patch),
       expand(anchor) {
@@ -719,11 +714,86 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     })
   }
 
+  function applyObjectRenames(names: readonly ObjectRename[], labels: ReadonlyMap<number, Partial<ObjectAttributes>>) {
+    viewport.flushView()
+    const before = snapshot()
+    const rename = document.renameObjects(names)
+    if (typeof rename === 'string') return rename
+    let changed = !!rename.changes.length
+    if (changed) {
+      asymptoteAttributesSource = document.source
+      resolveAttributes()
+      const polygonRows = new Set(rename.changes.flatMap(change => change.side ? [change.row] : []))
+      for (const row of polygonRows) {
+        for (const store of [attributes, asymptoteAttributes]) {
+          const value = store.rows.get(row)
+          if (value?.labelPlacements) store.update(row, remapAttributes(value, rename.replacements))
+        }
+      }
+    }
+    for (const [row, patch] of labels) {
+      if (attributes.rows.has(row)) changed = attributes.update(row, { ...rowAttributes(row), ...patch }) || changed
+    }
+    if (!changed) return
+    idlePreparation?.cancel()
+    history.replaceCurrent(before)
+    present()
+    history.record(snapshot())
+  }
+
+  const renamingForm = root.querySelector<HTMLFormElement>('.renaming-wizard')
+  const renamingToggle = root.querySelector<HTMLButtonElement>('.renaming-open')
+  if (renamingForm?.querySelector('.renaming-objects') && renamingToggle) {
+    renaming = createRenamingWizard(renamingForm, renamingToggle, canvas, {
+      open() {
+        if (inversionState || asymptote?.isOpen) return
+        wizard?.close(); movingPoints?.close(false)
+        cancelDrags(); construction.cancel(); popup.close(); canvasMenu?.close()
+        idlePreparation?.cancel()
+        renamingSource = document.source
+        const entries: RenamingObject[] = []
+        const sides = new Map<number, string[]>()
+        for (const { row, name, equation } of document.result.graphs) {
+          if (!name || equation.kind !== 'line' || rowValue(document.result, row)?.kind !== 'polygon') continue
+          const names = sides.get(row)
+          if (names) names.push(name)
+          else sides.set(row, [name])
+        }
+        for (const row of [...attributes.rows.keys()].sort((a, b) => a - b)) {
+          const object = attributeObject(document.result, row)
+          if (!object) continue
+          for (const side of sides.get(row) ?? []) entries.push({ row, key: labelId(row, `edge:${side}`), name: side, side })
+          entries.push({ row, key: labelId(row), name: object.name ?? '',
+            ...(object.label ? { label: { text: rowAttributes(row).label ?? '', automatic: object.defaultLabel } } : {}) })
+        }
+        return entries
+      },
+      apply(names, edits) {
+        if (renamingSource !== document.source) return 'The diagram changed. Reopen the renaming wizard.'
+        const labels = new Map<number, Partial<ObjectAttributes>>()
+        for (const { row, name, side } of names) {
+          if (side) continue
+          const object = attributeObject(document.result, row)
+          const current = attributes.rows.get(row)?.label
+          if (current && current === object?.defaultLabel && name.trim() !== object.name) {
+            labels.set(row, { label: undefined })
+          }
+        }
+        for (const { row, text } of edits) labels.set(row, { label: text.trim() ? text : undefined })
+        return applyObjectRenames(names, labels)
+      },
+      redraw() {
+        viewport.invalidate()
+        if (!renaming?.isOpen) idlePreparation?.schedule()
+      },
+    })
+  }
+
   const wizardElement = root.querySelector<HTMLElement>('.configuration-wizard')
   const wizardToggle = root.querySelector<HTMLButtonElement>('.configuration-open')
   if (wizardElement?.querySelector('.configuration-conditions') && wizardToggle) {
     wizard = createConfigurationWizard(wizardElement, wizardToggle, {
-      open() { movingPoints?.close(false); asymptote?.close(); cancelDrags(); construction.cancel(); popup.close() },
+      open() { renaming?.close(); movingPoints?.close(false); asymptote?.close(); cancelDrags(); construction.cancel(); popup.close() },
       async search(source, symmetries, cancelled, onProgress) {
         cancelDrags()
         construction.cancel()
@@ -768,6 +838,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
   if (movingPointsElement?.querySelector('.moving-points-driver') && movingPointsToggle) {
     movingPoints = createMovingPointsWizard(movingPointsElement, movingPointsToggle, {
       open() {
+        renaming?.close()
         asymptote?.close(); wizard?.close(); cancelDrags(); construction.cancel(); popup.close(); canvasMenu?.close()
         movingPointsResult = document.result
       },
@@ -789,6 +860,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     asymptote = createAsymptoteWizard(asymptoteElement, asymptoteToggle, asymptoteBadge, {
       open(settings) {
         idlePreparation?.cancel()
+        renaming?.close()
         cancelDrags(); construction.cancel(); popup.close(); canvasMenu?.close(); wizard?.close(); movingPoints?.close(false)
         const initial = snapshot()
         history.replaceCurrent(initial)
@@ -851,7 +923,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
       const radius = chooseInversionRadius(document.result, center.point)
       const transform = { center: center.point, power: radius * radius }
       const prepared = prepareInvertedDocument(document.snapshot(), document.result, name, radius, attributes.rows, true)
-      movingPoints?.close(false); asymptote?.close(); wizard?.close(); cancelDrags(); construction.reset(); popup.close()
+      renaming?.close(); movingPoints?.close(false); asymptote?.close(); wizard?.close(); cancelDrags(); construction.reset(); popup.close()
       const initial = snapshot()
       history.replaceCurrent(initial)
       const session = createLinkedInversion(document, prepared, name, radius)
@@ -1011,7 +1083,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     }
     const controls: Record<string, string> = {
       settings: '.settings-open', projects: '.projects-open', configuration: '.configuration-open',
-      inversion: '.inversion-open', asymptote: '.asymptote-open', 'moving-points': '.moving-points-open',
+      inversion: '.inversion-open', asymptote: '.asymptote-open', 'moving-points': '.moving-points-open', renaming: '.renaming-open',
       image: '.image-insert', fit: '.fit-all', axes: '.axes-toggle',
     }
     if (controls[id]) { root.querySelector<HTMLButtonElement>(controls[id])?.click(); return }
@@ -1173,6 +1245,13 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     }
   }, { signal: events.signal, capture: true })
   panel.ownerDocument.addEventListener('keydown', event => {
+    const focused = panel.ownerDocument.activeElement
+    if (renaming?.isOpen && !event.defaultPrevented && !event.isComposing && event.key === 'Escape' &&
+      (focused === canvas || renamingForm?.contains(focused))) {
+      event.preventDefault()
+      renaming.cancel()
+      return
+    }
     if (!event.defaultPrevented && !event.isComposing && !event.ctrlKey && !event.metaKey && !event.altKey &&
       selectedImage && panel.ownerDocument.activeElement === canvas && ['Delete', 'Backspace', 'Escape'].includes(event.key)) {
       event.preventDefault()
@@ -1186,7 +1265,6 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
       present()
       return
     }
-    const focused = panel.ownerDocument.activeElement
     const inverseFocused = !!inversionUI && focused === inversionUI.canvas
     const sliderFocused = sliders.contains(focused)
     const canvasFocused = focused === canvas || inverseFocused || sliderFocused ||
@@ -1339,6 +1417,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
   }
 
   function present() {
+    if (renaming?.isOpen && renamingSource !== document.source) renaming.close()
     if (movingPointsResult !== document.result) {
       movingPointsResult = document.result
       movingPoints?.invalidate()
@@ -1367,7 +1446,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
   history = createHistory(snapshot(), saved?.history)
   idlePreparation = createIdlePreparation(panel.ownerDocument, () => document.result, () => document.prepareRestrictions(),
     () => !!drag || !!sliderDrag || !!labelBefore || construction.active ||
-      !!asymptote?.isOpen || !!wizardElement && !wizardElement.hidden, () => {
+      !!renaming?.isOpen || !!asymptote?.isOpen || !!wizardElement && !wizardElement.hidden, () => {
       // A recovered solution is part of the edit that requested the restriction.
       present()
       history.replaceCurrent(snapshot())
@@ -1413,6 +1492,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     canvasMenu?.dispose()
     wizard?.dispose()
     movingPoints?.dispose()
+    renaming?.dispose()
     asymptote?.dispose()
     inversionUI?.dispose()
     cancelDrags()

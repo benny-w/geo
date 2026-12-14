@@ -1,43 +1,53 @@
 /* Recognizes edits to a definition name, retaining identity while its name is empty or occupied. */
 import { isReservedName } from '../language/builtins'
 import { assignmentNames } from '../language/parser'
-import { renameReferences } from '../language/rename'
+import { renameReferences, renameSymbols, renameVariableReferences } from '../language/rename'
 import { definitionPattern, nameAtStart } from '../language/names'
 import { changedRange, type SourceEdit } from './input-history'
 
 interface DefinitionRename { source: string; previous: string; next: string }
+export interface ObjectRename { row: number; name: string; side?: string }
 
-// Explicit renames validate the entire name before changing source or stored inputs.
-export function prepareObjectRename(source: string, row: number, next: string, points: ReadonlySet<string>) {
-  next = next.trim()
-  if (!next || nameAtStart.exec(next)?.[0] !== next) return 'Enter a valid object name.'
-  if (isReservedName(next)) return 'This name is reserved.'
+// Validate final assignments before rewriting references so occupied names can be swapped.
+export function prepareObjectRenames(source: string, edits: readonly ObjectRename[], points: ReadonlySet<string>) {
   const rows = source.split('\n')
-  const text = rows[row - 1]
-  if (text === undefined) return 'This object is no longer available.'
-  const names = assignmentNames(text)
-  // A polygon's final assignment names its region; side outputs share the row.
-  const previous = names.at(-1)
-  if (names.slice(0, -1).includes(next) || rows.some((text, index) => index !== row - 1 && assignmentNames(text).includes(next))) {
-    return 'This name is already in use.'
+  const assignments = rows.map(assignmentNames)
+  const original = new Set(assignments.flat())
+  const replacements = new Map<string, string>()
+  const promotions = new Map<number, string>()
+  const changedRows = new Set<number>()
+  const changes: ObjectRename[] = []
+  for (const { row, name, side } of edits) {
+    const next = name.trim()
+    if (!next || nameAtStart.exec(next)?.[0] !== next) return 'Enter a valid object name.'
+    if (isReservedName(next)) return `“${next}” is reserved.`
+    const names = assignments[row - 1]
+    if (!names) return 'This object is no longer available.'
+    // A polygon's final assignment names its region.
+    const previous = side ?? names.at(-1)
+    if (side && !names.slice(0, -1).includes(side)) return 'This object is no longer available.'
+    if (previous === next) continue
+    if (previous) replacements.set(previous, next)
+    else promotions.set(row, next)
+    changes.push({ row, name: next, side })
+    changedRows.add(row)
   }
-  const references = next === previous ? rows.map(() => false) :
-    renameReferences(source, next, previous ?? '', points).split('\n').map((text, index) => text !== rows[index])
-  // The target itself must remain active; commenting it would remove the object.
-  if (references[row - 1]) {
-    return 'This name is already referenced.'
+  if (!changes.length) return { source, changes, replacements, promotions }
+  const counts = new Map<string, number>()
+  for (const name of [...assignments.flat().map(name => replacements.get(name) ?? name), ...promotions.values()]) {
+    counts.set(name, (counts.get(name) ?? 0) + 1)
   }
-  const start = previous ? text.slice(0, text.indexOf('=')).lastIndexOf(previous) : text.length - text.trimStart().length
-  const offset = rows.slice(0, row - 1).reduce((sum, text) => sum + text.length + 1, 0)
-  const edit = { start: offset + start, end: offset + start + (previous?.length ?? 0) }
-  rows[row - 1] = text.slice(0, start) + (previous ? next : `${next} = `) + text.slice(start + (previous?.length ?? 0))
-  const definitionSource = rows.join('\n')
-  // Retain the single definition edit for input/appearance history reconciliation.
-  // Dangling references to the reused name must not acquire the renamed object.
-  const commentedSource = rows.map((text, index) => references[index]
-    ? text.replace(/^(\s*)/, '$1// ') : text).join('\n')
-  return { previous, next, edit, definitionSource,
-    source: previous ? renameReferences(commentedSource, previous, next, points) : commentedSource }
+  for (const { name } of changes) {
+    if (counts.get(name)! > 1) return `“${name}” is already in use.`
+  }
+  // Dangling references to newly introduced names must not acquire the renamed objects.
+  const introduced = new Map(changes.filter(({ name }) => !original.has(name)).map(({ name }) => [name, '']))
+  const references = renameVariableReferences(source, introduced, points).split('\n')
+  if ([...changedRows].some(row => references[row - 1] !== rows[row - 1])) return 'A new name is already referenced by an object being renamed.'
+  const commented = rows.map((text, index) => references[index] === text ? text : text.replace(/^(\s*)/, '$1// '))
+  const renamed = renameSymbols(commented.join('\n'), replacements, points).split('\n')
+  for (const [row, name] of promotions) renamed[row - 1] = renamed[row - 1].replace(/^(\s*)/, `$1${name} = `)
+  return { source: renamed.join('\n'), changes, replacements, promotions }
 }
 
 function definition(source: string) {

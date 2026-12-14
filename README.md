@@ -55,4 +55,5 @@ instead of loading the entire documentation set.
 | [Language](docs/language.md) | Syntax, signatures, mathematical semantics, and undefined cases |
 | [Tools](docs/tools.md) | Discoverable tool families and differences from typed calls |
 | [User guide](docs/user-guide.md) | Everyday workflows and troubleshooting |
+| [Renaming wizard](docs/interactions.md#renaming-wizard) | Bulk variable names and display labels |
 | [Moving points](docs/moving-points.md) | Degree-analysis scope and mathematical basis |

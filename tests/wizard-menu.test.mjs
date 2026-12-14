@@ -25,7 +25,7 @@ function setup(t) {
 test('all wizard buttons live in the single construction toolbar dropdown', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
   const menu = html.match(/class="wizard-menu"[\s\S]*?(?=class="command-dialog)/)[0]
-  for (const name of ['configuration', 'inversion', 'moving-points', 'asymptote']) {
+  for (const name of ['configuration', 'inversion', 'moving-points', 'asymptote', 'renaming']) {
     assert.equal([...html.matchAll(new RegExp(`class="${name}-open"`, 'g'))].length, 1)
     assert.match(menu, new RegExp(`role="menuitem" class="${name}-open"`))
   }

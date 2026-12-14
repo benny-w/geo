@@ -2,10 +2,27 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { moduleUrl } from './helpers/load-source.mjs'
-const { viewContainingPoints, toScreen } = await import(moduleUrl('src/canvas/view.ts'))
+const { viewContainingPoints, viewRevealingPoint, toScreen, toWorld } = await import(moduleUrl('src/canvas/view.ts'))
 
 const initial = { center: { x: 10, y: 20 }, scale: 60 }
 const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-8, `${actual} != ${expected}`)
+
+test('revealing a point keeps the full rotated frame and reaches very distant points at the zoom limit', () => {
+  const view = { ...initial, rotation: Math.PI / 5, width: 800, height: 600 }
+  const target = { x: 470, y: -150 }
+  const next = { ...view, ...viewRevealingPoint(target, view) }
+  near(next.rotation, view.rotation)
+  near(toScreen(toWorld(target, view), next).y, 16)
+  for (const x of [0, view.width]) for (const y of [0, view.height]) {
+    const corner = toScreen(toWorld({ x, y }, view), next)
+    assert.ok(corner.x >= -1e-8 && corner.x <= view.width + 1e-8)
+    assert.ok(corner.y >= -1e-8 && corner.y <= view.height + 1e-8)
+  }
+  const far = { x: -1e9, y: 300 }
+  const limited = { ...view, ...viewRevealingPoint(far, view) }
+  near(limited.scale, 0.01)
+  near(toScreen(toWorld(far, view), limited).x, 16)
+})
 
 test('switching large to small and back refits in both directions with canvas padding', () => {
   const large = [{ x: -100, y: -50 }, { x: 100, y: 50 }]

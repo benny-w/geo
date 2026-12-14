@@ -518,7 +518,7 @@ test('removing the restriction panel stays removed in newly saved settings', t =
  updateSettings(next)
  let saved
  saveSettings({ setItem: (_, value) => { saved = value } })
- assert.equal(JSON.parse(saved).version, 6)
+ assert.equal(JSON.parse(saved).version, 7)
  updateSettings(defaultSettings())
  loadSettings({ getItem: () => saved })
  assert.deepEqual(getSettings().toolbar, next.toolbar)

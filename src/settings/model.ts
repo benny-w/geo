@@ -11,6 +11,8 @@ import { defaultAsymptoteDefaults, validateAsymptoteDefaults, listAsymptotePrese
 export { appearancePresets, type AppearanceSettings } from '../presentation/appearance-defaults'
 export type CurveOverlapStyle = 'bands' | 'blend' | 'layered'
 
+const beforeRenamingWizard = defaultShortcuts.filter(item => item.tool !== 'action:renaming')
+
 export interface Settings {
   asymptote: AsymptoteDefaults
   customAsymptotePresets: AsymptotePreset[]
@@ -115,9 +117,10 @@ export function validateSettings(value: unknown): Settings | undefined {
     seen.add(keys)
     next.shortcuts.push({ keys, tool: tool.id })
   }
-  const functionKeyDefaults = defaultShortcuts.map(item => item.tool === 'action:rename' ? { ...item, keys: 'f2' } : item)
-  const letterKeyDefaults = defaultShortcuts.map(item => item.tool === 'action:rename' ? { ...item, keys: 'o' } : item)
-  if ([legacyDefaultShortcuts, previousDefaultShortcuts, functionKeyDefaults, letterKeyDefaults].some(defaults => JSON.stringify(next.shortcuts) === JSON.stringify(defaults))) next.shortcuts = defaultShortcuts.map(item => ({ ...item }))
+  const renameKeyDefaults = [defaultShortcuts, beforeRenamingWizard].flatMap(defaults => ['f2', 'o'].map(keys =>
+    defaults.map(item => item.tool === 'action:rename' ? { ...item, keys } : item)))
+  if ([legacyDefaultShortcuts, previousDefaultShortcuts, ...renameKeyDefaults]
+    .some(defaults => JSON.stringify(next.shortcuts) === JSON.stringify(defaults))) next.shortcuts = defaultShortcuts.map(item => ({ ...item }))
   return next
 }
 
@@ -139,15 +142,18 @@ export function subscribeSettings(callback: (next: Settings, previous: Settings)
   return () => { subscribers.delete(callback) }
 }
 export const settingsStorageKey = 'geometry-settings-v1'
+const settingsVersion = 7
 export function loadSettings(storage: Pick<Storage, 'getItem'>): void {
   try {
     const saved = JSON.parse(storage.getItem(settingsStorageKey) ?? 'null')
-    if (saved?.version === 1 || saved?.version === 2 || saved?.version === 3 || saved?.version === 4 || saved?.version === 5 || saved?.version === 6) {
+    if ([1, 2, 3, 4, 5, 6, settingsVersion].includes(saved?.version)) {
       const validated = validateSettings(saved.settings)
       if (validated) {
         if (saved.version < 5) validated.toolbar = upgradeDefaultToolbar(validated.toolbar, saved.version === 1, saved.version < 3)
         const previousDefaults = previousDefaultShortcuts.filter(item => item.tool !== 'command:Restrict')
-        if (saved.version < 4 && JSON.stringify(validated.shortcuts) === JSON.stringify(previousDefaults)) {
+        const shortcuts = JSON.stringify(validated.shortcuts)
+        if (saved.version < 4 && shortcuts === JSON.stringify(previousDefaults) ||
+          saved.version < settingsVersion && shortcuts === JSON.stringify(beforeRenamingWizard)) {
           validated.shortcuts = defaultShortcuts.map(item => ({ ...item }))
         }
         updateSettings(validated)
@@ -156,6 +162,6 @@ export function loadSettings(storage: Pick<Storage, 'getItem'>): void {
   } catch { /* Unavailable or damaged preferences use defaults. */ }
 }
 export function saveSettings(storage: Pick<Storage, 'setItem'>): boolean {
-  try { storage.setItem(settingsStorageKey, JSON.stringify({ version: 6, settings: current })); return true }
+  try { storage.setItem(settingsStorageKey, JSON.stringify({ version: settingsVersion, settings: current })); return true }
   catch { return false }
 }

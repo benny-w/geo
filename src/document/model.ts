@@ -31,7 +31,7 @@ import { constructionPreview } from './construction-preview'
 import { triangleCenterName } from './construction-names'
 import { isRestriction, restrictedPointOrigins } from '../language/restrictions'
 import { literalPoint } from '../language/editable-points'
-import { createDefinitionRenamer, prepareObjectRename } from './renaming'
+import { createDefinitionRenamer, prepareObjectRenames, type ObjectRename } from './renaming'
 import { remapConstructionHistory } from '../language/clipboard-history'
 import { configurationConditions, configurationResiduals, findConfigurations } from '../language/configuration'
 import type { ConfigurationSearchOptions } from '../geometry/configuration-search'
@@ -471,28 +471,38 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
     result = evaluate()
   }
 
-  function renameObject(row: number, name: string) {
-    if (![...result.graphs, ...result.measurements, ...result.sliders].some(object => object.row === row)) {
-      return 'This object is no longer available.'
-    }
+  function renameObjects(edits: readonly ObjectRename[]) {
+    const objects = new Set([...result.graphs, ...result.measurements, ...result.sliders].map(object => object.row))
+    if (edits.some(({ row }) => !objects.has(row))) return 'This object is no longer available.'
     const points = new Set([...result.variables].filter(([, value]) => value.kind === 'point').map(([name]) => name))
-    const rename = prepareObjectRename(sourceLines.join('\n'), row, name, points)
-    if (typeof rename === 'string') return rename
+    const rename = prepareObjectRenames(sourceLines.join('\n'), edits, points)
+    if (typeof rename === 'string' || !rename.changes.length) return rename
     renamer.reset()
-    // An explicit rename carries stored inputs even if the new name has a deleted-name cache.
-    const input = linePoints.get(row)
-    if (input) namedPoints.set(rename.next, input)
-    const slider = lineSliders.get(row)
-    if (slider) namedSliders.set(rename.next, slider)
+    // Row inputs survive cycles and take precedence over the destination's name cache.
+    for (const { row, name, side } of rename.changes) {
+      if (side) continue
+      const input = linePoints.get(row)
+      if (input) namedPoints.set(name, input)
+      else namedPoints.delete(name)
+      const slider = lineSliders.get(row)
+      if (slider) namedSliders.set(name, slider)
+      else namedSliders.delete(name)
+    }
     const names = new Map(lines.flatMap(definedNames).map(name => [name, name]))
-    if (rename.previous) names.set(rename.previous, rename.next)
     const rows = new Map(lines.map(line => [line.row, line.row]))
-    const promoted = rename.previous ? undefined : new Map([[row, rename.next]])
-    intersections = { pairs: new Map([...intersections.pairs,
-      ...remapConstructionHistory(intersections, names, rows, promoted).pairs]) }
-    applySource(rename.definitionSource.split('\n'), rename.edit, rename.source)
+    // Keep dormant tracks, and replace tracks keyed by active identities as a batch.
+    const destinations = new Map(names)
+    for (const { name } of rename.changes) destinations.set(name, name)
+    const active = remapConstructionHistory(intersections, destinations, rows).pairs
+    for (const [previous, next] of rename.replacements) names.set(previous, next)
+    const remapped = remapConstructionHistory(intersections, names, rows, rename.promotions)
+    intersections = { pairs: new Map([...intersections.pairs].filter(([key]) => !active.has(key)).concat([...remapped.pairs])) }
+    // This edit preserves row identity even when multiple complete lines change.
+    applySource(sourceLines, undefined, rename.source)
     return rename
   }
+
+  function renameObject(row: number, name: string) { return renameObjects([{ row, name }]) }
 
   function prunePointMemory() {
     const active = lines.filter(line => line.statement && (isStoredPoint(line.statement.expression) || literalPoint(line.statement.expression)))
@@ -989,6 +999,7 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
     },
     updateSource,
     renameObject,
+    renameObjects,
     configurations,
     applyConfiguration,
     restore,

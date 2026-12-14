@@ -49,11 +49,16 @@ function renameRow(source: string, replacements: ReadonlyMap<string, string>, ex
 }
 
 export function renameReferences(source: string, previous: string, next: string, points?: ReadonlySet<string>): string {
-  const definitions = new Set(source.split('\n').flatMap(assignmentNames))
-  return source.split('\n').map(row => renameRow(row, new Map([[previous, next]]), false, definitions, points)).join('\n')
+  return renameVariableReferences(source, new Map([[previous, next]]), points)
 }
 
-// Rename a pasted program simultaneously, including multiple assignment targets.
+export function renameVariableReferences(source: string, replacements: ReadonlyMap<string, string>, points?: ReadonlySet<string>): string {
+  if (!replacements.size) return source
+  const definitions = new Set(source.split('\n').flatMap(assignmentNames))
+  return source.split('\n').map(row => renameRow(row, replacements, false, definitions, points)).join('\n')
+}
+
+// Rename a program simultaneously, including multiple assignment targets.
 export function renameSymbols(source: string, replacements: ReadonlyMap<string, string>, points?: ReadonlySet<string>): string {
   const definitions = new Set(source.split('\n').flatMap(assignmentNames))
   return source.split('\n').map(row => {

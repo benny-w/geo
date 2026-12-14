@@ -18,12 +18,13 @@ import type { DisplayedGraph } from '../language/types'
 import type { DiagramObject } from './rendering/renderer'
 import { bindInteraction, type ObjectDrag } from './interaction'
 import { draw } from './rendering/renderer'
-import { hitTestLabels, labelId, labelLayouts, limitLabelOffset, type ScreenLabel, type WorldLabel, type LabelOptions } from './rendering/labels'
+import { hitTestLabels, labelAnchor, labelId, labelLayouts, limitLabelOffset, type ScreenLabel, type WorldLabel, type LabelOptions } from './rendering/labels'
 import { labelFont } from './rendering/label-text'
 import { parameterAt, pointAt } from '../geometry/parameterization'
 import type { LabelPlacement } from '../presentation/attributes'
 import { hitTestEquations, hitTestPoints, hitTestRectangle } from './rendering/hit-test'
-import { toWorld, toScreen, visibleBounds, type ScreenPoint, type ScreenRect, type View, viewContainingPoints, type ViewState } from './view'
+import { hitSelectionIndicator } from './rendering/selection'
+import { toWorld, toScreen, visibleBounds, type ScreenPoint, type ScreenRect, type View, viewContainingPoints, viewRevealingPoint, type ViewState } from './view'
 import { getSettings } from '../settings/model'
 import { pointPlacement } from './point-placement'
 import { createThumbnail } from './thumbnail'
@@ -64,6 +65,7 @@ export interface PointConstruction {
 export type SelectionMode = 'replace' | 'toggle' | 'add'
 interface ViewportOptions {
   onRender?(view: View | undefined): void
+  navigationOnly?(): boolean
   images?(): readonly CanvasImage[]
   selectedImage?(): string | undefined
   selectImage?(id?: string): void
@@ -144,9 +146,9 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
     return { ratio, x: corner.x, y: corner.y }
   }
 
-  function screenLabels(frameView = view): ScreenLabel[] {
+  function screenLabels(frameView = view, includeUnlabeled = false): ScreenLabel[] {
     const appearance = exportPreview?.settings.appearance
-    return (appearance && !appearance.measurementLabels ? [] : getLabels(!!appearance)).map(label => {
+    return (appearance && !appearance.measurementLabels ? [] : getLabels(includeUnlabeled || !!appearance)).map(label => {
       const positioned = 'worldAnchor' in label ? { ...label, anchor: toScreen(label.worldAnchor, frameView) } : label
       return appearance ? { ...positioned, color: appearance.curveColor } : positioned
     })
@@ -222,6 +224,12 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
 
   function inBounds(point: ScreenPoint) {
     return point.x >= 0 && point.y >= 0 && point.x < view.width && point.y < view.height
+  }
+
+  function selectionIndicatorAt(pointer: ScreenPoint, graphs?: readonly (DisplayedGraph & DiagramObject)[]) {
+    const selected = getSelectedRows()
+    if (!selected.size || !view.width || !view.height) return
+    return hitSelectionIndicator(context!, view, (graphs ?? interactiveGraphs()).filter(graph => selected.has(graph.row)), pointer)
   }
 
   const placementAt = (pointer: ScreenPoint, graphs = interactiveGraphs()): PointPlacement => {
@@ -304,11 +312,11 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
     const traceCanvas = traces.update(graphs, view, width, height, options.traceKeys?.())
     draw(context, view, graphs, selected, screenLabels(), highlighted, preview, selectionBox, options.axesVisible?.() ?? true, traceCanvas, options.labels,
       (ctx, frameView) => images.draw(ctx, frameView, options.images?.() ?? [], options.selectedImage?.()))
-    const hovering = !!placement?.object || !!placement?.existing || !!constraint || !construction?.isActive() && hoverPoint && hoverPoint.x >= 0 && hoverPoint.y >= 0 &&
+    const hovering = !options.navigationOnly?.() && (!!placement?.object || !!placement?.existing || !!constraint || !construction?.isActive() && hoverPoint && hoverPoint.x >= 0 && hoverPoint.y >= 0 &&
       hoverPoint.x < view.width && hoverPoint.y < view.height &&
-      (!!labelAt(hoverPoint) || hitTestEquations(context, view, pickable.map(graph => graph.equation), hoverPoint,
-        index => pickable[index].attributes, false, pointPriority(pickable)).length > 0)
-    const image = !hovering && !construction?.isActive() && !isInteractionBlocked() && hoverPoint &&
+      (!!selectionIndicatorAt(hoverPoint, pickable) || !!labelAt(hoverPoint) || hitTestEquations(context, view, pickable.map(graph => graph.equation), hoverPoint,
+        index => pickable[index].attributes, false, pointPriority(pickable)).length > 0))
+    const image = !options.navigationOnly?.() && !hovering && !construction?.isActive() && !isInteractionBlocked() && hoverPoint &&
       pickImage(options.images?.() ?? [], view, hoverPoint, options.selectedImage?.())
     resizeHover(image ? image.corner ? resizeCursor(['right', 'bottom'], view.rotation) : 'move' : undefined)
     if (hovering) canvas.classList.add('hovering')
@@ -352,7 +360,9 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
     if (!objectDragging) return
     const graphs = interactiveGraphs()
     const targets = objectDragging.targets()
-    const pointHit = hitTestPoints(context!, dragView, graphs.map(graph => graph.equation), pointer, index => graphs[index].attributes, pointPriority(graphs))
+    const selected = getSelectedRows()
+    const pointHit = hitTestPoints(context!, dragView, graphs.map(graph => graph.equation), pointer,
+      index => graphs[index].attributes, pointPriority(graphs), index => selected.has(graphs[index].row))
     if (pointOnly && pointHit === undefined) return
     if (pointHit === undefined && !graphs.some(graph => graph.equation.kind !== 'point' && targets.has(graph.row))) return
     const hits = pointHit !== undefined ? [pointHit] :
@@ -360,7 +370,6 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
     if (!hits.length) return
     const graph = graphs[hits[0]]
     const point = graph.equation.kind === 'point' ? graph.equation.point : undefined
-    const selected = getSelectedRows()
     const selectedOrigins = new Set([...selected].flatMap(row => targets.get(row) ?? []))
     // A selected shape's vertices and point aliases also serve as handles for the selection.
     const keepSelection = hits.some(index => selected.has(graphs[index].row)) ||
@@ -432,9 +441,19 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
     invalidate()
     options.onViewChange?.()
   }, (point, additive) => {
+    if (options.navigationOnly?.()) return
     if (construction?.isActive() && !additive) {
       if (!inBounds(point)) return
       construction.create(placementAt(point))
+      return
+    }
+    const target = !additive && selectionIndicatorAt(point)
+    if (target) {
+      options.onViewStart?.()
+      Object.assign(view, viewRevealingPoint(target, view))
+      invalidate()
+      options.onViewChange?.()
+      options.onViewFinish?.(false)
       return
     }
     const arrow = lineExtensionAt(point, view)
@@ -452,11 +471,13 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
     if (image) return
     onSelect?.(hits.map(index => graphs[index].row), additive ? 'toggle' : 'replace')
   }, point => {
+    if (options.navigationOnly?.()) { hoverPoint = null; return }
     hoverPoint = point
     if (point || construction?.isActive()) invalidate()
     if (!point) { canvas.classList.remove('hovering'); resizeHover() }
   }, pointer => {
-    if (construction?.isActive()) return
+    if (options.navigationOnly?.() || construction?.isActive()) return
+    if (selectionIndicatorAt(pointer)) return { move() {}, finish() {} }
     const arrow = startLineExtensionDrag(pointer, view)
     if (arrow) return arrow
     const label = getSettings().canvas.labelDragging && options.labelDragging && labelAt(pointer, true)
@@ -516,12 +537,13 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
     start() { construction?.cancel?.() },
     change(rectangle) { selectionBox = rectangle; invalidate() },
     finish(rectangle, additive) {
+      if (options.navigationOnly?.()) return
       const graphs = interactiveGraphs()
       const rows = hitTestRectangle(view, graphs.map(graph => graph.equation), rectangle, index => graphs[index].attributes).map(index => graphs[index].row)
       onSelect?.(rows, additive ? 'add' : 'replace')
     },
   }, { start: () => options.onViewStart?.(), finish: cancelled => options.onViewFinish?.(cancelled) }, point => {
-    if (exportPreview) return
+    if (exportPreview || options.navigationOnly?.()) return
     const graphs = interactiveGraphs()
     const label = labelAt(point)
     const rows = label?.row !== undefined ? [label.row] : hitTestEquations(context, view,
@@ -675,6 +697,17 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
     thumbnail: () => createThumbnail(canvas.ownerDocument, view, getGraphs(), options.images?.(),
       (ctx, frameView) => images.draw(ctx, frameView, options.images?.() ?? [])),
     get view(): ViewState { return { center: { ...view.center }, scale: view.scale, ...(view.rotation ? { rotation: view.rotation } : {}) } },
+    objectAnchors() {
+      const anchors = new Map<string, ScreenPoint>()
+      for (const { row, labelKey, equation } of getGraphs()) {
+        const anchor = equation.kind === 'angle' ? toScreen(equation.vertex, view) : labelAnchor(equation, view)
+        if (anchor) anchors.set(labelId(row, labelKey), anchor)
+      }
+      for (const label of screenLabels(view, true)) {
+        if (label.row !== undefined) anchors.set(labelId(label.row), label.anchor)
+      }
+      return anchors
+    },
     labelPlacement(row: number, key = ''): LabelPlacement | undefined {
       return labelLayouts(context, view, getGraphs(), screenLabels(), options.labels).find(layout => layout.row === row && layout.key === key)?.placement
     },

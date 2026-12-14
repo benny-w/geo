@@ -18,6 +18,7 @@
 @import './ui/asymptote/asymptote.css';
 @import './ui/inversion/inversion.css';
 @import './ui/moving-points/moving-points.css';
+@import './ui/renaming/renaming.css';
 @import './canvas/rendering/label-fonts.css';
 
 :root {

@@ -12,6 +12,24 @@ const near=(actual,expected)=>assert.ok(Math.abs(actual-expected)<1e-8,`${actual
 const dot=app=>app.dots()[0]
 const choose=(app,x,y=320)=>{app.pointer('pointerdown',x,y);app.pointer('pointerup',x,y)}
 
+test('the offscreen selection arrow frames the existing view and the point in one undo step', t => {
+  const app = pointApp(t, 'P=(20,0)\nL=(-6.5,4.8)\nR=(6.5,-4.8)')
+  const before = app.dots()
+  emit(app.elements['.editor-line-numbers'].children[0], 'click')
+  assert.deepEqual(app.dots(), before, 'selecting keeps the camera still')
+  choose(app, 887)
+  const [point, left, right] = app.dots()
+  near(point[0], 784)
+  near(point[1], 300)
+  const scale = (right[0] - left[0]) / 13
+  near(scale, 60 * 784 / 1600)
+  assert.ok(left[0] > 0 && left[1] > 0 && right[0] < 800 && right[1] < 600)
+  app.undo()
+  assert.deepEqual(app.dots(), before)
+  app.undo(true)
+  assert.deepEqual(app.dots(), [point, left, right])
+})
+
 // Every history assertion observes visible geometry rather than internal snapshot fields.
 test('each completed pan is one undo step and its view is preserved through source edits', t => {
   const app=pointApp(t,'A=(1,0)')

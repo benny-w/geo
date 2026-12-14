@@ -58,6 +58,19 @@ test('untouched old defaults migrate, customized bindings persist, and function 
  assert.equal(validateSettings({ ...next, shortcuts: [{ keys:'Ctrl+Alt+o',tool:'command:Unknown' }] }), undefined)
 })
 
+test('saved defaults gain the renaming wizard shortcut and users can remove it', t => {
+ const next = preferences(t)
+ next.shortcuts = defaultShortcuts.filter(binding => binding.tool !== 'action:renaming')
+ loadSettings({ getItem: () => JSON.stringify({ version: 6, settings: next }) })
+ assert.deepEqual(getSettings().shortcuts, defaultShortcuts)
+ updateSettings(next)
+ let saved
+ saveSettings({ setItem: (_, value) => { saved = value } })
+ updateSettings(defaultSettings())
+ loadSettings({ getItem: () => saved })
+ assert.deepEqual(getSettings().shortcuts, next.shortcuts)
+})
+
 test('saved defaults gain Restrict while custom bindings and deliberate removals survive reload', t => {
  const next = preferences(t)
  next.shortcuts = previousDefaultShortcuts.filter(binding => binding.tool !== 'command:Restrict')

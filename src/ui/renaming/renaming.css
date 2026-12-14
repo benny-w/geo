@@ -1,0 +1,84 @@
+.renaming-wizard {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding-bottom: 48px;
+}
+
+.renaming-header {
+  position: absolute;
+  z-index: 1;
+  top: 8px;
+  left: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  max-width: calc(100% - 16px);
+  padding: 6px;
+  pointer-events: auto;
+}
+
+.renaming-header strong { margin-inline: 3px 6px; }
+.renaming-status { flex-basis: 100%; color: var(--ui-error); }
+
+.renaming-objects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 2px;
+  margin-inline: 6px;
+  overflow: auto;
+}
+
+.renaming-overflow { pointer-events: auto; }
+
+.renaming-object {
+  position: relative;
+  flex: none;
+  display: grid;
+  gap: 3px;
+  width: 146px;
+  max-width: calc(100% - 4px);
+  overflow: visible;
+  padding: 5px;
+  pointer-events: auto;
+  --ui-field-padding: 2px 4px;
+}
+
+.renaming-object strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.renaming-object label {
+  display: grid;
+  grid-template-columns: 4.2em minmax(0, 1fr);
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+}
+
+.renaming-object input { font-size: 12px; }
+.renaming-anchored {
+  position: absolute;
+  left: var(--renaming-left);
+  top: var(--renaming-top);
+}
+.renaming-anchored::before {
+  position: absolute;
+  content: '';
+  left: var(--leader-x);
+  top: var(--leader-y);
+  width: var(--leader-length);
+  border-top: 1px solid var(--ui-accent);
+  transform: rotate(var(--leader-angle));
+  transform-origin: left;
+  pointer-events: none;
+}

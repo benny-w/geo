@@ -6,6 +6,35 @@ import { moduleUrl } from './helpers/load-source.mjs'
 const { renameReferences } = await import(moduleUrl('src/language/rename.ts'))
 const { createDocument } = await import(moduleUrl('src/document/model.ts'))
 
+test('batch renames preserve inputs and rewrite references once through swaps and cycles', () => {
+  const document = createDocument('A=Point()\nB=(4,0)\nC=(0,3)\na,b,c,shape=Polygon(A,B,C)\nQ=A\nd=AB\nGraph("y=A.x+B.y")\ns=Slider(0,10)\nt=Slider(0,10)\nu=s+t')
+  document.beginPointMove(1).move({ x: 1 / 3, y: 2 / 3 })
+  document.beginSliderMove(8).move(3.7)
+  document.beginSliderMove(9).move(6.2)
+  const before = document.snapshot()
+  const edits = [
+    { row: 1, name: 'B' }, { row: 2, name: 'C' }, { row: 3, name: 'A' },
+    { row: 4, side: 'a', name: 'b' }, { row: 4, side: 'b', name: 'a' },
+    { row: 8, name: 't' }, { row: 9, name: 's' },
+  ]
+  assert.equal(typeof document.renameObjects(edits.slice(0, -1)), 'string')
+  assert.deepEqual(document.snapshot(), before)
+  assert.equal(typeof document.renameObjects(edits), 'object')
+  assert.equal(document.source, 'B=Point()\nC=(4,0)\nA=(0,3)\nb,a,c,shape=Polygon(B,C,A)\nQ=B\nd=(B C)\nGraph("y=B.x+C.y")\nt=Slider(0,10)\ns=Slider(0,10)\nu=t+s')
+  assert.deepEqual(document.result.errors, [])
+  assert.deepEqual(document.result.variables.get('Q').point, { x: 1 / 3, y: 2 / 3 })
+  assert.deepEqual(document.snapshot().namedSliders.get('t'), before.namedSliders.get('s'))
+  assert.deepEqual(document.snapshot().namedSliders.get('s'), before.namedSliders.get('t'))
+})
+
+test('swapping two curve names preserves each curve’s tracked intersection branches', () => {
+  const document = createDocument('O=(0,0)\nc=Circle(O,1)\nd=Circle(O,2)\nA=Point()\np=TangentList(A,c)\nq=TangentList(A,d)')
+  for (const angle of [0, 1, 2, 3, 4]) document.beginPointMove(4).move({ x: 3 * Math.cos(angle), y: 3 * Math.sin(angle) })
+  const before = ['p', 'q'].map(name => document.result.variables.get(name))
+  assert.equal(typeof document.renameObjects([{ row: 2, name: 'd' }, { row: 3, name: 'c' }]), 'object')
+  assert.deepEqual(['p', 'q'].map(name => document.result.variables.get(name)), before)
+})
+
 test('explicit point renames update dependencies independently of editor preferences and retain inputs', () => {
   const document = createDocument('Old=Point()\nA=Point()\nB=(4,0)\ng=Line(A,B)\nP=Point(g)\nQ=A\nGraph("y=A.x")\nd=AB',
     () => ({ deletedNames: true, lineHistory: true, renameReferences: false }))

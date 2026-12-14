@@ -37,6 +37,27 @@ export function visibleBounds(view: View): Bounds {
     bottom: view.center.y - halfHeight, top: view.center.y + halfHeight }
 }
 
+// Fit in the current screen axes so that a rotated frame is preserved exactly.
+export function viewRevealingPoint(target: ScreenPoint, view: View): ViewState {
+  const margin = Math.min(16, view.width / 4, view.height / 4)
+  const { x, y } = target
+  const fit = Math.min(1, (view.width - margin) / Math.max(x, view.width - x),
+    (view.height - margin) / Math.max(y, view.height - y))
+  const scale = Math.max(0.01, view.scale * fit)
+  const ratio = scale / view.scale
+  const padding = margin / ratio
+  const center = (position: number, size: number) => {
+    const middle = (Math.min(0, position - padding) + Math.max(size, position + padding)) / 2
+    // At the minimum scale, keep the target visible even if the entire old frame cannot fit.
+    const reach = (size / 2 - margin) / ratio
+    return Math.max(position - reach, Math.min(position + reach, middle))
+  }
+  return { rotation: view.rotation, scale, center: toWorld({
+    x: center(x, view.width),
+    y: center(y, view.height),
+  }, view) }
+}
+
 export function viewContainingPoints(points: readonly Point[], view: ViewState, width: number, height: number): ViewState {
   if (!points.length) return view
   const cos = Math.cos(view.rotation ?? 0), sin = Math.sin(view.rotation ?? 0)

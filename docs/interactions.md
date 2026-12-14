@@ -127,10 +127,12 @@ selection. The selection glow extends around overlapping points when a larger
 marker would otherwise cover it. An overlapping point selected on its own is
 identified by its name or source line. Selected curves retain a glow around
 coincident strokes, including thicker ones. Offscreen selections have arrows at
-the canvas edge with the same identification for a single selected row.
-Selection leaves the current pan and zoom in place. The right-click menu's Delete
-option and Delete/Backspace remove selected source rows in one undo step, leaving
-dependents to show errors.
+the canvas edge with the same identification for a single selected row. Selection
+leaves pan and zoom in place. Click an arrow to zoom out enough to keep the
+current frame and reveal the indicated geometry. At the zoom limit, the camera
+prioritizes showing the selection. Undo restores the previous view.
+The right-click menu's Delete option and Delete/Backspace remove selected source
+rows in one undo step, leaving dependents to show errors.
 Deleting an alias removes only its row, except for the
 restricted-point operation described below.
 
@@ -157,6 +159,8 @@ prepared evaluation. Multi-selection disables construction/slider gestures.
 Free/group dragging preserves grab offset; constrained dragging projects the
 pointer directly. Fixed-point dragging does not pan; empty/immovable-curve dragging
 does. Wheel zoom is suppressed while a pointer is held on a point/movable shape.
+When points overlap, dragging gives a selected point priority. Ordinary clicks
+keep the normal picking order.
 Text edits cancel the gesture before applying source. Capture loss or cancellation
 restores the entire prior state. One completed point/group drag is one undo step.
 Arrow movement of one selected movable point uses screen-relative CSS pixels and
@@ -332,6 +336,18 @@ The popup validates names, can update a custom label, and groups name/label chan
 in one undo step; Cancel/Escape leaves both intact. Explicit rename comments out
 dangling references to a reused name so they cannot silently acquire the renamed
 object; a conflicting reference in the target row rejects the rename.
+
+### Renaming wizard
+
+Open **Wizards → Renaming wizard** or press **Shift+J**. Edit variable names and
+display labels in the canvas popovers. Hidden, offscreen, or crowded objects
+appear in the scrollable tray at the bottom. You can pan and zoom while editing.
+Named polygon sides have their own variable fields.
+
+Apply validates the final names together, so names can be swapped or cycled in
+one step. The wizard updates references and saves the names and labels in one
+undo step. An empty label field uses the automatic label. Cancel or Escape
+discards the draft.
 
 ### Appearance memory
 

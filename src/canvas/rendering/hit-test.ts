@@ -120,17 +120,18 @@ function hitTestCurve(ctx: CanvasRenderingContext2D, view: View, equation: Geome
 }
 
 // Draggable points win; later definitions break ties within each editability group.
-export function hitTestPoints(ctx: CanvasRenderingContext2D, view: View, equations: Geometry[], point: ScreenPoint, attributes: (index: number) => ObjectAttributes | undefined = () => undefined, isPointDraggable: (index: number) => boolean = () => false): number | undefined {
+export function hitTestPoints(ctx: CanvasRenderingContext2D, view: View, equations: Geometry[], point: ScreenPoint, attributes: (index: number) => ObjectAttributes | undefined = () => undefined, isPointDraggable: (index: number) => boolean = () => false, isSelected?: (index: number) => boolean): number | undefined {
   ctx.save()
   try {
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     let angleHit: boolean | undefined
-    let fixedHit: number | undefined
+    let hit: number | undefined
+    let highest = -1
     for (let index = equations.length - 1; index >= 0; index--) {
       const geometry = equations[index]
       if (geometry.kind !== 'point') continue
-      const draggable = isPointDraggable(index)
-      if (fixedHit !== undefined && !draggable) continue
+      const priority = Number(isPointDraggable(index)) + (isSelected?.(index) ? 2 : 0)
+      if (priority <= highest) continue
       const size = (attributes(index) ?? defaultAttributes).size
       tracePoint(ctx, view, geometry.point, Math.max(16, size / 2 + 10))
       if (!ctx.isPointInPath(point.x, point.y)) continue
@@ -141,10 +142,11 @@ export function hitTestPoints(ctx: CanvasRenderingContext2D, view: View, equatio
           hitTestCurve(ctx, view, equation, point, attributes(index)))
         if (angleHit) continue
       }
-      if (draggable) return index
-      fixedHit ??= index
+      if (priority === (isSelected ? 3 : 1)) return index
+      hit = index
+      highest = priority
     }
-    return fixedHit
+    return hit
   } finally {
     ctx.restore()
   }

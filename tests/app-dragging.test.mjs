@@ -15,6 +15,23 @@ function gesture(app, from, to, finish = 'pointerup') {
   app.pointer(finish, ...to)
 }
 
+test('dragging coincident points moves the selected point and preserves its selection', t => {
+  const source = 'P=(0,0)\nQ=(0,0)'
+  const app = pointApp(t, source)
+  select(app, [1])
+  gesture(app, [500, 320], [560, 320], 'pointercancel')
+  assertEditorSource(app.input, source)
+  app.drag(500, 560)
+  assertEditorSource(app.input, 'P=(1,0)\nQ=(0,0)')
+  assert.deepEqual(selected(app), [1])
+  app.undo()
+  assertEditorSource(app.input, source)
+
+  app.pointer('pointerdown', 500)
+  app.pointer('pointerup', 500)
+  assert.deepEqual(selected(app), [2], 'ordinary clicks still use the paint order')
+})
+
 // Implement picking for the straight paths in these tests; rendering tests cover path construction.
 function shapeApp(t, source) {
   const app = attributeApp(t, source)
