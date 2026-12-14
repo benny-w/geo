@@ -174,6 +174,9 @@ export function createAttributeStore(defaults: (target: AttributeTarget) => Obje
     renameReferences(previous: string, next: string) {
       updateEndpointReferences(value => value === `name:${previous}` ? `name:${next}` : value)
     },
+    initializePointAppearance(row: number) {
+      byLine.set(row, { ...baseAttributes({ row, kind: 'point' }), overrides: [] })
+    },
     resolve(objects: readonly AttributeTarget[]) {
       targets = new Map(objects.map(object => [object.row, object]))
       rows = new Map()

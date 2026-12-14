@@ -111,7 +111,10 @@ export function createToolbar(element: HTMLElement, onChange: (mode: ToolMode, k
     const primary = doc.createElement('button'); primary.type = 'button'; primary.className = 'tool-primary'
     const image = doc.createElement('img'); image.alt = ''; image.draggable = false
     primary.append(image)
-    const toggle = doc.createElement('button'); toggle.type = 'button'; toggle.className = 'tool-toggle'; toggle.textContent = '▾'
+    const toggle = doc.createElement('button'); toggle.type = 'button'; toggle.className = 'tool-toggle'
+    const arrow = doc.createElement('span'); arrow.className = 'toolbar-menu-arrow'; arrow.textContent = '▾'
+    arrow.setAttribute('aria-hidden', 'true')
+    toggle.append(arrow)
     const menu = doc.createElement('div'); menu.className = 'tool-menu ui-popup ui-menu'; menu.id = `tool-menu-${index}`; menu.setAttribute('role', 'menu')
     for (const tool of tools) {
       const item = doc.createElement('button'); item.type = 'button'; item.setAttribute('data-choice', tool.id)

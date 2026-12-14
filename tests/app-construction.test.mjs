@@ -391,6 +391,40 @@ test('reusing a standalone point preserves its appearance over a deleted name ca
   assert.equal(app.button(1).style['--object-color'], '#3565b0')
 })
 
+test('new points from the Point and Line tools use current appearance defaults', async t => {
+  for (const tool of ['point', 'line']) {
+    await t.test(tool, t => {
+      const app = attributeApp(t, 'A=(9,9)\nB=(8,8)')
+      app.open(1)
+      const size = app.field('size').value, color = app.button(1).style['--object-color']
+      for (const row of [1, 2]) {
+        app.open(row)
+        app.set('size', '28')
+        app.color(3)
+      }
+      app.edit('')
+      app.edit('A=(7,7)')
+      app.open(1)
+      assert.equal(app.field('size').value, '28')
+      app.edit('')
+      emit(app.tools[tool], 'click')
+      choosePoint(app, 500)
+      if (tool === 'line') choosePoint(app, 620)
+      const expected = tool === 'point' ? 'A = (0, 0)' : 'A = (0, 0)\nB = (2, 0)\na = Line(A, B)'
+      assertEditorSource(app.input, expected)
+      app.undo()
+      assertEditorSource(app.input, '')
+      app.undo(true)
+      assertEditorSource(app.input, expected)
+      for (const row of tool === 'point' ? [1] : [1, 2]) {
+        app.open(row)
+        assert.equal(app.field('size').value, size)
+        assert.equal(app.button(row).style['--object-color'], color)
+      }
+    })
+  }
+})
+
 test('hidden existing points are not reused and text edits cancel unfinished lines', t => {
   const app = pointApp(t, 'P=(0,0)\nQ=(2,0)')
   emit(app.elements['.editor-visibility-lines'].children[0].children[0], 'click')

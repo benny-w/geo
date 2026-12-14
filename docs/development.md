@@ -122,8 +122,10 @@ tools in settings. Its editable shortcut is listed under Modes. Saved/imported
 layouts discard old selection entries and selection-only sections, preserving
 other tools, intentional empty sections, and preferences. Buttons, dropdown arrows,
 and search fill the strip's height, with a right border on every tool panel and a
-left border on each dropdown arrow. Search has a fixed width and fades only text edges with hidden
-overflow, leaving its placeholder and native clear button visible. It stays
+left border on each tool dropdown button. Tool and Wizards arrow glyphs share
+the same style and sit near the bottom of their buttons. Search has a fixed
+width and fades only text edges with hidden overflow, leaving its placeholder
+and native clear button visible. It stays
 unoutlined when focused. Space after search keeps Insert image, Insert note,
 and Wizards at the right; narrower windows scroll the strip horizontally.
 Toolbar controls and menus have square corners.

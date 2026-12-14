@@ -224,6 +224,13 @@ export function createConstructionController<T extends ConstructionSnapshot>(doc
     const result = change()
     if (source !== document.source) {
       attributes.reconcileConstruction(source, document.source)
+      const previousRows = source.split('\n')
+      const nextRows = document.source.split('\n')
+      // Tool-created points start fresh. Naming a reused point keeps its row style.
+      for (const { row, equation, trace } of document.result.graphs) {
+        if (equation.kind === 'point' && !trace && previousRows[row - 1] !== nextRows[row - 1] &&
+          before.lineValues.get(row)?.kind !== 'point') attributes.initializePointAppearance(row)
+      }
       host.preserveLineEnds?.(before, source)
     }
     return result

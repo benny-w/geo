@@ -65,12 +65,20 @@
 }
 
 .toolbar .tool-toggle {
+  display: grid;
+  justify-items: center;
   width: 12px;
   padding: 0;
   border-left: 1px solid var(--ui-border);
-  font-size: 11px;
   align-self: stretch;
+}
+
+.toolbar-menu-arrow {
+  align-self: end;
+  margin-bottom: 3px;
   color: var(--ui-muted);
+  font-size: 11px;
+  line-height: 1;
 }
 
 .toolbar button:focus-visible {

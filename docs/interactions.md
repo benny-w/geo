@@ -332,10 +332,11 @@ Appearance follows a surviving row through partial edits, renames, errors, and
 non-geometry values. A rename keeps the row's appearance even if the destination
 name was used before. Clearing, deleting, or fully replacing a row drops its row
 history. A new completed definition recalls appearance by both name and object
-type, even on another row. Bracket previews skip this lookup. New objects without
-a match use current defaults. Type-inapplicable dimensions remain stored for
-recovery if the row returns to a compatible type. Snapshots retain both caches
-for undo, redo, and project saves.
+type, even on another row. Bracket previews skip this lookup. New points created
+by a construction tool use current defaults, including points created as inputs
+to other constructions. New objects without a match also use current defaults.
+Type-inapplicable dimensions remain stored for recovery if the row returns to a
+compatible type. Snapshots retain both caches for undo, redo, and project saves.
 
 ## History and persistence
 
