@@ -264,7 +264,7 @@ test('appearance popup clamps to the page, disables hidden controls, and edits i
   const labels = () => {
     app.calls.length = 0
     app.browser.flush()
-    return app.calls.filter(([name]) => name === 'strokeText').map(([, label]) => label)
+    return app.calls.filter(([name, , , , maxWidth]) => name === 'strokeText' && maxWidth === undefined).map(([, label]) => label)
   }
   for (const row of [4, 5]) { open(row); set('.attributes-label-visible', true) }
   open(2)

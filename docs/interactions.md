@@ -123,8 +123,14 @@ Ctrl/Command toggles; Shift selects an inclusive range from the retained anchor.
 Source edits, cleared selections, and canvas selection reset that anchor. Clicking
 source text clears row/object selection; visibility controls and attributes preserve it.
 Select-all includes visible offscreen geometry and sliders; text fields keep native
-selection. The right-click menu's Delete option and Delete/Backspace remove
-selected source rows in one undo step, leaving dependents to show errors.
+selection. The selection glow extends around overlapping points when a larger
+marker would otherwise cover it. An overlapping point selected on its own is
+identified by its name or source line. Selected curves retain a glow around
+coincident strokes, including thicker ones. Offscreen selections have arrows at
+the canvas edge with the same identification for a single selected row.
+Selection leaves the current pan and zoom in place. The right-click menu's Delete
+option and Delete/Backspace remove selected source rows in one undo step, leaving
+dependents to show errors.
 Deleting an alias removes only its row, except for the
 restricted-point operation described below.
 

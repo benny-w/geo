@@ -21,9 +21,10 @@ export function drawEquations(ctx: CanvasRenderingContext2D, view: View, objects
   const overlap = getSettings().canvas.curveOverlap
   const runs = curveStrokeRuns(objects, paths, view)
   const widths = objects.map(object => (object.attributes ?? defaultAttributes).thickness)
-  if (overlap === 'bands') for (const run of runs) {
-    const width = curveRunThickness(run, objects)
-    for (const index of run.indices) widths[index] = Math.max(widths[index], width)
+  for (const run of runs) {
+    const width = overlap === 'bands' ? curveRunThickness(run, objects) :
+      Math.max(...run.indices.map(index => (objects[index].attributes ?? defaultAttributes).thickness))
+    for (const index of run.indices) if (overlap === 'bands' || selected.has(index)) widths[index] = Math.max(widths[index], width)
   }
   paths.forEach((curves, index) => {
     const angle = objects[index].equation

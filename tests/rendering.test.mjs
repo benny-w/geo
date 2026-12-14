@@ -917,6 +917,47 @@ test('selected points have a filled disk under the dot with no gap', () => {
   assert.ok(marks.indexOf(disk) < marks.indexOf(dot))
 })
 
+test('the original selection glow extends beyond a larger overlapping point', () => {
+  const { ctx, marks, text } = drawing()
+  const view = { center: { x: 0, y: 0 }, scale: 60, width: 800, height: 600 }
+  const objects = createDocument('A=(0,0)\nB=A').result.graphs.map((graph, index) => ({
+    ...graph, attributes: { ...defaultAttributes, size: index ? 40 : 8, labelVisible: false },
+  }))
+  draw(ctx, view, objects, new Set([0]), [], new Set(), undefined, undefined, false)
+  const upperPoint = marks.find(mark => mark.kind === 'fill' && mark.path[0][3] === 20)
+  const disk = marks.find(mark => mark.kind === 'fill' && mark.style === glow)
+  assert.deepEqual(disk.path, [['arc', 400, 300, 26, 0, 2 * Math.PI]])
+  assert.ok(marks.indexOf(disk) < marks.indexOf(upperPoint))
+  assert.ok(!marks.some(mark => mark.kind === 'stroke'), 'selection uses the ordinary glow')
+  assert.deepEqual(text.filter(mark => mark.kind === 'fillText').map(mark => mark.name), ['A'])
+})
+
+test('offscreen selection arrows follow the view and appear only when the geometry is outside it', () => {
+  const view = { center: { x: 0, y: 0 }, scale: 60, width: 800, height: 600 }
+  for (const [source, name, currentView, tip] of [
+    ['A=(20,0)', 'A', view, [787, 300]],
+    ['A=(20,0)', 'A', { ...view, rotation: Math.PI / 2 }, [400, 13]],
+    ['g=Graph("y=-20")', 'g', view, [400, 552]],
+    ['c=Circle((-20,0),2)', 'c', view, [13, 300]],
+    ['s=Segment((20,0),(21,0))', 's', view, [787, 300]],
+    ['Polygon((20,-1),(22,0),(20,1))', 'Line 1', view, [787, 300]],
+    ['c=Circle((0,0),5)', 'c', view, undefined],
+    ['g=Graph("y=0")', 'g', { ...view, rotation: Math.PI / 4 }, undefined],
+  ]) {
+    const objects = createDocument(source).result.graphs
+    assert.ok(objects.length, source)
+    for (const dpr of [1, 3]) {
+      const { ctx, marks, text } = drawing()
+      ctx.canvas.width = view.width * dpr
+      ctx.canvas.height = view.height * dpr
+      draw(ctx, currentView, objects, new Set(objects.map((_, index) => index)), [], new Set(), undefined, undefined, false)
+      const arrows = marks.filter(mark => mark.kind === 'stroke' && mark.style === '#3565b0')
+      assert.deepEqual(arrows.map(mark => mark.path[1].slice(1)), tip ? [tip] : [], source)
+      assert.equal(text.some(mark => mark.style === '#3565b0' && mark.kind === 'fillText' && mark.name === name), !!tip, source)
+    }
+  }
+})
+
 test('only assigned diagram objects carry names, including aliases and list extractions', () => {
   const document = createDocument(`n=2
 P=(1,2)

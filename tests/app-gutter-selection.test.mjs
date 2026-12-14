@@ -9,6 +9,16 @@ const gutter=(app,row,modifiers={})=>emit(app.elements['.editor-line-numbers'].c
 const background=(app,row,modifiers={})=>emit(app.elements['.editor-visibility-lines'].children[row-1],'click',modifiers)
 const source='A=(0,0)\nn=7\n\nbad=missing\nB=(2,0)\ns=Slider(0,10)\nC=(4,0)'
 
+test('gutter selection indicates where an offscreen point is without panning to it', t => {
+  const app = attributeApp(t, 'A=(0,0)\nB=(20,0)')
+  gutter(app, 2)
+  assert.deepEqual(app.dots(), [[400, 300], [1600, 300]])
+  assert.ok(app.calls.some(([kind, text, x, y]) => kind === 'fillText' && text === 'B' && x < 787 && y === 300))
+  emit(app.button(2), 'click')
+  assert.deepEqual(app.dots(), [[400, 300]])
+  assert.ok(!app.calls.some(([kind, text]) => kind === 'fillText' && text === 'B'))
+})
+
 test('Shift-click selects the inclusive range, including numbers, blank lines, errors, hidden geometry, and sliders', t => {
   const app=attributeApp(t,source)
   emit(app.button(5),'click')

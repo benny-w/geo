@@ -139,6 +139,17 @@ test('original layering paints the uppermost shared stroke once', t => {
   assert.deepEqual(strokes(items).map(mark => [mark.color, mark.width]), [[palette[1], 2]])
 })
 
+test('a thick overlapping stroke leaves the selection glow visible in layered and blended modes', t => {
+  const items = objects('a=Segment((-2,0),(2,0))\nb=a')
+  items[1].attributes.thickness = 12
+  for (const mode of ['layered', 'blend']) {
+    style(t, mode)
+    const [glow, stroke] = strokes(items, view, new Set([0]))
+    assert.equal(glow.color, `${palette[0]}40`)
+    assert.equal(glow.width - stroke.width, 6)
+  }
+})
+
 test('dash phase follows original segment direction through partial overlaps', t => {
   style(t, 'bands')
   for (const reverse of [false, true]) {

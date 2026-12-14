@@ -9,7 +9,7 @@ import { angleForDisplay, anglePaths } from '../../geometry/angles'
 import type { ObjectAttributes } from '../../presentation/attributes'
 import { decorationPixels } from '../../presentation/asymptote'
 import { curvePaths } from '../../geometry/curves'
-import type { Angle, CurvePath, Geometry, Point } from '../../geometry/types'
+import type { Angle, CurvePath, Equation, Geometry, Point } from '../../geometry/types'
 import { toScreen, visibleBounds, type View } from '../view'
 import { angleMarkerRadius, markerPaths } from './markers'
 export { angleMarkerRadius } from './markers'
@@ -33,11 +33,15 @@ export function objectBasePaths(geometry: Geometry, view: View, attributes?: Obj
     return paths
   }
   if (geometry.kind === 'line' || geometry.kind === 'conic') {
-    const source = geometry.image?.source
-    const fullCircle = attributes?.inversionFullCircles && source?.kind === 'line' && source.inequality
-    return curvePaths(fullCircle ? { ...geometry, image: undefined } : extendedLineGeometry(geometry, view, attributes), visibleBounds(view), 0.35 / view.scale)
+    return curvePaths(displayedEquation(geometry, view, attributes), visibleBounds(view), 0.35 / view.scale)
   }
   return []
+}
+
+export function displayedEquation(equation: Equation, view: View, attributes?: ObjectAttributes): Equation {
+  const source = equation.image?.source
+  const fullCircle = attributes?.inversionFullCircles && source?.kind === 'line' && source.inequality
+  return fullCircle ? { ...equation, image: undefined } : extendedLineGeometry(equation, view, attributes)
 }
 
 export function strokeSegment(ctx: CanvasRenderingContext2D, view: View, from: Point, to: Point) {

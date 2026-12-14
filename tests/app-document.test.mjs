@@ -9,7 +9,7 @@ test('diagram labels follow point dragging, cancellation, undo, and variable ren
   const labels = () => {
     app.calls.length = 0
     app.browser.flush()
-    return app.calls.filter(([name]) => name === 'strokeText').map(([, ...label]) => label)
+    return app.calls.filter(([name, , , , maxWidth]) => name === 'strokeText' && maxWidth === undefined).map(([, ...label]) => label)
   }
   const initial = labels()
   assert.deepEqual(initial.map(label => label[0]), ['A', 'B'])

@@ -5,15 +5,14 @@
  */
 import type { CurveParameterization, Geometry } from '../../geometry/types'
 import type { ObjectAttributes } from '../../presentation/attributes'
-import { incidentThickness } from '../../presentation/point-style'
 import { drawAxes } from './axes'
 import { drawEquations } from './curves'
 import type { ScreenRect, View } from '../view'
-import { drawPoint } from './points'
+import { drawPoints } from './points'
 import { drawRegions } from './regions'
 import { drawLabels, type ScreenLabel, type LabelOptions } from './labels'
 import { drawPreview } from './preview'
-import { drawSelectionBox } from './selection'
+import { drawSelectionBox, drawSelectionLocations } from './selection'
 import { drawConicFills } from './conic-fills'
 import { drawDegreeBadges } from './degree-badges'
 
@@ -36,9 +35,10 @@ export function draw(ctx: CanvasRenderingContext2D, view: View, objects: Diagram
   if (axesVisible) drawAxes(ctx, view)
   if (typeof traces === 'function') traces(ctx, view)
   else if (traces) ctx.drawImage(traces, 0, 0, view.width, view.height)
-  drawGeometry(ctx, view, objects, selected, highlighted, preview)
+  const overlapping = drawGeometry(ctx, view, objects, selected, highlighted, preview)
   drawLabels(ctx, view, objects, screenLabels, labels)
   drawDegreeBadges(ctx, view, objects)
+  drawSelectionLocations(ctx, view, objects, selected, overlapping)
   if (selectionBox) drawSelectionBox(ctx, selectionBox)
 }
 
@@ -59,7 +59,5 @@ export function drawGeometry(ctx: CanvasRenderingContext2D, view: View, objects:
   })
   drawEquations(ctx, view, curves, selectedCurves, highlightedCurves)
   for (const equation of preview ?? []) drawPreview(ctx, view, equation)
-  objects.forEach((object, index) => {
-    if (object.equation.kind === 'point') drawPoint(ctx, view, object.equation.point, selected.has(index), object.attributes, highlighted.has(index), object.attributes?.pointStyle === 'adaptive' ? incidentThickness(object.equation.point, objects) : 0, object.constructionColors)
-  })
+  return drawPoints(ctx, view, objects, selected, highlighted)
 }
