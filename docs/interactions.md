@@ -415,8 +415,9 @@ changes into one main-history step.
 Choose the export style above **Figure**, then use **Figure** to set image
 dimensions, scale, and clipping bounds. **Geometry** holds temporary Canvas
 appearance, print sizes, and shading. **Labels** and **Axes** have their own
-controls. The export actions stay visible below the settings. Generating source
-opens it for inspection in the sidebar.
+controls. **Copy source to clipboard** and **Download .asy** stay visible below
+the settings and generate fresh source from the current figure on each click.
+An edit during source preparation cancels the pending export.
 
 Asymptote styles apply physical width/height and export typography while retaining
 unitsize, diagram position, and temporary Canvas appearance. New sessions start

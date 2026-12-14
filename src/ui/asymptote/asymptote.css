@@ -83,14 +83,6 @@
   gap: 6px;
 }
 
-.asymptote-source {
-  display: block;
-  width: 100%;
-  height: 200px;
-  resize: vertical;
-  white-space: pre;
-}
-
 .asymptote-status {
   display: block;
   overflow-wrap: anywhere;

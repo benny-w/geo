@@ -134,7 +134,8 @@ uses custom aliases or preferences; project files contain project appearance.
 Open **Wizards → Asymptote wizard** and set the frame and scale under **Figure**.
 Adjust print sizes under **Geometry**, and use **Labels** and **Axes** to finish
 the layout. Export presets live in **Settings → Asymptote styles**.
-Use **Generate source** to inspect the output and **Download .asy** to save it.
+Use **Copy source to clipboard** to paste the source into an editor, or
+**Download .asy** to save a file directly.
 For an editable construction, enable **Symbolic Asymptote** beside the export
 actions and edit the inputs and clipping corners near the top of the file.
 Render with an Asymptote installation:

@@ -263,15 +263,14 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     lineExtensionDragging: {
       start() { popup.close(); labelBefore = attributes.snapshot(); history.replaceCurrent(snapshot()) },
       move(row, lineExtent) {
-        attributes.update(row, { ...rowAttributes(row), lineExtent })
-        viewport.invalidate(); inverseViewport?.invalidate(); storage.schedule()
+        if (attributes.update(row, { ...rowAttributes(row), lineExtent })) refreshAttributeViews()
       },
       finish(cancelled) {
         if (!labelBefore) return
         if (cancelled) { attributes.restore(labelBefore); resolveAttributes() }
         else history.record(snapshot())
         labelBefore = undefined
-        viewport.invalidate(); inverseViewport?.invalidate(); storage.schedule()
+        refreshAttributeViews()
       },
     },
     labelDragging: {
@@ -287,9 +286,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
         const lineLabelPosition = line?.kind === 'curve' && line.equation.kind === 'line' && !line.equation.inequality ?
           'parameter' as const : current.lineLabelPosition
         if (attributes.update(row, { ...current, lineLabelPosition, labelPlacements: { ...current.labelPlacements, [key]: placement } })) {
-          viewport.invalidate()
-          inverseViewport?.invalidate()
-          storage.schedule()
+          refreshAttributeViews()
         }
       },
       finish(cancelled) {
@@ -297,9 +294,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
         if (cancelled) { attributes.restore(labelBefore); resolveAttributes() }
         else history.record(snapshot())
         labelBefore = undefined
-        inverseViewport?.invalidate()
-        viewport.invalidate()
-        storage.schedule()
+        refreshAttributeViews()
       },
     },
     onAsymptoteLayoutChange: (layout, bounds) => asymptote?.setLayout(layout, bounds),
@@ -944,7 +939,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
           move(row, key, placement) {
             const current = rowAttributes(row)
             if (attributes.update(row, { ...current, labelPlacements: { ...current.labelPlacements, [key]: placement } })) {
-              viewport.invalidate(); inverseViewport?.invalidate()
+              refreshAttributeViews()
             }
           },
           finish(cancelled) {
@@ -1069,6 +1064,13 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     updateAttributeChanges(targets.map(row => ({ row, patch })))
   }
 
+  function refreshAttributeViews() {
+    asymptote?.invalidate()
+    viewport.invalidate()
+    inverseViewport?.invalidate()
+    storage.schedule()
+  }
+
   function updateAttributeChanges(changes: readonly AttributeChange[]) {
     cancelDrags()
     construction.cancel()
@@ -1087,16 +1089,14 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
       if (attributes.update(target, { ...current, labelPlacements, ...appearancePatch }, Object.keys(appearancePatch) as (keyof ObjectAttributes)[])) changed = true
     }
     if (!changed) return
-    asymptote?.invalidate()
     history.replaceCurrent(before)
     if (locksChanged) { resolveAttributes(); editor.render(document.result, attributes.rows) }
     editor.setAttributes(attributes.rows)
     editor.selectRows([...selectedRows])
     sliders.render(document.sliders.map(slider => ({ ...slider, attributes: rowAttributes(slider.row) })))
-    viewport.invalidate()
     refreshInversion()
     history.record(snapshot())
-    storage.schedule()
+    refreshAttributeViews()
   }
 
   function distanceLabels(includeUnlabeled = false): WorldLabel[] {

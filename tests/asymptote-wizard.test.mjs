@@ -13,6 +13,17 @@ const { defaultAsymptoteAxes } = await import(moduleUrl('src/presentation/asympt
 const { emptyWorkspace } = await import(moduleUrl('src/project-storage.ts'))
 const { decodeWorkspace, encodeWorkspace } = await import(moduleUrl('src/workspace-storage.ts'))
 
+function clipboardFixture(t) {
+  const clipboard = { text: '', async writeText(text) { this.text = text } }
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { clipboard } })
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, 'navigator', original)
+    else delete globalThis.navigator
+  })
+  return clipboard
+}
+
 function fixture(initial) {
   const f = editorFixture()
   const sidebar = f.asymptote, toggle = f.asymptoteToggle, badge = f.asymptoteBadge, nodes = f.asymptoteNodes
@@ -91,34 +102,69 @@ test('unitsize starts at the current zoom; all and individual label sizes previe
   assert.equal(f.sidebar.hidden, true)
 })
 
-test('invalid values block generation across other setting changes; closing ignores pending source', async () => {
+test('invalid values block both exports and closing cancels a pending copy', async t => {
+  const clipboard = clipboardFixture(t)
   const f = fixture()
   emit(f.toggle, 'click')
   f.set('font', '')
   f.set('unitsize', 1.5)
-  assert.equal(f.nodes.generate.disabled, true)
+  assert.equal(f.nodes.copy.disabled, true)
+  assert.equal(f.nodes.download.disabled, true)
   f.set('font', 12)
-  assert.equal(f.nodes.generate.disabled, false)
+  assert.equal(f.nodes.copy.disabled, false)
   f.set('unitsize', 0)
-  assert.equal(f.nodes.generate.disabled, true)
+  assert.equal(f.nodes.copy.disabled, true)
   f.set('unitsize', 1.6)
-  assert.equal(f.nodes.generate.disabled, false)
-  emit(f.nodes.generate, 'click')
+  assert.equal(f.nodes.copy.disabled, false)
+  emit(f.nodes.copy, 'click')
+  assert.equal(f.nodes.download.disabled, true)
   emit(f.nodes.close, 'click')
   f.finish('stale source')
-  await Promise.resolve()
-  assert.equal(f.nodes.source.value, '')
-  assert.equal(f.nodes.download.disabled, true)
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(clipboard.text, '')
+  assert.equal(f.nodes.status.textContent, '')
   emit(f.toggle, 'click')
-  emit(f.nodes.generate, 'click')
+  emit(f.nodes.copy, 'click')
   f.finish('fresh source')
-  await Promise.resolve()
-  assert.equal(f.nodes.source.value, 'fresh source')
-  assert.equal(f.nodes.download.disabled, false)
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(clipboard.text, 'fresh source')
+  assert.equal(f.nodes.status.textContent, 'Source copied.')
   f.set('unitsize', 1.6)
-  assert.equal(f.nodes.source.value, '')
-  assert.equal(f.nodes.download.disabled, true)
+  assert.equal(f.nodes.status.textContent, '')
+  assert.equal(f.nodes.download.disabled, false)
   f.wizard.dispose()
+})
+
+test('download creates a fresh file directly and clipboard errors leave download available', async t => {
+  const clipboard = clipboardFixture(t)
+  clipboard.writeText = async () => { throw new Error('denied') }
+  const f = fixture()
+  t.after(() => f.wizard.dispose())
+  const doc = f.sidebar.ownerDocument, create = doc.createElement
+  let file
+  doc.createElement = tag => {
+    const element = create(tag)
+    if (tag === 'a') element.addEventListener('click', () => {
+      file = { url: element.href, name: element.download }
+    })
+    return element
+  }
+  emit(f.toggle, 'click')
+  emit(f.nodes.download, 'click')
+  f.finish('first version')
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(file.name, 'diagram.asy')
+  assert.equal(await (await fetch(file.url)).text(), 'first version')
+  emit(f.nodes.copy, 'click')
+  f.finish('copy requested')
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(f.nodes.status.textContent, 'Could not copy source. Use Download .asy.')
+  assert.equal(f.nodes.download.disabled, false)
+  f.set('font', 17)
+  emit(f.nodes.download, 'click')
+  f.finish('edited version')
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(await (await fetch(file.url)).text(), 'edited version')
 })
 
 test('preview centers the diagram and keeps paper navigation separate from the normal view', t => {
@@ -174,10 +220,11 @@ test('export sidebar resizing leaves saved slider positions and canvas captions 
   sliders.dispose()
 })
 
-function previewApp(t, source, storage) {
+function previewApp(t, source, storage, appearance) {
+  const clipboard = clipboardFixture(t)
   if (!storage) { const values = new Map(); storage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) } }
   if (!storage.getItem('geometryapp.workspace')) {
-    const state = emptyWorkspace()
+    const state = emptyWorkspace(appearance)
     state.document.source = `${source.trimEnd()}\n`
     state.asymptote = { settings: { axes: defaultAsymptoteAxes(), unitSizeCm: 1.5875, fontSizePt: 10.5,
       labelSizes: {}, automatic: false, labelOutline: true, hideShading: false, pointScale: 1, strokeScale: 1,
@@ -263,10 +310,11 @@ function previewApp(t, source, storage) {
       emit(app.asymptoteNodes.close, 'click')
       app.canvas.rect.width = 800; app.browser.observers[0].callback()
     },
-    async generate() {
-      emit(app.asymptoteNodes.generate, 'click')
+    clipboard,
+    async copySource() {
+      emit(app.asymptoteNodes.copy, 'click')
       await new Promise(resolve => setImmediate(resolve))
-      return app.asymptoteNodes.source.value
+      return clipboard.text
     },
   }
 }
@@ -301,17 +349,17 @@ test('wizard settings undo and redo from focused fields share ordering with geom
     app.asymptote.dispatchEvent(event)
     assert.equal(event.defaultPrevented, true)
   }
-  const before = await app.generate(), initial = nodes['stroke-scale'].value
+  const before = await app.copySource(), initial = nodes['stroke-scale'].value
   nodes['stroke-scale'].value = '250'; emit(nodes['stroke-scale'], 'input')
-  const thick = await app.generate()
+  const thick = await app.copySource()
   assert.notEqual(thick, before)
   shortcut('z')
   assert.equal(nodes['stroke-scale'].value, initial)
-  assert.equal(nodes.source.value, '')
-  assert.equal(await app.generate(), before)
+  assert.equal(nodes.status.textContent, '')
+  assert.equal(await app.copySource(), before)
   shortcut('z', { shiftKey: true })
   assert.equal(nodes['stroke-scale'].value, '250')
-  assert.equal(await app.generate(), thick)
+  assert.equal(await app.copySource(), thick)
   app.move([0, 0], [1, 1])
   nodes.font.value = '24'; emit(nodes.font, 'input')
   shortcut('z')
@@ -338,7 +386,7 @@ test('undo restores temporary appearance without changing export label sizes', a
   const nodes = app.asymptoteNodes
   const label = nodes.labels.children[0].children[1]
   label.value = '22'; emit(label, 'input')
-  const individual = await app.generate()
+  const individual = await app.copySource()
   nodes.preset.value = 'builtin:Geogebra preset'; emit(nodes.preset, 'change')
   const presetFont = nodes.font.value
   assert.equal(presetFont, '10.5')
@@ -346,17 +394,17 @@ test('undo restores temporary appearance without changing export label sizes', a
   app.undo()
   assert.equal(nodes.preset.value, '')
   assert.equal(nodes.labels.children[0].children[1].value, '22')
-  assert.equal(await app.generate(), individual)
+  assert.equal(await app.copySource(), individual)
   app.undo(true)
   assert.equal(nodes.font.value, presetFont)
   nodes.font.value = ''; emit(nodes.font, 'input')
-  assert.equal(nodes.generate.disabled, true)
+  assert.equal(nodes.copy.disabled, true)
   app.undo()
-  assert.equal(nodes.generate.disabled, false)
+  assert.equal(nodes.copy.disabled, false)
   app.undo(true)
   nodes.preset.value = ''; emit(nodes.preset, 'change')
   assert.equal(nodes.labels.children[0].children[1].value, '22')
-  assert.equal(await app.generate(), individual)
+  assert.equal(await app.copySource(), individual)
 })
 
 test('wizard style history starts fresh on reopening and adds no construction undo step', t => {
@@ -377,26 +425,26 @@ test('appearance dropdown changes immediately affect export and preview without 
  settings.customPresets=[{id:'custom:export',name:'Export red',appearance:{...appearancePresets.Sketch,pointColor:'#ff0000',curveColor:'#00ff00',pointSize:20,thickness:4}}]
  updateSettings(settings)
  const app=previewApp(t,'A=(0,0)\nB=(3,0)\ng=Line(A,B)')
- const before=await app.generate(),profile=app.getAppearance()
+ const before=await app.copySource(),profile=app.getAppearance()
  const nodes=app.asymptoteNodes
  assert.ok(nodes.preset.children.some(option=>option.textContent==='Export red'))
  nodes.preset.value='custom:export';emit(nodes.preset,'change')
- assert.equal(nodes.source.value,'','changing appearance immediately invalidates the previous export')
- let exported=await app.generate()
+  assert.equal(nodes.status.textContent,'','changing appearance clears the previous copy confirmation')
+ let exported=await app.copySource()
  assert.match(exported,/dotfilltype=Fill\(white1\)/)
  assert.match(exported,/rgb\(1, 0, 0\)/);assert.match(exported,/linewidth\(4\*px\)/)
  nodes['point-scale'].value='150';emit(nodes['point-scale'],'input')
  nodes['stroke-scale'].value='50';emit(nodes['stroke-scale'],'input')
- exported=await app.generate()
+ exported=await app.copySource()
  assert.match(exported,/linewidth\(6.6\*px\)/);assert.match(exported,/linewidth\(2\*px\)/)
  nodes['point-scale'].value='0';emit(nodes['point-scale'],'input')
- assert.equal(nodes.generate.disabled,true)
+ assert.equal(nodes.copy.disabled,true)
  app.close();assert.deepEqual(app.getAppearance(),profile)
  assert.deepEqual(app.dots(),[[400,300],[580,300]])
  app.reopen()
  assert.equal(nodes.preset.value,'custom:export');assert.equal(nodes['point-scale'].value,'150')
  assert.equal(nodes['stroke-scale'].value,'50');assert.equal(nodes['point-scale'].attributes['aria-invalid'],'false')
- assert.equal(await app.generate(),exported)
+ assert.equal(await app.copySource(),exported)
 })
 
 test('temporary Canvas appearances leave export typography and label overrides independent', () => {
@@ -460,14 +508,14 @@ test('a temporary preset replaces individual distance-caption visibility and res
 test('preview aliases drag stored points in construction units, refresh export, and persist with one undo step', async t => {
   const original = 'A=Point()\nB=(2,0)\nQ=A\nM=Midpoint(A,B)'
   const app = previewApp(t, original)
-  assert.match(await app.generate(), /pair A = \(0, 0\);/)
+  assert.match(await app.copySource(), /pair A = \(0, 0\);/)
   app.previewPointer('pointerdown', 0, 0)
   app.previewPointer('pointermove', 1, 1)
   app.previewPointer('pointermove', 2, 1)
   app.previewPointer('pointerup', 2, 1)
-  assert.equal(app.asymptoteNodes.source.value, '', 'a drag invalidates previously generated source')
+  assert.equal(app.asymptoteNodes.status.textContent, '', 'a drag clears the previous copy confirmation')
   assertEditorSource(app.input, original, 'Point() keeps its source while its stored input changes')
-  assert.match(await app.generate(), /pair A = \(2, 1\);/)
+  assert.match(await app.copySource(), /pair A = \(2, 1\);/)
   app.close()
   assert.deepEqual(app.dots(), [[520, 240], [520, 300], [520, 240], [520, 270]])
   app.undo()
@@ -527,15 +575,15 @@ test('crop controls validate all four sides and stay synchronized with canvas ge
   f.set('crop-top', 4)
   assert.deepEqual(f.previews.at(-1).clipBounds, { left: -8, right: 3, bottom: -6, top: 4 })
   f.set('crop-left', 4)
-  assert.equal(f.nodes.generate.disabled, true)
+  assert.equal(f.nodes.copy.disabled, true)
   f.set('font', 16)
-  assert.equal(f.nodes.generate.disabled, true, 'unrelated controls cannot bypass invalid bounds')
+  assert.equal(f.nodes.copy.disabled, true, 'unrelated controls cannot bypass invalid bounds')
   f.set('crop-left', -2)
-  assert.equal(f.nodes.generate.disabled, false)
+  assert.equal(f.nodes.copy.disabled, false)
   f.set('crop-top', 7)
-  assert.equal(f.nodes.generate.disabled, false, 'coordinate bounds can extend beyond the current view')
+  assert.equal(f.nodes.copy.disabled, false, 'coordinate bounds can extend beyond the current view')
   f.wizard.setClipBounds({ left: -3, right: 2, bottom: -4, top: 3 })
-  assert.equal(f.nodes.generate.disabled, false)
+  assert.equal(f.nodes.copy.disabled, false)
   assert.equal(f.nodes['crop-top'].value, '3')
   f.wizard.dispose()
 })
@@ -543,7 +591,7 @@ test('crop controls validate all four sides and stay synchronized with canvas ge
 test('dragging a crop side and corner updates exported clipping without changing geometry or view history', async t => {
   const source = 'A=(0,0)\nB=(2,0)\ng=Line(A,B)'
   const app = previewApp(t, source)
-  const before = await app.generate()
+  const before = await app.copySource()
   assert.match(before, /clip\(currentpicture, box\(/)
   const readBounds = () => Object.fromEntries(['left', 'right', 'bottom', 'top'].map(side => [side, Number(app.asymptoteNodes[`crop-${side}`].value)]))
   const initial = readBounds(), cx = (initial.left + initial.right) / 2, cy = (initial.bottom + initial.top) / 2
@@ -551,14 +599,14 @@ test('dragging a crop side and corner updates exported clipping without changing
   const thinner = readBounds()
   assert.ok(thinner.left > initial.left && thinner.right < initial.right)
   assert.ok(Math.abs((thinner.left + thinner.right) / 2 - cx) < 0.001)
-  assert.equal(app.asymptoteNodes.source.value, '')
+  assert.equal(app.asymptoteNodes.status.textContent, '')
   app.resizeFrame(0, 0, 1, -1)
   const final = readBounds()
   assert.ok(final.left > thinner.left && final.right < thinner.right)
   assert.ok(final.bottom > thinner.bottom && final.top < thinner.top)
   assert.ok(Math.abs((final.left + final.right) / 2 - cx) < 0.001)
   assert.ok(Math.abs((final.bottom + final.top) / 2 - cy) < 0.001)
-  const exported = await app.generate()
+  const exported = await app.copySource()
   const bounds = [...exported.match(/clip\(currentpicture, box\(\(([^,]+), ([^)]+)\), \(([^,]+), ([^)]+)\)\)/).slice(1)].map(Number)
   for (const [index, side] of ['left', 'bottom', 'right', 'top'].entries()) assert.ok(Math.abs(bounds[index] - final[side]) < 0.001)
   app.close()
@@ -571,13 +619,13 @@ test('dragging a crop side and corner updates exported clipping without changing
 for (const finish of ['pointercancel', 'lostpointercapture', 'close']) {
   test(`crop gestures restore their previous bounds on ${finish}`, async t => {
     const app = previewApp(t, 'A=(0,0)')
-    const before = await app.generate()
+    const before = await app.copySource()
     app.previewPointer('pointerdown', 800 / 120, 0)
     app.previewPointer('pointermove', 3, 0)
     if (finish === 'close') { app.close(); app.reopen() }
     else app.previewPointer(finish, 3, 0)
     assert.equal(app.captured.size, 0)
-    assert.equal(await app.generate(), before)
+    assert.equal(await app.copySource(), before)
   })
 }
 
@@ -585,14 +633,14 @@ test('unselected preview labels drag independently, export their positions, and 
   const source = 'A=(0,0)\nB=(2,0)'
   const app = previewApp(t, source)
   const initial = app.previewLabels().find(label => label.text === 'A')
-  const before = await app.generate()
+  const before = await app.copySource()
   app.labelGesture(initial, -36, 24)
   const moved = app.previewLabels().find(label => label.text === 'A')
   assert.ok(Math.abs(moved.x - initial.x + 36) < 1e-10)
   assert.ok(Math.abs(moved.y - initial.y - 24) < 1e-10)
   assertEditorSource(app.input, source, 'dragging the label does not move its point')
-  assert.equal(app.asymptoteNodes.source.value, '')
-  const exported = await app.generate()
+  assert.equal(app.asymptoteNodes.status.textContent, '')
+  const exported = await app.copySource()
   assert.notEqual(exported, before)
   app.close()
   app.calls.length = 0; app.browser.flush()
@@ -600,7 +648,7 @@ test('unselected preview labels drag independently, export their positions, and 
   assert.ok(Math.abs(mainLabel[2] - initial.x) < 1e-10 && Math.abs(mainLabel[3] - initial.y) < 1e-10)
   app.reopen()
   assert.deepEqual(app.previewLabels().find(label => label.text === 'A'), moved)
-  assert.equal(await app.generate(), exported)
+  assert.equal(await app.copySource(), exported)
   app.close(); app.undo()
   assertEditorSource(app.input, source, 'label drags do not enter the construction undo history')
 })
@@ -643,13 +691,13 @@ for (const finish of ['pointercancel', 'lostpointercapture', 'close', 'dispose']
   test(`unfinished preview label moves roll back on ${finish}`, async t => {
     const app = previewApp(t, 'A=(0,0)')
     const initial = app.previewLabels().find(label => label.text === 'A')
-    const before = await app.generate()
+    const before = await app.copySource()
     app.labelGesture(initial, -30, 20, finish === 'close' || finish === 'dispose' ? 'pointermove' : finish)
     if (finish === 'dispose') { app.dispose(); assert.equal(app.browser.frames.size, 0) }
     else {
       if (finish === 'close') { app.close(); app.reopen() }
       assert.deepEqual(app.previewLabels().find(label => label.text === 'A'), initial)
-      assert.equal(await app.generate(), before)
+      assert.equal(await app.copySource(), before)
     }
     assert.equal(app.captured.size, 0)
   })
@@ -667,10 +715,10 @@ test('infinite-line labels can be dragged along their line directly and retain t
   const moved = app.previewLabels().find(label => label.text === 'g')
   assert.ok(Math.abs(moved.x - initial.x + 180) < 1e-10, JSON.stringify({initial,moved}))
   assert.ok(Math.abs(moved.y - initial.y - 36) < 1e-10)
-  const exported = await app.generate()
+  const exported = await app.copySource()
   app.close(); app.reopen()
   assert.deepEqual(app.previewLabels().find(label => label.text === 'g'), moved)
-  assert.equal(await app.generate(), exported)
+  assert.equal(await app.copySource(), exported)
   assertEditorSource(app.input, source)
 })
 
@@ -767,12 +815,12 @@ test('diagram zoom changes unitsize while paper and printed ink sizes stay fixed
   assert.ok(Math.abs(typed.dot - before.dot) < 1e-10)
   assert.ok(Math.abs(typed.stroke - before.stroke) < 1e-10)
   assert.ok(Math.abs(typed.font - before.font) < 1e-10)
-  assert.match(await app.generate(), /unitsize\(0.8cm\)/)
+  assert.match(await app.copySource(), /unitsize\(0.8cm\)/)
 })
 
 test('outside gestures pan and zoom the paper without changing unitsize or export', async t => {
   const app = previewApp(t, 'A=(0,0)')
-  const source = await app.generate(), before = app.previewMetrics(), unit = app.asymptoteNodes.unitsize.value
+  const source = await app.copySource(), before = app.previewMetrics(), unit = app.asymptoteNodes.unitsize.value
   // A screen corner is outside both the clipping box and paper.
   app.pointer('pointerdown', 110, 30); app.pointer('pointermove', 150, 60); app.pointer('pointerup', 150, 60)
   const panned = app.previewMetrics()
@@ -782,18 +830,18 @@ test('outside gestures pan and zoom the paper without changing unitsize or expor
   const zoomed = app.previewMetrics()
   assert.ok(zoomed.paper[2] > panned.paper[2])
   assert.equal(app.asymptoteNodes.unitsize.value, unit)
-  assert.equal(await app.generate(), source)
+  assert.equal(await app.copySource(), source)
 })
 
 test('dragging a frame edge leaves the preview centered on paper', async t => {
   const app = previewApp(t, 'A=(0,0)\nB=(2,1)')
-  const before = app.previewMetrics(), source = await app.generate()
+  const before = app.previewMetrics(), source = await app.copySource()
   const [x, y] = app.previewScreen(800 / 120, 2)
   app.pointer('pointerdown', x, y); app.pointer('pointermove', x - 40, y + 30); app.pointer('pointerup', x - 40, y + 30)
   const after = app.previewMetrics()
   assert.deepEqual(after, before)
   assert.equal(app.classes.has('move-handle'), false)
-  assert.equal(await app.generate(), source)
+  assert.equal(await app.copySource(), source)
   assertEditorSource(app.input, 'A=(0,0)\nB=(2,1)')
 })
 
@@ -818,7 +866,7 @@ test('resizing, typed dimensions, and reopening keep the preview centered on pap
 test('axes controls and canvas button synchronize; axes drag separately and together with rollback', async t => {
   const app = previewApp(t, 'A=(3,3)')
   assert.equal(app.asymptoteNodes.axes.checked, false)
-  assert.doesNotMatch(await app.generate(), /Coordinate axes/)
+  assert.doesNotMatch(await app.copySource(), /Coordinate axes/)
   emit(app.axesToggle, 'click')
   assert.equal(app.asymptoteNodes.axes.checked, true)
   assert.equal(app.asymptoteNodes['axes-options'].hidden, false)
@@ -830,19 +878,42 @@ test('axes controls and canvas button synchronize; axes drag separately and toge
   app.move([1, 1], [2, 2])
   assert.equal(app.asymptoteNodes['origin-x'].value, '2')
   assert.equal(app.asymptoteNodes['origin-y'].value, '2')
-  const before = await app.generate()
+  const before = await app.copySource()
   app.move([2, 2], [1, 1], 'pointercancel')
-  assert.equal(await app.generate(), before)
+  assert.equal(await app.copySource(), before)
   assert.match(before, /draw\(\(-6.6667, 2\)--\(6.6667, 2\)/)
   app.move([3, 3], [4, 4]); app.undo()
   assert.equal(app.axesToggle.attributes['aria-pressed'], 'true', 'document undo preserves export axes synchronization')
   assert.equal(app.asymptoteNodes.axes.checked, true)
-  assert.equal(await app.generate(), before)
+  assert.equal(await app.copySource(), before)
   app.asymptoteNodes.axes.checked = false; emit(app.asymptoteNodes.axes, 'change')
   assert.equal(app.axesToggle.attributes['aria-pressed'], 'false')
-  assert.doesNotMatch(await app.generate(), /Coordinate axes/)
+  assert.doesNotMatch(await app.copySource(), /Coordinate axes/)
   app.close()
   assert.equal(app.axesToggle.attributes['aria-pressed'], 'false')
+})
+
+test('an arrow drag cancels a pending copy and fresh exports follow the edited extent and undo', async t => {
+  const text = 'A=(-2,0)\nB=(2,0)\ng=Line(A,B)'
+  const app = previewApp(t, text, undefined, { ...appearancePresets.Classic, lineExtent: 'outermost' })
+  const initial = await app.copySource()
+  assert.match(initial, /1\.0583\*/)
+  let fontsReady
+  app.panel.ownerDocument.fonts = { ready: new Promise(resolve => { fontsReady = resolve }) }
+  const nodes = app.asymptoteNodes, x = 2 + 14 / 60
+  emit(nodes.copy, 'click')
+  assert.equal(nodes.copy.disabled, true)
+  app.previewPointer('pointerdown', x, 0)
+  app.previewPointer('pointermove', 3.5, 0)
+  assert.equal(nodes.copy.disabled, false, 'editing the shaft cancels preparation before the gesture ends')
+  fontsReady()
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(app.clipboard.text, initial)
+  app.previewPointer('pointerup', 3.5, 0)
+  assert.match(await app.copySource(), /1\.375\*/)
+  assertEditorSource(app.input, text)
+  app.undo()
+  assert.equal(await app.copySource(), initial)
 })
 
 test('arrow size updates the preview and both source modes, with validation and undo', async t => {
@@ -850,30 +921,30 @@ test('arrow size updates the preview and both source modes, with validation and 
   const nodes = app.asymptoteNodes, input = nodes['arrow-scale']
   emit(app.axesToggle, 'click')
   assert.equal(input.value, '100')
-  assert.match(await app.generate(), /Arrow\(size=5\)/)
-  assert.equal(nodes.generated.hidden, false)
+  assert.match(await app.copySource(), /Arrow\(size=5\)/)
+  assert.equal(nodes.status.textContent, 'Source copied.')
   const original = app.axisArrowLengths()
   assert.equal(original.length, 2)
 
   input.value = '0'; emit(input, 'input')
-  assert.equal(nodes.generate.disabled, true)
-  assert.equal(nodes.generated.hidden, true)
+  assert.equal(nodes.copy.disabled, true)
+  assert.match(nodes.status.textContent, /Enter a value/)
   assert.equal(input.getAttribute('aria-invalid'), 'true')
   assert.deepEqual(app.axisArrowLengths(), original)
 
   input.value = '200'; emit(input, 'input')
-  assert.equal(nodes.generate.disabled, false)
+  assert.equal(nodes.copy.disabled, false)
   assert.equal(input.getAttribute('aria-invalid'), 'false')
-  assert.equal(nodes.source.value, '')
+  assert.equal(nodes.status.textContent, '')
   app.axisArrowLengths().forEach((length, i) => assert.ok(Math.abs(length / original[i] - 2) < 1e-10))
-  assert.match(await app.generate(), /Arrow\(size=10\)/)
+  assert.match(await app.copySource(), /Arrow\(size=10\)/)
   app.undo()
   assert.equal(input.value, '100')
   assert.deepEqual(app.axisArrowLengths(), original)
   app.undo(true)
   assert.equal(input.value, '200')
   nodes.symbolic.checked = true; emit(nodes.symbolic, 'change')
-  const symbolic = await app.generate()
+  const symbolic = await app.copySource()
   assert.match(symbolic, /void drawCoordinateAxes\(/)
   assert.match(symbolic, /Arrow\(size=10\)/)
   const sizeBeforeSwitch = app.axisArrowLengths()
@@ -881,7 +952,7 @@ test('arrow size updates the preview and both source modes, with validation and 
   assert.equal(input.value, '10')
   assert.deepEqual(app.axisArrowLengths(), sizeBeforeSwitch)
   app.wheel(0, 0, -120)
-  assert.match(await app.generate(), /Arrow\(size=10\)/)
+  assert.match(await app.copySource(), /Arrow\(size=10\)/)
   nodes['style-preset'].value = 'builtin:Default'; emit(nodes['style-preset'], 'change')
   assert.equal(input.value, '100')
 })
@@ -890,26 +961,26 @@ test('symbolic output is opt-in, undoable, and independent of the selected print
   const app = previewApp(t, 'A=(0,0)\nB=(2,0)\nM=Midpoint(A,B)')
   const nodes = app.asymptoteNodes
   nodes['style-preset'].value = 'builtin:Default'; emit(nodes['style-preset'], 'change')
-  const numeric = await app.generate()
+  const numeric = await app.copySource()
   assert.equal(nodes.symbolic.checked, false)
   assert.ok(!numeric.includes('// Editable construction inputs'))
   const preview = app.previewMetrics()
   nodes.symbolic.checked = true; emit(nodes.symbolic, 'change')
-  assert.equal(nodes.source.value, '')
-  assert.equal(nodes.download.disabled, true)
+  assert.equal(nodes.status.textContent, '')
+  assert.equal(nodes.download.disabled, false)
   assert.equal(nodes['style-preset'].value, 'builtin:Default')
   assert.deepEqual(app.previewMetrics(), preview)
-  const symbolic = await app.generate()
+  const symbolic = await app.copySource()
   assert.match(symbolic, /\/\/ Editable construction inputs/)
   assert.match(symbolic, /clip\(currentpicture, box\(clipMin, clipMax\)\)/)
   app.undo()
   assert.equal(nodes.symbolic.checked, false)
-  assert.equal(await app.generate(), numeric)
+  assert.equal(await app.copySource(), numeric)
   app.undo(true)
   assert.equal(nodes.symbolic.checked, true)
   app.close(); app.reopen()
   assert.equal(nodes.symbolic.checked, true)
-  assert.equal(await app.generate(), symbolic)
+  assert.equal(await app.copySource(), symbolic)
 })
 
 test('the toolbar hides in the Asymptote wizard and returns on close and disposal', t => {
@@ -950,7 +1021,7 @@ test('large unitsizes bound the preview bitmap without changing the exported siz
   app.browser.flush()
   const image = app.calls.findLast(call => call[0] === 'drawImage')
   assert.ok(image[1].width <= 4096 && image[1].height <= 4096)
-  assert.match(await app.generate(), /unitsize\(10000cm\)/)
+  assert.match(await app.copySource(), /unitsize\(10000cm\)/)
 })
 
 test('dimension unit selectors preserve physical sizes, presets, and concise values across closing', () => {
@@ -1018,7 +1089,7 @@ test('wizard preferences and label positions persist after closing, app disposal
   n['marker-unit'].value = 'bp'; emit(n['marker-unit'], 'change')
   n['marker-scale'].value = '4'; emit(n['marker-scale'], 'input')
   n.grid.checked = true; emit(n.grid, 'change')
-  const source = await app.generate()
+  const source = await app.copySource()
   app.close(); app.flush(); app.dispose()
   const saved = decodeWorkspace(storage.getItem('geometryapp.workspace'))
   assert.equal(saved.asymptote.settings.presetId, 'builtin:Sketch')
@@ -1034,8 +1105,9 @@ test('wizard preferences and label positions persist after closing, app disposal
   assert.equal(restored.asymptoteNodes['angle-unit'].value, 'mm')
   assert.equal(restored.asymptoteNodes['marker-scale'].value, '4')
   assert.equal(restored.asymptoteNodes['marker-unit'].value, 'bp')
-  emit(restored.asymptoteNodes.generate, 'click'); await new Promise(resolve => setImmediate(resolve))
-  assert.equal(restored.asymptoteNodes.source.value, source)
+  app.clipboard.text = ''
+  emit(restored.asymptoteNodes.copy, 'click'); await new Promise(resolve => setImmediate(resolve))
+  assert.equal(app.clipboard.text, source)
   restored.dispose()
 })
 
@@ -1067,9 +1139,9 @@ test('coordinate clipping and physical image dimensions stay linked while retain
   f.set('image-height', 4)
   assert.equal(f.previews.at(-1).clipBounds.bottom, -6); assert.equal(f.previews.at(-1).clipBounds.top, -2)
   f.set('image-width', '')
-  assert.equal(f.nodes.generate.disabled, true)
-  f.set('font', 12); assert.equal(f.nodes.generate.disabled, true)
-  f.set('image-width', 3); assert.equal(f.nodes.generate.disabled, false)
+  assert.equal(f.nodes.copy.disabled, true)
+  f.set('font', 12); assert.equal(f.nodes.copy.disabled, true)
+  f.set('image-width', 3); assert.equal(f.nodes.copy.disabled, false)
   f.wizard.dispose()
 })
 
@@ -1114,13 +1186,13 @@ test('preset selection is one undo step and restores invalid fields and label ov
   const app = previewApp(t, 'A=(0,0)')
   const nodes = app.asymptoteNodes
   nodes.labels.children[0].children[1].value = '22'; emit(nodes.labels.children[0].children[1], 'input')
-  const before = await app.generate()
+  const before = await app.copySource()
   nodes.font.value = ''; emit(nodes.font, 'input')
   nodes['style-preset'].value = 'builtin:Default'; emit(nodes['style-preset'], 'change')
-  assert.equal(nodes.font.value, '8'); assert.equal(nodes.generate.disabled, false)
+  assert.equal(nodes.font.value, '8'); assert.equal(nodes.copy.disabled, false)
   assert.equal(nodes.labels.children[0].children[1].value, '8')
   app.undo()
-  assert.equal(await app.generate(), before)
+  assert.equal(await app.copySource(), before)
   assert.equal(nodes.labels.children[0].children[1].value, '22')
   app.undo(true)
   assert.equal(nodes['style-preset'].value, 'builtin:Default')

@@ -42,13 +42,12 @@ export function createAsymptoteWizard(element: HTMLElement, toggle: HTMLButtonEl
   const outline = find<HTMLInputElement>('.asymptote-outline'), hideShading = find<HTMLInputElement>('.asymptote-hide-shading')
   const symbolic = find<HTMLInputElement>('.asymptote-symbolic')
   const labels = find<HTMLElement>('.asymptote-labels'), status = find<HTMLOutputElement>('.asymptote-status')
-  const source = find<HTMLTextAreaElement>('.asymptote-source')
-  const sourcePanel = find<HTMLDetailsElement>('.asymptote-generated')
   const preset = find<HTMLSelectElement>('.asymptote-preset')
   const stylePreset = find<HTMLSelectElement>('.asymptote-style-preset')
   let presets: AppearancePreset[] = []
-  const generate = find<HTMLButtonElement>('.asymptote-generate'), download = find<HTMLButtonElement>('.asymptote-download')
+  const copy = find<HTMLButtonElement>('.asymptote-copy'), download = find<HTMLButtonElement>('.asymptote-download')
   let labelEvents = new AbortController(), generation = 0, initialized = false
+  let downloadUrl: string | undefined
   const firstPreset = () => listAsymptotePresets(getSettings().customAsymptotePresets)[0]
   let settings: AsymptoteSettings = structuredClone(actions.initial ?? createAsymptoteSettings(firstPreset().defaults))
   let lastPreview: AsymptoteEditorSnapshot | undefined
@@ -114,8 +113,7 @@ export function createAsymptoteWizard(element: HTMLElement, toggle: HTMLButtonEl
   }
   function invalidate() {
     generation++
-    sourcePanel.hidden = true
-    source.value = ''; download.disabled = true; generate.disabled = invalidInputs.size > 0
+    copy.disabled = download.disabled = invalidInputs.size > 0
     status.textContent = invalidInputs.size ? 'Correct the highlighted values.' : ''
   }
   function close(focus = true) {
@@ -161,7 +159,7 @@ export function createAsymptoteWizard(element: HTMLElement, toggle: HTMLButtonEl
     const valid = value !== undefined
     if (valid) invalidInputs.delete(input)
     else invalidInputs.add(input)
-    if (!valid) { invalidate(); generate.disabled = true; status.textContent = `Enter a value from ${min} to ${max}.`; return }
+    if (!valid) { invalidate(); status.textContent = `Enter a value from ${min} to ${max}.`; return }
     return value
   }
   function renderLabels() {
@@ -282,34 +280,57 @@ export function createAsymptoteWizard(element: HTMLElement, toggle: HTMLButtonEl
   element.addEventListener('keydown', event => {
     event.stopPropagation()
     const key = event.key.toLowerCase()
-    if (event.target !== source && (event.ctrlKey || event.metaKey) && !event.altKey && !event.isComposing && (key === 'z' || key === 'y')) {
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.isComposing && (key === 'z' || key === 'y')) {
       event.preventDefault(); actions.history?.(key === 'y' || event.shiftKey ? 1 : -1)
     }
     if (event.key === 'Escape') { event.preventDefault(); close() }
   }, options)
-  generate.addEventListener('click', async () => {
-    if (invalidInputs.size) return
-    const current = ++generation
-    generate.disabled = true; download.disabled = true; status.textContent = 'Generating…'
-    try {
-      const result = await actions.source()
-      if (current !== generation || events.signal.aborted) return
-      source.value = result; download.disabled = false; status.textContent = ''
-      sourcePanel.hidden = false; sourcePanel.open = true
-      sourcePanel.scrollIntoView?.({ block: 'nearest' })
-    } catch (error) {
-      if (current === generation && !events.signal.aborted) status.textContent = error instanceof Error ? error.message : String(error)
-    } finally {
-      if (current === generation && !events.signal.aborted) generate.disabled = false
+  async function copySource(source: Promise<string>, isCurrent: () => boolean) {
+    const clipboard = globalThis.navigator?.clipboard
+    if (clipboard?.write && typeof ClipboardItem !== 'undefined') {
+      // Start the clipboard write inside the click even if source must wait for fonts.
+      const data = source.then(text => {
+        if (!isCurrent()) throw new DOMException('Source changed.', 'AbortError')
+        return new Blob([text], { type: 'text/plain' })
+      })
+      void data.catch(() => {}) // A denied clipboard write may never consume the item.
+      await Promise.all([source, clipboard.write([new ClipboardItem({ 'text/plain': data })])])
+      return
     }
-  }, options)
-  download.addEventListener('click', () => {
-    if (!source.value) return
-    const url = URL.createObjectURL(new Blob([source.value], { type: 'text/plain;charset=utf-8' }))
-    const link = element.ownerDocument.createElement('a')
-    link.href = url; link.download = 'diagram.asy'; link.click()
-    setTimeout(() => URL.revokeObjectURL(url), 0)
-  }, options)
+    const text = await source
+    if (!isCurrent()) return
+    if (!clipboard?.writeText) throw new Error('Clipboard unavailable.')
+    await clipboard.writeText(text)
+  }
+  async function exportSource(destination: 'clipboard' | 'file') {
+    if (element.hidden || invalidInputs.size || copy.disabled) return
+    const current = ++generation
+    const isCurrent = () => current === generation && !events.signal.aborted
+    copy.disabled = download.disabled = true
+    status.textContent = 'Preparing source…'
+    try {
+      const source = actions.source()
+      if (destination === 'clipboard') {
+        await copySource(source, isCurrent)
+        if (isCurrent()) status.textContent = 'Source copied.'
+      } else {
+        const text = await source
+        if (!isCurrent()) return
+        if (downloadUrl) URL.revokeObjectURL(downloadUrl)
+        downloadUrl = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }))
+        const link = element.ownerDocument.createElement('a')
+        link.href = downloadUrl; link.download = 'diagram.asy'; link.click()
+        status.textContent = ''
+      }
+    } catch (error) {
+      if (isCurrent()) status.textContent = destination === 'clipboard' ? 'Could not copy source. Use Download .asy.' :
+        error instanceof Error ? error.message : String(error)
+    } finally {
+      if (isCurrent()) copy.disabled = download.disabled = false
+    }
+  }
+  copy.addEventListener('click', () => { void exportSource('clipboard') }, options)
+  download.addEventListener('click', () => { void exportSource('file') }, options)
   return { snapshot: editorSnapshot, restore, setLayout(layout: AsymptoteLayout, bounds: Bounds) {
       const frame = settings.layout?.frame
       if (frame && (Math.abs((frame.right - frame.left) - (layout.frame.right - layout.frame.left)) > 1e-10 ||
@@ -327,6 +348,9 @@ export function createAsymptoteWizard(element: HTMLElement, toggle: HTMLButtonEl
     invalidate() { if (!element.hidden) { invalidate(); renderLabels() } },
     get axesVisible() { return settings.axes!.visible },
     get isOpen() { return !element.hidden },
-    dispose() { close(false); events.abort(); labelEvents.abort() },
+    dispose() {
+      close(false); events.abort(); labelEvents.abort()
+      if (downloadUrl) URL.revokeObjectURL(downloadUrl)
+    },
   }
 }
