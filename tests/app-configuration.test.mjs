@@ -2,7 +2,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { pointApp, emit } from './helpers/app-fixture.mjs'
-import { assertEditorSource } from './helpers/editor-fixture.mjs'
+import { assertEditorSource, editorFixture } from './helpers/editor-fixture.mjs'
+import { moduleUrl } from './helpers/load-source.mjs'
+
+const { createConfigurationWizard } = await import(moduleUrl('src/ui/configuration/index.ts'))
 
 async function finished(app) {
   const deadline = Date.now() + 5000
@@ -17,6 +20,46 @@ function search(app, conditions) {
   emit(app.wizardInput, 'input')
   emit(app.wizardForm, 'submit')
 }
+
+test('remounting the same sidebar restores only the current project draft', () => {
+  const { wizard, wizardToggle, wizardInput, wizardClose, wizardAlignment, wizardSymmetries } = editorFixture('')
+  const { direction, first, second } = wizardAlignment
+  const { rotations, reflections, translations } = wizardSymmetries
+  const actions = { open() {}, pointReferences: () => ['A', 'B'] }
+  let sidebar = createConfigurationWizard(wizard, wizardToggle, actions)
+  emit(wizardToggle, 'click')
+  wizardInput.value = 'AB==6'
+  emit(wizardInput, 'input')
+  rotations.checked = reflections.checked = translations.checked = true
+  direction.value = 'horizontal'
+  emit(direction, 'change')
+  first.value = 'A'
+  second.value = 'B'
+  emit(wizardClose, 'click')
+  emit(wizardToggle, 'click')
+  assert.equal(wizardInput.value, 'AB==6')
+  const draft = sidebar.getDraft()
+  sidebar.dispose()
+  assert.notEqual(wizard.querySelector('.configuration-conditions'), wizardInput, 'a new project uses a fresh text undo buffer')
+
+  sidebar = createConfigurationWizard(wizard, wizardToggle, actions)
+  emit(wizardToggle, 'click')
+  assert.equal(wizard.querySelector('.configuration-conditions').value, '')
+  assert.deepEqual([direction.value, first.value, second.value], ['', '', ''])
+  assert.deepEqual([rotations.checked, reflections.checked, translations.checked], [false, false, false])
+  sidebar.dispose()
+
+  sidebar = createConfigurationWizard(wizard, wizardToggle, actions, draft)
+  emit(wizardToggle, 'click')
+  assert.equal(wizard.querySelector('.configuration-conditions').value, 'AB==6')
+  assert.deepEqual([direction.value, first.value, second.value], ['horizontal', 'A', 'B'])
+  assert.equal(rotations.disabled, true)
+  assert.deepEqual([rotations.checked, reflections.checked, translations.checked], [false, true, true])
+  direction.value = ''
+  emit(direction, 'change')
+  assert.equal(rotations.checked, true)
+  sidebar.dispose()
+})
 
 test('toolbar opens the sidebar; browsing candidates changes geometry in one undo step and saves exact inputs', async t => {
   const entries = new Map(), storage = { getItem: key => entries.get(key) ?? null, setItem: (key, value) => entries.set(key, value) }

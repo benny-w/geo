@@ -8,6 +8,7 @@ import { startApp, type AppSession } from './app'
 import { openProjectStorage, emptyWorkspace, type Project, type ProjectStorage } from './project-storage'
 import { decodeWorkspace, encodeWorkspace, type WorkspaceState } from './workspace-storage'
 import { createProjectsUI } from './ui/projects'
+import type { ConfigurationDraft } from './ui/configuration'
 
 export interface ProjectSession {
   (): void
@@ -30,6 +31,7 @@ export function startProjects(root: HTMLElement): ProjectSession {
   let latestState: { id: string; state: WorkspaceState } | undefined
   const events = new AbortController()
   const downloads = new Map<string, ReturnType<typeof setTimeout>>()
+  const configurationDrafts = new Map<string, ConfigurationDraft>()
 
   function storage(): ProjectStorage {
     if (!store) throw new Error('Project storage is unavailable. Try reloading.')
@@ -59,6 +61,7 @@ export function startProjects(root: HTMLElement): ProjectSession {
     active = project
     ui.setActive(project)
     session = startApp(root, { initial: state, save: (state, thumbnail) => save(project.id, state, thumbnail),
+      configurationDraft: configurationDrafts.get(project.id),
       pending() { revision++; ui.setStatus('Saving…') },
       async createProject(state) {
         await flush()
@@ -89,6 +92,8 @@ export function startProjects(root: HTMLElement): ProjectSession {
     const state = await storage().load(id)
     await storage().activate(id)
     if (disposed) return
+    const draft = session?.getConfigurationDraft()
+    if (active && draft) configurationDrafts.set(active.id, draft)
     session?.()
     mount(project, state)
     ui.close()
@@ -146,6 +151,7 @@ export function startProjects(root: HTMLElement): ProjectSession {
         await open(next.id)
       }
       await storage().remove(id)
+      configurationDrafts.delete(id)
       await browse()
     },
     async export(id) {

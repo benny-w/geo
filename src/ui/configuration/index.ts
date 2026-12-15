@@ -18,7 +18,14 @@ export interface ConfigurationActions {
   choose(index: number): boolean
 }
 
-export function createConfigurationWizard(element: HTMLElement, toggle: HTMLButtonElement, actions: ConfigurationActions) {
+export interface ConfigurationDraft extends ConfigurationSymmetries {
+  conditions: string
+  direction: string
+  first: string
+  second: string
+}
+
+export function createConfigurationWizard(element: HTMLElement, toggle: HTMLButtonElement, actions: ConfigurationActions, draft?: ConfigurationDraft) {
   const events = new AbortController()
   const options = { signal: events.signal }
   const input = element.querySelector<HTMLTextAreaElement>('.configuration-conditions')!
@@ -41,15 +48,26 @@ export function createConfigurationWizard(element: HTMLElement, toggle: HTMLButt
   let points: PointReference[] | undefined
   let countUnalignedRotations = false
 
+  input.value = draft?.conditions ?? ''
+  direction.value = draft?.direction ?? ''
+  rotations.checked = draft?.countRotations ?? false
+  reflections.checked = draft?.countReflections ?? false
+  translations.checked = draft?.countTranslations ?? false
+  updateAlignmentControls()
+
   function refreshPoints() {
     if (element.hidden) return
     const references = actions.pointReferences()
     if (points?.length === references.length && points.every((point, i) => point === references[i])) return
-    points = references
     const choices = [{ id: '', name: 'Choose point' }, ...references.map(point => ({
       id: pointOptionId(point), name: typeof point === 'number' ? `Row ${point}` : point,
     }))]
-    for (const select of [first, second]) setSelectOptions(select, choices, choices.some(choice => choice.id === select.value) ? select.value : '')
+    const selections = points ? [first.value, second.value] : [draft?.first ?? '', draft?.second ?? '']
+    for (const [index, select] of [first, second].entries()) {
+      const value = selections[index]
+      setSelectOptions(select, choices, choices.some(choice => choice.id === value) ? value : '')
+    }
+    points = references
   }
 
   function updateAlignmentControls() {
@@ -172,14 +190,30 @@ export function createConfigurationWizard(element: HTMLElement, toggle: HTMLButt
     if (JSON.stringify(next.aliases) !== JSON.stringify(previous.aliases) ||
       JSON.stringify(next.disabledBuiltinAliases) !== JSON.stringify(previous.disabledBuiltinAliases)) invalidate()
   })
-  return { close, invalidate, refreshPoints, dispose() {
+  return { close, invalidate, refreshPoints, getDraft(): ConfigurationDraft {
+    return {
+      conditions: input.value, direction: direction.value,
+      first: points ? first.value : draft?.first ?? '', second: points ? second.value : draft?.second ?? '',
+      countRotations: rotations.disabled ? countUnalignedRotations : rotations.checked,
+      countReflections: reflections.checked, countTranslations: translations.checked,
+    }
+  }, dispose() {
+    if (events.signal.aborted) return
     unsubscribe()
     suggestions.dispose()
     invalidate()
     events.abort()
     resultEvents.abort()
-    direction.value = first.value = second.value = ''
+    // A reused textarea can retain native undo entries even when its value is already empty.
+    const nextInput = input.cloneNode() as HTMLTextAreaElement
+    nextInput.value = ''
+    input.parentElement!.insertBefore(nextInput, input)
+    input.remove()
+    direction.value = ''
     updateAlignmentControls()
+    rotations.checked = reflections.checked = translations.checked = false
+    first.replaceChildren()
+    second.replaceChildren()
     element.hidden = true
     toggle.setAttribute('aria-expanded', 'false')
   } }

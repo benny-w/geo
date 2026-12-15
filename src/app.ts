@@ -26,7 +26,7 @@ import { createConstructionController } from './construction'
 import { createAxesToggle, createViewActions } from './ui/view-controls/index'
 import { lineDisplayGeometry, lineExtentAfterPointChanges, pointsOnLine, setOutermostPoints } from './presentation/line-extent'
 import { extendedLineGeometry } from './canvas/rendering/line-arrows'
-import { createConfigurationWizard } from './ui/configuration/index'
+import { createConfigurationWizard, type ConfigurationDraft } from './ui/configuration/index'
 import type { ProgramResult } from './language/types'
 import { realAffinePoint } from './geometry/projective'
 import { viewContainingPoints, type ScreenPoint } from './canvas/view'
@@ -58,6 +58,7 @@ type AppSnapshot = WorkspaceSnapshot & { inversionDocument?: DocumentSnapshot; a
 // Coordinates the document, history, editor, and canvas; presentation state stays here.
 export interface AppPersistence {
   initial: WorkspaceState
+  configurationDraft?: ConfigurationDraft
   save(state: WorkspaceState, thumbnail: string): void
   pending?(): void
   createProject?(state: WorkspaceState): Promise<void>
@@ -68,6 +69,7 @@ export interface AppSession {
   getAppearance(): { appearance: AppearanceSettings; presetId?: string }
   colorToolkit(): RecentColors
   setAppearance(value: AppearanceSettings, presetId?: string, allObjects?: boolean): boolean
+  getConfigurationDraft(): ConfigurationDraft | undefined
 }
 
 export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSession {
@@ -839,7 +841,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
         history.record(snapshot())
         return true
       },
-    })
+    }, persistence?.configurationDraft)
   }
 
   const movingPointsElement = root.querySelector<HTMLElement>('.moving-points-wizard')
@@ -1524,6 +1526,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     getAppearance() { return { appearance: { ...appearance }, presetId: appearancePreset } },
     colorToolkit() { return recentColors },
     setAppearance,
+    getConfigurationDraft: () => wizard?.getDraft(),
     flush() { cancelDrags(); storage.flush() },
   })
 }

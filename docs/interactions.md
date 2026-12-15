@@ -404,6 +404,9 @@ together.
 
 One condition per line uses the [ordinary condition language](language.md#restrictions-and-conditions).
 The wizard accepts both `=` and `==` for equality.
+Condition drafts, alignment choices, and distinctness options are remembered per
+project while the app is open. Reopening a project in the same session restores
+its draft.
 Search varies eligible original free/constrained inputs, including unmentioned
 free points; aliases share one input, locked points and sliders stay fixed.
 Calculated/extracted points follow definitions. Existing restrictions are included.
