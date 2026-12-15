@@ -36,7 +36,7 @@ export function draw(ctx: CanvasRenderingContext2D, view: View, objects: Diagram
   if (typeof traces === 'function') traces(ctx, view)
   else if (traces) ctx.drawImage(traces, 0, 0, view.width, view.height)
   const overlapping = drawGeometry(ctx, view, objects, selected, highlighted, preview)
-  drawLabels(ctx, view, objects, screenLabels, labels)
+  drawLabels(ctx, view, objects, screenLabels, labels, preview)
   drawDegreeBadges(ctx, view, objects)
   drawSelectionLocations(ctx, view, objects, selected, overlapping)
   if (selectionBox) drawSelectionBox(ctx, selectionBox)

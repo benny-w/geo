@@ -19,7 +19,7 @@ import type { DiagramObject } from './renderer'
 import { angleMarkerOuterRadius } from './markers'
 import { labelFont, labelFontAt, measureLabelText, type LabelRun } from './label-text'
 import { drawLabelRun } from './latex-label'
-import { positionLabels } from './label-positioning'
+import { angleLabelInk, clearAngleMarkers, positionLabels } from './label-positioning'
 
 export interface LabelOptions {
   fontSize?: number
@@ -161,12 +161,13 @@ function angleLabelLayout(ctx: CanvasRenderingContext2D, view: View, angle: Angl
 }
 
 // Drawing and picking consume the same measured layouts in CSS pixels.
-export function labelLayouts(ctx: CanvasRenderingContext2D, view: View, objects: DiagramObject[], screenLabels: readonly ScreenLabel[] = [], options: LabelOptions = {}): LabelLayout[] {
+export function labelLayouts(ctx: CanvasRenderingContext2D, view: View, objects: DiagramObject[], screenLabels: readonly ScreenLabel[] = [], options: LabelOptions = {}, preview: readonly Geometry[] = []): LabelLayout[] {
   ctx.save()
   ctx.font = labelFont
   ctx.textAlign = 'left'
   ctx.textBaseline = 'bottom'
   const layouts: LabelLayout[] = []
+  const angleInk = options.automatic ? [] : angleLabelInk(view, objects, preview)
   for (const object of objects) {
     if (object.trace) continue
     ctx.textBaseline = 'bottom'
@@ -193,6 +194,9 @@ export function labelLayouts(ctx: CanvasRenderingContext2D, view: View, objects:
       const offset = object.equation.kind === 'point' ? Math.max(4, attributes.size / 2 * 14 / size) : 4
       if (anchor) layout = screenLabelLayout(ctx, view, { text: name, anchor, offset, placement },
         object.equation.kind === 'line' && !object.equation.inequality && (!infiniteLine || screenEdge), object.equation.kind === 'region', size)
+      if (layout && object.equation.kind === 'point' && !placement && angleInk.length) {
+        layout = clearAngleMarkers(view, layout, attributes.size / 2, angleInk, options.outline !== false)
+      }
       if (layout && frame && frame.kind !== 'empty' && placement?.parameter?.kind !== frame.kind) {
         layout.placement = { offset: limitLabelOffset({ x: layout.origin.x - layout.anchor.x, y: layout.origin.y - layout.anchor.y }, size),
           parameter: parameterAt(frame, toWorld(layout.anchor, view)) }
@@ -225,7 +229,7 @@ export function hitTestLabels(layouts: readonly LabelLayout[], point: ScreenPoin
     point.y >= bounds.top - 2 && point.y <= bounds.bottom + 2)
 }
 
-export function drawLabels(ctx: CanvasRenderingContext2D, view: View, objects: DiagramObject[], screenLabels: readonly ScreenLabel[] = [], options: LabelOptions = {}) {
+export function drawLabels(ctx: CanvasRenderingContext2D, view: View, objects: DiagramObject[], screenLabels: readonly ScreenLabel[] = [], options: LabelOptions = {}, preview?: readonly Geometry[]) {
   ctx.save()
   ctx.font = labelFont
   ctx.textAlign = 'left'
@@ -233,7 +237,7 @@ export function drawLabels(ctx: CanvasRenderingContext2D, view: View, objects: D
   ctx.lineJoin = 'round'
   ctx.strokeStyle = '#fff'
   ctx.fillStyle = defaultAttributes.color
-  for (const layout of labelLayouts(ctx, view, objects, screenLabels, options)) {
+  for (const layout of labelLayouts(ctx, view, objects, screenLabels, options, preview)) {
     ctx.lineWidth = 3 * layout.fontSize / 14
     ctx.fillStyle = layout.color
     ctx.textBaseline = layout.baseline

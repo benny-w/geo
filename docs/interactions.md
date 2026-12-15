@@ -51,7 +51,8 @@ branch and remains fixed.
 Previews use isolated evaluation: they must not mutate source, inputs, selection,
 history, or branch tracking. Hover previews require that every remaining input
 method expects a point next; mixed object choices have no speculative preview.
-Fully specified numeric drafts may preview. Invalid previews disappear and recover.
+Fully specified numeric drafts may preview. Angle previews use a continuous,
+translucent marker. Invalid previews disappear and recover.
 
 ### Generated definitions
 
@@ -328,7 +329,8 @@ label within the canvas when there is room for the full text.
 Label anchors follow geometry. Default spacing and dragged offsets scale with each
 label’s font size, independently of zoom and display density. Saved offsets use
 CSS pixels at a 14px reference font. Point labels keep enough clearance for their
-marker size. Infinite-line labels can use a screen edge or a retained point on the
+marker size. Default point labels move clear of angle markers when there is
+room. Infinite-line labels can use a screen edge or a retained point on the
 full line. Curve anchors keep their construction parameter; offscreen anchors hide
 labels until they return. Selected labels drag individually without moving geometry,
 with offsets limited to 120 CSS pixels at the displayed font size. Infinite-line

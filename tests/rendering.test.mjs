@@ -8,9 +8,10 @@ const { drawLabels, labelLayouts, hitTestLabels } = await import(moduleUrl('src/
 const { createDocument } = await import(moduleUrl('src/document/model.ts'))
 const { toScreen, toWorld, visibleBounds } = await import(moduleUrl('src/canvas/view.ts'))
 const { clipLine } = await import(moduleUrl('src/geometry/lines.ts'))
+const { pathIntersectsBounds } = await import(moduleUrl('src/geometry/path-bounds.ts'))
 const { hitTestEquations, hitTestPoints, hitTestRectangle } = await import(moduleUrl('src/canvas/rendering/hit-test.ts'))
 const { defaultAttributes } = await import(moduleUrl('src/presentation/attributes.ts'))
-const { angleMarkerRadius } = await import(moduleUrl('src/canvas/rendering/paths.ts'))
+const { angleMarkerRadius, objectPaths, screenPath } = await import(moduleUrl('src/canvas/rendering/paths.ts'))
 const fixedLabels = graphs => graphs.map(graph => ({ ...graph, attributes: { ...defaultAttributes, labelPosition: 'fixed' } }))
 
 const { createThumbnail } = await import(moduleUrl('src/canvas/thumbnail.ts'))
@@ -750,6 +751,38 @@ test('clockwise angles shade and stroke the smaller sector on the correct side o
   const fill = marks.find(mark => mark.kind === 'fill' && mark.style === ink)
   assert.deepEqual(fill.path, [...arc.path, ['lineTo', 400, 300], ['closePath']])
   assert.equal(fill.alpha, 0.2)
+})
+
+test('point labels clear the angle marker during construction and after completion', () => {
+  const [point, angle] = createDocument('V=(0,0)\na=Angle((2,0),V,(1,3))').result.graphs
+  for (const view of [
+    { center: { x: 0, y: 0 }, scale: 30, width: 800, height: 600 },
+    { center: { x: 0, y: 0 }, scale: 120, width: 800, height: 600, rotation: Math.PI / 9 },
+  ]) {
+    const { ctx } = drawing()
+    const [base] = labelLayouts(ctx, view, [point])
+    const [path] = objectPaths(angle.equation, view).map(path => screenPath(path, view))
+    const intersectsMarker = ({ left, top, right, bottom }) => pathIntersectsBounds(path, {
+      left: left - 2.5, right: right + 2.5, bottom: top - 2.5, top: bottom + 2.5,
+    })
+    assert.ok(intersectsMarker(base.bounds))
+    const [completed] = labelLayouts(ctx, view, [point, angle])
+    const [preview] = labelLayouts(ctx, view, [point], [], {}, [angle.equation])
+    for (const layout of [preview, completed]) assert.ok(!intersectsMarker(layout.bounds))
+    const { marks, text, ctx: canvas } = drawing()
+    draw(canvas, view, [point], new Set(), [], new Set(), [angle.equation], undefined, false)
+    const marker = marks.find(mark => mark.kind === 'stroke')
+    assert.equal(marker.alpha, 0.5)
+    assert.deepEqual(marker.dash, [])
+    assert.deepEqual(text.find(mark => mark.kind === 'strokeText').x, preview.origin.x)
+    assert.deepEqual(hitTestLabels([completed], completed.origin), completed)
+
+    const saved = { offset: { x: 4, y: -4 } }
+    const placedPoint = { ...point, attributes: { ...defaultAttributes, labelPlacements: { '': saved } } }
+    const [placed] = labelLayouts(ctx, view, [placedPoint, angle])
+    assert.deepEqual(placed.origin, base.origin)
+    assert.deepEqual(labelLayouts(ctx, view, [point, { ...angle, attributes: { ...defaultAttributes, hidden: true } }])[0], base)
+  }
 })
 
 test('angle labels center their reserved layout box along every bisector with a small consistent arc gap', () => {

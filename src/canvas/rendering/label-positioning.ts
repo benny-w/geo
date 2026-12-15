@@ -1,11 +1,12 @@
 import { pointScreens } from './projective-points'
 /* Fits nearby label candidates against visible ink and each other in CSS pixels. */
 import { pathIntersectsBounds } from '../../geometry/path-bounds'
-import type { Bounds, CurvePath } from '../../geometry/types'
+import type { Bounds, CurvePath, Geometry } from '../../geometry/types'
 import { defaultAttributes } from '../../presentation/attributes'
 import { toScreen, toWorld, type ScreenPoint, type ScreenRect, type View } from '../view'
 import type { LabelLayout } from './labels'
-import { objectPaths } from './paths'
+import { objectPaths, screenPath } from './paths'
+import { anglePreviewAttributes } from './preview'
 import type { DiagramObject } from './renderer'
 
 export interface AutomaticLabel { layout: LabelLayout; pointRadius?: number; radial?: boolean }
@@ -73,6 +74,28 @@ function candidates({ layout, pointRadius, radial }: AutomaticLabel): LabelLayou
     }
   }
   return result
+}
+
+export function angleLabelInk(view: View, objects: readonly DiagramObject[], preview: readonly Geometry[]): Ink[] {
+  const angles = [
+    ...objects.filter(object => object.equation.kind === 'angle' && !object.trace && !object.attributes?.hidden),
+    ...preview.filter(equation => equation.kind === 'angle').map(equation => ({ equation, attributes: anglePreviewAttributes })),
+  ]
+  return angles.flatMap(({ equation, attributes = defaultAttributes }) =>
+    objectPaths(equation, view, attributes).map(path => ({ path: screenPath(path, view), padding: attributes.thickness / 2 })))
+}
+
+export function clearAngleMarkers(view: View, layout: LabelLayout, pointRadius: number, ink: readonly Ink[], outline: boolean): LabelLayout {
+  const labelPadding = outline ? 1.5 * layout.fontSize / 14 : 0
+  const intersects = ({ bounds }: LabelLayout) => ink.some(({ path, padding }) => {
+    const { left, right, top, bottom } = expanded(bounds, padding + labelPadding)
+    return pathIntersectsBounds(path, { left, right, bottom: top, top: bottom })
+  })
+  if (!intersects(layout)) return layout
+  return candidates({ layout, pointRadius }).find(candidate => {
+    const { left, right, top, bottom } = expanded(candidate.bounds, labelPadding)
+    return left >= 0 && right <= view.width && top >= 0 && bottom <= view.height && !intersects(candidate)
+  }) ?? layout
 }
 
 export function positionLabels(view: View, objects: readonly DiagramObject[], layouts: LabelLayout[], automatic: readonly AutomaticLabel[]): LabelLayout[] {

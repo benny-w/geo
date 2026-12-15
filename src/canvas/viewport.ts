@@ -111,6 +111,7 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
   let frame = 0
   let pixelRatioQuery: MediaQueryList
   let hoverPoint: ScreenPoint | null = null
+  let constructionPreview: readonly Geometry[] = []
   let selectionBox: ScreenRect | undefined
   let exportPreview: { view: View; settings: AsymptoteSettings } | undefined
   let paper: PaperCamera
@@ -218,7 +219,8 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
     const labels = screenLabels()
     for (const label of labels) if (label.row !== undefined && selected.has(label.row)) eligible.add(label.row)
     // Use the complete scene, exactly as drawing does, before filtering pick targets.
-    const layouts = labelLayouts(context!, view, graphs, labels, options.labels).filter(layout => layout.row !== undefined && eligible.has(layout.row))
+    const layouts = labelLayouts(context!, view, graphs, labels, options.labels, constructionPreview)
+      .filter(layout => layout.row !== undefined && eligible.has(layout.row))
     return hitTestLabels(layouts, pointer)
   }
 
@@ -263,6 +265,7 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
     const graphs = getGraphs()
     options.onRender?.(exportPreview ? undefined : view)
     if (exportPreview) {
+      constructionPreview = []
       const { view: exportView, settings } = exportPreview
       const { ratio, x, y } = previewFrame()
       const frameView = { ...exportView, decorations: exportDecorations(settings, exportView.scale) }
@@ -305,12 +308,12 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
     const highlighted = new Set(graphs.flatMap((graph, index) =>
       placement?.object?.equation === (graph.sourceEquation ?? graph.equation) || placement?.existing?.row === graph.row || targets.some(target =>
         target.row === graph.row && target.equation === (graph.sourceEquation ?? graph.equation)) ? [index] : []))
-    const preview = getSettings().canvas.constructionPreview ? [
+    constructionPreview = getSettings().canvas.constructionPreview ? [
       ...(placement ? construction?.preview?.(placement) ?? [] : []),
       ...(construction?.overlay?.() ?? []),
     ] : []
     const traceCanvas = traces.update(graphs, view, width, height, options.traceKeys?.())
-    draw(context, view, graphs, selected, screenLabels(), highlighted, preview, selectionBox, options.axesVisible?.() ?? true, traceCanvas, options.labels,
+    draw(context, view, graphs, selected, screenLabels(), highlighted, constructionPreview, selectionBox, options.axesVisible?.() ?? true, traceCanvas, options.labels,
       (ctx, frameView) => images.draw(ctx, frameView, options.images?.() ?? [], options.selectedImage?.()))
     const hovering = !options.navigationOnly?.() && (!!placement?.object || !!placement?.existing || !!constraint || !construction?.isActive() && hoverPoint && hoverPoint.x >= 0 && hoverPoint.y >= 0 &&
       hoverPoint.x < view.width && hoverPoint.y < view.height &&
