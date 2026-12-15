@@ -26,7 +26,7 @@ test('toolbar opens the sidebar; browsing candidates changes geometry in one und
   emit(app.wizardToggle, 'click')
   assert.equal(app.wizard.hidden, false)
   assert.equal(app.wizardToggle.attributes['aria-expanded'], 'true')
-  search(app, 'AB==6\nAC==4\nBC>=2')
+  search(app, 'AB=6\nAC==4\nBC>=2')
   await finished(app)
   assert.equal(app.wizardResults.children.length, 20)
   assert.equal(app.wizardStatus.textContent, '≥ 20 configurations found')

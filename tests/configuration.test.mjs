@@ -13,11 +13,16 @@ function verify(document, source) {
   assert.ok(conditionsHold(configurationResiduals(configurationConditions(source), document.result)), source)
 }
 
-test('wizard equality conditions require == with row-local diagnostics', () => {
-  for (const condition of ['AB=6', 'A.x=0', '(1=1)', '1==1 && 2=2']) {
-    assert.throws(() => configurationConditions(`1==1\n${condition}`), /Line 2: Expected '=='/)
-    assert.equal(configurationConditions(condition.replace(/(?<![<>=])=(?!=)/g, '==')).length, 1)
+test('wizard conditions accept single equals, including in chains and nested expressions', () => {
+  for (const [single, double] of [
+    ['AB=6', 'AB==6'],
+    ['B.y = C.y < A.y', 'B.y == C.y < A.y'],
+    ['(A.x=0) && B.y>=0 && C.y!=0', '(A.x==0) && B.y>=0 && C.y!=0'],
+    ['Distance(A,Graph("y=0"))=1', 'Distance(A,Graph("y=0"))==1'],
+  ]) {
+    assert.deepEqual(configurationConditions(single), configurationConditions(double))
   }
+  assert.throws(() => configurationConditions('1=1\nA.x='), /Line 2: Expected an expression at column 5/)
 })
 
 test('wizard conditions accept !=, >=, and <= with the usual comparison semantics', () => {

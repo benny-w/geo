@@ -403,6 +403,7 @@ together.
 ## Configuration wizard
 
 One condition per line uses the [ordinary condition language](language.md#restrictions-and-conditions).
+The wizard accepts both `=` and `==` for equality.
 Search varies eligible original free/constrained inputs, including unmentioned
 free points; aliases share one input, locked points and sliders stay fixed.
 Calculated/extracted points follow definitions. Existing restrictions are included.

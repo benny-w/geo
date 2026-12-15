@@ -55,8 +55,14 @@ export function parseStatement(source: string): Statement {
 }
 
 // Parse conditions without accepting assignment syntax.
-export function parseCondition(source: string): Expression {
-  const parser = new Parser(tokenize(source))
+export function parseCondition(source: string, { allowSingleEquals = false } = {}): Expression {
+  const tokens = tokenize(source)
+  if (allowSingleEquals) {
+    for (const token of tokens) {
+      if (token.kind === 'symbol' && token.text === '=') token.text = '=='
+    }
+  }
+  const parser = new Parser(tokens)
   const expression = parser.expression()
   parser.finish()
   return expression

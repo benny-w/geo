@@ -31,7 +31,7 @@ export function configurationConditions(source: string, alignment?: Configuratio
   const conditions: ConfigurationCondition[] = []
   source.split('\n').forEach((text, i) => {
     if (!text.trim()) return
-    try { conditions.push({ row: i + 1, expression: parseCondition(text) }) }
+    try { conditions.push({ row: i + 1, expression: parseCondition(text, { allowSingleEquals: true }) }) }
     catch (error) { throw createError(`Line ${i + 1}: ${errorDiagnostic(error).message}`, 'syntax') }
   })
   if (!conditions.length && !alignment) throw createError('Enter a condition.')
