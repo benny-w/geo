@@ -7,7 +7,7 @@ import { observePopup, placePopup } from '../popup'
 import { navigateMenu } from '../menu-navigation'
 import { createObjectRename } from './rename'
 
-interface RenameTarget { name: string; canKeepLabel: boolean }
+interface RenameTarget { name: string; label?: string }
 
 export function createCanvasMenu(menu: HTMLElement, canvas: HTMLCanvasElement, recent: RecentColors, callbacks: {
   copy(cut: boolean): Promise<void>
@@ -17,7 +17,7 @@ export function createCanvasMenu(menu: HTMLElement, canvas: HTMLCanvasElement, r
   expand(anchor: AttributeAnchor): void
   trace(): void
   lock(locked: boolean): void
-  rename(name: string, updateLabel: boolean): string | undefined
+  rename(name: string, label?: string): string | undefined
 }) {
   const doc = menu.ownerDocument
   const lifetime = new AbortController()
@@ -101,7 +101,7 @@ export function createCanvasMenu(menu: HTMLElement, canvas: HTMLCanvasElement, r
     main.hidden = true
     menu.classList.toggle('is-renaming', true)
     menu.setAttribute('aria-label', 'Rename object')
-    renameForm.open(renameTarget.name, renameTarget.canKeepLabel)
+    renameForm.open(renameTarget.name, renameTarget.label)
     place()
   }, options)
   visible.addEventListener('change', () => change({ hidden: !visible.checked }), options)

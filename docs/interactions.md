@@ -339,10 +339,13 @@ fixed-on-line mode. Completed label drags save and undo; cancelled ones restore
 placement. Unselected labels do not intercept drag gestures.
 
 Rename uses the same reference-update operation from the canvas menu or Enter.
-The popup validates names, can update a custom label, and groups name/label changes
-in one undo step; Cancel/Escape leaves both intact. Explicit rename comments out
-dangling references to a reused name so they cannot silently acquire the renamed
-object; a conflicting reference in the target row rejects the rename.
+The popup pre-fills a separate **Label** field for labels that differ from the
+variable name and for named slider captions. Leave the field as is to keep the
+caption, or clear it to use the automatic label. The popup validates names and
+saves both edits in one undo step. Cancel or Escape discards the draft. Explicit
+rename comments out dangling references to a reused name so they cannot silently
+acquire the renamed object. A conflicting reference in the target row rejects the
+rename.
 
 ### Renaming wizard
 

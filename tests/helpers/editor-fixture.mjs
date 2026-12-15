@@ -230,11 +230,11 @@ export function editorFixture(source = '') {
     if (name === 'name') field.select = () => { field.selectionStart = 0; field.selectionEnd = field.value.length }
     renameForm.append(field)
   }
-  const renameToggle = doc.createElement('label'); renameToggle.className = 'object-rename-toggle'
+  const renameLabelField = doc.createElement('label'); renameLabelField.className = 'object-rename-label-field'
   const renameLabel = renameForm.querySelector('.object-rename-label')
   renameLabel.remove()
-  renameToggle.append(renameLabel)
-  renameForm.append(renameToggle)
+  renameLabelField.append(renameLabel)
+  renameForm.append(renameLabelField)
   canvasMenu.append(renameForm)
   const menuColors = doc.createElement('div')
   menuColors.className = 'attributes-color-controls'

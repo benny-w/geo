@@ -233,8 +233,8 @@ test('renaming a slider can retain its caption while the value stays live', t =>
   emit(widget(app), 'contextmenu', { clientX: 128, clientY: 77 })
   emit(app.menuElements.rename, 'click')
   const form = app.canvasMenu.querySelector('.object-rename')
-  assert.equal(form.querySelector('.object-rename-toggle').hidden, false)
-  form.querySelector('.object-rename-label').checked = false
+  assert.equal(form.querySelector('.object-rename-label-field').hidden, false)
+  assert.equal(form.querySelector('.object-rename-label').value, 's')
   form.querySelector('.object-rename-name').value = 'r'
   emit(form, 'submit')
   assertEditorSource(app.input, 'r=Slider(0,10,1)')

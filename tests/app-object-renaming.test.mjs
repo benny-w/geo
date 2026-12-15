@@ -10,7 +10,7 @@ function openRename(app, x = 500, y = 320) {
   emit(app.menuElements.rename, 'click')
   const form = app.canvasMenu.querySelector('.object-rename')
   assert.equal(form.hidden, false)
-  return { form, toggle: form.querySelector('.object-rename-toggle'), name: form.querySelector('.object-rename-name'), label: form.querySelector('.object-rename-label'),
+  return { form, labelField: form.querySelector('.object-rename-label-field'), name: form.querySelector('.object-rename-name'), label: form.querySelector('.object-rename-label'),
     error: form.querySelector('.object-rename-error'), cancel: form.querySelector('.object-rename-cancel') }
 }
 
@@ -22,16 +22,18 @@ test('point rename popup updates source and labels together with one-step undo a
   app.set('label', 'Custom', 'input')
   const rename = openRename(app)
   assert.equal(rename.name.value, 'A')
-  assert.equal(rename.label.checked, true)
+  assert.equal(rename.labelField.hidden, false)
+  assert.equal(rename.label.value, 'Custom')
   assert.equal(app.canvas.ownerDocument.activeElement, rename.name)
   assert.deepEqual([rename.name.selectionStart, rename.name.selectionEnd], [0, 1])
   rename.name.value = "P'"
+  rename.label.value = 'New vertex'
   emit(rename.form, 'submit')
   assertEditorSource(app.input, 'P\'=Point()\nB=(2,0)\ng=Segment(P\',B)\nGraph("y=P\'.x")')
   assert.equal(app.canvasMenu.hidden, true)
   assert.equal(app.canvas.ownerDocument.activeElement, app.canvas)
   app.open(1)
-  assert.equal(app.field('label').value, "P'")
+  assert.equal(app.field('label').value, 'New vertex')
   assert.equal(app.button(1).style['--object-color'], '#12abcd')
   app.undo()
   assertEditorSource(app.input, source)
@@ -39,7 +41,7 @@ test('point rename popup updates source and labels together with one-step undo a
   assert.equal(app.field('label').value, 'Custom')
   app.undo(true)
   app.open(1)
-  assert.equal(app.field('label').value, "P'")
+  assert.equal(app.field('label').value, 'New vertex')
   assert.equal(app.errors.textContent, '')
 })
 
@@ -67,13 +69,13 @@ test('reusing a deleted point name comments dangling rows in the same undo step'
   assert.equal(app.errors.textContent, '')
 })
 
-test('unchecking Update label retains a custom caption', t => {
+test('renaming with an unchanged label field retains the custom caption', t => {
   const app = attributeApp(t, 'A=(0,0)\nB=(2,0)')
   app.open(1)
   app.set('label', 'Vertex', 'input')
   const rename = openRename(app)
-  assert.equal(rename.toggle.hidden, false)
-  rename.label.checked = false
+  assert.equal(rename.labelField.hidden, false)
+  assert.equal(rename.label.value, 'Vertex')
   rename.name.value = 'P'
   emit(rename.form, 'submit')
   assertEditorSource(app.input, 'P=(0,0)\nB=(2,0)')
@@ -83,8 +85,24 @@ test('unchecking Update label retains a custom caption', t => {
   app.open(1)
   assert.equal(app.field('label').value, 'Vertex')
   const reopened = openRename(app)
-  assert.equal(reopened.label.checked, true)
-  assert.equal(reopened.toggle.hidden, false)
+  assert.equal(reopened.label.value, 'Vertex')
+  assert.equal(reopened.labelField.hidden, false)
+})
+
+test('clearing a custom point label restores the automatic label without changing the name', t => {
+  const source = 'A=(0,0)'
+  const app = attributeApp(t, source)
+  app.open(1)
+  app.set('label', 'Vertex', 'input')
+  const rename = openRename(app)
+  rename.label.value = '  '
+  emit(rename.form, 'submit')
+  assertEditorSource(app.input, source)
+  app.open(1)
+  assert.equal(app.field('label').value, 'A')
+  assert.equal(openRename(app).labelField.hidden, true)
+  app.undo()
+  assert.equal(openRename(app).label.value, 'Vertex')
 })
 
 test('rename targets the right-clicked point within a selection and leaves other labels alone', t => {
@@ -105,13 +123,17 @@ test('rename targets the right-clicked point within a selection and leaves other
 test('invalid names stay in the popup and cancellation leaves source and history unchanged', t => {
   const source = 'A=(0,0)\nB=(2,0)'
   const app = attributeApp(t, source)
+  app.open(1)
+  app.set('label', 'Vertex', 'input')
   const rename = openRename(app)
+  rename.label.value = 'Draft'
   for (const value of ['B', 'Point', '', 'P Q']) {
     rename.name.value = value
     emit(rename.form, 'submit')
     assert.equal(app.canvasMenu.hidden, false)
     assert.equal(rename.error.hidden, false)
     assert.equal(rename.name.attributes['aria-invalid'], 'true')
+    assert.equal(rename.label.value, 'Draft')
     assertEditorSource(app.input, source)
   }
   rename.name.value = 'P'
@@ -120,19 +142,20 @@ test('invalid names stay in the popup and cancellation leaves source and history
   emit(rename.cancel, 'click')
   assert.equal(app.canvasMenu.hidden, true)
   assert.equal(app.canvas.ownerDocument.activeElement, app.canvas)
-  app.undo()
-  assertEditorSource(app.input, source)
-  openRename(app)
+  assert.equal(openRename(app).label.value, 'Vertex')
   emit(app.canvas.ownerDocument, 'keydown', { key: 'Escape' })
   assert.equal(app.canvasMenu.hidden, true)
+  app.undo()
   assertEditorSource(app.input, source)
+  app.open(1)
+  assert.equal(app.field('label').value, 'A')
 })
 
-test('unnamed objects receive names without showing Update label for matching empty labels', t => {
+test('unnamed objects with matching empty labels only show the name field', t => {
   const app = attributeApp(t, 'Point()')
   const rename = openRename(app)
   assert.equal(rename.name.value, '')
-  assert.equal(rename.toggle.hidden, true)
+  assert.equal(rename.labelField.hidden, true)
   rename.name.value = 'P'
   emit(rename.form, 'submit')
   assertEditorSource(app.input, 'P = Point()')
@@ -143,11 +166,11 @@ test('unnamed objects receive names without showing Update label for matching em
 })
 
 for (const explicitLabel of [false, true]) {
-  test(`matching ${explicitLabel ? 'explicit' : 'automatic'} labels follow renames without a checkbox`, t => {
+  test(`matching ${explicitLabel ? 'explicit' : 'automatic'} labels follow renames without a separate field`, t => {
     const app = attributeApp(t, 'A=(0,0)')
     if (explicitLabel) { app.open(1); app.set('label', 'A', 'input') }
     const rename = openRename(app)
-    assert.equal(rename.toggle.hidden, true)
+    assert.equal(rename.labelField.hidden, true)
     rename.name.value = 'P'
     emit(rename.form, 'submit')
     app.open(1)
@@ -155,7 +178,7 @@ for (const explicitLabel of [false, true]) {
     app.undo()
     app.open(1)
     assert.equal(app.field('label').value, 'A')
-    assert.equal(openRename(app).toggle.hidden, true)
+    assert.equal(openRename(app).labelField.hidden, true)
   })
 }
 
@@ -201,8 +224,8 @@ for (const [type, expression] of [
     app.set('label', 'Custom', 'input')
     const rename = openRename(app, 800, 500)
     assert.equal(rename.name.value, 'g')
-    assert.equal(rename.toggle.hidden, false)
-    rename.label.checked = false
+    assert.equal(rename.labelField.hidden, false)
+    assert.equal(rename.label.value, 'Custom')
     rename.name.value = 'h'
     emit(rename.form, 'submit')
     assertEditorSource(app.input, `A=(0,0)\nB=(2,0)\nC=(0,2)\nh=${expression}\nalias=h`)
@@ -226,7 +249,7 @@ test('right-clicking a curve targets it within a selection and automatically upd
   app.canvas.getContext().isPointInStroke = () => true
   const rename = openRename(app, 800, 320)
   assert.equal(rename.name.value, 'h')
-  assert.equal(rename.toggle.hidden, true)
+  assert.equal(rename.labelField.hidden, true)
   rename.name.value = 'k'
   emit(rename.form, 'submit')
   assertEditorSource(app.input, 'A=(0,0)\nB=(2,0)\ng=Line(A,B)\nk=g')

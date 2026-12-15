@@ -700,14 +700,14 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
         present()
         history.record(snapshot())
       },
-      rename(name, updateLabel) {
+      rename(name, label) {
         const row = renameObjectRow
         const object = row === undefined ? undefined : attributeObject(document.result, row)
         if (row === undefined || !object || inversionState) return 'This object is no longer available.'
-        const current = rowAttributes(row)
-        const label = current.label ?? object.defaultLabel
-        return applyObjectRenames([{ row, name }], new Map([[row, { label: updateLabel ? undefined : label,
-          ...(!updateLabel && !label ? { labelVisible: false } : {}) }]]))
+        const unchangedAutomatic = rowAttributes(row).label === undefined &&
+          label === object.defaultLabel && name.trim() === object.name
+        const text = !unchangedAutomatic && label?.trim() ? label : undefined
+        return applyObjectRenames([{ row, name }], new Map([[row, { label: text }]]))
       },
       change: patch => updateAttributeRows([...selectedRows], patch),
       expand(anchor) {
@@ -1141,7 +1141,8 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
   function objectRenameTarget(object: AttributeObject) {
     const name = object.name ?? ''
     const label = rowAttributes(object.row).label ?? object.defaultLabel
-    return { name, canKeepLabel: object.type === 'Slider' ? !!label : label !== name }
+    const showLabel = object.type === 'Slider' ? !!label : label !== name
+    return { name, label: showLabel ? label : undefined }
   }
 
   function updateAttributes(row: number, patch: Partial<ObjectAttributes>) {

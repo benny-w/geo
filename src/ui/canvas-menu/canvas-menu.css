@@ -107,14 +107,11 @@
   gap: 4px;
 }
 
-.object-rename-name {
+.object-rename-field input {
   width: 100%;
 }
 
-.object-rename-toggle {
-  display: flex;
-  align-items: center;
-  gap: 4px;
+.object-rename-field + .object-rename-field {
   margin-top: 8px;
 }
 
