@@ -21,11 +21,17 @@ import { abs, neg, sqrt, sub, type Complex } from '../geometry/complex'
 import { homogeneous, lift, projectiveDistance, projectivePoint, type ComplexPoint } from '../geometry/projective'
 import { projectiveIntersections } from '../geometry/projective-intersections'
 import { cpCurve, isComplexDomain } from './projective-values'
+import { intersectionSelectionTag, type IntersectionChoice } from './intersection-selection'
 
 type PointValue = Extract<Value, { kind: 'point' }>
 type CurveValue = Extract<Value, { kind: 'curve' }>
 export interface OrderedIntersections { items: readonly PointValue[]; trivialCount: number }
 interface PointIdentity { curves: Set<string>; key?: string; intersectionSelection?: readonly [string | Equation, string | Equation] }
+interface SelectionOrder {
+  keys: Set<string>
+  selected: Set<Point>
+  track?: IntersectionTrack
+}
 
 export class Constructions {
   private curves = new Map<Equation, string>()
@@ -38,6 +44,8 @@ export class Constructions {
   private definedSet = new Set<PointValue>()
   private solved = new Map<string, readonly PointValue[] | null>()
   private solvedTangents = new Map<string, readonly CurveValue[] | null>()
+  private selectionOrders = new Map<string, SelectionOrder>()
+  private readonly chooseIntersection?: IntersectionChoice
   private previous: IntersectionHistory
   private activeTracks=new Set<string>()
   private pairs: Map<string, IntersectionTrack>
@@ -67,8 +75,9 @@ export class Constructions {
     return result
   }
 
-  constructor(previous = emptyIntersectionHistory()) {
+  constructor(previous = emptyIntersectionHistory(), chooseIntersection?: IntersectionChoice) {
     this.previous = previous
+    this.chooseIntersection = chooseIntersection
     this.pairs = new Map(previous.pairs)
     this.history = { pairs: this.pairs }
   }
@@ -331,6 +340,56 @@ export class Constructions {
     })
     this.solvedTangents.set(key, items)
     return items
+  }
+
+  // Candidates have already passed the filter and exclude the known prefix.
+  // Track overrides per call so the geometric intersection list keeps its order.
+  selectIntersection(first: Curve, second: Curve, candidates: readonly PointValue[], index: number, callKey: string, filter: string): PointValue {
+    let a = first, b = second
+    let aid = this.curves.get(a.equation), bid = this.curves.get(b.equation)
+    if (!aid || !bid) return candidates[index]
+    if (aid > bid) { [a, b] = [b, a]; [aid, bid] = [bid, aid] }
+    const key = JSON.stringify([intersectionSelectionTag, aid, bid, callKey])
+    const saved = this.previous.pairs.get(key)
+    if (!saved && (!this.chooseIntersection || candidates.length < 2 && !this.selectionOrders.size)) return candidates[index]
+    const pair = JSON.stringify([aid, bid])
+    const raw = this.solved.get(pair)?.map(value => value.point)
+    const baseline = this.pairs.get(pair)
+    if (!raw || !baseline) return candidates[index]
+    const family = JSON.stringify([aid, bid, filter])
+    let order = this.selectionOrders.get(family)
+    if (!order) {
+      order = { keys: new Set(), selected: new Set(), track: saved && trackIntersections(a, b, raw, saved).track }
+      if (this.chooseIntersection) this.selectionOrders.set(family, order)
+    } else if (saved && !order.track) {
+      // An earlier selector in this pass used the ordinary order. Keep its
+      // chosen point and apply that order to this call as well.
+      order.track = baseline
+    }
+    order.keys.add(key)
+    const track = order.track ?? baseline
+    const available = new Map(candidates.map(value => [value.point, value]))
+    const ranked = track.branches.flatMap(branch => branch.visible && available.has(branch.point) ? [available.get(branch.point)!] : [])
+    if (ranked.length !== candidates.length) return candidates[index]
+    const current = ranked[index]
+    const alternatives = this.chooseIntersection && !order.selected.has(current.point)
+      ? ranked.filter(value => value !== current && !order.selected.has(value.point)) : []
+    const eligible = alternatives.length ? baseline.branches.map(branch => branch.visible &&
+      (branch.point === current.point || alternatives.some(value => value.point === branch.point)) ? '1' : '0').join('') : ''
+    const choice = alternatives.length ? this.chooseIntersection!(alternatives.length + 1, `${callKey}:${eligible}`) : 0
+    const selected = alternatives[choice - 1] ?? current
+    order.selected.add(selected.point)
+    if (selected !== current) {
+      const from = track.branches.findIndex(branch => branch.visible && branch.point === current.point)
+      const to = track.branches.findIndex(branch => branch.visible && branch.point === selected.point)
+      const branches = track.branches.map((branch, i) => i === from ? track.branches[to] : i === to ? track.branches[from] : branch)
+      order.track = { ...track, branches }
+    }
+    if (order.track) for (const entry of order.keys) {
+      this.pairs.set(entry, order.track)
+      this.activeTracks.add(entry)
+    }
+    return selected
   }
 
   intersections(first: Curve, second: Curve, remember = true): OrderedIntersections | null {

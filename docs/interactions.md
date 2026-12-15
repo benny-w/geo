@@ -413,6 +413,14 @@ families while continuing to search for separate solutions. Numerical correction
 can balance conditions by their local sensitivity. A candidate counts only when
 it still satisfies the conditions after restoration into an isolated document.
 
+The search explores alternative orders for arbitrary points selected by
+`Intersect`, including diagrams with no movable inputs. Selectors on the same
+curve pair with the same filter share an order. Unfiltered selectors and
+selectors with different filters can choose independently. The order keeps
+known intersections in their original positions and respects each filter.
+`IntersectList` keeps its ordinary tracked order. Choosing a candidate saves its
+selector orders with the rest of the construction, including for undo and reload.
+
 Under **Line alignment**, choose **Horizontal** or **Vertical** and select two
 different points. Unnamed points appear by row number. The line through the
 points must have the selected orientation in every result. This can be the only
@@ -424,8 +432,9 @@ all start off. Congruence compares participating point identities/distances, wit
 centroid, pair direction, and handedness according to those options. Translation
 normalization centers the actual diagram only when fixed geometry and every
 condition permit it, using a single-axis shift if needed. Results are samples
-from a bounded numerical search. Narrow, distant, or nearly singular solutions
-can still be missed, and an empty result leaves feasibility undecided.
+from a bounded search. Narrow, distant, or nearly singular solutions and large
+combinations of intersection orders may be missed, and an empty result leaves
+feasibility undecided.
 
 For finite complex configurations, comparison packs bilinear squared distances,
 complex centroid/direction, and oriented area as required by these options.

@@ -25,6 +25,7 @@ import type { ProgramResult, Value } from './types'
 import { buildDependencyGraph } from './dependencies'
 import { sliderValue, type SliderRange } from './slider'
 import { Constructions } from './constructions'
+import type { IntersectionChoice } from './intersection-selection'
 import type { IntersectionHistory } from '../geometry/intersection-tracking'
 import { applyRestrictions, hasRestrictions, isRestriction, restrictionArgument, prepareRestrictionCaches, type RestrictionFailures } from './restrictions'
 import { isStoredPoint, isEditablePoint } from './editable-points'
@@ -95,9 +96,10 @@ export function prepareProgramRestrictions(lines: ProgramLine[], result: Program
 // The configuration wizard solves Restrict residuals in its joint numerical
 // system. Trials evaluate their arguments without starting nested searches.
 export function evaluateProgramTrial(lines: ProgramLine[], pointInputs: ReadonlyMap<number, PointInput>,
-  dependencyGraph: ProgramResult['dependencyGraph'], sliderInputs: ReadonlyMap<number, number>, intersectionHistory: IntersectionHistory): ProgramResult {
+  dependencyGraph: ProgramResult['dependencyGraph'], sliderInputs: ReadonlyMap<number, number>, intersectionHistory: IntersectionHistory,
+  chooseIntersection?: IntersectionChoice): ProgramResult {
   return evaluatePass(lines, pointInputs, dependencyGraph, undefined, sliderInputs, intersectionHistory, undefined,
-    centerIdentifier(lines, pointInputs, dependencyGraph, undefined, sliderInputs, intersectionHistory))
+    centerIdentifier(lines, pointInputs, dependencyGraph, undefined, sliderInputs, intersectionHistory), chooseIntersection)
 }
 
 function centerIdentifier(lines: ProgramLine[], pointInputs: ReadonlyMap<number, PointInput>, dependencyGraph: ProgramResult['dependencyGraph'],
@@ -127,8 +129,8 @@ function centerIdentifier(lines: ProgramLine[], pointInputs: ReadonlyMap<number,
 
 function evaluatePass(lines: ProgramLine[], pointInputs: ReadonlyMap<number, PointInput>, dependencyGraph: ProgramResult['dependencyGraph'], pointMove: { row: number; point: Point } | undefined,
   sliderInputs: ReadonlyMap<number, number>, intersectionHistory?: IntersectionHistory, restrictions?: RestrictionFailures,
-  identify?: CallContext['identifyCenter']): ProgramResult {
-  const constructions = new Constructions(intersectionHistory)
+  identify?: CallContext['identifyCenter'], chooseIntersection?: IntersectionChoice): ProgramResult {
+  const constructions = new Constructions(intersectionHistory, chooseIntersection)
   const result: ProgramResult = {
     intersectionHistory: constructions.history,
     intersections: (first, second) => constructions.intersections(first, second, false),

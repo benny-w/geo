@@ -3,7 +3,7 @@ import { createError, errorDiagnostic } from '../errors'
 import { conditionsHold, distinctResiduals, restrictionPrecision } from '../geometry/conditions'
 import { configurationSearch, type ConfigurationSearchOptions } from '../geometry/configuration-search'
 import type { ConditionResidual, CurveParameter, Point, PointInput } from '../geometry/types'
-import { emptyIntersectionHistory, type IntersectionHistory } from '../geometry/intersection-tracking'
+import type { IntersectionHistory } from '../geometry/intersection-tracking'
 import { isEditablePoint, isStoredPoint, literalPoint } from './editable-points'
 import { parseCondition, type Expression } from './parser'
 import { evaluateInProgram, evaluateProgram, evaluateProgramTrial, parseProgram, type ProgramLine } from './program'
@@ -16,6 +16,7 @@ import { isRestriction, restrictedPointOrigins, restrictionArgument } from './re
 import { centeredConfiguration, configurationPoints, permitsRigidMotion } from './configuration-motion'
 import { projectiveChart, pointInChart } from '../geometry/projective-chart'
 import { realAffinePoint } from '../geometry/projective'
+import { intersectionAlternatives } from './intersection-selection'
 
 export interface ConfigurationSolution {
   inputs: ReadonlyMap<number, PointInput>
@@ -314,8 +315,8 @@ export async function findConfigurations(
   const configurations: number[][] = []
   let latest: ProgramResult | undefined
   let evaluatedConditions = false
-  const freshHistory = emptyIntersectionHistory()
   const localHistories = new Map<number, IntersectionHistory>()
+  const alternatives = intersectionAlternatives(options.restarts ?? 256)
   const allowedErrors = new Set(initial.errors.map(error => error.row))
   const restrictionRows = new Set(lines.filter(line => line.statement && isRestriction(line.statement.expression)).map(line => line.row))
   const validRows = (result: ProgramResult) => result.errors.every(error => allowedErrors.has(error.row) && !restrictionRows.has(error.row))
@@ -345,7 +346,9 @@ export async function findConfigurations(
     }
     return false
   }
-  function evaluate(x: readonly number[], restart: number): ConditionResidual[] | undefined {
+  function evaluate(x: readonly number[], restart: number, starting = false): ConditionResidual[] | undefined {
+    const alternate = alternatives.forRestart(restart)
+    const baseRestart = alternate?.restart ?? restart
     const inputs = new Map(stored)
     for (const slot of slots) {
       const { input, offset, row } = slot
@@ -356,9 +359,9 @@ export async function findConfigurations(
           const previous = input.parameters?.find(p => p.kind === kind)
           const value = (previous?.value ?? 0) + x[offset] * (kind === 'conic' ? Math.PI : slot.parameterStep)
           if (kind === 'line' || kind === 'conic') return { kind, value }
-          const branchBit = slot.branchIndex < 6 ? (restart >>> slot.branchIndex) & 1 :
-            Math.imul(restart + 1, Math.imul(slot.branchIndex + 1, 0x9e3779b9)) >>> 31
-          const branch = restart === 0 && previous && 'branch' in previous ? previous.branch : branchBit ? -1 : 1
+          const branchBit = slot.branchIndex < 6 ? (baseRestart >>> slot.branchIndex) & 1 :
+            Math.imul(baseRestart + 1, Math.imul(slot.branchIndex + 1, 0x9e3779b9)) >>> 31
+          const branch = baseRestart === 0 && previous && 'branch' in previous ? previous.branch : branchBit ? -1 : 1
           return { kind, value, branch }
         })
         inputs.set(row, { ...input, parameters })
@@ -369,15 +372,17 @@ export async function findConfigurations(
           ...(slot.literal ? { retainPrecision: true as const } : {}) })
       }
     }
-    const history = localHistories.get(restart) ?? (restart % 3 === 1 ? freshHistory : intersections)
-    latest = evaluateProgramTrial(lines, inputs, initial.dependencyGraph, sliders, history)
+    const history = localHistories.get(restart) ?? alternate?.history ?? intersections
+    const selection = alternatives.choices(x, restart, history, starting)
+    latest = evaluateProgramTrial(lines, inputs, initial.dependencyGraph, sliders, history, selection?.choose)
+    selection?.finish()
     // Existing independent row errors remain scoped to those rows. A trial must not
     // break a previously valid construction, or leave an existing Restrict unsolved.
     if (!validRows(latest)) return undefined
     try {
       const residuals = configurationResiduals(conditions, latest, alignment)
       // Keep numerical probes on the construction branches selected at the start.
-      if (restart > 0 && !localHistories.has(restart)) localHistories.set(restart, latest.intersectionHistory)
+      if (restart !== 0 && !localHistories.has(restart)) localHistories.set(restart, latest.intersectionHistory)
       evaluatedConditions = true
       return residuals
     } catch (error) { conditionError ??= error; return undefined }
@@ -418,6 +423,6 @@ export async function findConfigurations(
     if (!verify({ inputs, intersections: latest.intersectionHistory })) return false
     configurations.push(distances)
     return true
-  }, options, { preferred, center, spread })
+  }, options, { preferred, center, spread, takeAlternative: alternatives.take })
   if (!options.cancelled?.() && !evaluatedConditions && conditionError) throw conditionError
 }

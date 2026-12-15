@@ -92,6 +92,7 @@ The graphical restriction builder (`restriction-tools.ts`) emits the same
 | Evaluate isolated condition trials | `language/restriction-evaluator.ts` |
 | Solve live restrictions and recover failed groups | `language/restrictions.ts`, `restriction-system.ts` |
 | Coordinate document search trials | `language/configuration.ts`, using `evaluateProgramTrial` |
+| Track selector orders and schedule alternative intersection choices | `language/constructions.ts`, `intersection-selection.ts` |
 | Search/correct candidates and explore feasible families | `geometry/configuration-search.ts`, `configuration-continuation.ts` |
 | Shared truth/residual semantics and damped numerical steps | `geometry/conditions.ts`, `projection-metric.ts`, `damped-system.ts` |
 | Shared curve bounds and parameters | `geometry/parameterization.ts` |

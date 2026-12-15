@@ -1,5 +1,6 @@
 /* Remaps construction identities in copied intersection and tangent branch history. */
 import type { IntersectionHistory } from '../geometry/intersection-tracking'
+import { intersectionSelectionTag } from './intersection-selection'
 
 export function remapConstructionHistory(history: IntersectionHistory, names: ReadonlyMap<string, string>, rows: ReadonlyMap<number, number>, promotedRows?: ReadonlyMap<number, string>): IntersectionHistory {
   function identity(value: string): string | undefined {
@@ -23,11 +24,15 @@ export function remapConstructionHistory(history: IntersectionHistory, names: Re
     try {
       const items: unknown = JSON.parse(value)
       if (!Array.isArray(items) || !items.every(item => typeof item === 'string')) return
-      const tag = ['tangent','common-tangent','root','cp-tangent','cp-apollonius'].includes(items[0]) ? items[0] : undefined
+      const tag = ['tangent','common-tangent','root','cp-tangent','cp-apollonius',intersectionSelectionTag].includes(items[0]) ? items[0] : undefined
       const references = (tag ? items.slice(1) : items).map(identity)
-      if (references.length !== (tag==='cp-apollonius'?3:2) || references.some(value => !value)) return
+      if (references.length !== (tag === 'cp-apollonius' || tag === intersectionSelectionTag ? 3 : 2) || references.some(value => !value)) return
       const reversed = tag !== 'tangent' && tag !== 'cp-tangent' && tag !== 'cp-apollonius' && references[0]! > references[1]!
-      if (reversed) references.reverse()
+      if (reversed) {
+        const first = references[0]
+        references[0] = references[1]
+        references[1] = first
+      }
       return { text: JSON.stringify(tag ? [tag, ...references] : references), reversed }
     } catch { return }
   }

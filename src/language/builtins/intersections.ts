@@ -14,6 +14,7 @@ import { curveValue, numberValue, pointValue } from '../values'
 import { lineCurve } from './lines'
 import { cpCurve, cpPointValue } from '../projective-values'
 import { projectiveIntersections } from '../../geometry/projective-intersections'
+import { intersectionFilterKey } from '../intersection-selection'
 
 function evaluateIntersections([first, second]: readonly Value[], argumentError: () => Error, context: CallContext): OrderedIntersections {
   if (first.kind !== 'curve' || second.kind !== 'curve') throw argumentError()
@@ -103,6 +104,10 @@ export const intersectionFunctions: Record<string, BuiltinFunction> = {
       })
       const offset = index === undefined ? (trivialCount < points.length ? trivialCount : 0) : index.value - 1
       if (offset < 0 || offset >= points.length) throw errors.listIndexBounds()
+      const [first, second] = args
+      if (offset >= trivialCount && first.kind === 'curve' && second.kind === 'curve' && context.key && context.constructions)
+        return context.constructions.selectIntersection(first, second, points.slice(trivialCount), offset - trivialCount,
+          context.key, intersectionFilterKey(condition, context.definitionName))
       return points[offset]
     },
   },

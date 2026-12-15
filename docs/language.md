@@ -937,7 +937,9 @@ example `points=IntersectList(a,b)` followed by `P=points[0]`.
 `Intersect(curveA, curveB)` returns the first nontrivial intersection point. If
 every intersection is trivial, it returns the first point. An optional integer
 index selects the full list, including trivial points, using one-based indexing:
-`Intersect(curveA,curveB,i)` returns `IntersectList(curveA,curveB)[i-1]`.
+`Intersect(curveA,curveB,i)` ordinarily returns `IntersectList(curveA,curveB)[i-1]`.
+The [Configuration wizard](interactions.md#configuration-wizard) can save a
+separate order for nontrivial points used by `Intersect` selectors.
 The index may be a numeric expression evaluating to an integer. An empty result,
 an index below 1, or an index exceeding the number of intersections reports
 `List index is out of range.` The resulting point and its aliases are fixed,
