@@ -9,7 +9,8 @@ import { pointsOnLine } from '../../presentation/line-extent'
 import { toWorld, type View } from '../view'
 import type { LabelLayout } from '../rendering/labels'
 import { extendedLineGeometry } from '../rendering/line-arrows'
-import { angleRadiusScale, arcMarkerSpacing, markerLength, markerPaths, tickMarkerSpacing } from '../rendering/markers'
+import { acuteAngleRadiusBonus, angleRadiusScale, arcMarkerSpacing, markerLength, markerPaths, tickMarkerSpacing } from '../rendering/markers'
+import { getSettings } from '../../settings/model'
 import type { DiagramObject } from '../rendering/renderer'
 import { nativePath } from './paths'
 import type { compileSymbolic } from './symbolic'
@@ -132,7 +133,8 @@ export function symbolicDrawing(compiler: ReturnType<typeof compileSymbolic>, re
     const style = attributes.markerStyle ?? 'none', count = attributes.markerCount ?? 1
     const dimensions = view.decorations
     const size = markerLength(attributes, dimensions)
-    const baseRadius = `(${decorationReferencePx.angle} + 20*max(0, 1-abs(${sweep})/(pi/2))^2)`
+    const baseRadius = getSettings().canvas.autoAngleSize ?
+      `(${decorationReferencePx.angle} + ${acuteAngleRadiusBonus}*max(0, 1-abs(${sweep})/(pi/2))^2)` : real(decorationReferencePx.angle)
     const dimension = (kind: 'arrow' | 'angle', base: string) => {
       const pixels = real(decorationPixels(dimensions, kind, 1) / view.scale)
       return dimensions?.[kind] && dimensions[kind].unit !== '%' ? pixels : `${pixels}*${base}`

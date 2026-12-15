@@ -8,8 +8,10 @@ import { appearancePresets, validateAppearance, type AppearanceSettings } from '
 import { listPresets, sameAppearance, validateCustomPresets, type AppearancePreset } from './presets'
 import { defaultToolbar, toolbarButton, upgradeDefaultToolbar, validateToolbar, type ToolbarSection } from './toolbar'
 import { defaultAsymptoteDefaults, validateAsymptoteDefaults, listAsymptotePresets, sameAsymptoteDefaults, validateAsymptotePresets, type AsymptoteDefaults, type AsymptotePreset } from './asymptote'
+import type { AttributeTarget } from '../presentation/attribute-store'
 export { appearancePresets, type AppearanceSettings } from '../presentation/appearance-defaults'
 export type CurveOverlapStyle = 'bands' | 'blend' | 'layered'
+export type LabelDefaults = Record<AttributeTarget['kind'], 'style' | 'show' | 'hide'>
 
 const beforeRenamingWizard = defaultShortcuts.filter(item => item.tool !== 'action:renaming')
 
@@ -22,7 +24,8 @@ export interface Settings {
   defaultPresetId?: string
   editor: { selectOnFocus: boolean; suggestions: boolean; bracketPreview: boolean; requireClosedRestrict: boolean; renameReferences: boolean }
   memory: { deletedNames: boolean; lineHistory: boolean }
-  canvas: { curveOverlap: CurveOverlapStyle; returnToSelect: boolean; wheelZoom: boolean; zoomSpeed: number; labelDragging: boolean; measurementLabels: boolean; constructionPreview: boolean; snapCurves: boolean; snapIntersections: boolean; snapRadius: number; tooltips: boolean }
+  canvas: { curveOverlap: CurveOverlapStyle; returnToSelect: boolean; wheelZoom: boolean; zoomSpeed: number; labelDragging: boolean; autoAngleSize: boolean; constructionPreview: boolean; snapCurves: boolean; snapIntersections: boolean; snapRadius: number; tooltips: boolean }
+  labels: LabelDefaults
   shortcuts: Shortcut[]
   aliases: Record<string, string>
   disabledBuiltinAliases: string[]
@@ -34,7 +37,8 @@ export function defaultSettings(): Settings {
     appearance: { ...appearancePresets.Sketch }, customPresets: [],
     editor: { selectOnFocus: true, suggestions: true, bracketPreview: true, requireClosedRestrict: true, renameReferences: true },
     memory: { deletedNames: true, lineHistory: true },
-    canvas: { curveOverlap: 'bands', returnToSelect: false, wheelZoom: true, zoomSpeed: 1, labelDragging: true, measurementLabels: false, constructionPreview: true, snapCurves: true, snapIntersections: true, snapRadius: 6, tooltips: true },
+    canvas: { curveOverlap: 'bands', returnToSelect: false, wheelZoom: true, zoomSpeed: 1, labelDragging: true, autoAngleSize: true, constructionPreview: true, snapCurves: true, snapIntersections: true, snapRadius: 6, tooltips: true },
+    labels: { point: 'style', curve: 'style', region: 'style', polygon: 'style', slider: 'style', angle: 'hide', measurement: 'hide' },
     shortcuts: defaultShortcuts.map(value => ({ ...value })), aliases: {}, disabledBuiltinAliases: [], toolbar: defaultToolbar(),
   }
 }
@@ -78,6 +82,19 @@ export function validateSettings(value: unknown): Settings | undefined {
       if (typeof item !== typeof fallback || typeof item === 'number' && !Number.isFinite(item)) return
       target[key] = item
     }
+  }
+  const labels = value.labels
+  if (labels !== undefined) {
+    if (!record(labels)) return
+    for (const kind of Object.keys(next.labels) as (keyof LabelDefaults)[]) {
+      if (!Object.hasOwn(labels, kind)) continue
+      const mode = labels[kind]
+      if (mode !== 'style' && mode !== 'show' && mode !== 'hide') return
+      next.labels[kind] = mode
+    }
+  } else if (record(value.canvas) && value.canvas.measurementLabels !== undefined) {
+    if (typeof value.canvas.measurementLabels !== 'boolean') return
+    if (value.canvas.measurementLabels) next.labels.angle = next.labels.measurement = 'style'
   }
   const appearance = validateAppearance(value.appearance)
   if (!appearance) return

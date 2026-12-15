@@ -105,7 +105,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
   const constructionBlocked = () => !!inversionState || selectedRows.size > 1 && selectedRows !== constructionSelection
   let editorSelectionAnchor: number | undefined
   let editorSelectionSource = ''
-  const attributes = createAttributeStore(target => appearanceAttributes(appearance, target, getSettings().canvas.measurementLabels))
+  const attributes = createAttributeStore(target => appearanceAttributes(appearance, target, getSettings().labels[target.kind]))
   const asymptoteAttributes = createAttributeStore(undefined, { rememberNames: false })
   if (asymptoteState) asymptoteAttributes.restore(asymptoteState.attributes)
   let asymptoteAttributesSource = document.source
@@ -1472,7 +1472,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
       document.updateSource(document.source)
       present()
       history.replaceCurrent(snapshot())
-    } else if (next.canvas.measurementLabels !== previous.canvas.measurementLabels) {
+    } else if (JSON.stringify(next.labels) !== JSON.stringify(previous.labels)) {
       attributes.rebaseDefaults()
       present()
       history.replaceCurrent(snapshot())
@@ -1487,7 +1487,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     appearance = next
     appearancePreset = presetId
     recentColors.include([next.pointColor, next.curveColor, next.conicColor])
-    if (allObjects) attributes.applyStyle(target => appearanceAttributes(next, target, getSettings().canvas.measurementLabels))
+    if (allObjects) attributes.applyStyle(target => appearanceAttributes(next, target, getSettings().labels[target.kind]))
     else attributes.rebaseDefaults()
     present()
     history.record(snapshot())

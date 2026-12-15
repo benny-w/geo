@@ -133,7 +133,7 @@ test('distance labels and their appearance restore from the saved workspace', t 
   restored.dispose()
 })
 
-test('the default-label setting hides angle and distance labels while preserving explicit per-object choices', async t => {
+test('angle and distance label defaults are independent and preserve explicit per-object choices', async t => {
   const {defaultSettings,updateSettings}=await import((await import('./helpers/load-source.mjs')).moduleUrl('src/settings/model.ts'))
   t.after(()=>updateSettings(defaultSettings()))
   const app=attributeApp(t,'A=(0,0)\nB=(4,0)\nC=(0,3)\nd=Distance(A,B)\na=Angle(B,A,C)')
@@ -146,11 +146,13 @@ test('the default-label setting hides angle and distance labels while preserving
   app.open(5);assert.equal(app.field('label-visible').checked,true,'explicitly enabled angle stays visible')
   app.open(6);assert.equal(app.field('label-visible').checked,false)
   app.open(7);assert.equal(app.field('label-visible').checked,false)
-  const next=defaultSettings();next.canvas.measurementLabels=true;updateSettings(next)
+  const next=defaultSettings();next.labels.measurement='show';updateSettings(next)
   app.open(4);assert.equal(app.field('label-visible').checked,true)
-  app.open(7);assert.equal(app.field('label-visible').checked,true)
+  app.open(7);assert.equal(app.field('label-visible').checked,false)
   assert.ok(labels(app).some(({label})=>label==='4.00'))
-  next.canvas.measurementLabels=false;updateSettings(next)
+  next.labels.measurement='hide';next.labels.angle='show';updateSettings(next)
   app.open(4);assert.equal(app.field('label-visible').checked,false)
+  app.open(7);assert.equal(app.field('label-visible').checked,true)
+  next.labels.angle='hide';updateSettings(next)
   app.open(5);assert.equal(app.field('label-visible').checked,true,'explicitly enabled angle stays visible')
 })

@@ -6,13 +6,13 @@ export interface AppearanceSettings {
   pointColor: string; curveColor: string; conicColor: string
   pointStyle: PointStyle; pointSize: number; thickness: number
   fill: boolean; fillConics: boolean; opacity: number
-  pointLabels: boolean; curveLabels: boolean; measurementLabels: boolean
+  pointLabels: boolean; curveLabels: boolean; angleLabels: boolean; distanceLabels: boolean
   labelSize: number; labelOutline: boolean
 }
 const classic: AppearanceSettings = {
   lineExtent: 'screen', pointColor: '#333333', curveColor: '#333333', conicColor: '#333333',
   pointStyle: 'dot', pointSize: 8, thickness: 2, fill: false, fillConics: false, opacity: 0.2,
-  pointLabels: true, curveLabels: false, measurementLabels: true,
+  pointLabels: true, curveLabels: false, angleLabels: true, distanceLabels: true,
   labelSize: 14, labelOutline: true,
 }
 export const appearancePresets: Record<string, AppearanceSettings> = {
@@ -29,6 +29,10 @@ export function validateAppearance(value: unknown): AppearanceSettings | undefin
   const next = { ...classic }
   // Styles saved before separate conic shading used the general fill setting.
   if (!Object.hasOwn(input, 'fillConics') && typeof input.fill === 'boolean') next.fillConics = input.fill
+  if (Object.hasOwn(input, 'measurementLabels')) {
+    if (typeof input.measurementLabels !== 'boolean') return
+    next.angleLabels = next.distanceLabels = input.measurementLabels
+  }
   const target = next as unknown as Record<string, unknown>
   for (const [key, fallback] of Object.entries(next)) {
     const item = Object.hasOwn(input, key) ? input[key] : fallback

@@ -639,7 +639,8 @@
                     <label class="setting-row"><span>Fill opacity (%)</span><input type="number" data-appearance="opacity" min="0" max="1" step="0.05" /></label>
                     <label class="setting-row"><span>Show point labels</span><input type="checkbox" data-appearance="pointLabels" /></label>
                     <label class="setting-row"><span>Show curve and region labels</span><input type="checkbox" data-appearance="curveLabels" /></label>
-                    <label class="setting-row"><span>Show angle and distance labels</span><input type="checkbox" data-appearance="measurementLabels" /></label>
+                    <label class="setting-row"><span>Show angle labels</span><input type="checkbox" data-appearance="angleLabels" /></label>
+                    <label class="setting-row"><span>Show distance labels</span><input type="checkbox" data-appearance="distanceLabels" /></label>
                     <label class="setting-row"><span>Label size (px)</span><input type="number" data-appearance="labelSize" min="8" max="36" step="1" /></label>
                     <label class="setting-row"><span>White label outlines</span><input type="checkbox" data-appearance="labelOutline" /></label>
                   </fieldset>
@@ -704,7 +705,14 @@
             </section>
             <section data-settings-section="display" aria-label="Labels & display" hidden>
               <h2>Labels & display</h2>
-              <label class="setting-row"><span>Show angle and distance labels by default</span><input type="checkbox" data-setting="canvas.measurementLabels" /></label>
+              <label class="setting-row"><span>Show point labels by default</span><select data-setting="labels.point"><option value="style">Use project style</option><option value="show">Show</option><option value="hide">Hide</option></select></label>
+              <label class="setting-row"><span>Show curve labels by default</span><select data-setting="labels.curve"><option value="style">Use project style</option><option value="show">Show</option><option value="hide">Hide</option></select></label>
+              <label class="setting-row"><span>Show region labels by default</span><select data-setting="labels.region"><option value="style">Use project style</option><option value="show">Show</option><option value="hide">Hide</option></select></label>
+              <label class="setting-row"><span>Show polygon labels by default</span><select data-setting="labels.polygon"><option value="style">Use project style</option><option value="show">Show</option><option value="hide">Hide</option></select></label>
+              <label class="setting-row"><span>Show slider labels by default</span><select data-setting="labels.slider"><option value="style">Use project style</option><option value="show">Show</option><option value="hide">Hide</option></select></label>
+              <label class="setting-row"><span>Show angle labels by default</span><select data-setting="labels.angle"><option value="style">Use project style</option><option value="show">Show</option><option value="hide">Hide</option></select></label>
+              <label class="setting-row"><span>Show distance labels by default</span><select data-setting="labels.measurement"><option value="style">Use project style</option><option value="show">Show</option><option value="hide">Hide</option></select></label>
+              <label class="setting-row"><span>Resize angle markers based on angle size</span><input type="checkbox" data-setting="canvas.autoAngleSize" /></label>
               <label class="setting-row"><span>Coinciding curves</span><select data-setting="canvas.curveOverlap"><option value="bands">Color bands</option><option value="blend">Blend colors</option><option value="layered">Original layering</option></select></label>
               <label class="setting-row"><span>Allow label dragging</span><input type="checkbox" data-setting="canvas.labelDragging" /></label>
               <button type="button" class="settings-help" aria-label="Drag labels of selected objects to reposition them independently of geometry." data-tooltip="Drag labels of selected objects to reposition them independently of geometry.">?</button>

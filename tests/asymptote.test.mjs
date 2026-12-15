@@ -774,6 +774,26 @@ test('angle size scales the angle arc and equality marker size scales its ticks'
   assert.notEqual(tick(largeTick), tick(standard))
 })
 
+test('disabling automatic angle sizing keeps the same radius for acute and obtuse angles in exports', async t => {
+  const { getSettings, updateSettings } = await import(moduleUrl('src/settings/model.ts'))
+  const previous = getSettings()
+  t.after(() => updateSettings(previous))
+  const construction = 'a=Angle((1,0),(0,0),(2,1))\nb=Angle((1,0),(0,0),(-2,1))'
+  const radii = (symbolic) => {
+    const source = exportSource(construction, { ...settings, symbolic })
+    return symbolic ? [...source.matchAll(/^real [ab]Radius = (.+);$/gm)].map(match => match[1]) :
+      [...source.matchAll(/^path [ab] = arc\((?:\([^)]*\)|\w+), ([\d.]+),/gm)].map(match => match[1])
+  }
+  const [acute, obtuse] = radii(false)
+  assert.ok(Number(acute) > Number(obtuse))
+  updateSettings({ ...previous, canvas: { ...previous.canvas, autoAngleSize: false } })
+  assert.deepEqual(radii(false), [obtuse, obtuse])
+  const fixed = radii(true)
+  assert.equal(fixed.length, 2)
+  assert.match(fixed[0], /^[\d.*]+$/)
+  assert.equal(fixed[0], fixed[1])
+})
+
 test('physical arrow lengths, angle radii, and mark lengths stay fixed at different export scales', () => {
   const construction = 'A=(1,0)\nB=(0,0)\nC=(1,1)\na=DirectedAngle(A,B,C)\ns=Segment(A,B)'
   const sizes = { arrowSize: { value: 0.1, unit: 'in' }, angleSize: { value: 14.4, unit: 'bp' },

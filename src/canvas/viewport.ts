@@ -148,7 +148,7 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
 
   function screenLabels(frameView = view, includeUnlabeled = false): ScreenLabel[] {
     const appearance = exportPreview?.settings.appearance
-    return (appearance && !appearance.measurementLabels ? [] : getLabels(includeUnlabeled || !!appearance)).map(label => {
+    return (appearance && !appearance.distanceLabels ? [] : getLabels(includeUnlabeled || !!appearance)).map(label => {
       const positioned = 'worldAnchor' in label ? { ...label, anchor: toScreen(label.worldAnchor, frameView) } : label
       return appearance ? { ...positioned, color: appearance.curveColor } : positioned
     })

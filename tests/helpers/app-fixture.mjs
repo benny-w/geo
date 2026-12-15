@@ -8,7 +8,7 @@ updateSettings({ ...defaultSettings(), appearance: { ...appearancePresets.Classi
 
 export function enableMeasurementLabels(t) {
   const previous = getSettings()
-  updateSettings({ ...previous, canvas: { ...previous.canvas, measurementLabels: true } })
+  updateSettings({ ...previous, labels: { ...previous.labels, angle: 'style', measurement: 'style' } })
   t.after(() => updateSettings(previous))
 }
 

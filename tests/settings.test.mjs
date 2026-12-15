@@ -207,17 +207,35 @@ test('new installations and new projects use Sketch by default', t => {
  assert.deepEqual(app.getAppearance().appearance, appearancePresets.Sketch)
 })
 
-test('angle and distance labels default to hidden and an enabled preference survives settings restoration', t => {
- const next=preferences(t)
- assert.equal(next.canvas.measurementLabels,false)
- const legacy=structuredClone(next);delete legacy.canvas.measurementLabels
- assert.equal(validateSettings(legacy).canvas.measurementLabels,false)
- next.canvas.measurementLabels=true
- assert.equal(updateSettings(next),true)
+test('label visibility and angle sizing preferences save independently and preserve legacy defaults', t => {
+ const next = preferences(t)
+ assert.equal(next.labels.angle, 'hide')
+ assert.equal(next.labels.measurement, 'hide')
+ assert.equal(next.canvas.autoAngleSize, true)
+ const legacy = structuredClone(next)
+ delete legacy.labels
+ delete legacy.canvas.autoAngleSize
+ delete legacy.appearance.angleLabels
+ delete legacy.appearance.distanceLabels
+ assert.deepEqual(validateSettings(legacy), next)
+ legacy.canvas.measurementLabels = true
+ legacy.appearance.measurementLabels = false
+ const migrated = validateSettings(legacy)
+ assert.equal(migrated.labels.angle, 'style')
+ assert.equal(migrated.labels.measurement, 'style')
+ assert.equal(migrated.appearance.angleLabels, false)
+ assert.equal(migrated.appearance.distanceLabels, false)
+ next.labels.angle = 'show'
+ next.labels.point = 'hide'
+ next.labels.curve = 'show'
+ next.canvas.autoAngleSize = false
+ assert.equal(updateSettings(next), true)
  let saved
  const storage={setItem(key,value){saved=value},getItem(){return saved}}
  assert.equal(saveSettings(storage),true)
  updateSettings(defaultSettings());loadSettings(storage)
- assert.equal(getSettings().canvas.measurementLabels,true)
- assert.equal(validateSettings({...next,canvas:{...next.canvas,measurementLabels:'no'}}),undefined)
+ assert.deepEqual(getSettings().labels, next.labels)
+ assert.equal(getSettings().canvas.autoAngleSize, false)
+ assert.equal(validateSettings({ ...next, labels: { ...next.labels, angle: 'no' } }), undefined)
+ assert.equal(validateSettings({ ...next, canvas: { ...next.canvas, autoAngleSize: 'no' } }), undefined)
 })

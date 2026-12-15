@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { attributeApp, emit } from './helpers/app-fixture.mjs'
+import { moduleUrl } from './helpers/load-source.mjs'
 
 const select = (app, rows) => rows.forEach((row, index) =>
   emit(app.elements['.editor-line-numbers'].children[row - 1], 'click', { metaKey: index > 0 }))
@@ -458,4 +459,28 @@ test('the custom-color button marks active custom colors and clears for preset o
   assert.equal(fillToggle.attributes['aria-pressed'], 'false')
   emit(app.field('color-none'), 'click')
   assert.equal(fillToggle.attributes['aria-pressed'], 'false')
+})
+test('label defaults apply independently to points, curves, regions, polygons and sliders', async t => {
+  const { defaultSettings, getSettings, updateSettings } = await import(moduleUrl('src/settings/model.ts'))
+  const previous = getSettings()
+  t.after(() => updateSettings(previous))
+  const app = attributeApp(t, 'A=(0,0)\nB=(4,0)\nC=(0,3)\ng=Line(A,B)\nr=Region(A,B,C)\np=Polygon(A,B,C)\ns=Slider(0,1)')
+  const next = defaultSettings()
+  const types = [
+    ['point', 1, true], ['curve', 4, false], ['region', 5, false], ['polygon', 6, false], ['slider', 7, true],
+  ]
+  for (const [kind, row, defaultVisibility] of types) {
+    next.labels[kind] = defaultVisibility ? 'hide' : 'show'
+    updateSettings(next)
+    for (const [otherKind, otherRow, otherVisibility] of types) {
+      app.open(otherRow)
+      assert.equal(app.field('label-visible').checked, otherKind === kind ? !defaultVisibility : otherVisibility, `${kind} setting, row ${otherRow}`)
+    }
+    const value = app.input.value.trimEnd()
+    app.edit(`${value}\n${value.split('\n')[row - 1].replace(/^\w+=/, 'X=')}`)
+    app.open(8)
+    assert.equal(app.field('label-visible').checked, !defaultVisibility)
+    app.edit(value)
+    next.labels[kind] = 'style'
+  }
 })

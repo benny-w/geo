@@ -54,7 +54,8 @@ export function createTraceLayer(document: Document) {
         context = canvas.getContext('2d')
       }
       if (!context) return
-      const signature = JSON.stringify([view, width, height, getSettings().canvas.curveOverlap])
+      const { curveOverlap, autoAngleSize } = getSettings().canvas
+      const signature = JSON.stringify([view, width, height, curveOverlap, autoAngleSize])
       if (frameSignature !== signature) {
         canvas.width = width
         canvas.height = height

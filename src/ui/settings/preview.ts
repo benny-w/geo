@@ -57,7 +57,7 @@ export function createStylePreview(canvas: HTMLCanvasElement) {
     if (frame && exportSettings) view.scale = Math.min((rect.width - 24) / (frame.right - frame.left),
       (rect.height - 24) / (frame.top - frame.bottom)) * exportSettings.unitSizeCm
     if (exportSettings) view.decorations = exportDecorations(exportSettings, view.scale)
-    const labels = appearance.measurementLabels ? [{ text: '2.90', row: 20,
+    const labels = appearance.distanceLabels ? [{ text: '2.90', row: 20,
       anchor: toScreen({ x: -0.75, y: -1.65 }, view), color: appearance.curveColor }] : []
     const objects = previewObjects(appearance)
     if (exportSettings) {

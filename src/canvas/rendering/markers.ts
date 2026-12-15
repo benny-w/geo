@@ -6,6 +6,9 @@ import type { Angle, CurvePath, Geometry, Point } from '../../geometry/types'
 import type { ObjectAttributes } from '../../presentation/attributes'
 import { decorationPixels, decorationReferencePx, type ExportDecorations } from '../../presentation/asymptote'
 import type { View } from '../view'
+import { getSettings } from '../../settings/model'
+
+export const acuteAngleRadiusBonus = 20
 
 export function angleRadiusScale(attributes?: ObjectAttributes): number {
   return attributes?.markerStyle === 'arcs' ? (attributes.markerSize ?? 10) / 10 : 1
@@ -13,7 +16,8 @@ export function angleRadiusScale(attributes?: ObjectAttributes): number {
 
 export function angleMarkerRadius(angle: Angle, attributes?: ObjectAttributes, dimensions?: ExportDecorations): number {
   const acute = Math.max(0, 1 - Math.abs(angle.sweep) / (Math.PI / 2))
-  return decorationPixels(dimensions, 'angle', (decorationReferencePx.angle + 20 * acute * acute) * angleRadiusScale(attributes))
+  const bonus = getSettings().canvas.autoAngleSize ? acuteAngleRadiusBonus * acute * acute : 0
+  return decorationPixels(dimensions, 'angle', (decorationReferencePx.angle + bonus) * angleRadiusScale(attributes))
 }
 
 export const markerLength = (attributes: ObjectAttributes, dimensions?: ExportDecorations) =>

@@ -112,10 +112,15 @@ colors chosen with the sliders or hex field.
 
 Select an object, then drag its label. Names support scripts such as `A_{1}^2`;
 custom labels also support LaTeX, including `$\frac{a}{b}$` or bare `\alpha_1`.
-Invalid math stays visible for correction. Angle and distance labels are hidden
-by default. To show them, turn on **Show angle and distance labels by default**
-in **Settings → Labels & display**. Individual labels have visibility and
-decimal-place controls.
+Invalid math stays visible for correction. In **Settings → Labels & display**,
+choose which labels to show by default for points, curves, regions, polygons,
+sliders, angles, and distances. **Use project style** follows the project's
+canvas style. Angle and distance labels start hidden. Individual objects can
+override label visibility. Angle and distance labels also have decimal-place
+controls.
+
+Turn off **Resize angle markers based on angle size** to give angles the same
+base marker radius. With resizing on, smaller acute angles get larger markers.
 
 **Settings → Canvas default styles** applies a project preset, retaining individual
 overrides unless **Apply to all objects** is chosen. Custom preset libraries can
