@@ -1,7 +1,6 @@
 /* Classifies displayed rows and their appearance capabilities without browser dependencies. */
 import type { ProgramResult } from '../language/types'
 import type { Equation } from '../geometry/types'
-import { formatNumber } from '../utils/format-number'
 import type { AttributeTarget } from './attribute-store'
 import { inversionFillRegion } from '../geometry/region-paths'
 import { pointsOnLine, type LinePoint } from './line-extent'
@@ -54,9 +53,8 @@ export function attributeObject(result: ProgramResult, row: number): AttributeOb
   const measurement = result.measurements.find(measurement => measurement.row === row)
   let object: AttributeObject
   if (slider) {
-    const value = formatNumber(slider.value, 15)
     object = { row, name: slider.name, type: 'Slider', thickness: true, size: true,
-      defaultLabel: slider.name ? `${slider.name}=${value}` : value }
+      defaultLabel: slider.name ?? '' }
   } else if (measurement) {
     object = { row, name: measurement.name, type: 'Distance', thickness: false, size: false,
       defaultLabel: '', allowEmptyLabel: true, precision: true }

@@ -173,3 +173,72 @@ test('a slider opens the shared object context menu and hiding it returns focus 
   assert.equal(widget(app).hidden, true)
   assert.equal(app.input.ownerDocument.activeElement, app.canvas)
 })
+
+function labels(app) {
+  app.calls.length = 0
+  app.browser.flush()
+  return app.calls.filter(([op]) => op === 'fillText').map(([, text, x]) => ({ text, x }))
+}
+
+test('edited captions follow live slider values and restore with the workspace', t => {
+  const entries = new Map()
+  const storage = { getItem: key => entries.get(key) ?? null, setItem: (key, value) => entries.set(key, value) }
+  const source = 's=Slider(0,10,1)\nSlider(2,5)'
+  const app = attributeApp(t, source, storage)
+  app.open(1)
+  assert.equal(app.field('label').value, '')
+  assert.equal(app.field('label').placeholder, 's')
+  app.set('label', 'Radius', 'input')
+  assert.deepEqual(labels(app).map(label => label.text), ['Radius=0', '2'])
+  click(app)
+  key(app, 'End')
+  assert.deepEqual(labels(app).map(label => label.text), ['Radius=10', '2'])
+  assert.equal(thumb(app).attributes['aria-label'], 'Radius')
+  assert.equal(thumb(app).dataset.tooltip, 'Radius=10')
+  app.undo()
+  assert.deepEqual(labels(app).map(label => label.text), ['Radius=0', '2'])
+  app.undo(true)
+  app.open(2)
+  app.set('label', 'Height', 'input')
+  assertEditorSource(app.input, source)
+  emit(app.browser.window, 'pagehide')
+  app.dispose()
+
+  const restored = attributeApp(t, '', storage)
+  assert.deepEqual(labels(restored).map(label => label.text), ['Radius=10', 'Height=2'])
+  restored.open(2)
+  restored.set('label', '', 'input')
+  assert.deepEqual(labels(restored).map(label => label.text), ['Radius=10', '2'])
+  restored.dispose()
+})
+
+test('a longer edited caption fits next to a slider at the right edge', t => {
+  const app = attributeApp(t, 's=Slider(0,10,1)')
+  const body = widget(app)
+  pointer(app, 'pointerdown', 140, 45, {}, body)
+  pointer(app, 'pointermove', 1000, 45)
+  pointer(app, 'pointerup', 1000, 45)
+  thumb(app).focus()
+  key(app, 'End')
+  app.open(1)
+  app.set('label', 'Radius of the circle', 'input')
+
+  const [label] = labels(app)
+  assert.equal(label.text, 'Radius of the circle=10')
+  assert.ok(label.x + label.text.length * 7 <= app.canvas.rect.width)
+})
+
+test('renaming a slider can retain its caption while the value stays live', t => {
+  const app = attributeApp(t, 's=Slider(0,10,1)')
+  emit(widget(app), 'contextmenu', { clientX: 128, clientY: 77 })
+  emit(app.menuElements.rename, 'click')
+  const form = app.canvasMenu.querySelector('.object-rename')
+  assert.equal(form.querySelector('.object-rename-toggle').hidden, false)
+  form.querySelector('.object-rename-label').checked = false
+  form.querySelector('.object-rename-name').value = 'r'
+  emit(form, 'submit')
+  assertEditorSource(app.input, 'r=Slider(0,10,1)')
+  click(app)
+  key(app, 'End')
+  assert.equal(thumb(app).dataset.tooltip, 's=10')
+})

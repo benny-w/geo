@@ -33,7 +33,7 @@ export const labelId = (row: number | undefined, key = '') => `${row ?? 'screen'
 
 export interface WorldLabel extends Omit<ScreenLabel, 'anchor'> { worldAnchor: Point }
 
-export interface ScreenLabel { text: string; anchor: ScreenPoint; offset?: number; color?: string; centered?: boolean; row?: number; placement?: LabelPlacement }
+export interface ScreenLabel { text: string; anchor: ScreenPoint; offset?: number; color?: string; centered?: boolean; keepVisible?: boolean; row?: number; placement?: LabelPlacement }
 
 export interface LabelLayout {
   text: string
@@ -205,7 +205,7 @@ export function labelLayouts(ctx: CanvasRenderingContext2D, view: View, objects:
   }
   for (const label of screenLabels) {
     ctx.textBaseline = 'bottom'
-    const layout = screenLabelLayout(ctx, view, { ...label, placement: options.placements?.[labelId(label.row)] ?? (options.automatic ? undefined : label.placement) }, label.centered, false,
+    const layout = screenLabelLayout(ctx, view, { ...label, placement: options.placements?.[labelId(label.row)] ?? (options.automatic ? undefined : label.placement) }, label.keepVisible || label.centered, false,
       options.sizes?.[labelId(label.row)] ?? options.fontSize ?? 14)
     if (layout) {
       layouts.push(layout)

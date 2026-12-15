@@ -29,7 +29,7 @@ export interface ObjectAttributes {
   size: number // Diameter in CSS pixels.
   opacity: number // Region and angle fill opacity, from 0 to 1.
   labelVisible: boolean
-  label?: string // Undefined uses the automatic label; empty angle/distance captions show only the value.
+  label?: string // Undefined uses automatic text. Sliders, angles, and distances append their live values to captions.
   labelPlacements?: Readonly<Record<string, LabelPlacement>> // Polygon outputs use separate keys.
   labelPosition?: 'automatic' | 'fixed' // Retained for workspace compatibility; automatic positioning is disabled.
   lineLabelPosition?: 'screen' | 'parameter' // Infinite line labels follow the screen edge until dragged.

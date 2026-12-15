@@ -30,6 +30,11 @@ function selectorPosition(slider: DisplayedSlider): Position {
   }
 }
 
+function sliderLabel(slider: SliderControl, value: string): string {
+  const caption = slider.attributes?.label ?? slider.name
+  return caption ? `${caption}=${value}` : value
+}
+
 export function createSliders(layer: HTMLElement, canvas: HTMLCanvasElement, callbacks: SliderCallbacks, initialPositions: ReadonlyMap<number, Position> = new Map()) {
   const widgets = new Map<number, Widget>()
   const positions = new Map(initialPositions)
@@ -180,9 +185,9 @@ export function createSliders(layer: HTMLElement, canvas: HTMLCanvasElement, cal
       widget.element.style.setProperty('--slider-thickness', `${attributes.thickness}px`)
       widget.thumb.style.width = `${attributes.size}px`
       widget.thumb.style.height = `${attributes.size}px`
-      widget.thumb.dataset.tooltip = slider.name ? `${slider.name}=${slider.value}` : String(slider.value)
+      widget.thumb.dataset.tooltip = sliderLabel(slider, String(slider.value))
       widget.thumb.style.left = `${selectorPosition(slider).x}px`
-      widget.thumb.setAttribute('aria-label', slider.name ?? `Slider on line ${slider.row}`)
+      widget.thumb.setAttribute('aria-label', attributes.label || slider.name || `Slider on line ${slider.row}`)
       widget.thumb.setAttribute('aria-valuemin', String(slider.min))
       widget.thumb.setAttribute('aria-valuemax', String(slider.max))
       widget.thumb.setAttribute('aria-valuenow', String(slider.value))
@@ -216,11 +221,10 @@ export function createSliders(layer: HTMLElement, canvas: HTMLCanvasElement, cal
     getLabels(): ScreenLabel[] {
       return [...widgets.values()].filter(widget => !widget.element.hidden &&
         (widget.slider.attributes ?? defaultAttributes).labelVisible).map(widget => {
-        const { name, value } = widget.slider
-        const text = formatNumber(value, 15)
+        const { value } = widget.slider
         const selector = selectorPosition(widget.slider)
         const attributes = widget.slider.attributes ?? defaultAttributes
-        return { text: attributes.label ?? (name ? `${name}=${text}` : text), color: attributes.color,
+        return { text: sliderLabel(widget.slider, formatNumber(value, 15)), color: attributes.color,
           row: widget.slider.row, offset: Math.max(8, attributes.size / 2 + 1), anchor: {
           x: widget.position.x + selector.x, y: widget.position.y + selector.y,
         } }

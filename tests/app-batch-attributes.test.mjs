@@ -184,8 +184,8 @@ for (const [type, definitions, edits] of [
       assert.equal(app.field('label').disabled, false)
       app.set('label', '', 'input')
       emit(app.field('label'), 'blur')
-      assert.equal(app.field('label').value, ['Angle', 'Distance'].includes(type) ? '' :
-        type === 'Slider' ? `${name}=${row === 4 ? 0 : -1}` : name)
+      assert.equal(app.field('label').value, ['Angle', 'Distance', 'Slider'].includes(type) ? '' : name)
+      if (type === 'Slider') assert.equal(app.field('label').placeholder, name)
     }
     assertEditorSource(app.input, source)
   })
@@ -247,7 +247,7 @@ test('mixed selections put shared controls first and scope repeated dimensions t
       assert.equal(app.field(`${property}-row`).hidden, !(property in dimensions))
       if (property in dimensions) assert.equal(app.field(property).value, dimensions[property])
     }
-    assert.equal(app.field('label').value, { 1: 'P', 3: 'g', 4: 'r', 5: 's=0', 6: 'tri' }[row])
+    assert.equal(app.field('label').value, { 1: 'P', 3: 'g', 4: 'r', 5: '', 6: 'tri' }[row])
     assert.equal(app.field('label').hidden, false)
     assert.equal(app.field('label-visible').checked, true)
     assert.equal(app.button(row).style['--object-color'], '#8055ad')

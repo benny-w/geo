@@ -221,7 +221,8 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
       present()
     },
   }, () => sliders.isDragging || !!commentBefore, (includeUnlabeled = false) => [
-    ...sliders.getLabels().map(label => ({ ...label, placement: label.row === undefined ? undefined : rowAttributes(label.row).labelPlacements?.[''] })),
+    ...sliders.getLabels().map(label => ({ ...label, keepVisible: true,
+      placement: label.row === undefined ? undefined : rowAttributes(label.row).labelPlacements?.[''] })),
     ...distanceLabels(includeUnlabeled),
   ], {
     isActive: () => !renaming?.isOpen && construction.active && !constructionBlocked(),
@@ -367,9 +368,8 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     const target = rows[0] ?? (objects.length === 1 ? objects[0] : undefined)
     const object = target === undefined ? undefined : attributeObject(document.result, target)
     renameObjectRow = !inversionState && object ? target : undefined
-    canvasMenu?.open(point, value, renameObjectRow === undefined || !object ? undefined : {
-      name: object.name ?? '', label: rowAttributes(object.row).label ?? object.defaultLabel,
-    }, { deletable: !inversionState && selectedRows.size > 0,
+    canvasMenu?.open(point, value, renameObjectRow === undefined || !object ? undefined : objectRenameTarget(object), {
+      deletable: !inversionState && selectedRows.size > 0,
       trace: !inversionState && !!object && ['point', 'curve'].includes(document.result.lineValues.get(object.row)?.kind ?? ''),
       tracing: target !== undefined && document.traceRows(target).size > 0, objectCount: objects.length,
       label: objects.some(row => !document.result.traces.has(row)),
@@ -770,8 +770,9 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
           const name = object.name ?? ''
           const style = rowAttributes(row)
           const text = style.label ?? (style.labelVisible && !style.hidden ? object.defaultLabel : '')
+          const sliderCaption = object.type === 'Slider' && style.labelVisible && !style.hidden
           entries.push({ row, key: labelId(row), name,
-            ...(object.label && text.trim() && text !== name ? { label: { text: style.label ?? '', automatic: object.defaultLabel } } : {}) })
+            ...(object.label && (sliderCaption || text.trim() && text !== name) ? { label: { text: style.label ?? '', automatic: object.defaultLabel } } : {}) })
         }
         return entries
       },
@@ -1107,9 +1108,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
       cancelDrags(); construction.cancel(); popup.close()
       renameObjectRow = row
       const position = shortcutPosition(row)
-      canvasMenu.open({ x: position.x + 8, y: position.y }, rowAttributes(row), {
-        name: object.name ?? '', label: rowAttributes(row).label ?? object.defaultLabel,
-      })
+      canvasMenu.open({ x: position.x + 8, y: position.y }, rowAttributes(row), objectRenameTarget(object))
       root.querySelector<HTMLElement>('.canvas-menu')?.querySelector<HTMLButtonElement>('.canvas-menu-rename')?.click()
     } else if (id === 'attributes' || id === 'color') {
       openAttributes(row, shortcutAnchor(row))
@@ -1137,6 +1136,12 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
 
   function rowAttributes(row: number): ObjectAttributes {
     return attributes.rows.get(row)!
+  }
+
+  function objectRenameTarget(object: AttributeObject) {
+    const name = object.name ?? ''
+    const label = rowAttributes(object.row).label ?? object.defaultLabel
+    return { name, canKeepLabel: object.type === 'Slider' ? !!label : label !== name }
   }
 
   function updateAttributes(row: number, patch: Partial<ObjectAttributes>) {

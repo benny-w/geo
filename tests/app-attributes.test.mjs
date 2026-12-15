@@ -319,13 +319,13 @@ test('appearance popup clamps to the page, disables hidden controls, and edits i
   assert.equal(widget.style['--slider-thickness'], '6px')
   assert.equal(widget.style['--slider-color'], '#3565b0')
   assert.equal(widget.children[1].style.width, '30px')
-  assert.ok(labels().includes('Speed'))
+  assert.ok(labels().includes('Speed=0'))
   set('.attributes-visible', false)
   assert.equal(widget.hidden, true)
-  assert.ok(!labels().includes('Speed'))
+  assert.ok(!labels().includes('Speed=0'))
   set('.attributes-visible', true)
   assert.equal(widget.hidden, false)
-  assert.ok(labels().includes('Speed'))
+  assert.ok(labels().includes('Speed=0'))
   emit(app.panel.ownerDocument, 'pointerdown')
   assert.equal(app.popup.hidden, true)
 })
@@ -555,26 +555,28 @@ test('empty and whitespace-only labels restore automatic labels and support undo
     return app.calls.filter(([name]) => name === 'strokeText').map(([, label]) => label)
   }
   for (const [row, expected] of [[1, 'P'], [2, 'g'], [3, 'a=0'], [4, '']]) {
+    const custom = row === 3 ? 'Custom=0' : 'Custom'
+    const reset = row === 3 ? '' : expected
     app.open(row)
     app.set('label-visible', true)
     for (const blank of ['', ' \t  ']) {
       app.open(row)
       app.set('label', 'Custom', 'input')
-      assert.ok(labels().includes('Custom'))
+      assert.ok(labels().includes(custom))
       app.set('label', blank, 'input')
       const resetLabels = labels()
-      assert.ok(!resetLabels.includes('Custom'))
+      assert.ok(!resetLabels.includes(custom))
       if (expected) assert.ok(resetLabels.includes(expected))
       assert.equal(app.field('label').value, blank, 'keep the draft editable until focus leaves')
       emit(app.field('label'), 'blur')
-      assert.equal(app.field('label').value, expected)
+      assert.equal(app.field('label').value, reset)
       app.undo()
       app.open(row)
       assert.equal(app.field('label').value, 'Custom')
-      assert.ok(labels().includes('Custom'))
+      assert.ok(labels().includes(custom))
       app.undo(true)
       app.open(row)
-      assert.equal(app.field('label').value, expected)
+      assert.equal(app.field('label').value, reset)
     }
   }
 })
@@ -658,7 +660,9 @@ test('reset labels follow later variable names and slider values without interru
   const thumb = app.sliderLayer.children[0].children[1]
   emit(thumb, 'keydown', { key: 'End' })
   app.open(2)
-  assert.equal(app.field('label').value, 'a=1', 'reset slider labels keep their live value')
+  assert.equal(app.field('label').value, '')
+  assert.equal(app.field('label').placeholder, 'a')
+  assert.equal(thumb.dataset.tooltip, 'a=1')
 })
 
 test('point and slider labels start visible while curve labels can be enabled explicitly', t => {

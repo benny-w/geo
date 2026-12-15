@@ -7,6 +7,8 @@ import { observePopup, placePopup } from '../popup'
 import { navigateMenu } from '../menu-navigation'
 import { createObjectRename } from './rename'
 
+interface RenameTarget { name: string; canKeepLabel: boolean }
+
 export function createCanvasMenu(menu: HTMLElement, canvas: HTMLCanvasElement, recent: RecentColors, callbacks: {
   copy(cut: boolean): Promise<void>
   paste(): Promise<void>
@@ -36,7 +38,7 @@ export function createCanvasMenu(menu: HTMLElement, canvas: HTMLCanvasElement, r
   const status = menu.querySelector<HTMLElement>('.canvas-menu-status')!
   const commands = [cut, copy, paste, rename, trace, expand, remove]
   let attributes: ObjectAttributes | undefined
-  let renameTarget: { name: string; label: string } | undefined
+  let renameTarget: RenameTarget | undefined
   let position = { x: 0, y: 0 }
   let stopObserving: (() => void) | undefined
   const palette = createColorControls(menu.querySelector<HTMLElement>('.attributes-color-controls')!, recent, color => change({ color }), false, undefined, canvas)
@@ -99,7 +101,7 @@ export function createCanvasMenu(menu: HTMLElement, canvas: HTMLCanvasElement, r
     main.hidden = true
     menu.classList.toggle('is-renaming', true)
     menu.setAttribute('aria-label', 'Rename object')
-    renameForm.open(renameTarget.name, renameTarget.label !== renameTarget.name)
+    renameForm.open(renameTarget.name, renameTarget.canKeepLabel)
     place()
   }, options)
   visible.addEventListener('change', () => change({ hidden: !visible.checked }), options)
@@ -127,7 +129,7 @@ export function createCanvasMenu(menu: HTMLElement, canvas: HTMLCanvasElement, r
   menu.addEventListener('toggle', () => { if (!menu.hidden) place() }, { ...options, capture: true })
   return { close, error,
     ownsClipboardFocus: () => !menu.hidden && !main.hidden && commands.includes(doc.activeElement as HTMLButtonElement),
-    open(point: { x: number; y: number }, value?: ObjectAttributes, target?: { name: string; label: string }, capabilities: { deletable?: boolean; trace?: boolean; tracing?: boolean; label?: boolean; objectCount?: number; lockable?: boolean; locked?: boolean } = {}) {
+    open(point: { x: number; y: number }, value?: ObjectAttributes, target?: RenameTarget, capabilities: { deletable?: boolean; trace?: boolean; tracing?: boolean; label?: boolean; objectCount?: number; lockable?: boolean; locked?: boolean } = {}) {
     close()
     position = point
     attributes = value

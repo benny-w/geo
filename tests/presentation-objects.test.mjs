@@ -59,9 +59,9 @@ test('line controls include proven endpoints through aliases without admitting a
 
 test('sliders and measurements use their own controls and label defaults', () => {
   const result = program(['s=Slider(0,2)', 'd=Distance((0,0),(3,4))', 'd+1', 'Slider(0,2)'])
-  assert.equal(attributeObject(result, 1).defaultLabel, 's=0')
+  assert.equal(attributeObject(result, 1).defaultLabel, 's')
   assert.equal(attributeObject(result, 1).thickness, true)
-  assert.equal(attributeObject(result, 4).defaultLabel, '0')
+  assert.equal(attributeObject(result, 4).defaultLabel, '')
   const distance = attributeObject(result, 2)
   assert.equal(distance.type, 'Distance')
   assert.equal(distance.allowEmptyLabel, true)

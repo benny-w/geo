@@ -25,11 +25,11 @@ export function createObjectRename(form: HTMLFormElement, callbacks: {
   }, options)
   form.querySelector('.object-rename-cancel')!.addEventListener('click', callbacks.close, options)
   return {
-    open(value: string, labelsDiffer: boolean) {
+    open(value: string, canKeepLabel: boolean) {
       form.hidden = false
       name.value = value
       label.checked = true
-      labelToggle.hidden = !labelsDiffer
+      labelToggle.hidden = !canKeepLabel
       error.hidden = true
       name.setAttribute('aria-invalid', 'false')
       name.focus({ preventScroll: true })

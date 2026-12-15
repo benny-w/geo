@@ -23,7 +23,7 @@ test('the shortcut opens a batch editor for labels and names, and swaps undo tog
   assert.equal(field(app, 'Label', 'A').value, 'Origin')
   assert.equal(field(app, 'Label', 'B'), null)
   assert.equal(field(app, 'Label', 'Line 5'), null)
-  assert.match(field(app, 'Label', 's').placeholder, /^s=/)
+  assert.equal(field(app, 'Label', 's').placeholder, 's')
 
   name(app, 'A', 'B')
   field(app, 'Label', 'A').value = 'New origin'
@@ -33,6 +33,7 @@ test('the shortcut opens a batch editor for labels and names, and swaps undo tog
   assertEditorSource(app.input, source)
   name(app, 'B', 'A')
   name(app, 'Line 5', 'P')
+  field(app, 'Label', 's').value = 'Radius'
   submit(app)
   assert.equal(app.renamingForm.hidden, true)
   assert.equal(app.canvas.ownerDocument.activeElement, app.canvas)
@@ -41,10 +42,12 @@ test('the shortcut opens a batch editor for labels and names, and swaps undo tog
   app.open(1)
   assert.equal(app.field('label').value, 'New origin')
   assert.equal(app.button(1).style['--object-color'], '#ab12cd')
+  assert.equal(app.sliderLayer.children[0].children[1].dataset.tooltip, 'Radius=0')
   app.undo()
   assertEditorSource(app.input, source)
   app.open(1)
   assert.equal(app.field('label').value, 'Origin')
+  assert.equal(app.sliderLayer.children[0].children[1].dataset.tooltip, 's=0')
   app.undo(true)
   assertEditorSource(app.input, renamed)
   app.open(1)

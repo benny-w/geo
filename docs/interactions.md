@@ -320,6 +320,11 @@ automatic label, while measurement captions use only their number. Label visibil
 and text are independent. Angle display sectors may be smaller or counterclockwise;
 this changes canvas sector/caption, not the canonical numeric angle used in source.
 
+Slider labels combine an editable caption with the live value. A blank caption
+uses the slider’s variable name, or displays just the value for an unnamed
+slider. Saved custom text is used as the caption. Automatic placement keeps the
+label within the canvas when there is room for the full text.
+
 Label anchors follow geometry. Default spacing and dragged offsets scale with each
 label’s font size, independently of zoom and display density. Saved offsets use
 CSS pixels at a 14px reference font. Point labels keep enough clearance for their
@@ -340,9 +345,9 @@ object; a conflicting reference in the target row rejects the rename.
 ### Renaming wizard
 
 Open **Wizards → Renaming wizard** or press **Shift+J**. Edit variable names and
-display labels in the canvas popovers. A label that differs from the variable
-name has its own field. Other objects use a single-line name field. Hidden,
-offscreen, or crowded objects appear in the scrollable tray at the bottom.
+display labels in the canvas popovers. Visible slider captions and labels that
+differ from the variable name have their own field. Other objects use a single-line
+name field. Hidden, offscreen, or crowded objects appear in the scrollable tray at the bottom.
 You can pan and zoom while editing. Named polygon sides have their own variable
 fields.
 
