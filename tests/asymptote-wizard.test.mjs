@@ -983,19 +983,20 @@ test('symbolic output is opt-in, undoable, and independent of the selected print
   assert.equal(await app.copySource(), symbolic)
 })
 
-test('AoPS compatibility switches exported source and restores the print outline setting when turned off', async t => {
+test('AoPS compatibility switches the math preamble and respects the white label outline setting', async t => {
   const app = previewApp(t, 'A=(0,0)')
   const { aops, outline } = app.asymptoteNodes
   assert.equal(aops.checked, false)
   assert.equal(outline.checked, true)
-  assert.match(await app.copySource(), /texpreamble\(|usepackage\("contour"\)/)
+  assert.match(await app.copySource(), /ifpackageloaded\{unicode-math\}/)
 
   aops.checked = true; emit(aops, 'change')
-  assert.equal(outline.disabled, true)
-  assert.equal(outline.checked, false)
+  assert.ok(!outline.disabled)
+  assert.equal(outline.checked, true)
   const source = await app.copySource()
-  assert.doesNotMatch(source, /texpreamble\(|usepackage\(|contour|outlinedLabel/)
-  assert.match(source, /dot\("\$A\$"/)
+  assert.doesNotMatch(source, /usepackage\("amsmath"\)|ifpackageloaded\{unicode-math\}/)
+  assert.match(source, /usepackage\("contour"\)/)
+  assert.match(source, /dotLabel\("\$A\$"/)
 
   app.undo()
   assert.equal(aops.checked, false)
@@ -1004,11 +1005,13 @@ test('AoPS compatibility switches exported source and restores the print outline
   app.asymptoteNodes['style-preset'].value = 'builtin:Default'; emit(app.asymptoteNodes['style-preset'], 'change')
   app.close(); app.reopen()
   assert.equal(aops.checked, true)
-  assert.equal(outline.disabled, true)
+  outline.checked = false; emit(outline, 'change')
+  const withoutOutline = await app.copySource()
+  assert.doesNotMatch(withoutOutline, /texpreamble\(|usepackage\(/)
+  assert.match(withoutOutline, /dot\("\$A\$"/)
   aops.checked = false; emit(aops, 'change')
-  assert.equal(outline.disabled, false)
-  assert.equal(outline.checked, true)
-  assert.match(await app.copySource(), /usepackage\("contour"\)/)
+  assert.equal(outline.checked, false)
+  assert.match(await app.copySource(), /ifpackageloaded\{unicode-math\}/)
 })
 
 test('the toolbar hides in the Asymptote wizard and returns on close and disposal', t => {

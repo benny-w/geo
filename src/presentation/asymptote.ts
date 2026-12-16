@@ -82,6 +82,6 @@ export function initialUnitSize(scale: number): number {
 
 export function exportLabelOptions(settings: AsymptoteSettings, scale: number, placements?: Readonly<Record<string, LabelPlacement>>) {
   const pixelsPerPoint = scale / (settings.unitSizeCm * 72 / 2.54)
-  return { fontSize: settings.fontSizePt * pixelsPerPoint, automatic: settings.automatic, outline: !settings.aopsCompatible && settings.labelOutline !== false, placements,
+  return { fontSize: settings.fontSizePt * pixelsPerPoint, automatic: settings.automatic, outline: settings.labelOutline !== false, placements,
     sizes: Object.fromEntries(Object.entries(settings.labelSizes).map(([id, size]) => [id, size * pixelsPerPoint])) }
 }

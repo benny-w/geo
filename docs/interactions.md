@@ -482,8 +482,8 @@ the settings and generate fresh source from the current figure on each click.
 An edit during source preparation cancels the pending export.
 
 Enable **AoPS compatibility** beside the export buttons for the Art of Problem
-Solving website. It uses the renderer’s built-in LaTeX commands for math labels
-and turns off white label outlines and custom LaTeX preambles. The checkbox saves
+Solving website. It uses the renderer’s LaTeX setup for math labels and includes
+the outline package when **White label outlines** is enabled. The checkbox saves
 with the project and is independent of export style presets.
 
 Asymptote styles apply physical width/height and export typography while retaining

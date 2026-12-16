@@ -114,8 +114,7 @@ export function createAsymptoteWizard(element: HTMLElement, toggle: HTMLButtonEl
   function renderOutputOptions() {
     symbolic.checked = !!settings.symbolic
     aops.checked = !!settings.aopsCompatible
-    outline.disabled = aops.checked
-    outline.checked = !aops.checked && settings.labelOutline !== false
+    outline.checked = settings.labelOutline !== false
   }
   function invalidate() {
     generation++
@@ -276,10 +275,7 @@ export function createAsymptoteWizard(element: HTMLElement, toggle: HTMLButtonEl
   outline.addEventListener('change', () => { settings.labelOutline = outline.checked; preview() }, options)
   hideShading.addEventListener('change', () => { settings.hideShading = hideShading.checked; preview() }, options)
   symbolic.addEventListener('change', () => { settings.symbolic = symbolic.checked; preview(true, true) }, options)
-  aops.addEventListener('change', () => {
-    settings.aopsCompatible = aops.checked
-    renderOutputOptions(); preview(true, true)
-  }, options)
+  aops.addEventListener('change', () => { settings.aopsCompatible = aops.checked; preview(true, true) }, options)
   preset.addEventListener('change', () => {
     if (preset.value === 'saved:appearance') return
     const selected = presets.find(entry => entry.id === preset.value)
