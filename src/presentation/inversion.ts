@@ -3,7 +3,7 @@ import type { Equation, Inversion, Point, PointInput } from '../geometry/types'
 import { invertEquation, invertPoint } from '../geometry/inversion'
 import { excludedInversionRows } from '../language/inversion'
 import type { ProgramResult } from '../language/types'
-import { parseProgram, definedNames, isSlider, isEditablePoint } from '../language/program'
+import { parseProgram, definedNames, evaluateInProgram, isSlider, isEditablePoint } from '../language/program'
 import { rewriteExpressionReferences } from '../language/rename'
 import { expressionSource } from '../language/source'
 import type { Expression } from '../language/parser'
@@ -72,7 +72,14 @@ export function prepareInvertedDocument(state: DocumentSnapshot, result: Program
   function original(expression: Expression): string {
     return rewriteExpressionReferences(expressionSource(expression), references, definitions, points)
   }
-  function imageCurve(expression: Expression): string {
+  function imageCurve(expression: Expression, row?: number): string {
+    if (row !== undefined && result.pointCurves?.has(row)) {
+      const value = evaluateInProgram(expression, result, `inversion-domain:${row}`)
+      if (value.kind === 'number' && value.lineFallback) {
+        // Select the same line that Point used before inverting the domain.
+        return `InversionImage(Translate(${original(expression)},(0,0)),${centerName},${radius})`
+      }
+    }
     if (expression.kind === 'variable') return expression.name
     if (expression.kind === 'index') return `${imageCurve(expression.object)}[${original(expression.index)}]`
     return `InversionImage(${original(expression)},${centerName},${radius})`
@@ -109,7 +116,7 @@ export function prepareInvertedDocument(state: DocumentSnapshot, result: Program
       const constrained = expression.kind === 'call' && expression.arguments.length === 1
       const input = position || undefined
       const literal = literalPoint(expression)
-      const code = constrained ? `Point(${imageCurve(expression.arguments[0])})` : literal && position ?
+      const code = constrained ? `Point(${imageCurve(expression.arguments[0], origin)})` : literal && position ?
         `(${position.x},${position.y})` : 'Point()'
       const row = output(line.name ? `${line.name} = ${code}` : code, line.name, line.row, input)
       inputs.set(origin, row)

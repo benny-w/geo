@@ -3,6 +3,7 @@ import { invertAngle, invertCurve, invertPoint, invertRegion } from '../geometry
 import { circleFrame, circleRadius } from '../geometry/circles'
 import type { Inversion } from '../geometry/types'
 import type { ProgramResult, Value } from './types'
+import { numberValue } from './values'
 
 export function inversionError(message: string): Error { return new Error(message) }
 export function inversionArguments(center: Value, radius?: Value, negative = false): Inversion {
@@ -10,8 +11,11 @@ export function inversionArguments(center: Value, radius?: Value, negative = fal
     const frame = circleFrame(center), r = circleRadius(center)
     if (frame && r && Number.isFinite(r * r)) return { center: frame.focus, power: (negative ? -1 : 1) * r * r }
   }
-  if (center.kind === 'point' && radius?.kind === 'number' && radius.value > 0 && radius.value ** 2 > 0 && Number.isFinite(radius.value ** 2)) {
-    return { center: center.point, power: (negative ? -1 : 1) * radius.value ** 2 }
+  if (center.kind === 'point' && (radius?.kind === 'number' || radius?.kind === 'curve')) {
+    const length = numberValue(radius)?.value
+    if (length !== undefined && length > 0 && length ** 2 > 0 && Number.isFinite(length ** 2)) {
+      return { center: center.point, power: (negative ? -1 : 1) * length ** 2 }
+    }
   }
   throw inversionError('Expected a positive-radius circle, or a point and positive radius.')
 }

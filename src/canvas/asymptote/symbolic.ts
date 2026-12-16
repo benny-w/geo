@@ -2,7 +2,7 @@
 import { conditionsHold } from '../../geometry/conditions'
 import { parameterAt } from '../../geometry/parameterization'
 import type { Geometry } from '../../geometry/types'
-import { distanceNamePairs } from '../../language/distance-shorthand'
+import { distanceNamePairs, pointPairArgument } from '../../language/distance-shorthand'
 import { isEditablePoint, isStoredPoint } from '../../language/editable-points'
 import { canonicalFunction } from '../../language/preferences'
 import { parseGraphExpression, type Expression } from '../../language/parser'
@@ -84,8 +84,16 @@ export function compileSymbolic(lines: readonly ProgramLine[], program: ProgramR
   }
   function pair(first: SymbolicValue, second: SymbolicValue, value: Value): SymbolicValue {
     const difference = `(${second.expression}-${first.expression})`
-    const distance = call('length', difference)
-    return { value, expression: value.kind === 'curve' ? h('geoLine', first.expression, difference) : distance, distance }
+    const line = () => h('geoLine', first.expression, difference)
+    if (value.kind === 'curve') return { value, expression: line() }
+    if (value.kind === 'number' && value.complex?.im) return evaluated(value)
+    return { value, expression: call('length', difference),
+      ...(value.kind === 'number' && value.lineFallback ? { lineFallback: line } : {}) }
+  }
+  function argumentAt(argument: SymbolicValue, name: string, index: number, arity: number): SymbolicValue {
+    const value = pointPairArgument(argument.value, name, index, arity)
+    if (value === argument.value) return argument
+    return argument.lineFallback ? { value, expression: argument.lineFallback() } : evaluated(value)
   }
   function expressionAt(expression: Expression, key: string, actual?: Value): SymbolicValue {
     if (expression.kind === 'variable') {
@@ -139,7 +147,10 @@ export function compileSymbolic(lines: readonly ProgramLine[], program: ProgramR
         const indexSource = `(int)(${numeric(index,require)})`
         if (object.value.kind === 'polygon') return entry(value.kind === 'region' ? object.expression : h('geoSide',object.expression,indexSource))
         if (object.items && !object.expression) return object.items[i] ?? evaluated(value)
-        return entry(`(${object.expression})[${indexSource}]`)
+        const alternatives = object.items?.map(item => item.lineFallback)
+        const lineFallback = alternatives?.every(line => line !== undefined) ?
+          () => `(${array(require('GeoCurve'), alternatives.map(line => line()))})[${indexSource}]` : alternatives?.[i]
+        return { ...entry(`(${object.expression})[${indexSource}]`), ...(lineFallback ? { lineFallback } : {}) }
       }
       case 'list': {
         const items = expression.items.map((item, i) => translate(item,`item${i}`))
@@ -158,7 +169,7 @@ export function compileSymbolic(lines: readonly ProgramLine[], program: ProgramR
         // The already-evaluated point pins the intersection's branch even when
         // its selection used a filter or a tracked index.
         const arguments_ = expression.name === 'Intersect' ? expression.arguments.slice(0,3) : expression.arguments
-        const args = arguments_.map((argument, i) => translate(argument,`arg${i}`))
+        const args = arguments_.map((argument, i) => argumentAt(translate(argument,`arg${i}`), expression.name, i, expression.arguments.length))
         const code = symbolicCall(expression.name,args,value,require)
         if (code !== undefined) {
           const name = canonicalFunction(expression.name)
@@ -187,7 +198,7 @@ export function compileSymbolic(lines: readonly ProgramLine[], program: ProgramR
       inputs.push(`pair ${name} = ${coordinate(value.point)};`)
       return { value, expression: name }
     }
-    const domain = expressionAt(expression.arguments[0],`${key}/arg0`,{ kind:'curve', ...curve })
+    const domain = argumentAt(expressionAt(expression.arguments[0],`${key}/arg0`), 'Point', 0, 1)
     const frame = curve.parameterization
     if (frame.kind === 'empty') return
     const parameter = program.pointInputs.get(row)?.parameters?.find(p => p.kind === frame.kind) ?? parameterAt(frame,value.point)
@@ -216,7 +227,7 @@ export function compileSymbolic(lines: readonly ProgramLine[], program: ProgramR
     const type = asyType(value,require)
     if (type && translated.expression !== name) {
       definitions.push(`${type} ${name} = ${translated.expression};${usesSnapshot ? ' // Includes evaluated snapshot values.' : ''}`)
-      translated = { value, expression: name, ...(translated.circle ? { circle:true as const } : {}) }
+      translated = { ...translated, value, expression: name }
     }
     rows.set(line.row,translated)
     if (line.name) names.set(line.name,translated)

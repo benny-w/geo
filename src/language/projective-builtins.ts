@@ -11,6 +11,7 @@ import { angleClass, angleValue, complexResiduals } from './projective-arithmeti
 import { complexNumber, cpCurve, cpCurveValue, cpPoint, cpPointValue, realScalar, scalar } from './projective-values'
 import { projectiveTrigonometry } from './projective-trigonometry'
 import type { Value } from './types'
+import { numberValue } from './values'
 
 const point = (p: ComplexPoint) => cpPointValue(p)
 const curve = (q: ComplexCurve) => cpCurveValue(q)
@@ -228,7 +229,10 @@ export function projectiveBuiltin(name: string, args: readonly Value[], context:
       return condition([determinant(rows)])
     }
     case 'IsDistinct': {
-      const points = args.filter(v => v.kind === 'point').map(cpPoint), sensitivity = args.at(-1)?.kind === 'number' ? realScalar(args.at(-1)!) : 0
+      const points = args.filter(v => v.kind === 'point').map(cpPoint)
+      const last = args[args.length - 1]
+      const numeric = (last.kind === 'number' || last.kind === 'curve') && numberValue(last)
+      const sensitivity = numeric ? realScalar(numeric) : 0
       if (points.length < 2) throw new Error('Two points are required.')
       const margin=2*10**(sensitivity-8)
       return { kind: 'condition', residuals: points.flatMap((p,i) => points.slice(i + 1).map(q => {

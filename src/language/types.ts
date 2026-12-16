@@ -11,8 +11,8 @@ import type { OrderedIntersections } from './constructions'
 
 export type Value =
   | { kind: 'condition'; residuals: readonly ConditionResidual[]; negated?: readonly ConditionResidual[] }
-  | { kind: 'number'; value: number; complex?: Complex; measurement?: DistanceMeasurement }
-  | ({ kind: 'curve'; distanceFallback?: number; complexDistanceFallback?: Complex } & Curve) // Point-name shorthand also supports numeric contexts.
+  | { kind: 'number'; value: number; complex?: Complex; measurement?: DistanceMeasurement; lineFallback?: { kind: 'curve' } & Curve }
+  | ({ kind: 'curve' } & Curve)
   | { kind: 'point'; point: Point }
   | Region
   | Angle

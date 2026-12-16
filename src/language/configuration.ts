@@ -9,7 +9,7 @@ import { parseCondition, type Expression } from './parser'
 import { evaluateInProgram, evaluateProgram, evaluateProgramTrial, parseProgram, type ProgramLine } from './program'
 import type { ProgramResult } from './types'
 import { getDependentRows, referencedNames } from './dependencies'
-import { distanceNamePairs } from './distance-shorthand'
+import { distanceNamePairs, pointPairArgument } from './distance-shorthand'
 import { boundedParameterValue } from '../geometry/parameterization'
 import { configurationSignature, sameConfiguration } from '../geometry/configuration-equivalence'
 import { isRestriction, restrictedPointOrigins, restrictionArgument } from './restrictions'
@@ -173,7 +173,7 @@ function inputSlots(lines: readonly ProgramLine[], initial: ProgramResult, store
         parameterCenter = 0.5 - (input.parameters?.find(p => p.kind === 'line')?.value ?? 0)
       }
       try {
-        const curve = evaluateInProgram(argument, initial, `configuration-curve:${line.row}`)
+        const curve = pointPairArgument(evaluateInProgram(argument, initial, `configuration-curve:${line.row}`), 'Point', 0, 1)
         if (curve.kind === 'curve') {
           const frame = curve.parameterization
           usable ||= frame.kind !== 'empty'
@@ -402,7 +402,7 @@ export async function findConfigurations(
     try {
       for (const slot of slots) {
         if (!slot.curve) continue
-        const curve = evaluateInProgram(slot.curve, latest, `configuration-curve:${slot.row}`)
+        const curve = pointPairArgument(evaluateInProgram(slot.curve, latest, `configuration-curve:${slot.row}`), 'Point', 0, 1)
         const input = inputs.get(slot.row)
         if (curve.kind !== 'curve' || !input) return false
         const parameter = input.parameters?.find(p => p.kind === curve.parameterization.kind)

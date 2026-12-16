@@ -4,7 +4,7 @@ import { circleRadius } from '../../geometry/circles'
 import { closestPoint } from '../../geometry/projection'
 import type { BuiltinFunction } from '../builtins'
 import { finite } from '../arithmetic'
-import { pointValue } from '../values'
+import { pointValue, segmentLength } from '../values'
 import { lineCurve } from './lines'
 import type { Value } from '../types'
 
@@ -30,9 +30,9 @@ function arcMeasure(name: string, measure: (radius: number, sweep: number) => nu
 
 function length(value: Value): number {
   if (value.kind === 'point') return Math.hypot(value.point.x, value.point.y)
-  const line = lineCurve(value)
-  if (line?.parameterization.segment) return Math.hypot(line.parameterization.direction.x, line.parameterization.direction.y)
   if (value.kind === 'curve') {
+    const segment = segmentLength(value)
+    if (segment !== undefined) return segment
     const radius = circleRadius(value)
     if (radius !== undefined) {
       const sweep = value.equation.kind === 'conic' && value.equation.arc ? Math.abs(value.equation.arc.sweep) : 2 * Math.PI

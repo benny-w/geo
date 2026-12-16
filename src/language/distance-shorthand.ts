@@ -4,11 +4,11 @@ import { namePattern } from './names'
 import type { Value } from './types'
 import type { Constructions } from './constructions'
 import { evaluateLine } from './builtins/lines'
-import { c } from '../geometry/complex'
-import { complexNumber } from './projective-values'
+import { c, sqrt } from '../geometry/complex'
+import { complexNumber, cpCurveValue } from './projective-values'
 import { distanceSquared, lift, lineThrough } from '../geometry/projective'
-import { sqrt } from '../geometry/complex'
-import { cpCurveValue } from './projective-values'
+import { functionCatalog } from './function-catalog'
+import { canonicalBuiltinFunction } from './function-aliases'
 
 const identifier = new RegExp(`^${namePattern}$`)
 const pairs = new Map<string, readonly (readonly [string, string])[]>()
@@ -27,30 +27,39 @@ export function distanceNamePairs(name: string): readonly (readonly [string, str
   return result
 }
 
-export function pointDistance(left: Extract<Value, { kind: 'point' }>, right: Extract<Value, { kind: 'point' }>): Extract<Value, { kind: 'number' }> {
-  if (left.point.cp || right.point.cp) return complexNumber(sqrt(distanceSquared(lift(left.point),lift(right.point))))
-  const value = Math.hypot(left.point.x - right.point.x, left.point.y - right.point.y)
-  if (!Number.isFinite(value)) throw createError('Undefined.')
-  return { kind: 'number', value }
+// A number wins in slots that admit either interpretation. Built-ins still
+// validate the full arguments and handle geometric degeneracies.
+export function pointPairArgument(value: Value, name: string, index: number, arity: number): Value {
+  if (value.kind !== 'number' || !value.lineFallback) return value
+  const overloads = functionCatalog[canonicalBuiltinFunction(name)] ?? []
+  const types = overloads.filter(types => types.length === arity)
+    .flatMap(types => types[index].split(' | '))
+  if (types.some(type => type === 'Number' || type === 'Integer' || type === 'Object')) return value
+  return types.some(type => type === 'Line' || type === 'Curve') ? value.lineFallback : value
 }
 
 export function pointPairValue(left: Extract<Value, { kind: 'point' }>, right: Extract<Value, { kind: 'point' }>,
   constructions?: Constructions, key = 'expression'): Value {
-  if (left.point.cp || right.point.cp) {
-    let line:Extract<Value,{kind:'curve'}>
-    try {line=cpCurveValue(lineThrough(lift(left.point),lift(right.point)))} catch {return pointDistance(left,right)}
-    try {
-      const z=distanceSquared(lift(left.point),lift(right.point)),distance=complexNumber(constructions?.squareRoot(z,`${key}/length`)??sqrt(z))
-      line={...line,distanceFallback:distance.value,complexDistanceFallback:distance.complex}
-    } catch { /* A projective join at infinity has no affine length. */ }
-    return constructions?.call('Line',[left,right],line,key)??line
+  const projective = left.point.cp || right.point.cp
+  const distance = (): Extract<Value, { kind: 'number' }> => {
+    if (projective) {
+      const squared = distanceSquared(lift(left.point), lift(right.point))
+      return complexNumber(constructions?.squareRoot(squared, `${key}/length`) ?? sqrt(squared))
+    }
+    const value = Math.hypot(left.point.x - right.point.x, left.point.y - right.point.y)
+    if (!Number.isFinite(value)) throw createError('Undefined.')
+    return { kind: 'number', value }
   }
-  const distance = pointDistance(left, right)
-  // A pair can have a finite length even when it cannot define a finite line.
-  let line: Extract<Value, { kind: 'curve' }>
-  try { line = evaluateLine([left, right], 'line') } catch { return distance }
-  const value = { ...line, distanceFallback: distance.value }
-  return constructions?.call('Line', [left, right], value, key) ?? value
+  const line = () => {
+    const value = projective ? cpCurveValue(lineThrough(lift(left.point), lift(right.point))) : evaluateLine([left, right], 'line')
+    constructions?.call('Line', [left, right], value, key)
+    return value
+  }
+  let length: ReturnType<typeof distance>
+  try { length = distance() } catch (error) {
+    try { return line() } catch { throw error }
+  }
+  try { return { ...length, lineFallback: line() } } catch { return length }
 }
 
 export function resolveVariable(name: string, lookup: (name: string) => Value,

@@ -30,6 +30,7 @@ import { circularPoints, projectiveDistance } from '../geometry/projective'
 import { projectiveIntersections } from '../geometry/projective-intersections'
 import { cpCurve } from './projective-values'
 import { projectivePointOnCurve } from '../geometry/projective-projection'
+import { pointPairArgument } from './distance-shorthand'
 
 export type PointResolver = (curve?: Extract<Value, { kind: 'curve' }>, initial?: Point) => Point
 export type SliderResolver = (range: SliderRange) => number
@@ -203,9 +204,12 @@ export function callBuiltin(call: Call, context: CallContext): Value {
     call.arguments.length < builtin.minArguments) throw builtin.argumentError()
   const args: Value[] = []
   const evaluatedContext: CallContext = { ...context, evaluate(expression, bindings) {
-    const value = context.evaluate(expression, bindings)
+    let value = context.evaluate(expression, bindings)
     const index = call.arguments.indexOf(expression)
-    if (index >= 0) args[index] = value
+    if (index >= 0) {
+      value = pointPairArgument(value, call.name, index, call.arguments.length)
+      args[index] = value
+    }
     return value
   } }
   let value: Value

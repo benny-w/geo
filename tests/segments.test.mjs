@@ -26,6 +26,33 @@ test('segments are bounded curve values with aliases, inline points, and depende
   assert.equal(formatValue(result.lineValues.get(5)), '2')
 })
 
+test('segment aliases supply their current lengths in numeric operations and keep bounded geometry', () => {
+  const lines = parseProgram(`A=(0,0)
+B=Point()
+s=Segment(A,B)
+t=s
+d=2t-1
+v=(sqrt(t),-t)
+c=Circle(A,t)
+r=Radius(c)
+h=Graph("x=t")
+u=Point(t)
+outside=IntersectList(t,Graph("x=4"))
+Ray(A,B)+1`)
+  for (const [point, length, intersectionCount] of [[{ x: 3, y: 4 }, 5, 0], [{ x: 6, y: 0 }, 6, 1]]) {
+    const result = evaluateProgram(lines, new Map([[2, point]]))
+    assert.deepEqual(result.errors.map(error => error.row), [12])
+    assert.equal(result.variables.get('t').kind, 'curve')
+    assert.equal(result.variables.get('d').value, 2 * length - 1)
+    assert.deepEqual(result.variables.get('v').point, { x: Math.sqrt(length), y: -length })
+    assert.equal(result.variables.get('r').value, length)
+    const { a, c } = result.variables.get('h').equation.line
+    assert.equal(c / a, length)
+    assert.equal(result.pointCurves.get(10).parameterization.segment, true)
+    assert.equal(result.variables.get('outside').items.length, intersectionCount)
+  }
+})
+
 test('shared drawing and picking paths stop at segment endpoints and clip to the viewport', () => {
   for (const [first, second] of [
     [[1, 2], [3, 4]], [[2, -4], [2, 3]], [[-4, 2], [3, 2]], [[0, 0], [1e-100, 1e-100]],

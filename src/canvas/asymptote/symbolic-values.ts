@@ -2,13 +2,14 @@
 import type { Point } from '../../geometry/types'
 import { realAffinePoint } from '../../geometry/projective'
 import type { Value } from '../../language/types'
+import { segmentLength } from '../../language/values'
 import { formatNumber } from '../../utils/format-number'
 
 export interface SymbolicValue {
   value: Value
   expression: string
   items?: readonly SymbolicValue[]
-  distance?: string
+  lineFallback?: () => string
   circle?: true
 }
 
@@ -38,13 +39,12 @@ export function asyType(value: Value, require: (name: string) => string): string
   }
 }
 
-export function numeric({ value, expression, distance }: SymbolicValue, require: (name: string) => string): string {
-  if (distance) return distance
+export function numeric({ value, expression }: SymbolicValue, require: (name: string) => string): string {
   if (value.kind === 'angle') {
     const sweep = `(${expression}).sweep`
     return `(${value.directed ? sweep : call('abs', sweep)} * 180/pi)`
   }
-  if (value.kind === 'curve' && value.distanceFallback !== undefined) return `length((${expression}).direction)`
+  if (value.kind === 'curve' && segmentLength(value) !== undefined) return `length((${expression}).direction)`
   if (value.kind === 'curve' && value.equation.kind === 'conic' && value.equation.arc) return call(require('geoArcLength'), expression)
   return expression
 }

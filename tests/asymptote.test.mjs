@@ -824,6 +824,20 @@ test('symbolic outermost line export uses all proven points and excludes coincid
  assert.match(source, /geoLinePath\(gExtent,/)
 })
 
+test('symbolic export uses dynamic distances and segment lengths while retaining shorthand lines', () => {
+  const source = exportSource(`A=(0,0)
+B=(3,4)
+d=AB
+s=Segment(A,B)
+c=Circle(A,s)
+P=Point(d)
+Q=(d,s)`, { ...settings, symbolic: true })
+  assert.match(source, /real d = length\(\(B-A\)\);/)
+  assert.match(source, /GeoCurve c = geoCircle\(A, length\(\(s\)\.direction\)\);/)
+  assert.match(source, /pair P = geoPointAt\(geoLine\(A, \(B-A\)\), P_t\);/)
+  assert.match(source, /pair Q = \(d, length\(\(s\)\.direction\)\);/)
+})
+
 test('arrow scaling resizes the directed angle decoration while preserving its arc', () => {
   const construction = 'A=(1,0)\nB=(0,0)\nC=(1,1)\na=DirectedAngle(A,B,C)'
   const anglePaths = source => source.split('\n').filter(line => /^path a(?:_\d+)? =/.test(line))

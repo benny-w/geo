@@ -125,6 +125,13 @@ test('inline inverse references retain coordinate queries, point-pair lengths, G
   assert.deepEqual(image.result.errors, [])
 })
 
+test('inverse constraints use the supporting line of a point-pair distance', () => {
+  const { original, image } = setup('O=(0,0)\nA=(2,1)\nB=(3,2)\nd=AB\nP=Point(d)')
+  assert.ok(Math.abs(image.result.variables.get('d').value - original.result.variables.get('d').value) < 1e-12)
+  near(image.getPoint('P'), invertPoint(original.getPoint('P'), inversion))
+  assert.equal(image.result.pointCurves.get(row(image, 'P')).equation.kind, 'conic')
+})
+
 test('native aliases, list-extracted curve constraints, and group movement use one set of inverse inputs', () => {
   const { image } = setup('O=(0,0)\nA=(2,1)\nB=(3,2)\nC=A\ncurves=[Circle(A,1)]\nP=Point(curves[0])')
   assert.match(image.source, /P = Point\(curves\[0\]\)/)

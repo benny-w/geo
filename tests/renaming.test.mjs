@@ -113,7 +113,7 @@ test('a rename cannot comment out its own definition or change dangling referenc
 })
 
 test('a reference conflict identifies the requested name, its original object, and the reference row', () => {
-  const source = 'A=(0,0)\nB=(2,0)\nAB'
+  const source = 'A=(0,0)\nB=(2,0)\nLine(A,AB)'
   const document = createDocument(source)
   assert.equal(document.renameObjects([{ row: 3, name: 'AB' }]),
     'Cannot rename the object on line 3 to “AB”. That name is already referenced on line 3.')

@@ -47,14 +47,15 @@ Custom label formatting is independent of identifier syntax.
 ### Point-pair shorthand
 
 An unknown identifier with a unique split into existing point names denotes their
-line: `A'B` means `Line(A',B)`. Spaced names work when ordinary implicit multiplication
-is undefined. Numeric contexts use distance instead: `g=AB` draws a line,
-`d=2AB` doubles the distance, and `Foot(P,AB)` uses the line. This includes aliases,
-calculated points, coordinates, radii, graph equations, and conditions. Coincident
-points yield distance zero instead of a line. Exact identifiers, failed definitions,
-and valid numeric/vector multiplication keep their meaning; explicit `A*B` never
-becomes shorthand. Ambiguous splits require explicit calls. Dependency tracking,
-rename, and clipboard operations preserve both interpretations.
+distance. For example, `d=AB` stores the distance from `A` to `B`, and `2AB` doubles
+it. Spaced names work when ordinary implicit multiplication is undefined. A line
+argument can use the supporting line, as in `Foot(P,AB)` or `Point(d)`. If the
+distance is undefined and a line exists, the pair denotes the line. Use
+`g=Line(A,B)` to draw the line explicitly. Coincident points give distance zero.
+Exact identifiers, failed definitions, and valid numeric/vector multiplication
+keep their meaning. Shorthand uses juxtaposition. Ambiguous splits require
+explicit calls. Dependency tracking, rename, and clipboard operations preserve
+both interpretations.
 
 ### Shared value rules
 
@@ -734,7 +735,10 @@ rotation angles. Both `Rotate((1,0),a,(0,0))` and
 
 `Segment(A, B)` returns a curve covering the line between two distinct points,
 including both endpoints. Arguments may be point variables or coordinate pairs.
-Segments support aliases and update when their endpoints move. Coincident endpoints
+Segments support aliases and update when their endpoints move. A segment keeps
+its bounded geometry in constructions and supplies its length to numeric
+operations. For `s=Segment(A,B)`, `Point(s)` uses the segment, `2s` doubles its
+length, and `Circle(A,s)` uses its length as the radius. Coincident endpoints
 report `Segment() requires two distinct points.` Internally, segments use a line
 with an optional inclusive coordinate inequality (`min <= x <= max` or
 `min <= y <= max`); drawing, picking, and intersections retain this restriction.
@@ -1159,6 +1163,6 @@ are native coordinate literals or `Point()` inputs; constrained points are nativ
 native input, and no preimage point definition is generated for these points.
 Other constructions continue to use hidden helpers for intersections, restrictions,
 coordinates and triangle centers. Derived points remain fixed. Implicit point pairs
-also accept point expressions, retaining the same line/distance fallback as point
+also accept point expressions, retaining the same distance/line fallback as point
 names, so generated constructions can use inline inverse coordinates. The original center is included separately as a
 marker, without applying inversion to it.

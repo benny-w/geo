@@ -4,6 +4,7 @@ import { triangleCenterFunctions } from '../../language/builtins/triangle-center
 import { canonicalBuiltinFunction, functionAlias } from '../../language/function-aliases'
 import { languagePreferences } from '../../language/preferences'
 import type { Value } from '../../language/types'
+import { numberValue } from '../../language/values'
 import { array, call, coordinate, numeric, real, type SymbolicValue } from './symbolic-values'
 
 type PointValue = Extract<Value, { kind: 'point' }>
@@ -65,11 +66,12 @@ export function symbolicCall(rawName: string, args: readonly SymbolicValue[], va
     case 'CP':
       if (count === 1) return a
       if (count === 0) return '(0,0)'
-      if (count === 2 && args.every(arg => arg.value.kind === 'number' && !arg.value.complex?.im)) return `(${a}, ${b})`
-      if (count === 3 && args.every(arg => arg.value.kind === 'number' && !arg.value.complex?.im)) return `((${a}, ${b})/${c})`
+      if (args.every(arg => { const number = numberValue(arg.value); return number && !number.complex?.im })) {
+        return count === 2 ? `(${n(0)}, ${n(1)})` : `((${n(0)}, ${n(1)})/${n(2)})`
+      }
       return
     case 'Complex':
-      return value.kind === 'number' && !value.complex?.im ? a : `(${a}, ${b})`
+      return value.kind === 'number' && !value.complex?.im ? n(0) : `(${n(0)}, ${n(1)})`
     case 'Trace': return a
     case 'Line': return kind(1) === 'curve' ? h('geoLine', a, direction(b)) : line(a,b)
     case 'Segment': return line(a,b,'1')
@@ -220,8 +222,9 @@ export function symbolicCall(rawName: string, args: readonly SymbolicValue[], va
     case 'IsIntersecting': return `(${intersection(a,b)}.length > 0)`
     case 'IsConcurrent': return h('geoConcurrent', a,b,c)
     case 'IsDistinct': {
-      const sensitivity = kind(count-1) === 'number' ? n(count-1) : '0'
-      return h('geoDistinct', vertices(kind(count-1) === 'number' ? args.slice(0,-1) : args), sensitivity)
+      const last = args[count-1].value
+      const hasSensitivity = (last.kind === 'number' || last.kind === 'curve') && numberValue(last)
+      return h('geoDistinct', vertices(hasSensitivity ? args.slice(0,-1) : args), hasSensitivity ? n(count-1) : '0')
     }
     case 'IsConvex': return h('geoConvex', vertices(args))
     case 'IsSeparated': return `(${h('geoEval',`(${c}).q`,a)}*${h('geoEval',`(${c}).q`,b)} < 0)`

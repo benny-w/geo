@@ -1,4 +1,4 @@
-/* Point-pair lines and fallback lengths preserve ordinary names, arithmetic, dependencies and renames. */
+/* Point-pair distances and fallback lines preserve ordinary names, arithmetic, dependencies and renames. */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { moduleUrl } from './helpers/load-source.mjs'
@@ -6,13 +6,14 @@ const { runProgram } = await import(moduleUrl('src/language/program.ts'))
 const { numberValue } = await import(moduleUrl('src/language/values.ts'))
 const { createDocument } = await import(moduleUrl('src/document/model.ts'))
 
-test('point-name shorthand prefers lines and falls back to lengths in numeric expressions and equations', () => {
+test('point-name shorthand displays distances and works in equations', () => {
   const result = runProgram(`A'=(0,0)\nB=(3,4)\nd=A'B\ne=A' B\nf=2A'B+1\nGraph("x=A'B")\nGraph("y=A' B")`)
   assert.deepEqual(result.errors, [])
-  assert.equal(result.variables.get('d').kind, 'curve')
-  assert.equal(numberValue(result.variables.get('d')).value, 5)
-  assert.equal(result.variables.get('e').kind, 'curve')
-  assert.equal(numberValue(result.variables.get('e')).value, 5)
+  for (const name of ['d', 'e']) {
+    assert.equal(result.variables.get(name).kind, 'number')
+    assert.equal(result.variables.get(name).value, 5)
+  }
+  assert.deepEqual(result.graphs.map(graph => graph.row), [1, 2, 6, 7])
   assert.equal(result.variables.get('f').value, 11)
   assert.equal(result.graphs.at(-1).equation.line.c, 1)
   for (const row of [3, 4, 5, 6, 7]) {
@@ -61,20 +62,21 @@ test('shorthand supplies construction frames and incidence, while numeric argume
   const result = runProgram(`A=(0,0)
 B=(3,4)
 C=(3,0)
-g=AB
+d=AB
+g=Trace(d)
 p=Foot(C,AB)
 h=PerpendicularLine(C,A B)
-q=Point(g)
+q=Point(d)
 c=Circle(A,AB)
 n=sqrt(AB)+AB/2
 v=(AB,-AB)
-IsOn(A,g)
-IsOn(B,g)
+IsOn(A,d)
+IsOn(B,d)
 Distance(C,AB)
 Distance(AB,Line(C,AB))
 `)
   assert.deepEqual(result.errors, [])
-  const g = result.variables.get('g')
+  const g = result.variables.get('g').object
   assert.deepEqual(g.parameterization, { kind: 'line', origin: { x: 0, y: 0 }, direction: { x: 3, y: 4 }, segment: false })
   for (const name of ['A', 'B']) assert.ok(result.isPointOnCurve(result.variables.get(name), g.equation))
   const foot = result.variables.get('p').point
@@ -82,10 +84,10 @@ Distance(AB,Line(C,AB))
   assert.deepEqual(result.variables.get('q').point, { x: 0, y: 0 })
   assert.equal(result.variables.get('n').value, Math.sqrt(5) + 2.5)
   assert.deepEqual(result.variables.get('v').point, { x: 5, y: -5 })
-  for (const row of [13, 14]) assert.ok(Math.abs(result.lineValues.get(row).value - 2.4) < 1e-12)
+  for (const row of [14, 15]) assert.ok(Math.abs(result.lineValues.get(row).value - 2.4) < 1e-12)
 })
 
-test('coincident shorthand falls back to zero; explicit lines do not acquire numeric coercion', () => {
+test('coincident shorthand gives zero and explicit lines remain geometric', () => {
   const result = runProgram('A=(1,2)\nB=(1,2)\nz=AB\nw=A B\nn=2AB+1\ng=Line(A,(2,2))\ng+1\n42')
   assert.deepEqual(result.errors.map(error => error.row), [7])
   assert.equal(result.variables.get('z').value, 0)
@@ -94,15 +96,15 @@ test('coincident shorthand falls back to zero; explicit lines do not acquire num
   assert.equal(result.lineValues.get(8).value, 42)
 })
 
-test('shorthand line aliases translate their free defining points once and keep dependent numeric lengths current', () => {
-  const doc = createDocument('A=(0,0)\nB=(3,4)\ng=AB\nh=A B\na=g\nd=2g')
+test('shorthand line fallbacks translate their finite defining point once and update dependent distances', () => {
+  const doc = createDocument('A=(0,0)\nI=CP(1,0,0)\ng=AI\nh=A I\na=g\nB=(3,4)\nd=AB')
   assert.deepEqual(doc.result.errors, [])
   const drag = doc.beginTranslation([3, 4, 5])
   assert.ok(drag)
   drag.move({ x: 2, y: 1 })
   assert.deepEqual(doc.getPoint('A'), { x: 2, y: 1 })
-  assert.deepEqual(doc.getPoint('B'), { x: 5, y: 5 })
-  assert.equal(doc.result.variables.get('d').value, 10)
+  assert.deepEqual(doc.getPoint('B'), { x: 3, y: 4 })
+  assert.equal(doc.result.variables.get('d').value, Math.sqrt(10))
   drag.cancel()
   assert.deepEqual(doc.getPoint('A'), { x: 0, y: 0 })
 })
@@ -133,4 +135,19 @@ test('a finite distance remains usable when the line coefficients overflow', () 
   assert.deepEqual(result.errors, [])
   assert.equal(result.variables.get('d').kind, 'number')
   assert.ok(Number.isFinite(result.variables.get('d').value))
+})
+
+test('point pairs use a line when their distance is undefined', () => {
+  const result = runProgram(`A=CP(0,0)
+B=CP(1,0)
+I=CP(1,0,0)
+d=AB
+g=AI
+h=AI+1
+`)
+  assert.deepEqual(result.errors.map(error => error.row), [6])
+  assert.equal(result.variables.get('d').kind, 'number')
+  assert.equal(result.variables.get('d').value, 1)
+  assert.equal(result.variables.get('g').kind, 'curve')
+  assert.ok(result.isPointOnCurve(result.variables.get('I'), result.variables.get('g').equation))
 })

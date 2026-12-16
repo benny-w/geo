@@ -21,7 +21,7 @@ function memory(source = base, appearance = appearancePresets.Sketch) {
 for (const preset of ['Sketch', 'Olympiad', 'Color']) {
   test(`${preset} colors agree for typed and complete circle, segment, line, and shorthand expressions`, t => {
     const appearance = appearancePresets[preset]
-    for (const expression of ['c=Circle(A,2)', 's=Segment(A,B)', 'g=Line(A,B)', 'g=AB']) {
+    for (const expression of ['c=Circle(A,2)', 's=Segment(A,B)', 'g=Line(A,B)', 'g=Line(A,AB)']) {
       const app = attributeApp(t, '', memory(base, appearance))
       const expected = expression.includes('Circle') ? appearance.conicColor : appearance.curveColor
       for (let end = 1; end <= expression.length; end++) app.edit(base + expression.slice(0, end))

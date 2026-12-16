@@ -8,6 +8,7 @@ import { dot, unitVector } from '../../geometry/vectors'
 import { lineCurve } from './lines'
 import type { Point } from '../../geometry/types'
 import type { BuiltinFunction } from '../builtins'
+import { numberValue } from '../values'
 
 const distinctArgumentError = () => errors.conditionArguments('IsDistinct',
   'two or more points, optionally followed by a finite real sensitivity')
@@ -61,14 +62,15 @@ export const conditionFunctions: Record<string, BuiltinFunction> = {
     minArguments: 2, argumentError: distinctArgumentError,
     evaluate(args) {
       const last = args[args.length - 1]
-      const sensitivity = last.kind === 'number' ? last.value : 0
-      const pointArgs = last.kind === 'number' ? args.slice(0, -1) : args
-      if (pointArgs.length < 2 || !Number.isFinite(sensitivity)) throw distinctArgumentError()
+      const sensitivity = last.kind === 'number' || last.kind === 'curve' ? numberValue(last) : undefined
+      const pointArgs = sensitivity ? args.slice(0, -1) : args
+      const margin = sensitivity?.value ?? 0
+      if (pointArgs.length < 2 || !Number.isFinite(margin)) throw distinctArgumentError()
       const points = pointArgs.map(value => {
         if (value.kind !== 'point') throw distinctArgumentError()
         return value.point
       })
-      return { kind: 'condition', residuals: distinctResiduals(points, sensitivity) }
+      return { kind: 'condition', residuals: distinctResiduals(points, margin) }
     },
   },
   IsContained: membershipCondition('IsContained'),

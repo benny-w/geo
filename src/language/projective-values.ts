@@ -4,12 +4,16 @@ import { homogeneous, lift, normalize, projectivePoint, realityTolerance, type C
 import { parameterizeEquation } from '../geometry/parameterization'
 import type { Equation } from '../geometry/types'
 import type { Value } from './types'
+import { segmentLength } from './values'
 
 export const complexNumber = (value: Complex): Extract<Value, { kind: 'number' }> => ({ kind: 'number', value: value.im === 0 ? value.re : NaN, complex: value })
 export function scalar(value: Value): Complex {
   if (value.kind === 'number') return value.complex ?? c(value.value)
   if (value.kind === 'angle' && value.complexClass) throw new Error('An angle class requires an explicit trigonometric operation.')
-  if (value.kind === 'curve' && value.distanceFallback !== undefined) return value.complexDistanceFallback??c(value.distanceFallback)
+  if (value.kind === 'curve') {
+    const length = segmentLength(value)
+    if (length !== undefined) return c(length)
+  }
   throw new Error('A scalar is required.')
 }
 export function cpPoint(value: Value): ComplexPoint {
@@ -54,7 +58,8 @@ export function isComplexDomain(value: Value): boolean {
 }
 export function promote(value: Value): Value {
   switch (value.kind) {
-    case 'number': return value.complex ? value : complexNumber(c(value.value))
+    case 'number': return value.complex ? value : { ...value, ...complexNumber(c(value.value)),
+      ...(value.lineFallback ? { lineFallback: { ...value.lineFallback, projective: cpCurve(value.lineFallback) } } : {}) }
     case 'point': return value.point.cp ? value : cpPointValue(lift(value.point))
     case 'curve': return value.projective ? value : { ...value,projective:cpCurve(value) }
     case 'list': return { kind: 'list', items: value.items.map(promote) }

@@ -5,10 +5,19 @@ import { angleDegrees } from '../geometry/angles'
 import type { Value } from './types'
 import { projectivePoint } from '../geometry/projective'
 
-// Angles and point-name lines keep their geometry until a numeric context requests a number.
+export function segmentLength({ parameterization }: Curve): number | undefined {
+  if (parameterization.kind === 'line' && parameterization.segment) {
+    return Math.hypot(parameterization.direction.x, parameterization.direction.y)
+  }
+}
+
+// Angles and segments retain their geometry until a numeric context requests a number.
 export function numberValue(value: Value): Extract<Value, { kind: 'number' }> | undefined {
   if (value.kind === 'number') return value
-  if (value.kind === 'curve' && value.distanceFallback !== undefined) return { kind: 'number', value: value.distanceFallback,...(value.complexDistanceFallback?{complex:value.complexDistanceFallback}:{}) }
+  if (value.kind === 'curve') {
+    const length = segmentLength(value)
+    if (length !== undefined) return { kind: 'number', value: finite(length) }
+  }
   if (value.kind === 'angle') return { kind: 'number', value: angleDegrees(value) }
 }
 
