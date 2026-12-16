@@ -146,6 +146,8 @@ Adjust print sizes under **Geometry**, and use **Labels** and **Axes** to finish
 the layout. Export presets live in **Settings → Asymptote styles**.
 Use **Copy source to clipboard** to paste the source into an editor, or
 **Download .asy** to save a file directly.
+For Art of Problem Solving, enable **AoPS compatibility** and paste the copied
+source between `[asy]` and `[/asy]`.
 For an editable construction, enable **Symbolic Asymptote** beside the export
 actions and edit the inputs and clipping corners near the top of the file.
 Render with an Asymptote installation:

@@ -13,7 +13,7 @@ export function validateAsymptoteSettings(value: unknown): AsymptoteSettings | u
   if (!record(value) || !range(value.unitSizeCm, 1e-6, 10000) || !range(value.fontSizePt, 1, 144) ||
     typeof value.automatic !== 'boolean' || !record(value.labelSizes) || Object.keys(value.labelSizes).length > 10000 ||
     !Object.values(value.labelSizes).every(v => range(v, 1, 144))) return
-  for (const key of ['labelOutline', 'hideShading', 'symbolic']) if (value[key] !== undefined && typeof value[key] !== 'boolean') return
+  for (const key of ['labelOutline', 'hideShading', 'symbolic', 'aopsCompatible']) if (value[key] !== undefined && typeof value[key] !== 'boolean') return
   for (const key of ['pointScale', 'strokeScale']) if (value[key] !== undefined && !range(value[key], 1e-8, 1e6)) return
   for (const key of ['pointSize', 'strokeWidth', 'arrowSize', 'angleSize', 'markerSize']) {
     const size = value[key]

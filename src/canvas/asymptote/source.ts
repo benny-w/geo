@@ -110,7 +110,7 @@ export function asymptoteSource(ctx: CanvasRenderingContext2D, scene: AsymptoteS
   const options = exportLabelOptions(settings, view.scale, scene.labelPlacements)
   const pointLabels = new Map<DiagramObject, ExportLabel>(), labels: string[] = []
   const layouts = labelLayouts(ctx, view, layoutObjects, scene.labels, options)
-  const outline = settings.labelOutline !== false && layouts.length ? unique('outlinedLabel') : undefined
+  const outline = options.outline && layouts.length ? unique('outlinedLabel') : undefined
   const dotLabel = outline && layouts.some(layout => objects.some(object => object.row === layout.row && (object.labelKey ?? '') === layout.key && object.equation.kind === 'point')) ? unique('dotLabel') : undefined
   const pixelsToPoints = settings.unitSizeCm * 72 / 2.54 / view.scale
   const fontPen = (size: number) => size === settings.fontSizePt ? '' : `+fontsize(${number(size)})`
@@ -241,10 +241,10 @@ export function asymptoteSource(ctx: CanvasRenderingContext2D, scene: AsymptoteS
     '// Coordinates are in world units.',
     ...(compiler ? ['import geometry;'] : []),
     ...(usesGraph || constructionHelpers.some(line => line.includes('graph(')) ? ['import graph;'] : []),
-    'usepackage("amsmath");',
-    // An enclosing LaTeX document can supply these symbols through unicode-math.
-    `texpreamble(${asyString('\\makeatletter\\@ifpackageloaded{unicode-math}{}{\\usepackage{amssymb}}\\makeatother')});`,
-    'usepackage("xcolor");',
+    ...(settings.aopsCompatible ? [] : ['usepackage("amsmath");',
+      // An enclosing LaTeX document can supply these symbols through unicode-math.
+      `texpreamble(${asyString('\\makeatletter\\@ifpackageloaded{unicode-math}{}{\\usepackage{amssymb}}\\makeatother')});`,
+      'usepackage("xcolor");']),
     ...(outline ? ['usepackage("contour");',
       `texpreamble(${asyString(`\\contourlength{${number(1.5 / 14)}em}`)});`] : []),
     `unitsize(${number(settings.unitSizeCm)}cm);`,

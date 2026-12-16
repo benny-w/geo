@@ -983,6 +983,34 @@ test('symbolic output is opt-in, undoable, and independent of the selected print
   assert.equal(await app.copySource(), symbolic)
 })
 
+test('AoPS compatibility switches exported source and restores the print outline setting when turned off', async t => {
+  const app = previewApp(t, 'A=(0,0)')
+  const { aops, outline } = app.asymptoteNodes
+  assert.equal(aops.checked, false)
+  assert.equal(outline.checked, true)
+  assert.match(await app.copySource(), /texpreamble\(|usepackage\("contour"\)/)
+
+  aops.checked = true; emit(aops, 'change')
+  assert.equal(outline.disabled, true)
+  assert.equal(outline.checked, false)
+  const source = await app.copySource()
+  assert.doesNotMatch(source, /texpreamble\(|usepackage\(|contour|outlinedLabel/)
+  assert.match(source, /dot\("\$A\$"/)
+
+  app.undo()
+  assert.equal(aops.checked, false)
+  assert.equal(outline.checked, true)
+  app.undo(true)
+  app.asymptoteNodes['style-preset'].value = 'builtin:Default'; emit(app.asymptoteNodes['style-preset'], 'change')
+  app.close(); app.reopen()
+  assert.equal(aops.checked, true)
+  assert.equal(outline.disabled, true)
+  aops.checked = false; emit(aops, 'change')
+  assert.equal(outline.disabled, false)
+  assert.equal(outline.checked, true)
+  assert.match(await app.copySource(), /usepackage\("contour"\)/)
+})
+
 test('the toolbar hides in the Asymptote wizard and returns on close and disposal', t => {
   const app = pointApp(t, 'A=(0,0)')
   emit(app.asymptoteToggle, 'click')

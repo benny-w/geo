@@ -10,7 +10,7 @@ const { emptyWorkspace } = await import(moduleUrl('src/project-storage.ts'))
 const { asymptoteObjects } = await import(moduleUrl('src/canvas/asymptote/source.ts'))
 const { defaultAttributes } = await import(moduleUrl('src/presentation/attributes.ts'))
 
-const preferences = () => ({ unitSizeCm: 1.25, fontSizePt: 10, labelSizes: { '1:': 12 }, automatic: true, symbolic: true,
+const preferences = () => ({ unitSizeCm: 1.25, fontSizePt: 10, labelSizes: { '1:': 12 }, automatic: true, symbolic: true, aopsCompatible: true,
   axes: { ...defaultAsymptoteAxes(), visible: true, scalePercent: 150 },
   pointSize: { value: 2, unit: 'mm' }, strokeWidth: { value: 0.7, unit: 'pt' }, presetId: 'builtin:Sketch',
   arrowSize: { value: 5, unit: 'bp' }, angleSize: { value: 4, unit: 'mm' }, markerSize: { value: 120, unit: '%' },
@@ -47,7 +47,7 @@ test('export preferences round trip outside undo history, including paper layout
 
 test('damaged optional export preferences do not prevent restoring the document', () => {
   for (const patch of [{ unitSizeCm: 0 }, { pointSize: { value: 2, unit: 'unknown' } }, { axes: { ...defaultAsymptoteAxes(), scalePercent: -1 } },
-    { layout: { ...preferences().layout, frame: { left: 1, right: -1, top: 2, bottom: -2 } } }, { appearance: { pointColor: 'invalid' } }, { symbolic: 'true' }]) {
+    { layout: { ...preferences().layout, frame: { left: 1, right: -1, top: 2, bottom: -2 } } }, { appearance: { pointColor: 'invalid' } }, { symbolic: 'true' }, { aopsCompatible: 'true' }]) {
     const settings = { ...preferences(), ...patch }
     assert.equal(validateAsymptoteSettings(settings), undefined)
     const state = emptyWorkspace(); state.document.source = 'A=(0,0)'

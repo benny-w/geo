@@ -428,6 +428,28 @@ test('rendered PDF bounds tightly enclose an offset diagram independently of can
 })
 
 const hasGhostscript = spawnSync('gs', ['--version'], { encoding: 'utf8' }).status === 0
+test('AoPS exports compile native Greek labels with only the default LaTeX packages', { skip: !hasAsymptote || !hasGhostscript }, () => {
+  const directory = mkdtempSync(join(tmpdir(), 'geometry-asy-aops-'))
+  try {
+    for (const symbolic of [false, true]) {
+      const drawing = scene('A=(0,0)\nB=(2,1)\ns=Segment(A,B)', symbolic)
+      drawing.objects[0].attributes = { ...defaultAttributes, label: String.raw`\omega` }
+      drawing.objects[2].attributes = { ...defaultAttributes, label: String.raw`$\frac{\alpha}{2}$` }
+      const source = asymptoteSource(measureContext(), drawing, { ...settings, symbolic, aopsCompatible: true })
+      assert.doesNotMatch(source, /texpreamble\(|usepackage\(|contour|outlinedLabel/)
+      assert.ok(source.includes(String.raw`dot("$\omega$", A,`))
+      writeFileSync(join(directory, 'aops.asy'), source)
+      const compiled = spawnSync('asy', ['-f', 'pdf', '-noV', 'aops.asy'], { cwd: directory, encoding: 'utf8', timeout: 30000 })
+      assert.equal(compiled.status, 0, `${compiled.stdout}\n${compiled.stderr}`)
+      const extracted = spawnSync('gs', ['-q', '-dBATCH', '-dNOPAUSE', '-sDEVICE=txtwrite', '-o', '-', 'aops.pdf'],
+        { cwd: directory, encoding: 'utf8', timeout: 30000 })
+      assert.equal(extracted.status, 0, extracted.stderr)
+      assert.match(extracted.stdout, /ω/)
+      assert.match(extracted.stdout, /α/)
+    }
+  } finally { rmSync(directory, { recursive: true, force: true }) }
+})
+
 test('native Asymptote renders the omega glyph in both source modes', { skip: !hasAsymptote || !hasGhostscript }, () => {
   const directory = mkdtempSync(join(tmpdir(), 'geometry-asy-latex-label-'))
   try {

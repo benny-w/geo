@@ -481,6 +481,11 @@ controls. **Copy source to clipboard** and **Download .asy** stay visible below
 the settings and generate fresh source from the current figure on each click.
 An edit during source preparation cancels the pending export.
 
+Enable **AoPS compatibility** beside the export buttons for the Art of Problem
+Solving website. It uses the renderer’s built-in LaTeX commands for math labels
+and turns off white label outlines and custom LaTeX preambles. The checkbox saves
+with the project and is independent of export style presets.
+
 Asymptote styles apply physical width/height and export typography while retaining
 unitsize, diagram position, and temporary Canvas appearance. New sessions start
 from the built-in export style unless project preferences are restored; there is

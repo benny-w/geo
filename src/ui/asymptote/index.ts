@@ -40,7 +40,7 @@ export function createAsymptoteWizard(element: HTMLElement, toggle: HTMLButtonEl
   const axisInputs = Object.fromEntries(['grid', 'ticks', 'numbers', 'axis-scale', 'step-x', 'step-y', 'axis-style', 'axis-x', 'axis-y', 'axis-font', 'origin-x', 'origin-y'].map(key => [key, find<HTMLInputElement>(`.asymptote-${key}`)]))
   const font = find<HTMLInputElement>('.asymptote-font'), automatic = find<HTMLInputElement>('.asymptote-automatic')
   const outline = find<HTMLInputElement>('.asymptote-outline'), hideShading = find<HTMLInputElement>('.asymptote-hide-shading')
-  const symbolic = find<HTMLInputElement>('.asymptote-symbolic')
+  const symbolic = find<HTMLInputElement>('.asymptote-symbolic'), aops = find<HTMLInputElement>('.asymptote-aops')
   const labels = find<HTMLElement>('.asymptote-labels'), status = find<HTMLOutputElement>('.asymptote-status')
   const preset = find<HTMLSelectElement>('.asymptote-preset')
   const stylePreset = find<HTMLSelectElement>('.asymptote-style-preset')
@@ -99,8 +99,8 @@ export function createAsymptoteWizard(element: HTMLElement, toggle: HTMLButtonEl
   stylePreset.addEventListener('change', () => {
     const selected = listAsymptotePresets(getSettings().customAsymptotePresets).find(entry => entry.id === stylePreset.value)
     if (!selected) return
-    const { layout, clipBounds, unitSizeCm, appearance, presetId, symbolic } = settings
-    settings = { ...createAsymptoteSettings(selected.defaults), layout, clipBounds, unitSizeCm, appearance, presetId, symbolic, stylePresetId: selected.id }
+    const { layout, clipBounds, unitSizeCm, appearance, presetId, symbolic, aopsCompatible } = settings
+    settings = { ...createAsymptoteSettings(selected.defaults), layout, clipBounds, unitSizeCm, appearance, presetId, symbolic, aopsCompatible, stylePresetId: selected.id }
     applyDefaultSizing(settings, selected.defaults)
     restore({ settings }, true)
   }, options)
@@ -110,6 +110,12 @@ export function createAsymptoteWizard(element: HTMLElement, toggle: HTMLButtonEl
     for (const key of ['grid', 'ticks', 'numbers'] as const) axisInputs[key].checked = value[key]
     for (const [key, v] of [['axis-scale', value.scalePercent], ['step-x', value.stepX], ['step-y', value.stepY], ['axis-font', value.fontSizePt],
       ['axis-style', value.style], ['axis-x', value.labelX], ['axis-y', value.labelY], ['origin-x', concise(value.origin.x)], ['origin-y', concise(value.origin.y)]] as const) axisInputs[key].value = typeof v === 'number' ? concise(v) : v
+  }
+  function renderOutputOptions() {
+    symbolic.checked = !!settings.symbolic
+    aops.checked = !!settings.aopsCompatible
+    outline.disabled = aops.checked
+    outline.checked = !aops.checked && settings.labelOutline !== false
   }
   function invalidate() {
     generation++
@@ -138,8 +144,8 @@ export function createAsymptoteWizard(element: HTMLElement, toggle: HTMLButtonEl
     invalidInputs.clear()
     for (const input of [unitSize, font, ...dimensions.inputs, ...Object.values(axisInputs)]) input.setAttribute('aria-invalid', 'false')
     unitSize.value = concise(settings.unitSizeCm); font.value = concise(settings.fontSizePt)
-    automatic.checked = settings.automatic; outline.checked = settings.labelOutline !== false; hideShading.checked = !!settings.hideShading
-    symbolic.checked = !!settings.symbolic
+    automatic.checked = settings.automatic; hideShading.checked = !!settings.hideShading
+    renderOutputOptions()
     renderAppearancePresets()
     renderAxes(); actions.axesVisible?.(settings.axes!.visible)
     dimensions.render(); renderCrop(); renderLabels(); renderStylePresets(); preview(record, true)
@@ -198,8 +204,8 @@ export function createAsymptoteWizard(element: HTMLElement, toggle: HTMLButtonEl
     unitSize.value = concise(settings.unitSizeCm)
     renderAxes(); actions.axesVisible?.(settings.axes!.visible)
     font.value = concise(settings.fontSizePt); automatic.checked = settings.automatic
-    outline.checked = settings.labelOutline !== false; hideShading.checked = !!settings.hideShading
-    symbolic.checked = !!settings.symbolic
+    hideShading.checked = !!settings.hideShading
+    renderOutputOptions()
     dimensions.render()
     renderAppearancePresets()
     renderStylePresets()
@@ -270,6 +276,10 @@ export function createAsymptoteWizard(element: HTMLElement, toggle: HTMLButtonEl
   outline.addEventListener('change', () => { settings.labelOutline = outline.checked; preview() }, options)
   hideShading.addEventListener('change', () => { settings.hideShading = hideShading.checked; preview() }, options)
   symbolic.addEventListener('change', () => { settings.symbolic = symbolic.checked; preview(true, true) }, options)
+  aops.addEventListener('change', () => {
+    settings.aopsCompatible = aops.checked
+    renderOutputOptions(); preview(true, true)
+  }, options)
   preset.addEventListener('change', () => {
     if (preset.value === 'saved:appearance') return
     const selected = presets.find(entry => entry.id === preset.value)
