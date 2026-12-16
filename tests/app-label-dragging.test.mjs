@@ -262,18 +262,25 @@ test('polygon labels and aliases have independent placements', t => {
   assertEditorSource(app.input, source)
 })
 
-test('curve attachment follows deformation and placements restore with saved undo history', t => {
+test('circle labels drag around the curve and retain their new attachment through deformation and saving', t => {
   const entries = new Map(), storage = { getItem: key => entries.get(key) ?? null, setItem: (key, value) => entries.set(key, value) }
-  const app = setup(t, 'c=Circle((0,0),2)', storage)
+  const source = 'c=Circle((0,0),2)'
+  const app = setup(t, source, storage)
   app.open(1)
   app.set('label-visible', true)
   const before = labelNamed(app.render(), 'c'), from = grab(before)
-  app.gesture(from, shift(from, 60, 40))
+  const target = shift(from, 260 - before.x, 405 - before.y)
+  app.gesture(from, target, 'pointercancel')
+  assert.deepEqual(labelNamed(app.render(), 'c'), before)
+  app.gesture(from, target)
   const moved = labelNamed(app.render(), 'c')
+  assert.ok(Math.hypot(moved.x - 260, moved.y - 405) < 1e-9)
+  assertEditorSource(app.input, source)
   app.edit('c=Circle((1,0),3)')
   const changed = labelNamed(app.render(), 'c')
-  assert.ok(Math.abs(changed.x - moved.x - 60 - 60 / Math.sqrt(2)) < 1e-9)
-  assert.ok(Math.abs(changed.y - moved.y + 60 / Math.sqrt(2)) < 1e-9)
+  // The new attachment is in the (-4/5, 3/5) screen direction from the center.
+  assert.ok(Math.abs(changed.x - moved.x - (60 - 60 * 4 / 5)) < 1e-9)
+  assert.ok(Math.abs(changed.y - moved.y - 60 * 3 / 5) < 1e-9)
   emit(app.browser.window, 'pagehide')
   app.dispose()
   const restored = setup(t, '', storage)
@@ -283,6 +290,30 @@ test('curve attachment follows deformation and placements restore with saved und
   restored.undo()
   assert.deepEqual(labelNamed(restored.render(), 'c'), before)
   restored.dispose()
+})
+
+test('ellipse labels are limited to 120 CSS pixels along the nearest-point normal', t => {
+  const app = setup(t, 'e=Graph("x^2/9+y^2/2.25=1")')
+  app.open(1)
+  app.set('label-visible', true)
+  const before = labelNamed(app.render(), 'e'), from = grab(before)
+  const foot = [400 - 180 / Math.SQRT2, 300 + 90 / Math.SQRT2]
+  const normal = [-1 / Math.sqrt(5), 2 / Math.sqrt(5)]
+  const target = shift(foot, 160 * normal[0], 160 * normal[1])
+  app.gesture(from, shift(from, target[0] - before.x, target[1] - before.y))
+  const moved = labelNamed(app.render(), 'e')
+  const expected = shift(foot, 120 * normal[0], 120 * normal[1])
+  assert.ok(Math.hypot(moved.x - expected[0], moved.y - expected[1]) < 1e-8)
+})
+
+test('arc labels attach to an endpoint when dragged beyond the visible sweep', t => {
+  const app = setup(t, 'a=Arc((2,0),(6/5,8/5),(0,2))')
+  app.open(1)
+  app.set('label-visible', true)
+  const before = labelNamed(app.render(), 'a'), from = grab(before)
+  app.gesture(from, shift(from, 220 - before.x, 180 - before.y))
+  const moved = labelNamed(app.render(), 'a')
+  assert.ok(Math.hypot(moved.x - 280, moved.y - 180) < 1e-8)
 })
 
 test('dragging a reused point label captures an attachment on its new curve', t => {

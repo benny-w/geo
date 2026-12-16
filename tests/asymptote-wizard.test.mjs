@@ -722,6 +722,23 @@ test('infinite-line labels can be dragged along their line directly and retain t
   assertEditorSource(app.input, source)
 })
 
+test('preview circle labels slide to a new attachment and export from there', async t => {
+  const app = previewApp(t, 'c=Circle((0,0),2)')
+  emit(app.elements['.editor-visibility-lines'].children[0].children[0], 'contextmenu')
+  const visible = app.popupElements['.attributes-label-visible']
+  visible.checked = true; emit(visible, 'change')
+  const initial = app.previewLabels().find(label => label.text === 'c')
+  const before = await app.copySource()
+  app.labelGesture(initial, -225, 100)
+  const moved = app.previewLabels().find(label => label.text === 'c')
+  assert.ok(Math.hypot(moved.x - initial.x + 225, moved.y - initial.y - 100) < 1e-8)
+  const exported = await app.copySource()
+  assert.notEqual(exported, before)
+  app.close(); app.reopen()
+  assert.deepEqual(app.previewLabels().find(label => label.text === 'c'), moved)
+  assert.equal(await app.copySource(), exported)
+})
+
 test('a full replacement of a definition does not reuse its old wizard placement', t => {
   const source = 'A=(0,0)\nB=(2,0)'
   const app = previewApp(t, source)

@@ -18,11 +18,13 @@ import type { DisplayedGraph } from '../language/types'
 import type { DiagramObject } from './rendering/renderer'
 import { bindInteraction, type ObjectDrag } from './interaction'
 import { draw } from './rendering/renderer'
-import { hitTestLabels, labelAnchor, labelId, labelLayouts, limitLabelOffset, type ScreenLabel, type WorldLabel, type LabelOptions } from './rendering/labels'
+import { hitTestLabels, labelAnchor, labelId, labelLayouts, limitLabelOffset, type LabelLayout, type ScreenLabel, type WorldLabel, type LabelOptions } from './rendering/labels'
 import { labelFont } from './rendering/label-text'
 import { parameterAt, pointAt } from '../geometry/parameterization'
+import { closestPoint } from '../geometry/projection'
 import type { LabelPlacement } from '../presentation/attributes'
 import { hitTestEquations, hitTestPoints, hitTestRectangle } from './rendering/hit-test'
+import { displayedEquation } from './rendering/paths'
 import { hitSelectionIndicator } from './rendering/selection'
 import { toWorld, toScreen, visibleBounds, type ScreenPoint, type ScreenRect, type View, viewContainingPoints, viewRevealingPoint, type ViewState } from './view'
 import { getSettings } from '../settings/model'
@@ -40,6 +42,25 @@ import { axisHit, drawExportAxes } from './asymptote/axes'
 import type { CanvasImage, ImagePlacement } from '../document/images'
 import { createImageRenderer, pickImage } from './rendering/images'
 import { resizeCursor } from './rendering/resize-handles'
+
+function draggedLabelPlacement(label: LabelLayout, graph: DiagramObject | undefined, origin: ScreenPoint, view: View): LabelPlacement {
+  let anchor = label.anchor, parameter = label.placement?.parameter
+  const frame = graph?.parameterization
+  if (graph && frame && frame.kind !== 'empty') {
+    let projected: Point | undefined
+    if (graph.equation.kind === 'conic') {
+      projected = closestPoint(displayedEquation(graph.equation, view, graph.attributes), toWorld(origin, view))
+    } else if (frame.kind === 'line' && !frame.segment && !frame.ray) {
+      projected = toWorld(origin, view)
+    }
+    if (projected) {
+      const next = parameterAt(frame, projected, parameter)
+      const point = pointAt(frame, next)
+      if (point) { parameter = next; anchor = toScreen(point, view) }
+    }
+  }
+  return { parameter, offset: limitLabelOffset({ x: origin.x - anchor.x, y: origin.y - anchor.y }, label.fontSize) }
+}
 
 export interface ObjectDragging {
   targets(): ReadonlyMap<number, readonly number[]>
@@ -196,16 +217,13 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
     const start = toScreen(toWorld(pointer, previewView), frameView)
     const before = dragging.placements()[labelId(row, label.key)]
     const graph = getGraphs().find(graph => graph.row === row && (graph.labelKey ?? '') === label.key)
-    const frame = graph?.parameterization
     let moved = false
     return {
       move(pointer) {
         const position = toScreen(toWorld(pointer, previewView), frameView)
         const origin = { x: label.origin.x + position.x - start.x, y: label.origin.y + position.y - start.y }
-        const parameter = frame?.kind === 'line' && !frame.segment && !frame.ray ? parameterAt(frame, toWorld(origin, frameView)) : label.placement?.parameter
-        const anchor = parameter && frame && parameter.kind === frame.kind ? toScreen(pointAt(frame, parameter)!, frameView) : label.anchor
         moved = true
-        dragging.move(row, label.key, { parameter, offset: limitLabelOffset({ x: origin.x - anchor.x, y: origin.y - anchor.y }, label.fontSize) })
+        dragging.move(row, label.key, draggedLabelPlacement(label, graph, origin, frameView))
         invalidate()
       },
       finish(cancelled) { if (moved && cancelled) { dragging.move(row, label.key, before); invalidate() } },
@@ -487,24 +505,13 @@ export function createViewport(canvas: HTMLCanvasElement, getGraphs: () => (Disp
     if (label && label.row !== undefined) {
       const dragging = options.labelDragging!
       const row = label.row
-      const offset = { x: label.origin.x - label.anchor.x, y: label.origin.y - label.anchor.y }
       const graph = getGraphs().find(graph => graph.row === row && (graph.labelKey ?? '') === label.key)
-      const frame = graph?.parameterization
-      const line = frame?.kind === 'line' && !frame.segment && !frame.ray ? frame : undefined
       let started = false
       return {
         move(position) {
           if (!started) { dragging.start(); started = true }
           const origin = { x: label.origin.x + position.x - pointer.x, y: label.origin.y + position.y - pointer.y }
-          if (line) {
-            const parameter = parameterAt(line, toWorld(origin, view))
-            const anchor = toScreen(pointAt(line, parameter)!, view)
-            dragging.move(row, label.key, { parameter, offset: limitLabelOffset({ x: origin.x - anchor.x, y: origin.y - anchor.y }, label.fontSize) })
-          } else {
-            dragging.move(row, label.key, { ...label.placement, offset: limitLabelOffset({
-              x: offset.x + position.x - pointer.x, y: offset.y + position.y - pointer.y,
-            }, label.fontSize) })
-          }
+          dragging.move(row, label.key, draggedLabelPlacement(label, graph, origin, view))
         },
         finish(cancelled) { if (started) dragging.finish(cancelled) },
       }

@@ -333,12 +333,15 @@ label’s font size, independently of zoom and display density. Saved offsets us
 CSS pixels at a 14px reference font. Point labels keep enough clearance for their
 marker size. Default point labels move clear of angle markers when there is
 room. Infinite-line labels can use a screen edge or a retained point on the
-full line. Curve anchors keep their construction parameter; offscreen anchors hide
-labels until they return. Selected labels drag individually without moving geometry,
-with offsets limited to 120 CSS pixels at the displayed font size. Infinite-line
-label dragging relocates the attachment along the entire line and selects
-fixed-on-line mode. Completed label drags save and undo; cancelled ones restore
-placement. Unselected labels do not intercept drag gestures.
+full line. Dragging an infinite-line or conic label slides its attachment to
+the nearest point on the curve, including the endpoints of a circular arc.
+Dragging an infinite-line label selects fixed-on-line mode. Saved attachments
+follow the geometry as it changes, and labels can go offscreen as the view
+moves. Selected labels drag individually without moving geometry, with offsets
+limited to 120 CSS pixels at the displayed font size. Completed label drags
+save and undo. Cancelling a drag restores the previous placement. Unselected
+labels do not intercept drag gestures. Infinite-line and conic labels also
+slide along their curves in the Asymptote preview.
 
 Rename uses the same reference-update operation from the canvas menu or Enter.
 The popup pre-fills a separate **Label** field for labels that differ from the
