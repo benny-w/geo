@@ -5,6 +5,7 @@ import { moduleUrl } from './helpers/load-source.mjs'
 
 const { runProgram } = await import(moduleUrl('src/language/program.ts'))
 const { createDocument } = await import(moduleUrl('src/document/model.ts'))
+const { Constructions } = await import(moduleUrl('src/language/constructions.ts'))
 const { evaluateExpression } = await import(moduleUrl('src/language/evaluator.ts'))
 const { parseStatement } = await import(moduleUrl('src/language/parser.ts'))
 const { languagePreferences } = await import(moduleUrl('src/language/preferences.ts'))
@@ -99,6 +100,39 @@ test('restrictions reevaluate named candidate conditions without treating them a
   near(result.variables.get('D').point, { x: 0, y: 1 })
   near(result.variables.get('P').point, { x: Math.sqrt(3), y: 1 })
   assert.deepEqual(result.dependencyGraph.dependencies.get(4), new Set([2, 3]))
+})
+
+test('tracked restriction trials leave unrelated downstream constructions to the document pass', () => {
+  let downstreamCalls = 0
+  const call = Constructions.prototype.call
+  Constructions.prototype.call = function (name, args, value, key, expression) {
+    if (key === 'name:D') downstreamCalls++
+    return call.call(this, name, args, value, key, expression)
+  }
+  try {
+    const result = runProgram(`P=Point(Circle((0,0),2))
+c=Circle((0,0),1)
+g=Line(P,(0,0))
+X=Intersect(g,c,1)
+Restrict(P,X.x==0)
+D=Line(P,(4,5))`)
+    assert.deepEqual(result.errors, [])
+    assert.ok(Math.abs(result.variables.get('X').point.x) < 1e-9)
+    assert.ok(result.isPointOnCurve(result.variables.get('P'), result.variables.get('D').equation))
+    assert.ok(downstreamCalls > 0 && downstreamCalls <= 3, `${downstreamCalls} downstream constructions`)
+  } finally { Constructions.prototype.call = call }
+})
+
+test('inline restriction selectors see the later definitions that establish trivial intersections', () => {
+  const result = runProgram(`P=Point()
+${curves}
+Restrict(P,P==Intersect(a,b))
+hits=IntersectList(a,b)
+T=hits[0]`)
+  assert.deepEqual(result.errors, [])
+  near(result.variables.get('T').point, { x: 1, y: 0 })
+  near(result.variables.get('P').point, { x: -1, y: 0 })
+  assert.equal(result.restrictionSatisfaction.get(4), 100)
 })
 
 test('prepared conditions update and recover during dragging, with snapshot rollback', () => {

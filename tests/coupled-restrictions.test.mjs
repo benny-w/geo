@@ -316,6 +316,26 @@ test('live continuation has a small fixed budget and never launches distant fall
   assert.ok(coordinates.every(x => Math.hypot(...x) < 1e-4), 'a flat derivative launched a global search')
 })
 
+test('pointer jitter retains an isolated coupled result and a longer drag can change roots', () => {
+  const document = createDocument(`P=Point(Line((0,0),(1,0)))
+Q=Point(Line((0,1),(1,1)))
+Restrict(P,P.x^2==1 && P.x<=Q.x)
+Restrict(Q,Q.x==P.x+1)`)
+  assert.deepEqual(document.result.errors, [])
+  const before = document.snapshot(), initial = document.result
+  const start = point(document, 'P')
+  const drag = document.beginPointMove(1)
+  for (const dx of [0.05, -0.05, 0.025]) {
+    assert.ok(drag.move({ x: start.x + dx, y: 0.025 }))
+    assert.equal(document.result, initial)
+  }
+  assert.ok(drag.move({ x: -start.x, y: 0 }))
+  near(point(document, 'P'), { x: -start.x, y: 0 })
+  near(point(document, 'Q'), { x: 1 - start.x, y: 1 })
+  drag.cancel()
+  assert.deepEqual(document.snapshot(), before)
+})
+
 const orderedIncircleSource = `A = (-2.799,2.348)
 B = (-4.866,-2.383)
 C = (3.564,-2.528)

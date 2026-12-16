@@ -4,7 +4,7 @@
  */
 import type { ConditionResidual, Curve, CurveParameter, Point, PointInput } from './types'
 import { conditionTolerance, conditionsHold } from './conditions'
-import { parameterAt, pointAt } from './parameterization'
+import { parameterAt, pointAt, pointOnCurve } from './parameterization'
 import { projectionResidual } from './projection-metric'
 
 interface Domain {
@@ -100,7 +100,7 @@ function crossing(first: Sample, second: Sample, index: number, sample: (s: numb
 
 function localDomain(curve: Curve, seed: CurveParameter): Domain {
   const frame = curve.parameterization
-  const value = seed.kind === 'conic' ? Math.atan2(Math.sin(seed.value), Math.cos(seed.value)) : seed.value
+  const value = localCoordinate(seed)
   const radius = Math.max(0.125, 128 * Number.EPSILON * Math.abs(value))
   let min = value - radius, max = value + radius
   if (frame.kind === 'line') {
@@ -114,6 +114,10 @@ function localDomain(curve: Curve, seed: CurveParameter): Domain {
     }
   }
   return { min, max, parameter: value => ({ ...seed, value }) }
+}
+
+function localCoordinate(parameter: CurveParameter): number {
+  return parameter.kind === 'conic' ? Math.atan2(Math.sin(parameter.value), Math.cos(parameter.value)) : parameter.value
 }
 
 const violation = projectionResidual
@@ -151,7 +155,32 @@ function refine(current: Sample, domain: Domain, sample: (s: number) => Sample |
 }
 
 export interface RestrictionSearch {
-  nearest(target: Point, input: PointInput, retained?: PointInput, continueBranch?: boolean, localOnly?: boolean): PointInput | undefined
+  nearest(target: Point, input: PointInput, retained?: PointInput, continueBranch?: boolean, localOnly?: boolean,
+    recoverySeeds?: () => RestrictionSeeds): PointInput | undefined
+}
+
+export interface RestrictionSeeds {
+  anchors: readonly Point[]
+  shifts: readonly Point[]
+  scale: number
+}
+
+export function restrictionSeedPoints(seeds: RestrictionSeeds, target: Point): Point[] {
+  const points: Point[] = []
+  const include = (x: number, y: number) => {
+    if (!Number.isFinite(x) || !Number.isFinite(y) || x === target.x && y === target.y ||
+      points.some(point => point.x === x && point.y === y)) return
+    points.push({ x, y })
+  }
+  for (const shift of seeds.shifts) include(target.x + shift.x, target.y + shift.y)
+  for (const anchor of seeds.anchors) include(anchor.x, anchor.y)
+  for (const anchor of seeds.anchors.slice(0, 2)) {
+    include(anchor.x + seeds.scale, anchor.y)
+    include(anchor.x - seeds.scale, anchor.y)
+    include(anchor.x, anchor.y + seeds.scale)
+    include(anchor.x, anchor.y - seeds.scale)
+  }
+  return points
 }
 
 export function restrictionSearch(curve: Curve, test: Test, initial: PointInput): RestrictionSearch {
@@ -169,11 +198,11 @@ export function restrictionSearch(curve: Curve, test: Test, initial: PointInput)
     return { s, domain, point, residuals }
   }
 
-  function nearby(parameter: CurveParameter): Sample | undefined {
+  function nearby(parameter: CurveParameter, trial = evaluate, first?: Sample): Sample | undefined {
     const domain = localDomain(curve, parameter)
-    const seed = parameter.kind === 'conic' ? Math.atan2(Math.sin(parameter.value), Math.cos(parameter.value)) : parameter.value
-    const sample = (s: number) => evaluate(domain, s)
-    const initial = sample(seed)
+    const seed = localCoordinate(parameter)
+    const sample = (s: number) => trial(domain, s)
+    const initial = first ?? sample(seed)
     let found = initial ? refine(initial, domain, sample) : undefined
     if (!initial) {
       const h = Math.max(1e-6, 32 * Number.EPSILON * Math.abs(seed))
@@ -262,7 +291,7 @@ export function restrictionSearch(curve: Curve, test: Test, initial: PointInput)
   }
 
   return {
-    nearest(target, input, retained = input, continueBranch = false, localOnly = false) {
+    nearest(target, input, retained = input, continueBranch = false, localOnly = false, recoverySeeds) {
       if (frame.kind === 'empty') return undefined
       const previous = input.parameters?.find(parameter => parameter.kind === frame.kind)
       const projectedParameter = previous ?? parameterAt(frame, input)
@@ -299,6 +328,31 @@ export function restrictionSearch(curve: Curve, test: Test, initial: PointInput)
       }
       if (!local && direct && conditionsHold(direct, searchTolerance)) consider(input, projectedParameter)
       if (localOnly) return best && resolve(best)
+      if (!local && !best && recoverySeeds) {
+        const tested = [projectedParameter]
+        const starts: { parameter: CurveParameter; initial?: Sample }[] = []
+        let remaining = 96
+        const probe = (domain: Domain, s: number) => remaining-- > 0 ? evaluate(domain, s) : undefined
+        for (const anchor of restrictionSeedPoints(recoverySeeds(), target)) {
+          const projected = pointOnCurve(curve, input, anchor)
+          const parameter = projected?.parameters?.find(value => value.kind === frame.kind)
+          if (!parameter || tested.some(value => value.value === parameter.value &&
+            ('branch' in value ? value.branch : 1) === ('branch' in parameter ? parameter.branch : 1))) continue
+          tested.push(parameter)
+          const initial = probe(localDomain(curve, parameter), localCoordinate(parameter))
+          if (initial && conditionsHold(initial.residuals, 1e-12)) consider(initial.point, initial.domain.parameter(initial.s))
+          else starts.push({ parameter, initial })
+        }
+        if (!best) {
+          starts.sort((a, b) => (a.initial ? loss(a.initial) : Infinity) - (b.initial ? loss(b.initial) : Infinity))
+          for (const { parameter, initial } of starts.slice(0, 4)) {
+            if (remaining <= 0) break
+            const corrected = nearby(parameter, probe, initial)
+            if (corrected) consider(corrected.point, corrected.domain.parameter(corrected.s))
+          }
+        }
+        if (continueBranch && best) return resolve(best)
+      }
       search()
       for (const item of localCandidates) consider(item.point, item.domain.parameter(item.s))
       for (const item of candidates) consider(item.point, item.domain.parameter(item.s))

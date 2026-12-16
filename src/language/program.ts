@@ -27,7 +27,7 @@ import { sliderValue, type SliderRange } from './slider'
 import { Constructions } from './constructions'
 import type { IntersectionChoice } from './intersection-selection'
 import type { IntersectionHistory } from '../geometry/intersection-tracking'
-import { applyRestrictions, hasRestrictions, isRestriction, restrictionArgument, prepareRestrictionCaches, type RestrictionFailures } from './restrictions'
+import { applyRestrictions, hasRestrictions, isRestriction, restrictionArgument, prepareRestrictionCaches, hasIsolatedRestrictionRoot, type RestrictionEvaluation, type RestrictionFailures } from './restrictions'
 import { isStoredPoint, isEditablePoint } from './editable-points'
 import { identifyCenter } from './identify-center'
 import type { CallContext } from './builtins'
@@ -79,18 +79,22 @@ export function isSlider(expression: Expression): boolean {
 }
 
 export function evaluateProgram(lines: ProgramLine[], pointInputs: ReadonlyMap<number, PointInput> = new Map(), dependencyGraph = buildDependencyGraph(lines), pointMove?: { row: number; point: Point }, sliderInputs: ReadonlyMap<number, number> = new Map(), intersectionHistory?: IntersectionHistory,
-  knownCenters?: ReadonlyMap<Expression, number>, broadRestrictionSearch = false): ProgramResult {
+  knownCenters?: ReadonlyMap<Expression, number>, restrictionEvaluation?: RestrictionEvaluation): ProgramResult {
   const identify = centerIdentifier(lines, pointInputs, dependencyGraph, pointMove, sliderInputs, intersectionHistory, knownCenters)
   const initial = evaluatePass(lines, pointInputs, dependencyGraph, pointMove, sliderInputs, intersectionHistory, undefined, identify)
   if (!hasRestrictions(lines)) return initial
   return applyRestrictions(lines, initial, pointInputs, pointMove, sliderInputs,
     (inputs, failures) => evaluatePass(lines, inputs, dependencyGraph, undefined, sliderInputs, intersectionHistory, failures, identify),
-    (result, excluded) => evaluationConstructions.get(result)!.fork(excluded), broadRestrictionSearch)
+    (result, excluded) => evaluationConstructions.get(result)!.fork(excluded), restrictionEvaluation)
 }
 
 export function prepareProgramRestrictions(lines: ProgramLine[], result: ProgramResult,
   isCurrent: () => boolean): Generator<void, Map<number, PointInput> | undefined> {
   return prepareRestrictionCaches(lines, result, (baseline, excluded) => evaluationConstructions.get(baseline)!.fork(excluded), isCurrent)
+}
+
+export function hasIsolatedProgramRestriction(lines: ProgramLine[], result: ProgramResult, row: number): boolean {
+  return hasIsolatedRestrictionRoot(lines, result, row, (baseline, excluded) => evaluationConstructions.get(baseline)!.fork(excluded))
 }
 
 // The configuration wizard solves Restrict residuals in its joint numerical

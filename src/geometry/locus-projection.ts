@@ -4,7 +4,7 @@
  */
 import { conditionTolerance, conditionsHold } from './conditions'
 import type { ConditionResidual, Point, PointInput, Region } from './types'
-import type { RestrictionSearch } from './restriction-search'
+import { restrictionSeedPoints, type RestrictionSearch } from './restriction-search'
 import { nearestRegionBoundaryPoint, regionContainsPoint } from './regions'
 import { projectionResidual, projectionValue } from './projection-metric'
 
@@ -87,7 +87,7 @@ function correction(rows: readonly Row[], active: (row: Row) => boolean): Point 
 export function locusProjection(test: Test, hints: LocusHints = {}): RestrictionSearch {
   const scale = Number.isFinite(hints.scale) && hints.scale! > 0 ? hints.scale! : 1
   return {
-    nearest(target, input, retained = input, continueBranch = false, localOnly = false): PointInput | undefined {
+    nearest(target, input, retained = input, continueBranch = false, localOnly = false, recoverySeeds): PointInput | undefined {
       let remaining = localOnly ? locusContinuationEvaluationLimit : locusEvaluationLimit
       const references: number[] = []
       const samples = new Map<number, Map<number, Sample | undefined>>()
@@ -208,6 +208,20 @@ export function locusProjection(test: Test, hints: LocusHints = {}): Restriction
         return best && resolve(best)
       }
       if (localOnly) return best && resolve(best)
+      if (!best && recoverySeeds) {
+        const starts = restrictionSeedPoints(recoverySeeds(), target)
+        for (const start of starts) consider(sample(start))
+        if (!best) {
+          const defined = starts.map(sample).filter((value): value is Sample => !!value)
+          defined.sort((a, b) => a.loss - b.loss)
+          for (const value of defined.slice(0, 4)) {
+            if (remaining < 6) break
+            consider(project(value.point, 8))
+            if (best && continueBranch) break
+          }
+        }
+        if (best) return resolve(best)
+      }
       // At most eight fallback seeds handle zero gradients and undefined constructions.
       const wide = hints.wideScale && hints.wideScale > scale ? hints.wideScale : scale
       const seeds: Point[] = [retained,

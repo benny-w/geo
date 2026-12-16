@@ -6,6 +6,7 @@ import type { ConditionResidual, Point, PointInput } from '../geometry/types'
 import { boundedParameterValue, pointOnCurve } from '../geometry/parameterization'
 import { evaluateExpression } from './evaluator'
 import { literalPoint } from './editable-points'
+import { canonicalBuiltinFunction } from './function-aliases'
 import { isRestriction, type RestrictionGroup } from './restriction-plan'
 import { sliderValue } from './slider'
 import type { Constructions } from './constructions'
@@ -14,12 +15,51 @@ import type { ProgramLine } from './program'
 import type { ProgramResult, Value } from './types'
 import { projectiveIncidence, projectivePointOnCurve } from '../geometry/projective-projection'
 
+// These calls read their values without consulting defined points or curve incidence.
+const prefixSafeCalls = new Set([
+  'Distance', 'IsCoincident', 'IsCollinear', 'IsConcurrent', 'IsContained', 'IsCyclic', 'IsDistinct',
+  'IsIntersecting', 'IsOn', 'IsParallel', 'IsPerpendicular', 'IsSeparated', 'IsTangent',
+])
+
+function readsOnlyValues(expression: Expression): boolean {
+  switch (expression.kind) {
+    case 'number': case 'string': case 'variable': return true
+    case 'unary': return readsOnlyValues(expression.operand)
+    case 'binary': return readsOnlyValues(expression.left) && readsOnlyValues(expression.right)
+    case 'point': return readsOnlyValues(expression.x) && readsOnlyValues(expression.y)
+    case 'member': return readsOnlyValues(expression.object)
+    case 'index': return readsOnlyValues(expression.object) && readsOnlyValues(expression.index)
+    case 'list': return expression.items.every(readsOnlyValues)
+    case 'call': return prefixSafeCalls.has(canonicalBuiltinFunction(expression.name)) && expression.arguments.every(readsOnlyValues)
+  }
+}
+
+function trackedTrialPrefix(group: RestrictionGroup, required: ReadonlySet<number>): number {
+  const { lines } = group
+  // Inline selectors can depend on the completed incidence registry, even when
+  // all their explicit operands were defined much earlier.
+  if (!group.restrictions.every(({ condition }) => readsOnlyValues(condition))) return lines.length
+  let last = group.origin.row
+  for (const row of required) last = Math.max(last, row)
+  const end = lines.findIndex(line => line.row > last)
+  if (end < 0) return lines.length
+  for (let i = end; i < lines.length; i++) {
+    const line = lines[i], expression = line.statement?.expression
+    // A downstream Point(curve) can add projective incidence residuals to a trial.
+    if (group.affected.has(line.row) && expression?.kind === 'call' && expression.name === 'Point' &&
+      expression.arguments.length) return lines.length
+  }
+  return end
+}
+
 export function restrictionEvaluator(group: RestrictionGroup, result: ProgramResult, inputs: ReadonlyMap<number, PointInput>, sliders: ReadonlyMap<number, number>,
   fork: (excluded: ReadonlySet<Value>) => Constructions) {
   const constants = new Map<Expression, Value>()
   const values = new Map<number, Value>(), evaluating = new Set<number>()
   const excluded = new Set([...result.lineValues].flatMap(([row, value]) =>
     value.kind === 'point' || group.affected.has(row) ? [value] : []))
+  const required = group.tracked ? new Set([...group.relevant, ...group.origins.map(origin => origin.row)]) : undefined
+  const prefix = required ? trackedTrialPrefix(group, required) : 0
   const failures = new Map<number, Diagnostic>(), evaluated = new Set<number>()
   let moving: Extract<Value, { kind: 'point' }> | undefined
   let movingInputs: ReadonlyMap<number, PointInput> | undefined
@@ -80,12 +120,16 @@ export function restrictionEvaluator(group: RestrictionGroup, result: ProgramRes
     constructions = group.tracked ? fork(excluded) : undefined
     if (constructions) {
       // Rebuild definition order for incidence-aware selectors. Unaffected values are reused.
-      for (const line of group.lines) {
+      for (let i = 0, end = prefix; i < end; i++) {
+        const line = group.lines[i]
         if (line.statement && isRestriction(line.statement.expression)) continue
         try {
           const value = group.affected.has(line.row) ? evaluateLine(line) : result.lineValues.get(line.row)
           if (value) constructions.define(value, line.name ? `name:${line.name}` : `row:${line.row}`)
-        } catch { /* Undefined trial intermediates invalidate only conditions using them. */ }
+        } catch {
+          // A needed definition can be retried on demand against the completed registry.
+          if (required?.has(line.row)) end = group.lines.length
+        }
       }
     }
     const residuals: ConditionResidual[] = []

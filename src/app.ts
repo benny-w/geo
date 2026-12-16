@@ -208,7 +208,8 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
       return pointDrag ? pointDrag.constrained ? 'constrained' : 'point' : undefined
     },
     move(point) {
-      if (drag?.move(point)) present()
+      const previous = document.result
+      if (drag?.move(point) && document.result !== previous) present()
     },
     finish(cancelled) {
       if (!drag) return
@@ -988,7 +989,11 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
           return pointDrag ? pointDrag.constrained ? 'constrained' : 'point' : undefined
         },
         move(point) {
-          if (inverseDrag?.move(point)) { inversionState?.session.synchronize(); present() }
+          const previous = session.document.result
+          if (inverseDrag?.move(point) && session.document.result !== previous) {
+            inversionState?.session.synchronize()
+            present()
+          }
         },
         finish(cancelled) {
           if (!inverseDrag) return

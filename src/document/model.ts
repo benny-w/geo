@@ -21,7 +21,8 @@ import { parseStatement } from '../language/parser'
 import { expressionSource } from '../language/source'
 import { assignmentPrefix } from '../language/names'
 import { buildDependencyGraph } from '../language/dependencies'
-import { definedNames, evaluateInProgram, evaluateProgram, isSlider, isStoredPoint, parseProgram, prepareProgramRestrictions, type ProgramLine } from '../language/program'
+import { definedNames, evaluateInProgram, evaluateProgram, hasIsolatedProgramRestriction, isSlider, isStoredPoint, parseProgram, prepareProgramRestrictions, type ProgramLine } from '../language/program'
+import type { ProgramResult } from '../language/types'
 import { formatDraggedCoordinate } from '../utils/rounding'
 import { reconcileLineInputs, type SourceEdit } from './input-history'
 import { placementCurves, type PointConstraint } from './point-placement'
@@ -29,7 +30,7 @@ import { emptyIntersectionHistory, type IntersectionHistory } from '../geometry/
 import { translationTargets } from './translation-targets'
 import { constructionPreview } from './construction-preview'
 import { triangleCenterName } from './construction-names'
-import { isRestriction, restrictedPointOrigins } from '../language/restrictions'
+import { isRestriction, restrictedPointOrigins, type RestrictionEvaluation } from '../language/restrictions'
 import { literalPoint } from '../language/editable-points'
 import { createDefinitionRenamer, prepareObjectRenames, type ObjectRename, type ObjectRenameConflict } from './renaming'
 import { remapConstructionHistory } from '../language/clipboard-history'
@@ -83,7 +84,7 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
   let intersections = emptyIntersectionHistory()
   let result = evaluate()
 
-  function evaluate(pointMove?: { row: number; point: Point }, broadRestrictionSearch = false) {
+  function evaluate(pointMove?: { row: number; point: Point }, restrictionEvaluation?: RestrictionEvaluation) {
     const inputs = new Map<number, PointInput>()
     const sliderInputs = new Map<number, number>()
     for (const line of lines) {
@@ -112,7 +113,7 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
         }
       }
     }
-    const evaluated = evaluateProgram(lines, inputs, dependencies, pointMove, sliderInputs, intersections, undefined, broadRestrictionSearch)
+    const evaluated = evaluateProgram(lines, inputs, dependencies, pointMove, sliderInputs, intersections, undefined, restrictionEvaluation)
     intersections = evaluated.intersectionHistory
     const sliderOwners = new Map(evaluated.sliders.flatMap(slider => {
       const input = lineSliders.get(slider.row)
@@ -182,7 +183,7 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
         const input = { ...lineSliders.get(row)!, value }
         lineSliders.set(row, input)
         if (line.name) namedSliders.set(line.name, input)
-        result = evaluate()
+        result = evaluate(undefined, { kind: 'dependency-drag' })
         return result.sliderInputs.has(row)
       },
       cancel() {
@@ -214,6 +215,14 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
     const continuation = restricted ? restrictionContinuation(result, line.row,
       lines.filter(line => line.statement && isRestriction(line.statement.expression)).map(line => line.row)) : undefined
     let moves = 0
+    let checked: ProgramResult | undefined, isolated = false
+    const isIsolated = (state: ProgramResult) => {
+      if (checked !== state) {
+        checked = state
+        isolated = hasIsolatedProgramRestriction(lines, state, line.row)
+      }
+      return isolated
+    }
     const restoreLiterals = retainLiterals()
     const restart = () => { restoreInputs(before); restoreLiterals(); result = previousResult }
     return {
@@ -230,13 +239,13 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
           point=point.cp?projectivePoint(point.cp):projectivePoint(homogeneous(point.x,point.y,0))
         }
         if (isStoredPoint(expression) || restricted) {
-          return restricted ? moveRestrictedPoint(line, point, continuation!, moves++ % 8 === 0 ? restart : undefined) : moveStoredPoint(line.row, point)
+          return restricted ? moveRestrictedPoint(line, point, continuation!, isIsolated, moves++ % 8 === 0 ? restart : undefined) : moveStoredPoint(line.row, point)
         } else {
           const apply = preparePointPosition(line, point)
           if (!apply) return false
           apply()
         }
-        result = evaluate()
+        result = evaluate(undefined, { kind: 'dependency-drag' })
         return true
       },
       cancel() {
@@ -251,23 +260,26 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
   }
 
   function moveStoredPoint(row: number, point: Point): boolean {
-    result = evaluate({ row, point })
+    result = evaluate({ row, point }, { kind: 'dependency-drag' })
     return result.pointInputs.has(row)
   }
 
   // A restricted drag changes several groups in sequence. Commit the whole trial
   // only when it preserves previously working restrictions; otherwise continue
   // from the last feasible state with a shorter pointer step.
-  function moveRestrictedPoint(line: ProgramLine, target: Point, continuation: ReturnType<typeof restrictionContinuation>, restart?: () => void): boolean {
+  function moveRestrictedPoint(line: ProgramLine, target: Point, continuation: ReturnType<typeof restrictionContinuation>,
+    isIsolated: (state: ProgramResult) => boolean, restart?: () => void): boolean {
     const before = snapshot(), previous = result, restoreLiterals = retainLiterals()
-    if (restart && !continuation.needsRecovery(previous)) restart = undefined
+    const nearSingularity = continuation.coupled && continuation.needsRecovery(previous)
+    if (!nearSingularity) restart = undefined
     const start = previous.pointInputs.get(line.row) ?? literalPoint(line.statement!.expression)
     const working = new Set(lines.filter(line => line.statement && isRestriction(line.statement.expression) &&
       !previous.errors.some(error => error.row === line.row)).map(line => line.row))
     const rollback = () => { restoreInputs(before); restoreLiterals(); result = previous }
     const distanceTo=(a:Point,b:Point)=>a.cp||b.cp?projectiveDistance(lift(a),lift(b)):Math.hypot(a.x-b.x,a.y-b.y)
     const length = start ? distanceTo(target,start) : 0
-    const fraction = Math.min(0.5, continuation.step(previous, line.row) / (length || 1))
+    const step = continuation.step(previous, line.row)
+    const fraction = Math.min(0.5, step / (length || 1))
     let fallback: { snapshot: DocumentSnapshot; result: typeof previous; restoreLiterals: () => void; distance: number } | undefined
     for (const stride of [1, fraction, fraction / 2, fraction / 4]) {
       if (stride !== 1) rollback()
@@ -280,11 +292,17 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
         distanceTo(input,target) < length - 1e-10 * Math.max(1, length))
       if (input && !next.errors.some(error => working.has(error.row))) {
         const distance = distanceTo(input,target)
-        if (advances && (!restart || !continuation.coupled || length - distance >= 0.01 * Math.min(length, continuation.step(previous, line.row)))) {
+        if (advances && (!restart || !continuation.coupled || length - distance >= 0.01 * Math.min(length, step))) {
           result = next
           return true
         }
         if (!fallback || distance < fallback.distance) fallback = { snapshot: snapshot(), result: next, restoreLiterals: retainLiterals(), distance }
+        if (stride === 1 && !advances && length <= step && !nearSingularity) {
+          // The first trial reached the same root. A locally isolated solution
+          // cannot slide toward a closer pointer position via shorter steps.
+          rollback()
+          if (isIsolated(previous)) return true
+        }
       }
       if (!start) break
     }
@@ -294,7 +312,7 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
     // keep the local result if that bounded solve cannot improve pointer fitting.
     if (fallback && restart && continuation.coupled) {
       restart()
-      const next = evaluate({ row: line.row, point: target }, true)
+      const next = evaluate({ row: line.row, point: target }, { kind: 'broad-search' })
       const input = next.pointInputs.get(line.row)
       if (input && !next.errors.some(error => working.has(error.row)) &&
         distanceTo(input,target) < fallback.distance - 1e-10 * Math.max(1, length)) {
@@ -390,7 +408,7 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
       })
       if (edits.some(edit => !edit)) return false
       edits.forEach(edit => edit!())
-      result = evaluate()
+      result = evaluate(undefined, { kind: 'dependency-drag' })
       return true
     }, cancel() {
       if (lines !== preparedLines) return
@@ -417,7 +435,7 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
         const edits = vertices.map(({ line, point }) => preparePointPosition(line, { x: point.x + delta.x, y: point.y + delta.y }))
         if (edits.some(edit => !edit)) return false
         for (const apply of edits) apply!()
-        result = evaluate()
+        result = evaluate(undefined, { kind: 'dependency-drag' })
         return true
       },
       cancel() {
@@ -467,7 +485,7 @@ export function createDocument(source = '', preferences: () => DocumentPreferenc
     }
     prunePointMemory()
     dependencies = buildDependencyGraph(lines)
-    result = evaluate()
+    result = evaluate(undefined, { kind: 'source-edit', previous: result })
   }
 
   function renameObjects(edits: readonly ObjectRename[], onConflict?: (conflict: ObjectRenameConflict) => void) {

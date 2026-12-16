@@ -225,9 +225,11 @@ arbitrary ties. Numerical precision limits apply near degeneracies/extreme scale
 
 Restrictions keep the original point draggable among valid positions. Pointer
 trials correct locally toward the target, retaining the current solution on ties;
-other input changes first correct the retained configuration before broader search.
+other input changes first correct the retained configuration. A broader search
+can start from the edited geometry or explore alternative curve parameters.
 Coupled systems move their explicitly restricted inputs together. Failed pointer
-steps retry shorter steps and retain the last valid state if none succeeds.
+steps can retry shorter steps and retain the last valid state if none succeeds.
+Small drags that return to a locally isolated solution can reuse that solution.
 Continuation may restart from the gesture's saved state when local motion stalls;
 proximity heuristics must not reject valid coincidences or zero-radius circles.
 Source edits can still produce restriction errors; state remains available for

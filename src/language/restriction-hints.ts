@@ -1,13 +1,15 @@
-/* Invariant regions, anchors, and scales for plane projection; never scan the plane. */
+/* Invariant regions, anchors, and scales for restriction projection. */
 import type { Point, Region } from '../geometry/types'
 import type { LocusHints } from '../geometry/locus-projection'
+import type { RestrictionSeeds } from '../geometry/restriction-search'
 import { evaluateExpression } from './evaluator'
 import { canonicalBuiltinFunction } from './function-aliases'
 import type { Expression } from './parser'
-import type { Value } from './types'
+import type { RestrictionGroup } from './restriction-plan'
+import type { ProgramResult, Value } from './types'
 
 export function restrictionHints(expressions: readonly Expression[], dynamic: ReadonlySet<Expression>, lookup: (name: string) => Value,
-  moving?: { value?: Value; definition(name: string): Expression | undefined }): LocusHints {
+  moving?: { value?: Value; definition(name: string): Expression | undefined; independent?: ReadonlySet<string> }): LocusHints {
   const anchors: Point[] = []
   const regions: Region[] = []
   const visited = new Set<Expression>()
@@ -16,15 +18,22 @@ export function restrictionHints(expressions: readonly Expression[], dynamic: Re
     value = Math.abs(value)
     if (value > 0 && Number.isFinite(value)) { smallest = Math.min(smallest, value); largest = Math.max(largest, value) }
   }
-  const anchor = (point: Point) => { if (anchors.length < 4 && Number.isFinite(point.x) && Number.isFinite(point.y)) anchors.push(point) }
+  const anchor = (point: Point) => {
+    if (anchors.length < (moving?.independent ? 8 : 4) && Number.isFinite(point.x) && Number.isFinite(point.y) &&
+      !anchors.some(other => other.x === point.x && other.y === point.y)) anchors.push(point)
+  }
   const collect = (value: Value, scalar: boolean, depth = 0) => {
     if (depth > 3) return
     if (value.kind === 'number' && scalar) size(value.value)
     if (value.kind === 'point') anchor(value.point)
     if (value.kind === 'curve') {
       const frame = value.parameterization
-      if (frame.kind === 'line') { anchor(frame.origin); size(Math.hypot(frame.direction.x, frame.direction.y)) }
+      if (frame.kind === 'line') {
+        anchor(frame.origin); size(Math.hypot(frame.direction.x, frame.direction.y))
+        if (moving?.independent) anchor({ x: frame.origin.x + frame.direction.x, y: frame.origin.y + frame.direction.y })
+      }
       if (frame.kind === 'conic') { anchor(frame.focus); size(frame.l) }
+      if (moving?.independent && (frame.kind === 'parallel' || frame.kind === 'crossing')) anchor(frame.center)
     }
     if (value.kind === 'region' || value.kind === 'polygon') {
       const region = value.kind === 'polygon' ? value.region : value
@@ -36,7 +45,12 @@ export function restrictionHints(expressions: readonly Expression[], dynamic: Re
     if (visited.has(expression)) return
     visited.add(expression)
     if (!dynamic.has(expression)) {
-      try { collect(evaluateExpression(expression, lookup), expression.kind !== 'member'); return }
+      try {
+        const value = evaluateExpression(expression, lookup)
+        collect(value, expression.kind !== 'member')
+        // A static scalar may refer to a point through a coordinate or a named calculation.
+        if (!moving?.independent || value.kind !== 'number') return
+      }
       catch { /* Constraint evaluation owns errors; hints are optional. */ }
     }
     switch (expression.kind) {
@@ -70,7 +84,30 @@ export function restrictionHints(expressions: readonly Expression[], dynamic: Re
     }
   }
   for (const expression of expressions) visit(expression)
+  for (const name of moving?.independent ?? []) {
+    try { collect(lookup(name), false) }
+    catch { /* A missing definition is diagnosed by the restriction evaluator. */ }
+  }
   for (let i = 1; i < anchors.length; i++) size(Math.hypot(anchors[i].x - anchors[0].x, anchors[i].y - anchors[0].y))
   const scale = Number.isFinite(smallest) ? smallest : 1
   return { anchors, regions, scale, wideScale: Math.max(scale, Math.sqrt(largest)) }
+}
+
+export function restrictionSeeds(group: RestrictionGroup, result: ProgramResult, previous?: ReadonlyMap<string, Point>): RestrictionSeeds {
+  const hints = restrictionHints(group.restrictions.map(item => item.condition), group.dynamic, name => {
+    const value = result.variables.get(name)
+    if (!value) throw new Error('Missing restriction seed value')
+    return value
+  }, { definition: name => group.definitions.get(name)?.statement?.expression, independent: group.independent })
+  const shifts: Point[] = []
+  if (previous) for (const name of group.independent) {
+    const before = previous.get(name), after = result.variables.get(name)
+    if (!before || after?.kind !== 'point') continue
+    const x = after.point.x - before.x, y = after.point.y - before.y
+    if ((x || y) && Number.isFinite(x) && Number.isFinite(y) && !shifts.some(shift => shift.x === x && shift.y === y)) {
+      shifts.push({ x, y })
+      if (shifts.length === 4) break
+    }
+  }
+  return { anchors: hints.anchors ?? [], shifts, scale: hints.scale ?? 1 }
 }

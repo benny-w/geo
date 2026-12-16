@@ -7,6 +7,7 @@ import { configurationTangent } from './configuration-continuation'
 import type { ConditionResidual } from './types'
 import type { JointDerivatives } from './joint-derivatives'
 import { projectionImproves, projectionResidual, projectionValue, projectionWeights } from './projection-metric'
+import { alternateRoots } from './alternate-roots'
 
 export const jointEvaluationLimit = 256
 export const jointContinuationEvaluationLimit = 80
@@ -18,11 +19,11 @@ const violation = projectionResidual
 
 interface Trial<T> { residuals: readonly ConditionResidual[]; value: T }
 interface Sample<T> extends Trial<T> { x: number[]; signed: ConditionResidual[]; cost: number }
-export interface ProjectionBounds { min: number; max: number }
+export interface ProjectionBounds { min: number; max: number; probes?: readonly number[] }
 
 export function jointProjection<T>(dimensions: number, test: (x: readonly number[]) => Trial<T> | undefined,
   retained: readonly number[], dragged: readonly number[] = [], bounds: readonly ProjectionBounds[] = [],
-  derivatives?: JointDerivatives, continuation = false): T | undefined {
+  derivatives?: JointDerivatives, continuation = false, starts?: () => readonly (readonly number[])[]): T | undefined {
   if (!dimensions || dimensions > jointDimensionLimit) return undefined
   let remaining = continuation ? jointContinuationEvaluationLimit : jointEvaluationLimit
   let references: number[] | undefined
@@ -81,9 +82,9 @@ export function jointProjection<T>(dimensions: number, test: (x: readonly number
   })
   const all = target.map((_, j) => j)
 
-  const project = (seed: readonly number[], axes = all, allowance = remaining): Sample<T> | undefined => {
+  const project = (seed: readonly number[], axes = all, allowance = remaining, radius = 4): Sample<T> | undefined => {
     const stop = Math.max(0, remaining - allowance)
-    let current = sample(seed), damping = 1e-4, trust = 4
+    let current = sample(seed), damping = 1e-4, trust = radius
     if (!current) return undefined
     let columns = seed === target && derivatives?.columns.length === dimensions &&
       derivatives.references.length === references?.length ? axes.map(j =>
@@ -98,7 +99,12 @@ export function jointProjection<T>(dimensions: number, test: (x: readonly number
       const r = current.signed.map(violation)
       const unscaled = columns.map((column, j) => column.map((v, i) =>
         current!.signed[i].relation === 'equal' || current!.signed[i].value >= 0 ? v * mobility[axes[j]] : 0))
-      const weights = projectionWeights(unscaled)
+      // At distant starts, a normalized coordinate equation can have a tiny
+      // derivative even when it has a well-resolved slope in its native units.
+      const units = radius > 64 ? references : undefined
+      const weights = units
+        ? projectionWeights(unscaled.map(column => column.map((v, i) => v * units[i]))).map((weight, i) => weight * units[i])
+        : projectionWeights(unscaled)
       const active = unscaled.map(column => column.map((v, i) => v * weights[i]))
       const residual = r.map((v, i) => v * weights[i])
       const magnitude = Math.max(...active.map(column => dot(column, column)))
@@ -139,6 +145,29 @@ export function jointProjection<T>(dimensions: number, test: (x: readonly number
   // A saved feasible state is a fallback, not a reason to stop searching. For a
   // large pointer jump, correct intermediate targets before trying distant seeds.
   const advanced = () => !!best && (!kept || !valid(kept) || distance(best) < distance(kept) - 1e-9)
+  if (!advanced()) {
+    const seeds = (starts?.() ?? []).slice(0, 8).map(sample)
+    for (const seed of seeds) consider(seed)
+    const promising = seeds.reduce<Sample<T> | undefined>((lowest, seed) =>
+      seed && (!lowest || seed.cost < lowest.cost) ? seed : lowest, undefined)
+    if (!advanced() && promising && remaining > 48) {
+      const reach = Math.hypot(...promising.x)
+      const allowance = Math.min(remaining - 48, Math.max(24, (reach > 64 ? 12 : 6) * dimensions))
+      consider(project(promising.x, all, allowance, Math.max(4, reach / 2)))
+    }
+  }
+  const rootBase = rejected ?? direct ?? kept
+  if (!valid(best) && rootBase && dimensions <= 4 && remaining > 48) {
+    const stop = Math.max(24, remaining - 140)
+    const scout = alternateRoots(rootBase, function* (x) {
+      if (remaining <= stop) return undefined
+      const found = sample(x)
+      consider(found)
+      return found
+    }, bounds, retained, () => remaining > stop && !best)
+    for (const step of scout) void step
+    if (best) return best.value
+  }
   for (const fraction of [0.5, 0.25, 0.125, 0.0625]) {
     if (advanced() || !retained.some(v => v !== 0) || remaining < 2 * dimensions + 4) break
     consider(project(retained.map(v => v * (1 - fraction)), all, 64))
