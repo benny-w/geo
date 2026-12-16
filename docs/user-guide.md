@@ -122,8 +122,9 @@ Turn off **Resize angle markers based on angle size** to give angles the same
 base marker radius. With resizing on, smaller acute angles get larger markers.
 
 **Settings → Canvas default styles** applies a project preset, retaining individual
-overrides unless **Apply to all objects** is chosen. Custom preset libraries can
-be edited/cloned/deleted; saved drawings retain their styling. See
+overrides unless **Apply to all objects** is chosen. **Curve width (px)** accepts
+values down to 0.25 px in object attributes and custom presets. Saved drawings
+retain their styling when you edit, clone, or delete presets. See
 [Appearance contracts](interactions.md#appearance-and-labels) for detailed behavior.
 
 ## Save, organize, and share projects

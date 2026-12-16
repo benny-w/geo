@@ -1,6 +1,8 @@
 /* Project appearance defaults shared by settings, saving, and presentation. */
 import type { LineExtent, PointStyle } from './attributes'
 
+export const curveWidthRange = { min: 0.25, max: 16 } as const
+
 export interface AppearanceSettings {
   lineExtent: LineExtent['mode']
   pointColor: string; curveColor: string; conicColor: string
@@ -41,7 +43,7 @@ export function validateAppearance(value: unknown): AppearanceSettings | undefin
   }
   if (![next.pointColor, next.curveColor, next.conicColor].every(color => /^#[0-9a-f]{6}$/i.test(color)) ||
     !['screen', 'outermost'].includes(next.lineExtent) || !['dot', 'ring', 'adaptive'].includes(next.pointStyle) || next.pointSize < 2 || next.pointSize > 40 ||
-    next.thickness < 1 || next.thickness > 16 || next.opacity < 0 || next.opacity > 1 ||
+    next.thickness < curveWidthRange.min || next.thickness > curveWidthRange.max || next.opacity < 0 || next.opacity > 1 ||
     next.labelSize < 8 || next.labelSize > 36) return
   return next
 }

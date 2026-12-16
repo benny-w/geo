@@ -27,6 +27,7 @@ function named() {
 test('named presets and the chosen new-project default survive settings export and restore', t=>{
  t.after(()=>updateSettings(defaultSettings()))
  const settings=named(),storage=memory()
+ settings.customPresets[0].appearance.thickness=settings.appearance.thickness=0.25
  assert.equal(updateSettings(settings),true);assert.equal(saveSettings(storage),true)
  updateSettings(defaultSettings());loadSettings(storage)
  assert.deepEqual(getSettings(),settings)
@@ -134,14 +135,15 @@ test('applying a project preset updates default-styled objects, preserves custom
 test('project style history survives refresh without inheriting a later preset identity', t=>{
  const initial=emptyWorkspace();initial.document.source='A=(0,0)'
  const storage=memory(initial)
+ const thinStyle={...appearancePresets.Sketch,thickness:0.5}
  let app=attributeApp(t,'',storage)
- app.setAppearance(appearancePresets.Sketch,'builtin:Sketch');app.dispose()
+ app.setAppearance(thinStyle,'custom:thin');app.dispose()
  app=attributeApp(t,'',storage)
- assert.equal(app.getAppearance().presetId,'builtin:Sketch')
+ assert.deepEqual(app.getAppearance(),{appearance:thinStyle,presetId:'custom:thin'})
  app.undo()
  assert.deepEqual(app.getAppearance().appearance,appearancePresets.Classic)
  assert.equal(app.getAppearance().presetId,undefined)
- app.undo(true);assert.equal(app.getAppearance().presetId,'builtin:Sketch')
+ app.undo(true);assert.deepEqual(app.getAppearance(),{appearance:thinStyle,presetId:'custom:thin'})
  app.dispose()
 })
 

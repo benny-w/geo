@@ -1,5 +1,6 @@
 /* Binds the shared dimension controls and their per-type copies. */
 import type { ObjectAttributes } from '../../presentation/attributes'
+import { curveWidthRange } from '../../presentation/appearance-defaults'
 import { formatNumber } from '../../utils/format-number'
 import type { RecentColors } from '../../presentation/recent-colors'
 import type { AttributeDimensions } from '../../presentation/objects'
@@ -70,7 +71,7 @@ export function createDimensions(root: HTMLElement, onChange: (patch: Partial<Ob
     fillColors.sync(value.fillColor ?? 'boundary', value.hidden || !object.opacity, value.color)
   }
 
-  for (const [property, min, max] of [['thickness', 1, 16], ['size', 2, 40], ['opacity', 0, 100]] as const) {
+  for (const [property, min, max] of [['thickness', curveWidthRange.min, curveWidthRange.max], ['size', 2, 40], ['opacity', 0, 100]] as const) {
     const input = inputs[property]
     function update(commit: boolean) {
       if (input.disabled) return
