@@ -6,6 +6,7 @@ export interface Project {
   id: string
   name: string
   updatedAt: number
+  order?: number
   thumbnail: string
   folderId?: string
 }
@@ -73,7 +74,7 @@ export function emptyWorkspace(appearance: AppearanceSettings = appearancePreset
 }
 
 export async function openProjectStorage(factory: IDBFactory, local?: Storage) {
-  const opening = factory.open('geometryapp.projects', 2)
+  const opening = factory.open('geometryapp.projects', 3)
   opening.onupgradeneeded = () => {
     const database = opening.result
     if (!database.objectStoreNames.contains('projects')) {
@@ -81,7 +82,15 @@ export async function openProjectStorage(factory: IDBFactory, local?: Storage) {
       database.createObjectStore('workspaces')
       database.createObjectStore('settings')
     }
-    database.createObjectStore('folders', { keyPath: 'id' })
+    if (!database.objectStoreNames.contains('folders')) database.createObjectStore('folders', { keyPath: 'id' })
+    const projects = opening.transaction!.objectStore('projects')
+    projects.createIndex('order', 'order', { unique: true })
+    const reading = projects.getAll()
+    reading.onsuccess = () => {
+      // Preserve the old library order once, including projects with matching dates.
+      const existing = reading.result.filter(project).sort((a, b) => b.updatedAt - a.updatedAt || a.name.localeCompare(b.name))
+      existing.forEach((value, index) => projects.put({ ...value, order: existing.length - index }))
+    }
   }
   const database = await request(opening)
   database.onversionchange = () => database.close()
@@ -102,7 +111,7 @@ export async function openProjectStorage(factory: IDBFactory, local?: Storage) {
 
   async function list(): Promise<Project[]> {
     const values: unknown[] = await request(database.transaction('projects').objectStore('projects').getAll())
-    return values.filter(project).sort((a, b) => b.updatedAt - a.updatedAt || a.name.localeCompare(b.name))
+    return values.filter(project).sort((a, b) => (b.order ?? 0) - (a.order ?? 0))
   }
 
   async function listFolders(): Promise<ProjectFolder[]> {
@@ -175,14 +184,26 @@ export async function openProjectStorage(factory: IDBFactory, local?: Storage) {
     return decodeWorkspace(raw)
   }
 
+  function addProjects(transaction: IDBTransaction, entries: { project: Project; raw: string }[]) {
+    const projects = transaction.objectStore('projects')
+    const workspaces = transaction.objectStore('workspaces')
+    // Allocate positions inside the same write transaction, including across tabs.
+    const reading = projects.index('order').openKeyCursor(null, 'prev')
+    reading.onsuccess = () => {
+      let order = Number(reading.result?.key ?? 0)
+      for (const entry of entries) {
+        entry.project.order = ++order
+        projects.add(entry.project)
+        workspaces.add(entry.raw, entry.project.id)
+      }
+    }
+  }
+
   async function create(name: string, state = emptyWorkspace(), thumbnail = '', folderId?: string): Promise<Project> {
     const value: Project = { id: crypto.randomUUID(), name: cleanName(name), updatedAt: Date.now(), thumbnail, folderId }
     const raw = encodeWorkspace(state)
     const transaction = database.transaction(['projects', 'workspaces', 'folders'], 'readwrite')
-    await inFolder(transaction, folderId, () => {
-      transaction.objectStore('projects').add(value)
-      transaction.objectStore('workspaces').add(raw, value.id)
-    })
+    await inFolder(transaction, folderId, () => addProjects(transaction, [{ project: value, raw }]))
     return value
   }
 
@@ -264,10 +285,7 @@ export async function openProjectStorage(factory: IDBFactory, local?: Storage) {
     settings.get('demos-installed').onsuccess = event => {
       // Another tab may have installed them while this tab was loading the files.
       if ((event.target as IDBRequest).result) return
-      for (const demo of demos) {
-        transaction.objectStore('projects').add(demo.project)
-        transaction.objectStore('workspaces').add(demo.raw, demo.project.id)
-      }
+      addProjects(transaction, demos.reverse())
       settings.put(true, 'demos-installed')
     }
     await done

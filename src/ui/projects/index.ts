@@ -347,8 +347,7 @@ export function createProjectsUI(root: HTMLElement, actions: ProjectActions) {
     show(nextProjects: Project[], nextActiveId?: string, nextFolders: ProjectFolder[] = [], currentFolderId?: string, copiedId?: string) {
       if (disposed) return
       if (!dialog.open || currentFolderId !== folderId) search.value = ''
-      const copy = nextProjects.find(project => project.id === copiedId)
-      projects = copy ? [copy, ...nextProjects.filter(project => project.id !== copiedId)] : nextProjects
+      projects = nextProjects
       folders = nextFolders
       activeId = nextActiveId
       folderId = currentFolderId

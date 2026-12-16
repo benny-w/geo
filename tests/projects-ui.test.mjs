@@ -102,7 +102,7 @@ test('copying a project shows and focuses the duplicate before the current proje
   const folder = { id: 'folder', name: 'Folder' }
   const f = fixture(t, { async copy(id) {
     assert.equal(id, original.id)
-    f.ui.show([...projects, copy], active.id, [folder], undefined, copy.id)
+    f.ui.show([copy, ...projects], active.id, [folder], undefined, copy.id)
   } })
   f.ui.show(projects, active.id, [folder])
   emit(actionButton(f.grid.children[2], 'Copy'), 'click')

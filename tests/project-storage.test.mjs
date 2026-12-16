@@ -96,6 +96,35 @@ test('projects and copies remain independent through edits, rename, switching, a
   store.close()
 })
 
+test('copies and new projects come first while saving, opening, renaming, and moving preserve order', async t => {
+  const factory = new IDBFactory()
+  let now = 100
+  t.mock.method(Date, 'now', () => now)
+  let store = await openProjectStorage(factory)
+  const otherTab = await openProjectStorage(factory)
+  const [older, newer] = await Promise.all([store.create('A'), otherTab.create('Z')])
+  const copy = await otherTab.copy(older.id)
+  assert.deepEqual((await store.list()).map(project => project.id), [copy.id, newer.id, older.id])
+
+  now = 200
+  const folder = await store.createFolder('Drawings')
+  await store.activate(older.id)
+  await store.save(older.id, workspace(), '')
+  await store.rename(newer.id, 'A renamed drawing')
+  await store.rename(older.id, 'Current drawing')
+  await store.move(older.id, folder.id)
+  await store.move(older.id)
+  otherTab.close()
+  store.close()
+
+  store = await openProjectStorage(factory)
+  const projects = await store.list()
+  assert.deepEqual(projects.map(project => project.id), [copy.id, newer.id, older.id])
+  assert.equal(projects[2].updatedAt, now)
+  assert.equal(await store.activeId(), older.id)
+  store.close()
+})
+
 test('rapid autosaves retain the newest recovery copy until its transaction commits', async () => {
   const local = memoryStorage(), store = await openProjectStorage(new IDBFactory(), local)
   const project = await store.create('Autosave')
@@ -257,12 +286,41 @@ test('upgrading an existing project database keeps documents, previews, and the 
     opening.onerror = () => reject(opening.error)
   })
   const store = await openProjectStorage(factory)
-  assert.deepEqual(await store.list(), [legacy])
+  assert.deepEqual(await store.list(), [{ ...legacy, order: 1 }])
   assert.deepEqual(await store.listFolders(), [])
   assert.equal(await store.activeId(), legacy.id)
   assert.deepEqual(await store.load(legacy.id), state)
   await store.createFolder('New folder')
   assert.equal((await store.listFolders()).length, 1)
+  store.close()
+})
+
+test('upgrading a library with folders preserves its prior project order, including date ties', async () => {
+  const factory = new IDBFactory()
+  await new Promise((resolve, reject) => {
+    const opening = factory.open('geometryapp.projects', 2)
+    opening.onupgradeneeded = () => {
+      const database = opening.result
+      const projects = database.createObjectStore('projects', { keyPath: 'id' })
+      const workspaces = database.createObjectStore('workspaces')
+      database.createObjectStore('settings').put(true, 'migrated')
+      database.createObjectStore('folders', { keyPath: 'id' }).add({ id: 'folder', name: 'Drawings' })
+      for (const [id, name, updatedAt] of [['a', 'Zeta', 100], ['b', 'Alpha', 100], ['c', 'Middle', 200]]) {
+        projects.add({ id, name, updatedAt, thumbnail: '', folderId: 'folder' })
+        workspaces.add(encodeWorkspace(emptyWorkspace()), id)
+      }
+    }
+    opening.onsuccess = () => { opening.result.close(); resolve() }
+    opening.onerror = () => reject(opening.error)
+  })
+  const store = await openProjectStorage(factory)
+  assert.deepEqual((await store.list()).map(project => project.id), ['c', 'b', 'a'])
+  await store.rename('a', 'A new name')
+  await store.save('b', workspace(), '')
+  const copy = await store.copy('a')
+  assert.equal(copy.folderId, 'folder')
+  assert.deepEqual((await store.list()).map(project => project.id), [copy.id, 'c', 'b', 'a'])
+  assert.deepEqual(await store.listFolders(), [{ id: 'folder', name: 'Drawings' }])
   store.close()
 })
 
