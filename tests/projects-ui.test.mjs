@@ -96,6 +96,27 @@ test('library displays previews and routes card actions to the correct project',
   assert.deepEqual(f.calls, [['open', 'two'], ['copy', 'one'], ['export', 'two'], ['remove', 'one']])
 })
 
+test('copying a project shows and focuses the duplicate before the current project', async t => {
+  const [active, original] = projects
+  const copy = { ...original, id: 'copy', name: 'Second copy', updatedAt: active.updatedAt }
+  const folder = { id: 'folder', name: 'Folder' }
+  const f = fixture(t, { async copy(id) {
+    assert.equal(id, original.id)
+    f.ui.show([...projects, copy], active.id, [folder], undefined, copy.id)
+  } })
+  f.ui.show(projects, active.id, [folder])
+  emit(actionButton(f.grid.children[2], 'Copy'), 'click')
+  await settle()
+
+  const [folderCard, copyCard, activeCard, originalCard] = f.grid.children
+  assert.equal(openButton(folderCard).attributes['aria-label'], 'Open folder Folder')
+  assert.equal(openButton(copyCard).attributes['aria-label'], 'Open Second copy')
+  assert.equal(f.document.activeElement, openButton(copyCard))
+  assert.equal(openButton(activeCard).attributes['aria-current'], 'true')
+  assert.equal(openButton(originalCard).attributes['aria-label'], 'Open Second')
+  assert.equal(f.dialog.open, true)
+})
+
 test('name search matches projects across folders and keeps project actions and locations', async t => {
   const f = fixture(t)
   const folders = [{ id: 'a', name: 'Triangles' }, { id: 'b', name: 'Circles', parentId: 'a' }]

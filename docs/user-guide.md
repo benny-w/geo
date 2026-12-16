@@ -134,6 +134,8 @@ retain their styling when you edit, clone, or delete presets. See
 
 Changes save automatically in this browser; the top bar shows name/save status.
 **Projects** creates, copies, searches, and opens drawings or editable demos.
+**Copy** puts the duplicate first among the displayed drawings and leaves the
+current drawing open.
 **New folder**, inline rename, and **Move to** organize them. Export `.geometry`
 files for backups/transfers; Import creates an editable project, including images
 and notes. Browser storage has no automatic device sync; clearing site data

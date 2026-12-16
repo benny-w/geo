@@ -79,9 +79,13 @@ export function startProjects(root: HTMLElement): ProjectSession {
   async function browse(folderId = currentFolderId) {
     if (!store) { ui.show([], active?.id, [], undefined); return }
     try { await flush() } catch { /* Keep Export available after a save failure. */ }
+    await refreshBrowser(folderId)
+  }
+
+  async function refreshBrowser(folderId: string | null, copiedId?: string) {
     const [projects, folders] = await Promise.all([storage().list(), storage().listFolders()])
     currentFolderId = folders.some(folder => folder.id === folderId) ? folderId : null
-    ui.show(projects, active?.id, folders, currentFolderId ?? undefined)
+    ui.show(projects, active?.id, folders, currentFolderId ?? undefined, copiedId)
   }
 
   async function open(id: string) {
@@ -130,8 +134,8 @@ export function startProjects(root: HTMLElement): ProjectSession {
     },
     async copy(id) {
       await flush()
-      await storage().copy(id)
-      if (ui.isOpen) await browse()
+      const copy = await storage().copy(id)
+      if (ui.isOpen) await refreshBrowser(currentFolderId, copy.id)
     },
     async rename(id, name) {
       await flush()

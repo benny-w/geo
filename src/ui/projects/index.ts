@@ -129,7 +129,7 @@ export function createProjectsUI(root: HTMLElement, actions: ProjectActions) {
     }
   }, { signal: events.signal })
   name.addEventListener('input', sizeName, { signal: events.signal })
-  search.addEventListener('input', render, { signal: events.signal })
+  search.addEventListener('input', () => render(), { signal: events.signal })
   name.addEventListener('keydown', event => {
     if (event.key === 'Enter') name.blur()
     if (event.key === 'Escape' && active) { name.value = active.name; sizeName(); name.blur() }
@@ -303,7 +303,7 @@ export function createProjectsUI(root: HTMLElement, actions: ProjectActions) {
     return card
   }
 
-  function render() {
+  function render(copiedId?: string) {
     if (disposed) return
     closeMove()
     actionDialog.close(false)
@@ -326,26 +326,33 @@ export function createProjectsUI(root: HTMLElement, actions: ProjectActions) {
     if (!query) {
       for (const folder of folders.filter(folder => folder.parentId === folderId)) fragment.append(folderCard(folder))
     }
+    let copiedCard: HTMLElement | undefined
     for (const project of matches) {
-      fragment.append(projectCard(project, activeId, destinations))
+      const card = projectCard(project, activeId, destinations)
+      fragment.append(card)
+      if (project.id === copiedId) copiedCard = card
     }
     grid.replaceChildren(fragment)
     empty.hidden = !query || matches.length > 0
-    if (restoreFocus && dialog.open) search.focus()
+    if (dialog.open) {
+      if (copiedCard) copiedCard.querySelector<HTMLButtonElement>('.project-card-open')?.focus()
+      else if (restoreFocus) search.focus()
+    }
   }
 
   return {
     get isOpen() { return dialog.open },
     setActive(project: Project) { if (!disposed) { active = project; name.value = project.name; name.disabled = false; sizeName() } },
     setStatus(text: string) { if (!disposed) status.textContent = text },
-    show(nextProjects: Project[], nextActiveId?: string, nextFolders: ProjectFolder[] = [], currentFolderId?: string) {
+    show(nextProjects: Project[], nextActiveId?: string, nextFolders: ProjectFolder[] = [], currentFolderId?: string, copiedId?: string) {
       if (disposed) return
       if (!dialog.open || currentFolderId !== folderId) search.value = ''
-      projects = nextProjects
+      const copy = nextProjects.find(project => project.id === copiedId)
+      projects = copy ? [copy, ...nextProjects.filter(project => project.id !== copiedId)] : nextProjects
       folders = nextFolders
       activeId = nextActiveId
       folderId = currentFolderId
-      render()
+      render(copiedId)
       if (!dialog.open) dialog.showModal()
     },
     close() { if (!disposed) { closeMove(); actionDialog.close(false); dialog.close() } },
