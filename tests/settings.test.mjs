@@ -18,6 +18,7 @@ test('settings round-trip and reject corrupt data without changing active prefer
  const next = preferences(t)
  next.appearance.pointStyle = 'ring'; next.aliases = { Pt: 'Point' }; next.shortcuts.push({ keys: 'Alt+x', tool: 'line' })
  next.canvas.returnToSelect = true
+ next.editor.shadeAnnotations = true
  assert.equal(updateSettings(next), true)
  let data
  const storage = { setItem(key, text) { assert.equal(key, settingsStorageKey); data = text }, getItem() { return data } }
@@ -26,6 +27,7 @@ test('settings round-trip and reject corrupt data without changing active prefer
  assert.deepEqual(getSettings(), next)
  for (const corrupt of [null, {}, { ...next, appearance: { ...next.appearance, thickness: NaN } },
    { ...next, aliases: { Line: 'Point' } }, { ...next, aliases: { hi: 'unknown' } },
+   { ...next, editor: { ...next.editor, shadeAnnotations: 'yes' } },
    { ...next, shortcuts: [...next.shortcuts, next.shortcuts[0]] }]) assert.equal(validateSettings(corrupt), undefined)
  data = '{broken'; loadSettings(storage); assert.deepEqual(getSettings(), next)
  assert.equal(saveSettings({ setItem() { throw Error('blocked') } }), false)
@@ -49,6 +51,12 @@ test('older settings default to persistent construction modes and reject invalid
  assert.equal(validateSettings(old).canvas.returnToSelect, false)
  old.canvas.returnToSelect = 'yes'
  assert.equal(validateSettings(old), undefined)
+})
+
+test('older editor settings keep uniform annotations', () => {
+ const old = defaultSettings()
+ delete old.editor.shadeAnnotations
+ assert.equal(validateSettings(old).editor.shadeAnnotations, false)
 })
 
 test('aliases preserve editable constructors, graph parsing, restrictions, and row-local failures', t => {

@@ -61,7 +61,10 @@ free; coordinate calculations such as `(1+2,4)` are fixed.
 
 Define each name once, before use (restriction conditions can refer forward).
 Variable names are case-sensitive; functions and aliases are case-insensitive.
-Use `//` for comments. Results appear beside rows; hover for full precision.
+Use `//` for comments. Right-click a result beside its row to see its type and
+copy the full value. With the caret on that row, Shift+F10 opens the same menu.
+To distinguish result types in grayscale, turn on **Shade annotations by type**
+under **Settings → Editor**.
 Colored line numbers expose errors: red for syntax, yellow for value errors.
 Independent rows keep working. Function suggestions and argument hints appear
 while typing at the end of a row, including inside function calls.

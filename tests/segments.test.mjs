@@ -142,7 +142,7 @@ test('segment validation is row-local and prepared calls recover as points move'
 })
 
 
-test('segment annotations show lengths with standard rounding and full precision tooltips', () => {
+test('segment annotations format lengths with standard rounding or full precision', () => {
   for (const [source, length, tag] of [
     ['Segment((1,2),(4,6))', 5, '5'],
     ['Segment((4,6),(1,2))', 5, '5'],

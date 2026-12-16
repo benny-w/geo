@@ -1,11 +1,7 @@
 /*
  * Presents row numbers, value results, visibility controls, and selection.
- * createAnnotations() binds the annotation columns; render() rebuilds their rows;
- * setAttributes() updates visibility buttons; createLineNumber() adds error markers;
- * createResultRow() formats value tags; selectRows() updates highlights;
- * syncScroll() aligns overlays, positions full-width tags after source, and reserves scroll clearance;
- * revealRows() scrolls selected
- * rows into view; hideTooltip() hides errors; dispose() releases handlers and tooltip.
+ * Result overlays pass pointer events through to the textarea and use their
+ * visible bounds to identify right clicks.
  */
 import { defaultAttributes, type ObjectAttributes } from '../../presentation/attributes'
 import { bindAttributePress } from '../attributes/press'
@@ -16,8 +12,25 @@ import { bindErrorTooltip } from './tooltip'
 import { annotationLeft, editorSpacing, scrollFromWheel } from './scrolling'
 import type { LineError, ProgramResult, Value } from '../../language/types'
 import { isComplexDomain } from '../../language/projective-values'
+import { curveType } from '../../presentation/objects'
+import { getSettings, subscribeSettings } from '../../settings/model'
+import { usesCommandModifier } from '../shortcut-labels'
+import { createResultMenu, type ResultDetails } from './result-menu'
 
 export type RowSelectionMode = 'replace' | 'toggle' | 'range'
+
+const resultTypes: Record<Exclude<Value['kind'], 'curve'>, string> = {
+  angle: 'Angle', condition: 'Condition', list: 'List', number: 'Number', point: 'Point',
+  polygon: 'Polygon area', region: 'Region', trace: 'Trace',
+}
+
+function resultType(value: Value) {
+  if (value.kind === 'number' && value.measurement) return 'Distance'
+  if (value.kind !== 'curve') return resultTypes[value.kind]
+  if (value.projective) return `Projective ${value.projective.kind}`
+  if (value.equation.kind === 'conic' && value.equation.arc) return 'Arc'
+  return curveType(value.equation, value)
+}
 
 export function createAnnotations(panel: HTMLElement, onToggleVisibility: (row: number) => void, onAttributes?: (row: number, button: HTMLButtonElement) => void, onSelectRow?: (row: number, mode: RowSelectionMode) => void) {
   const visibility = panel.querySelector<HTMLElement>('.editor-visibility-lines')!
@@ -34,15 +47,60 @@ export function createAnnotations(panel: HTMLElement, onToggleVisibility: (row: 
   const scroller = panel.querySelector<HTMLElement>('.editor-input-scroll')!
   const completions = panel.querySelector<HTMLElement>('.editor-completions')!
   const errorTooltip = bindErrorTooltip(numbers, tooltip)
+  const resultMenu = createResultMenu(panel, input)
+  const fullResults = new Map<number, ResultDetails>()
   const lifetime = new AbortController()
+  const options = { signal: lifetime.signal }
   let events = new AbortController()
   let lineEnds: number[] = []
 
-  for (const column of [visibilityColumn, gutter, resultColumn]) column.addEventListener('wheel', event => {
+  function shadeResults(enabled: boolean) {
+    resultColumn.classList.toggle('is-shaded', enabled)
+  }
+  shadeResults(getSettings().editor.shadeAnnotations)
+  const unsubscribe = subscribeSettings(next => shadeResults(next.editor.shadeAnnotations))
+
+  for (const column of [visibilityColumn, gutter]) column.addEventListener('wheel', event => {
     if (!event.ctrlKey && scrollFromWheel(scroller, event)) event.preventDefault()
-  }, { passive: false, signal: lifetime.signal })
+  }, { ...options, passive: false })
+
+  function resultAt(x: number, y: number) {
+    const viewport = resultColumn.getBoundingClientRect()
+    if (x < viewport.left || x >= viewport.right || y < viewport.top || y >= viewport.bottom) return
+    const first = results.firstElementChild?.getBoundingClientRect()
+    if (!first?.height) return
+    const index = Math.floor((y - first.top) / first.height)
+    const tag = results.children[index]?.firstElementChild?.getBoundingClientRect()
+    if (tag && x >= tag.left && x < tag.right && y >= tag.top && y < tag.bottom) return index + 1
+  }
+
+  function openResult(row: number, x: number, y: number) {
+    const result = fullResults.get(row)
+    if (!result) return false
+    resultMenu.open(result, x, y)
+    return true
+  }
+
+  scroller.addEventListener('mousedown', event => {
+    if ((event.button === 2 || event.button === 0 && event.ctrlKey && usesCommandModifier()) &&
+      resultAt(event.clientX, event.clientY)) event.preventDefault()
+  }, options)
+  scroller.addEventListener('contextmenu', event => {
+    const row = resultAt(event.clientX, event.clientY)
+    if (!row || event.defaultPrevented || !openResult(row, event.clientX, event.clientY)) return
+    event.preventDefault()
+    event.stopPropagation()
+  }, options)
+  function openAtRow(row: number) {
+    const tag = results.children[row - 1]?.firstElementChild?.getBoundingClientRect()
+    if (!tag) return false
+    const viewport = resultColumn.getBoundingClientRect()
+    return openResult(row, Math.min(tag.left, viewport.right), tag.bottom)
+  }
 
   function render(lineCount: number, program: ProgramResult, attributes: ReadonlyMap<number, ObjectAttributes>) {
+    resultMenu.close(true)
+    fullResults.clear()
     let offset = 0
     lineEnds = input.value.split('\n').map(text => {
       const end = offset + text.length
@@ -99,10 +157,9 @@ export function createAnnotations(panel: HTMLElement, onToggleVisibility: (row: 
         (program.dependencyGraph.dependencies.get(row)?.size ?? 0) > 0
       const center = program.triangleCenterIndices?.get(row)
       const satisfaction = program.restrictionSatisfaction?.get(row)
-      const percentage = satisfaction === undefined ? undefined : satisfaction === 100 ? '100%' :
-        `${Math.min(99.999999, satisfaction).toFixed(6).replace(/\.?0+$/, '')}%`
-      resultRows.append(createResultRow(row, percentage === undefined ? showResult ? value : undefined :
-        { kind: 'number', value: satisfaction! }, percentage ?? (center === undefined ? undefined : triangleCenterLabel(center))))
+      const label = center === undefined ? undefined : triangleCenterLabel(center)
+      resultRows.append(createResultRow(row, satisfaction === undefined ? showResult ? value : undefined :
+        { kind: 'number', value: satisfaction }, label, satisfaction))
       const highlightRow = doc.createElement('div')
       highlightRow.className = 'editor-highlight-row'
       highlightRows.append(highlightRow)
@@ -146,22 +203,28 @@ export function createAnnotations(panel: HTMLElement, onToggleVisibility: (row: 
     return marker
   }
 
-  function createResultRow(row: number, value?: Value, tip?: string): HTMLElement {
+  function createResultRow(row: number, value?: Value, center?: string, satisfaction?: number): HTMLElement {
     const resultRow = doc.createElement('div')
     resultRow.className = 'editor-result-row'
     if (value) {
+      const percentage = satisfaction === undefined ? undefined : satisfaction === 100 ? '100%' :
+        `${Math.min(99.999999, satisfaction).toFixed(6).replace(/\.?0+$/, '')}%`
+      const fullValue = satisfaction === undefined ? formatValue(value, String) : `${satisfaction}%`
+      const type = satisfaction === undefined ? resultType(value) : 'Restriction satisfaction'
+      fullResults.set(row, { heading: `Line ${row} · ${type}`, text: fullValue, note: center })
       const tag = doc.createElement('span')
       tag.className = 'editor-result'
+      tag.dataset.kind = percentage !== undefined ? 'restriction' : value.kind === 'curve' ? value.equation.kind : value.kind
       const body = doc.createElement('span')
       body.className = 'editor-result-body'
       const label = doc.createElement('span')
       label.className = 'editor-result-text'
-      label.textContent = value.kind === 'number' && tip ? tip : `${value.kind === 'number' ? '≈ ' : ''}${formatValue(value)}`
+      label.textContent = percentage ?? (value.kind === 'number' && center ? center : `${value.kind === 'number' ? '≈ ' : ''}${formatValue(value)}`)
       body.append(label)
       tag.append(body)
-      tag.dataset.tooltip = tip ? `${formatValue(value, String)} — ${tip}` : formatValue(value, String)
-      tag.setAttribute('aria-label', `Line ${row} result: ${tag.dataset.tooltip}`)
-      tag.setAttribute('tabindex', '0')
+      tag.setAttribute('role', 'group')
+      tag.setAttribute('aria-label', `Line ${row} result: ${fullValue}${center ? ` — ${center}` : ''}`)
+      body.setAttribute('aria-hidden', 'true')
       resultRow.append(tag)
     }
     return resultRow
@@ -220,10 +283,13 @@ export function createAnnotations(panel: HTMLElement, onToggleVisibility: (row: 
     syncScroll(scroller, size)
   }
 
-  return { render, setAttributes, selectRows, syncScroll, revealRows, hideTooltip: errorTooltip.hide,
+  return { render, setAttributes, selectRows, syncScroll, revealRows, openAtRow,
+    dismissOverlays() { resultMenu.close(); errorTooltip.hide() },
     dispose() {
       events.abort()
       lifetime.abort()
+      unsubscribe()
+      resultMenu.dispose()
       errorTooltip.dispose()
     },
   }

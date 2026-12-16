@@ -104,7 +104,7 @@ export function createEditor(panel: HTMLElement, onSourceChange: (source: string
     toggle.setAttribute('aria-expanded', String(!collapsed))
     toggle.setAttribute('aria-label', collapsed ? 'Show editor' : 'Hide editor')
     toggle.dataset.tooltip = collapsed ? 'Show editor' : 'Hide editor'
-    annotations.hideTooltip()
+    annotations.dismissOverlays()
     if (!collapsed) {
       input.focus({ preventScroll: true })
       syncScroll()
@@ -191,7 +191,13 @@ export function createEditor(panel: HTMLElement, onSourceChange: (source: string
   toggle.addEventListener('click', toggleEditor, options)
   input.addEventListener('keydown', event => {
     if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'].includes(event.key)) grouping.reset()
-    if (input.readOnly || event.defaultPrevented || event.isComposing || event.altKey || !(event.ctrlKey || event.metaKey) || event.key !== '/') return
+    if (event.defaultPrevented || event.isComposing) return
+    if (event.key === 'ContextMenu' || event.shiftKey && event.key === 'F10') {
+      const offset = input.selectionDirection === 'backward' ? input.selectionStart : input.selectionEnd
+      if (annotations.openAtRow(cursorPosition(input.value, offset).row)) event.preventDefault()
+      return
+    }
+    if (input.readOnly || event.altKey || !(event.ctrlKey || event.metaKey) || event.key !== '/') return
     event.preventDefault()
     grouping.reset()
     const direction = input.selectionDirection

@@ -1,6 +1,6 @@
 /*
  * annotationLeft() keeps tags after their source text and close to the right edge.
- * scrollFromWheel() forwards wheel gestures from tag overlays to the editor;
+ * scrollFromWheel() forwards wheel gestures from the gutters to the editor;
  * revealCaret() keeps the active row visible with one line of scroll clearance.
  */
 import { cursorPosition } from './position'

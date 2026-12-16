@@ -132,9 +132,9 @@ test('short documents do not scroll unnecessarily', t => {
   assert.equal(app.scroller.scrollTop, 0)
 })
 
-test('wheel gestures over gutters and results scroll the editor and stop after disposal', t => {
+test('wheel gestures over the gutters scroll the editor and stop after disposal', t => {
   const app = scrollingEditor(t, '1\n'.repeat(20))
-  for (const selector of ['.editor-gutter', '.editor-visibility', '.editor-results']) {
+  for (const selector of ['.editor-gutter', '.editor-visibility']) {
     const column = app.elements[selector]
     emit(column, 'wheel', { deltaX: 0, deltaY: 24, deltaMode: 0 })
     assert.equal(app.scroller.scrollTop, 24)

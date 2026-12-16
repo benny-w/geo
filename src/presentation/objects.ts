@@ -33,7 +33,7 @@ export function rowValue(result: ProgramResult, row: number) {
   return value?.kind === 'trace' ? value.object : value
 }
 
-function curveType(geometry: Equation, value: ReturnType<typeof rowValue>) {
+export function curveType(geometry: Equation, value: ReturnType<typeof rowValue>) {
   if (geometry.kind === 'line') {
     const bounds = geometry.inequality
     if (!bounds) return 'Line'

@@ -1,5 +1,5 @@
 /*
- * Formats evaluated values for result tags and full-precision tooltips.
+ * Formats evaluated values for result tags and their full-precision details.
  * formatValue() handles lists, numbers, points, angles, regions, polygon areas, lines, segment lengths, circles, and general conics;
  * terms() joins signed polynomial terms; normalized() removes a common scale;
  * squaredCoordinate() writes a circle's translated coordinate.

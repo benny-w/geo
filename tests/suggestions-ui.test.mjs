@@ -181,20 +181,19 @@ test('typing triangle center indices displays names and updates or clears them a
  assert.ok(popup.children.every(item=>!item.textContent.startsWith('X(')))
 })
 
-test('identification annotations display the ETC name and center results retain accessible tooltips', async t => {
+test('identification annotations display the ETC name and center results retain accessible descriptions', async t => {
  const {pointApp}=await import('./helpers/app-fixture.mjs')
  const app=pointApp(t,'A=(0,0)\nB=(4,0)\nC=(1,3)\nO=TriangleCenter(A,B,C,3)\ni=IdentifyCenter(O,A,B,C)\nj=3')
  const rows=app.elements['.editor-result-lines'].children
  for(const index of [3,4]) {
   const tag=rows[index].firstElementChild
-  assert.match(tag.dataset.tooltip,/X\(3\): Circumcenter/)
   assert.match(tag.attributes['aria-label'],/X\(3\): Circumcenter/)
  }
  assert.equal(rows[4].firstElementChild.querySelector('.editor-result-text').textContent,'X(3): Circumcenter')
  assert.equal(rows[5].firstElementChild.querySelector('.editor-result-text').textContent,'≈ 3')
- assert.equal(rows[5].firstElementChild.dataset.tooltip,'3')
+ assert.equal(rows[5].firstElementChild.getAttribute('aria-label'),'Line 6 result: 3')
  app.edit('A=(0,0)\nB=(4,0)\nC=(1,3)\nO=TriangleCenter(A,B,C,4)\ni=IdentifyCenter(O,A,B,C)')
- assert.match(app.elements['.editor-result-lines'].children[4].firstElementChild.dataset.tooltip,/X\(4\): Orthocenter/)
+ assert.match(app.elements['.editor-result-lines'].children[4].firstElementChild.getAttribute('aria-label'),/X\(4\): Orthocenter/)
  assert.equal(app.elements['.editor-result-lines'].children[4].firstElementChild.querySelector('.editor-result-text').textContent,'X(4): Orthocenter')
  assert.equal(app.errors.textContent,'')
 })

@@ -77,8 +77,11 @@ failure. Type changes retain the target and clear other inputs.
 ## Editor
 
 The editor is unwrapped and scrolls in both directions; result tags never obscure
-source or create another editable column. Tags round for display only and expose
-full values on hover. Syntax/value errors retain their kind through reevaluation,
+source or create another editable column. Primary clicks and selection drags pass
+through result tags to the textarea. Right-clicking a tag opens its full result
+and a copy action. Shift+F10 or the context menu key opens the same menu for the
+caret's row when it has a result tag. Optional grayscale shading follows the
+result type. Syntax/value errors retain their kind through reevaluation,
 appear on the source row, and have accessible summaries. Hidden results remain
 available to dependents but cannot be picked on the canvas.
 Mouse selection scrolling follows the moving endpoint, including backward drags

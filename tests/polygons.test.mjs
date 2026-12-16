@@ -181,7 +181,7 @@ test('point creation avoids every name bound by a polygon, including malformed d
   assert.ok(document.source.endsWith('E = (3, 4)'))
 })
 
-test('polygon annotations format only areas with normal rounding and full-precision tooltips', () => {
+test('polygon annotations format only areas with normal rounding or full precision', () => {
   for (const [call, area, tag] of [
     ['Polygon((-1,0),(1,0),(0,1))', 1, '1'],
     ['Polygon((0,0),(1,0),(0,2/3))', 1 / 3, '0.33'],

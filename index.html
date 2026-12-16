@@ -236,7 +236,7 @@
                 <div class="editor-input-content">
                   <div class="editor-input-size" aria-hidden="true"></div>
                   <div class="editor-completions" aria-hidden="true"></div>
-                  <textarea id="equations" class="ui-code" aria-label="Program" aria-describedby="errors"
+                  <textarea id="equations" class="ui-code" aria-label="Program" aria-describedby="errors" aria-keyshortcuts="Shift+F10 ContextMenu"
                     wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
                 </div>
                 <div class="editor-results" aria-label="Line results"><div class="editor-result-lines"></div></div>
@@ -687,6 +687,7 @@
             <section data-settings-section="editor" aria-label="Editor" hidden>
               <h2>Editor</h2>
               <label class="setting-row"><span>Switch to Select when focusing the editor</span><input type="checkbox" data-setting="editor.selectOnFocus" /></label>
+              <label class="setting-row"><span>Shade annotations by type</span><input type="checkbox" data-setting="editor.shadeAnnotations" /></label>
               <label class="setting-row"><span>Function suggestions in editor</span><input type="checkbox" data-setting="editor.suggestions" /></label>
               <button type="button" class="settings-help" aria-label="Shows matching function names and accepted argument types outside the source. Use arrows to choose a name and Tab or click to insert." data-tooltip="Shows matching function names and accepted argument types outside the source. Use arrows to choose a name and Tab or click to insert.">?</button>
               <label class="setting-row"><span>Preview missing closing brackets</span><input type="checkbox" data-setting="editor.bracketPreview" /></label>

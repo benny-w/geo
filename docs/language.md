@@ -742,7 +742,8 @@ length, and `Circle(A,s)` uses its length as the radius. Coincident endpoints
 report `Segment() requires two distinct points.` Internally, segments use a line
 with an optional inclusive coordinate inequality (`min <= x <= max` or
 `min <= y <= max`); drawing, picking, and intersections retain this restriction.
-Segment result tags display the segment length, with full precision on hover.
+Segment result tags display the segment length, with full precision in the
+result's context menu.
 
 ## Rays
 

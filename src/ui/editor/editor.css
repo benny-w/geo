@@ -274,7 +274,6 @@
   font-size: 11px;
   line-height: 18px;
   white-space: nowrap;
-  pointer-events: auto;
 }
 
 .editor-result-body {
@@ -288,13 +287,41 @@
   display: block;
   padding: 0 4px;
   border-radius: 3px;
-  background: #f0f0f0;
+  background: var(--editor-result-background, #f0f0f0);
 }
 
-.editor-result:focus-visible {
-  outline: 1px solid #888;
-  outline-offset: 1px;
+.editor-results.is-shaded {
+  --editor-result-background: #e8e8e8;
 }
+
+.editor-results.is-shaded [data-kind="number"] { --editor-result-background: #f2f2f2; }
+.editor-results.is-shaded [data-kind="point"] { --editor-result-background: #dedede; }
+.editor-results.is-shaded [data-kind="line"] { --editor-result-background: #d4d4d4; }
+.editor-results.is-shaded [data-kind="conic"] { --editor-result-background: #cacaca; }
+.editor-results.is-shaded :is([data-kind="region"], [data-kind="polygon"]) { --editor-result-background: #c0c0c0; }
+.editor-results.is-shaded [data-kind="angle"] { --editor-result-background: #b6b6b6; }
+.editor-results.is-shaded :is([data-kind="condition"], [data-kind="restriction"]) { --editor-result-background: #acacac; }
+
+.editor-result-menu {
+  z-index: 10;
+  min-width: min(180px, calc(100vw - 16px));
+  max-width: min(340px, calc(100vw - 16px));
+}
+
+.editor-result-menu > div:not(:empty) {
+  padding: 3px 8px;
+  overflow-wrap: anywhere;
+}
+
+#editor-result-heading { font-weight: 600; }
+
+#editor-result-value {
+  max-height: 8em;
+  overflow: auto;
+  font-family: var(--code-font);
+}
+
+.editor-result-copy-status { color: var(--ui-error); }
 
 .editor-toggle {
   position: absolute;

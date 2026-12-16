@@ -22,7 +22,7 @@ export interface Settings {
   appearance: AppearanceSettings
   customPresets: AppearancePreset[]
   defaultPresetId?: string
-  editor: { selectOnFocus: boolean; suggestions: boolean; bracketPreview: boolean; requireClosedRestrict: boolean; renameReferences: boolean }
+  editor: { selectOnFocus: boolean; suggestions: boolean; bracketPreview: boolean; requireClosedRestrict: boolean; renameReferences: boolean; shadeAnnotations: boolean }
   memory: { deletedNames: boolean; lineHistory: boolean }
   canvas: { curveOverlap: CurveOverlapStyle; returnToSelect: boolean; wheelZoom: boolean; zoomSpeed: number; labelDragging: boolean; autoAngleSize: boolean; constructionPreview: boolean; snapCurves: boolean; snapIntersections: boolean; snapRadius: number; tooltips: boolean }
   labels: LabelDefaults
@@ -35,7 +35,7 @@ export interface Settings {
 export function defaultSettings(): Settings {
   return { asymptote: defaultAsymptoteDefaults(), customAsymptotePresets: [], defaultAsymptotePresetId: 'builtin:Default',
     appearance: { ...appearancePresets.Sketch }, customPresets: [],
-    editor: { selectOnFocus: true, suggestions: true, bracketPreview: true, requireClosedRestrict: true, renameReferences: true },
+    editor: { selectOnFocus: true, suggestions: true, bracketPreview: true, requireClosedRestrict: true, renameReferences: true, shadeAnnotations: false },
     memory: { deletedNames: true, lineHistory: true },
     canvas: { curveOverlap: 'bands', returnToSelect: false, wheelZoom: true, zoomSpeed: 1, labelDragging: true, autoAngleSize: true, constructionPreview: true, snapCurves: true, snapIntersections: true, snapRadius: 6, tooltips: true },
     labels: { point: 'style', curve: 'style', region: 'style', polygon: 'style', slider: 'style', angle: 'hide', measurement: 'hide' },

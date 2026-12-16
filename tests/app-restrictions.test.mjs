@@ -178,8 +178,7 @@ test('restriction rows show satisfaction without a color button, attributes, or 
   assert.equal(visibility()[0].children.length, 1)
   assert.equal(visibility()[1].children.length, 0)
   const tag = app.elements['.editor-result-lines'].children[1].children[0]
-  assert.match(tag.dataset.tooltip, /%/)
-  assert.match(tag.getAttribute('aria-label'), /Line 2 result/)
+  assert.match(tag.getAttribute('aria-label'), /^Line 2 result: [\d.]+%$/)
   nearDots(app.dots(), [[520, 300]])
   emit(visibility()[0].children[0], 'click')
   nearDots(app.dots(), [])
@@ -252,7 +251,7 @@ test('idle recovery refreshes restriction percentages and joins the edit undo st
     assert.ok(steps++<640)
   }
   assert.equal(app.errors.textContent,'')
-  assert.match(app.elements['.editor-result-lines'].children[1].children[0].dataset.tooltip,/%/)
+  assert.match(app.elements['.editor-result-lines'].children[1].children[0].getAttribute('aria-label'), /^Line 2 result: [\d.]+%$/)
   app.undo()
   assertEditorSource(app.input,'P=Point()')
   app.undo(true)
