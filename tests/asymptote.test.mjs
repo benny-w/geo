@@ -444,6 +444,20 @@ test('native Asymptote renders the omega glyph in both source modes', { skip: !h
   } finally { rmSync(directory, { recursive: true, force: true }) }
 })
 
+const hasUnicodeMath = spawnSync('xelatex', ['--version']).status === 0 &&
+  spawnSync('kpsewhich', ['unicode-math.sty']).status === 0
+test('native LaTeX labels compile with an enclosing unicode-math preamble', { skip: !hasAsymptote || !hasUnicodeMath }, () => {
+  const directory = mkdtempSync(join(tmpdir(), 'geometry-asy-unicode-math-'))
+  try {
+    const preamble = String.raw`texpreamble("\usepackage{unicode-math}");`
+    writeFileSync(join(directory, 'unicode-math.asy'), `${preamble}\n${latexLabelSource(false)}`)
+    const compiled = spawnSync('asy', ['-f', 'pdf', '-tex', 'xelatex', '-noV', 'unicode-math.asy'],
+      { cwd: directory, encoding: 'utf8', timeout: 30000 })
+    assert.equal(compiled.status, 0, `${compiled.stdout}\n${compiled.stderr}`)
+    assert.ok(readFileSync(join(directory, 'unicode-math.pdf')).length > 1000)
+  } finally { rmSync(directory, { recursive: true, force: true }) }
+})
+
 test('native outlined labels retain their color instead of turning black inside contour groups', { skip: !hasAsymptote || !hasGhostscript }, () => {
   const directory = mkdtempSync(join(tmpdir(), 'geometry-asy-label-color-'))
   try {

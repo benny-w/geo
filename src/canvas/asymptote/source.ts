@@ -241,7 +241,10 @@ export function asymptoteSource(ctx: CanvasRenderingContext2D, scene: AsymptoteS
     '// Coordinates are in world units.',
     ...(compiler ? ['import geometry;'] : []),
     ...(usesGraph || constructionHelpers.some(line => line.includes('graph(')) ? ['import graph;'] : []),
-    'usepackage("amsmath");', 'usepackage("amssymb");', 'usepackage("xcolor");',
+    'usepackage("amsmath");',
+    // An enclosing LaTeX document can supply these symbols through unicode-math.
+    `texpreamble(${asyString('\\makeatletter\\@ifpackageloaded{unicode-math}{}{\\usepackage{amssymb}}\\makeatother')});`,
+    'usepackage("xcolor");',
     ...(outline ? ['usepackage("contour");',
       `texpreamble(${asyString(`\\contourlength{${number(1.5 / 14)}em}`)});`] : []),
     `unitsize(${number(settings.unitSizeCm)}cm);`,
