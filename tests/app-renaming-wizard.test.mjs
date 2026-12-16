@@ -1,11 +1,71 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { attributeApp, emit } from './helpers/app-fixture.mjs'
+import { attributeApp, emit, pointApp } from './helpers/app-fixture.mjs'
 import { assertEditorSource } from './helpers/editor-fixture.mjs'
+import { moduleUrl } from './helpers/load-source.mjs'
+
+const { emptyWorkspace } = await import(moduleUrl('src/project-storage.ts'))
+const { decodeWorkspace, encodeWorkspace } = await import(moduleUrl('src/workspace-storage.ts'))
 
 const field = (app, caption, name) => app.renamingForm.querySelector(`[aria-label="${caption} for ${name}"]`)
 const name = (app, from, to) => { field(app, 'Variable name', from).value = to }
 const submit = app => emit(app.renamingForm, 'submit')
+const filter = (app, value) => app.renamingFields.filterOptions.children.find(label => label.children[0].value === value).children[0]
+function filterTo(app, value, checked) {
+  filter(app, value).checked = checked
+  emit(app.renamingFields.filterOptions, 'change')
+}
+const visible = app => app.renamingFields.objects.children.filter(card => !card.hidden)
+
+test('only point popovers open by default, and each type can be filtered without losing drafts', t => {
+  const source = 'A=(0,0)\nB=(2,0)\nC=(0,2)\nl=Line(A,B)\na,b,c,shape=Polygon(A,B,C)\nangle=Angle(B,A,C)\ns=Slider(0,5)\nd=Distance(A,B)'
+  const app = attributeApp(t, source)
+  emit(app.renamingToggle, 'click')
+  const shown = () => visible(app).map(card => card.querySelector('input').value)
+  assert.deepEqual(shown(), ['A', 'B', 'C'])
+  filterTo(app, 'curve', true)
+  assert.deepEqual(shown(), ['A', 'B', 'C', 'l', 'a', 'b', 'c'])
+  name(app, 'l', 'lineAB')
+  filterTo(app, 'curve', false)
+  assert.deepEqual(shown(), ['A', 'B', 'C'])
+  for (const type of ['region', 'angle', 'slider', 'measurement']) filterTo(app, type, true)
+  assert.deepEqual(shown(), ['A', 'B', 'C', 'shape', 'angle', 's', 'd'])
+  filterTo(app, 'curve', true)
+  assert.ok(shown().includes('lineAB'))
+  filterTo(app, 'curve', false)
+  submit(app)
+  assertEditorSource(app.input, source.replace('l=Line', 'lineAB=Line'))
+})
+
+test('filter choices persist across cancel, reload and switching project sessions', t => {
+  const initial = emptyWorkspace()
+  const source = 'A=(0,0)\nc=Circle(A,1)\ns=Slider(0,5)'
+  let saved
+  const app = pointApp(t, '', undefined, { initial, save(state) { saved = encodeWorkspace(state) } })
+  app.edit(source)
+  emit(app.renamingToggle, 'click')
+  filterTo(app, 'point', false)
+  filterTo(app, 'slider', true)
+  assert.equal(visible(app).length, 1)
+  emit(app.renamingFields.cancel, 'click')
+  emit(app.renamingToggle, 'click')
+  assert.equal(filter(app, 'slider').checked, true)
+  assert.equal(filter(app, 'point').checked, false)
+  app.flush()
+  app.dispose()
+
+  const other = pointApp(t, '', undefined, { initial, save() {} })
+  other.edit(source)
+  emit(other.renamingToggle, 'click')
+  assert.equal(filter(other, 'slider').checked, false)
+  assert.equal(filter(other, 'point').checked, true)
+  other.dispose()
+
+  const restored = pointApp(t, '', undefined, { initial: decodeWorkspace(saved), save() {} })
+  emit(restored.renamingToggle, 'click')
+  assert.deepEqual(visible(restored).map(card => card.querySelector('input').value), ['s'])
+  assertEditorSource(restored.input, source)
+})
 
 test('the shortcut opens a batch editor for labels and names, and swaps undo together', t => {
   const source = 'A=(0,0)\nB=(2,0)\nF=(40,0)\nM=Midpoint(A,B)\nPoint()\ns=Slider(0,5)'
@@ -23,6 +83,7 @@ test('the shortcut opens a batch editor for labels and names, and swaps undo tog
   assert.equal(field(app, 'Label', 'A').value, 'Origin')
   assert.equal(field(app, 'Label', 'B'), null)
   assert.equal(field(app, 'Label', 'Line 5'), null)
+  filterTo(app, 'slider', true)
   assert.equal(field(app, 'Label', 's').placeholder, 's')
 
   name(app, 'A', 'B')
@@ -62,6 +123,7 @@ test('matching labels use one field and follow the variable name, including cust
   app.set('label-visible', true)
   app.set('label', 'd', 'input')
   emit(app.renamingToggle, 'click')
+  filterTo(app, 'measurement', true)
   assert.equal(field(app, 'Label', 'A'), null)
   assert.equal(field(app, 'Label', 'd'), null)
   name(app, 'A', 'P')
@@ -110,6 +172,7 @@ test('a conflict selects the occupied name and reveals its field after layout', 
 test('conflicts focus the exact polygon side, or the draft when the name has no wizard field', t => {
   const app = attributeApp(t, 'A=(0,0)\nB=(2,0)\nC=(0,2)\na,b,c,shape=Polygon(A,B,C)\nn=7')
   emit(app.renamingToggle, 'click')
+  filterTo(app, 'curve', true)
   name(app, 'A', 'a')
   submit(app)
   assert.equal(app.canvas.ownerDocument.activeElement, field(app, 'Variable name', 'a'))

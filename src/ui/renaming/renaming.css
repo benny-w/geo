@@ -14,18 +14,45 @@
   z-index: 1;
   top: 8px;
   left: 8px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
+  display: grid;
+  justify-items: start;
+  gap: 4px;
   width: max-content;
   max-width: calc(100% - 16px);
+  pointer-events: none;
+}
+
+.renaming-actions,
+.renaming-filters {
+  position: relative;
+  max-width: 100%;
   padding: 6px;
   pointer-events: auto;
 }
 
-.renaming-header strong { margin-inline: 3px 6px; }
+.renaming-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.renaming-actions strong { margin-inline: 3px 6px; }
 .renaming-status { flex-basis: 100%; color: var(--ui-error); overflow-wrap: anywhere; }
+
+.renaming-filters summary { cursor: pointer; }
+
+.renaming-filter-options {
+  display: grid;
+  gap: 4px;
+  padding-top: 6px;
+}
+
+.renaming-filter-options label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
 
 .renaming-objects {
   display: flex;

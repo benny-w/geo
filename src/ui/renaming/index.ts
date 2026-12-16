@@ -1,11 +1,13 @@
 import type { ScreenPoint, ScreenRect, View } from '../../canvas/view'
 import type { ObjectRename, ObjectRenameConflict } from '../../document/renaming'
+import { renamingFilterOptions, type RenamingFilter } from '../../presentation/renaming-filters'
 import { wizardAnchor } from '../toolbar/wizards'
 
 export interface RenamingObject {
   row: number
   key: string
   name: string
+  type: RenamingFilter
   side?: string
   label?: { text: string; automatic: string }
 }
@@ -13,11 +15,15 @@ export interface RenamingObject {
 export interface LabelRename { row: number; text: string }
 
 export function createRenamingWizard(form: HTMLFormElement, toggle: HTMLButtonElement, canvas: HTMLElement, actions: {
+  initialFilters?: readonly RenamingFilter[]
+  saveFilters(filters: readonly RenamingFilter[]): void
   open(): RenamingObject[] | undefined
   apply(names: ObjectRename[], labels: LabelRename[], onConflict: (conflict: ObjectRenameConflict) => void): string | undefined
   redraw(): void
 }) {
   const header = form.querySelector<HTMLElement>('.renaming-header')!
+  const filterMenu = form.querySelector<HTMLDetailsElement>('.renaming-filters')!
+  const filterOptions = form.querySelector<HTMLElement>('.renaming-filter-options')!
   const objects = form.querySelector<HTMLElement>('.renaming-objects')!
   const apply = form.querySelector<HTMLButtonElement>('.renaming-apply')!
   const status = form.querySelector<HTMLOutputElement>('.renaming-status')!
@@ -25,6 +31,26 @@ export function createRenamingWizard(form: HTMLFormElement, toggle: HTMLButtonEl
   const events = new AbortController(), options = { signal: events.signal }
   let drafts: ReturnType<typeof makeDraft>[] = []
   let revealField: HTMLInputElement | undefined
+  let filters = new Set<RenamingFilter>(actions.initialFilters ?? ['point'])
+  const filterInputs = new Map(renamingFilterOptions.map(({ value, label }) => {
+    const control = doc.createElement('label')
+    const input = doc.createElement('input')
+    const text = doc.createElement('span')
+    input.type = 'checkbox'
+    input.value = value
+    input.checked = filters.has(value)
+    text.textContent = label
+    control.append(input, text)
+    filterOptions.append(control)
+    return [value, input] as const
+  }))
+
+  filterOptions.addEventListener('change', () => {
+    filters = new Set([...filterInputs].filter(([, input]) => input.checked).map(([value]) => value))
+    actions.saveFilters([...filters])
+    updateVisibility()
+  }, options)
+  filterMenu.addEventListener('toggle', () => { if (!form.hidden) actions.redraw() }, options)
 
   function field(card: HTMLElement, caption: string, accessibleName: string, value: string, placeholder = '') {
     const label = doc.createElement('label')
@@ -61,9 +87,16 @@ export function createRenamingWizard(form: HTMLFormElement, toggle: HTMLButtonEl
     actions.redraw()
   }
 
+  function updateVisibility() {
+    for (const { object, card } of drafts) card.hidden = !filters.has(object.type)
+    showStatus(!drafts.length ? 'No objects to rename.' :
+      drafts.every(({ card }) => card.hidden) ? 'No objects match these filters.' : undefined)
+  }
+
   function close(focus?: HTMLElement) {
     if (!form.hidden) {
       form.hidden = true
+      filterMenu.open = false
       toggle.setAttribute('aria-expanded', 'false')
       objects.replaceChildren()
       drafts = []
@@ -83,10 +116,10 @@ export function createRenamingWizard(form: HTMLFormElement, toggle: HTMLButtonEl
     form.hidden = false
     toggle.setAttribute('aria-expanded', 'true')
     apply.disabled = !drafts.length
-    showStatus(drafts.length ? undefined : 'No objects to rename.')
-    const first = drafts[0]?.name
+    updateVisibility()
+    const first = drafts.find(({ card }) => !card.hidden)?.name
     if (first) { first.focus({ preventScroll: true }); first.select() }
-    else form.querySelector<HTMLButtonElement>('.renaming-cancel')?.focus()
+    else filterMenu.querySelector<HTMLElement>('summary')?.focus()
   }, options)
   form.addEventListener('submit', event => {
     event.preventDefault()
@@ -97,12 +130,19 @@ export function createRenamingWizard(form: HTMLFormElement, toggle: HTMLButtonEl
       if (label && label.value !== object.label?.text) labels.push({ row: object.row, text: label.value })
     }
     const error = actions.apply(names, labels, ({ requested, conflicting }) => {
-      const fieldFor = (target: ObjectRenameConflict['requested']) => drafts.find(({ object }) =>
-        object.row === target.row && object.side === target.side)?.name
-      const input = (conflicting && fieldFor(conflicting)) ?? fieldFor(requested)
-      input?.focus({ preventScroll: true })
-      input?.select()
-      revealField = input
+      const draftFor = (target: ObjectRenameConflict['requested']) => drafts.find(({ object }) =>
+        object.row === target.row && object.side === target.side)
+      const requestedDraft = draftFor(requested)
+      const conflictingDraft = conflicting && draftFor(conflicting)
+      const visible = [conflictingDraft, requestedDraft].find(draft => draft && !draft.card.hidden)
+      if (visible) {
+        visible.name.focus({ preventScroll: true })
+        visible.name.select()
+        revealField = visible.name
+      } else if (requestedDraft) {
+        filterMenu.open = true
+        filterInputs.get(requestedDraft.object.type)?.focus()
+      }
     })
     if (error) showStatus(error)
     else close(canvas)
@@ -116,13 +156,14 @@ export function createRenamingWizard(form: HTMLFormElement, toggle: HTMLButtonEl
     cancel,
     layout(view: View, anchors: ReadonlyMap<string, ScreenPoint>) {
       if (form.hidden) return
+      const visibleDrafts = drafts.filter(({ card }) => !card.hidden)
       const tray = Math.floor(view.height * 0.3)
       objects.style.maxHeight = `${tray}px`
       const top = header.offsetHeight + 18
-      const sizes = drafts.map(({ card }) => ({ width: card.offsetWidth, height: card.offsetHeight }))
+      const sizes = visibleDrafts.map(({ card }) => ({ width: card.offsetWidth, height: card.offsetHeight }))
       function place(bottom: number) {
         const placed: ScreenRect[] = []
-        return drafts.map(({ object }, index) => {
+        return visibleDrafts.map(({ object }, index) => {
           const anchor = anchors.get(object.key)
           if (!anchor || anchor.x < 0 || anchor.y < 0 || anchor.x > view.width || anchor.y > view.height) return
           const { width, height } = sizes[index]
@@ -139,13 +180,13 @@ export function createRenamingWizard(form: HTMLFormElement, toggle: HTMLButtonEl
       let layout = placements
       let reserved = 0
       while (overflow) {
-        drafts.forEach(({ card }, index) => card.classList.toggle('renaming-anchored', !!layout[index]))
+        visibleDrafts.forEach(({ card }, index) => card.classList.toggle('renaming-anchored', !!layout[index]))
         const height = objects.offsetHeight
         if (height <= reserved) break
         reserved = height
         layout = place(view.height - 56 - reserved)
       }
-      drafts.forEach(({ card }, index) => {
+      visibleDrafts.forEach(({ card }, index) => {
         const item = layout[index]
         card.classList.toggle('renaming-anchored', !!item)
         if (!item) return
@@ -163,7 +204,7 @@ export function createRenamingWizard(form: HTMLFormElement, toggle: HTMLButtonEl
       if (revealField && doc.activeElement === revealField) revealField.scrollIntoView({ block: 'nearest', inline: 'nearest' })
       revealField = undefined
     },
-    dispose() { events.abort(); close() },
+    dispose() { events.abort(); close(); filterOptions.replaceChildren() },
   }
 }
 

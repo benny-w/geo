@@ -108,6 +108,12 @@ export function pointApp(t, source, storage, persistence) {
   }))
   renamingForm.hidden = true
   renamingForm.append(...Object.values(renamingFields))
+  renamingFields.filters = canvas.ownerDocument.createElement('details')
+  renamingFields.filters.className = 'renaming-filters'
+  renamingFields.filterOptions = canvas.ownerDocument.createElement('div')
+  renamingFields.filterOptions.className = 'renaming-filter-options'
+  renamingFields.filters.append(canvas.ownerDocument.createElement('summary'), renamingFields.filterOptions)
+  renamingForm.append(renamingFields.filters)
   const renamingControls = { '.renaming-wizard': renamingForm, '.renaming-open': renamingToggle }
   canvas.focus = () => { fixture.panel.ownerDocument.activeElement = canvas }
   const ctx = canvas.getContext()

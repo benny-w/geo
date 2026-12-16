@@ -256,11 +256,17 @@
           <div class="canvas-comments" role="group" aria-label="Canvas notes"></div>
           <div class="canvas-sliders" role="group" aria-label="Sliders"></div>
           <form id="renaming-wizard" class="renaming-wizard ui-controls" aria-label="Renaming wizard" hidden>
-            <div class="renaming-header ui-popup">
-              <strong>Renaming wizard</strong>
-              <button class="renaming-cancel" type="button">Cancel</button>
-              <button class="renaming-apply" type="submit">Apply</button>
-              <output class="renaming-status" role="status" aria-live="polite" hidden></output>
+            <div class="renaming-header">
+              <div class="renaming-actions ui-popup">
+                <strong>Renaming wizard</strong>
+                <button class="renaming-cancel" type="button">Cancel</button>
+                <button class="renaming-apply" type="submit">Apply</button>
+                <output class="renaming-status" role="status" aria-live="polite" hidden></output>
+              </div>
+              <details class="renaming-filters ui-popup">
+                <summary>Object types</summary>
+                <div class="renaming-filter-options" role="group" aria-label="Visible object types"></div>
+              </details>
             </div>
             <div class="renaming-objects" role="group" aria-label="Object names"></div>
           </form>

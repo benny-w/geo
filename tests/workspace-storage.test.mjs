@@ -11,6 +11,13 @@ const { createAttributeStore } = await import(moduleUrl('src/presentation/attrib
 const { emptyWorkspace } = await import(moduleUrl('src/project-storage.ts'))
 const { encodeWorkspace, decodeWorkspace } = await import(moduleUrl('src/workspace-storage.ts'))
 
+test('project renaming filters preserve an empty selection and fall back when missing or invalid', () => {
+  const state = emptyWorkspace()
+  assert.deepEqual(decodeWorkspace(encodeWorkspace({ ...state, renamingFilters: [] })).renamingFilters, [])
+  assert.equal(decodeWorkspace(encodeWorkspace(state)).renamingFilters, undefined)
+  assert.equal(decodeWorkspace(encodeWorkspace({ ...state, renamingFilters: ['invalid'] })).renamingFilters, undefined)
+})
+
 test('workspace equality marks round-trip all styles and reject invalid counts and sizes', () => {
   const state = emptyWorkspace()
   for (const markerStyle of ['none', 'ticks', 'slashes', 'crosses', 'arcs']) {

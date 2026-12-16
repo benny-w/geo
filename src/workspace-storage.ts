@@ -12,6 +12,7 @@ import { validCanvasImage } from './document/images'
 import { validateAsymptoteSettings } from './presentation/asymptote-validation'
 import type { AsymptoteSettings } from './presentation/asymptote'
 import { attributeKeys } from './presentation/attributes'
+import { renamingFilterOptions, type RenamingFilter } from './presentation/renaming-filters'
 
 const storageKey = 'geometryapp.workspace'
 export const savedHistoryLimit = 21
@@ -25,6 +26,7 @@ export interface WorkspaceSnapshot {
 }
 export interface WorkspaceState extends WorkspaceSnapshot {
   asymptote?: { settings: AsymptoteSettings; attributes: AttributeSnapshot }
+  renamingFilters?: readonly RenamingFilter[]
   recentColors?: readonly string[]
   sliderPositions: ReadonlyMap<number, Point>
   history?: HistoryState<WorkspaceSnapshot>
@@ -218,7 +220,11 @@ export function decodeWorkspace(raw: string): WorkspaceState {
     } catch { /* Ignore damaged export preferences while retaining the drawing. */ }
   }
   const recentColors = Array.isArray(state.recentColors) ? state.recentColors.filter(validColor).slice(0, 12) : []
-  return { ...current, ...(asymptote ? { asymptote } : {}), ...(recentColors.length ? { recentColors } : {}), sliderPositions: readMap(state.sliderPositions, positiveInteger, point), ...(history ? { history } : {}) }
+  const savedFilters = state.renamingFilters
+  const renamingFilters = Array.isArray(savedFilters) && savedFilters.every(value => renamingFilterOptions.some(option => option.value === value))
+    ? [...new Set<RenamingFilter>(savedFilters)] : undefined
+  return { ...current, ...(asymptote ? { asymptote } : {}), ...(renamingFilters ? { renamingFilters } : {}),
+    ...(recentColors.length ? { recentColors } : {}), sliderPositions: readMap(state.sliderPositions, positiveInteger, point), ...(history ? { history } : {}) }
 }
 
 export function encodeWorkspace(state: WorkspaceState, limit = savedHistoryLimit): string {
@@ -234,6 +240,7 @@ export function encodeWorkspace(state: WorkspaceState, limit = savedHistoryLimit
     history = trimHistory(history, limit)
   }
   return JSON.stringify({ version: 2, ...current,
+    ...(state.renamingFilters ? { renamingFilters: state.renamingFilters } : {}),
     ...(state.asymptote ? { asymptote: { settings: state.asymptote.settings, attributes: {
       named: [...state.asymptote.attributes.named], byLine: [...state.asymptote.attributes.byLine],
     } } } : {}), recentColors: state.recentColors ?? [], sliderPositions: [...state.sliderPositions], ...(history ? { history } : {}) })

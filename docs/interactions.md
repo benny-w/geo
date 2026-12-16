@@ -358,6 +358,11 @@ name field. Hidden, offscreen, or crowded objects appear in the scrollable tray 
 You can pan and zoom while editing. Named polygon sides have their own variable
 fields.
 
+Use **Object types** below **Apply** to choose which popovers to show. Projects
+start with only **Points** checked and remember their own choices between
+sessions. **Curves** includes named polygon sides. Filtering keeps any edits
+you already made in the wizard, and **Apply** saves those edits together.
+
 Press Enter or click Apply to validate the final names together so names can be
 swapped or cycled in one step. If a name is taken, the wizard selects it in the
 other object's field when available. Conflict messages identify the object and

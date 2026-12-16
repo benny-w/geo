@@ -77,6 +77,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     viewport.flushView()
     return { ...construction.historySnapshot(), recentColors: recentColors.values, sliderPositions: sliders.getPositions(),
       history: savedProjectHistory(),
+      ...(renamingFilters ? { renamingFilters } : {}),
       ...(asymptoteState ? { asymptote: { settings: viewport.asymptoteSettings() ?? asymptoteState.settings, attributes: asymptoteAttributes.snapshot() } } : {}) }
   }, persistence && {
     load: () => persistence.initial,
@@ -88,6 +89,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     },
   })
   const saved = storage.load()
+  let renamingFilters = saved?.renamingFilters
   let asymptoteState = saved?.asymptote
   let appearance = { ...(saved ? saved.appearance ?? appearancePresets.Classic : getSettings().appearance) }
   let appearancePreset = saved?.appearancePreset
@@ -750,6 +752,11 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
   const renamingToggle = root.querySelector<HTMLButtonElement>('.renaming-open')
   if (renamingForm?.querySelector('.renaming-objects') && renamingToggle) {
     renaming = createRenamingWizard(renamingForm, renamingToggle, canvas, {
+      initialFilters: renamingFilters,
+      saveFilters(filters) {
+        renamingFilters = filters
+        storage.schedule()
+      },
       open() {
         if (inversionState || asymptote?.isOpen) return
         wizard?.close(); movingPoints?.close(false)
@@ -764,15 +771,15 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
           if (names) names.push(name)
           else sides.set(row, [name])
         }
-        for (const row of [...attributes.rows.keys()].sort((a, b) => a - b)) {
+        for (const { row, kind } of attributeTargets(document.result).sort((a, b) => a.row - b.row)) {
           const object = attributeObject(document.result, row)
           if (!object) continue
-          for (const side of sides.get(row) ?? []) entries.push({ row, key: labelId(row, `edge:${side}`), name: side, side })
+          for (const side of sides.get(row) ?? []) entries.push({ row, key: labelId(row, `edge:${side}`), name: side, side, type: 'curve' })
           const name = object.name ?? ''
           const style = rowAttributes(row)
           const text = style.label ?? (style.labelVisible && !style.hidden ? object.defaultLabel : '')
           const sliderCaption = object.type === 'Slider' && style.labelVisible && !style.hidden
-          entries.push({ row, key: labelId(row), name,
+          entries.push({ row, key: labelId(row), name, type: kind === 'polygon' ? 'region' : kind,
             ...(object.label && (sliderCaption || text.trim() && text !== name) ? { label: { text: style.label ?? '', automatic: object.defaultLabel } } : {}) })
         }
         return entries
