@@ -255,6 +255,35 @@ test('compact point labels retain native TeX scripts, primes, and individual fon
   assert.match(source, /defaultpen\([^\n]+fontsize\(12\)\)/)
 })
 
+test('exports preserve bare and delimited LaTeX while escaping surrounding text and invalid formulas', () => {
+  assert.equal(texLabel(String.raw`\omega`), String.raw`$\omega$`)
+  assert.equal(texLabel(String.raw`rate #2: \(\dfrac{\alpha_1}{2}\) & $$x^2$$`),
+    String.raw`rate \#2: $\dfrac{\alpha_1}{2}$ \& $x^2$`)
+  assert.equal(texLabel(String.raw`\[\sqrt{2}\]`), String.raw`$\sqrt{2}$`)
+  assert.equal(texLabel(String.raw`$\badcommand$`), String.raw`$\$\backslash{}badcommand\$$`)
+  assert.equal(texLabel(String.raw`\omega % comment`), String.raw`$\omega $`)
+})
+
+function latexLabelSource(symbolic) {
+  const drawing = scene('A=(0,0)\nB=(2,0)\nC=(2,1)\ns=Segment(B,C)\na=Angle(B,A,C)', symbolic)
+  const labels = { A: String.raw`\omega`, s: String.raw`rate #2: $\dfrac{\alpha_1}{2}$`, a: String.raw`$\theta$` }
+  for (const object of drawing.objects) object.attributes = { ...defaultAttributes, label: labels[object.name], labelVisible: !!labels[object.name] }
+  const axes = { ...defaultAsymptoteAxes(), visible: true, labelX: String.raw`\(\mathbb{R}\)`, labelY: String.raw`\text{c\"{o}de}` }
+  return asymptoteSource(measureContext(), drawing, { ...settings, symbolic, axes,
+    clipBounds: { left: -3, right: 4, bottom: -3, top: 4 } })
+}
+
+test('evaluated and symbolic source use native math for dots, paths, angles, and axes', () => {
+  for (const symbolic of [false, true]) {
+    const source = latexLabelSource(symbolic)
+    assert.ok(source.includes(String.raw`dotLabel("$\omega$", A,`))
+    assert.ok(source.includes(String.raw`outlinedLabel("rate \#2: $\dfrac{\alpha_1}{2}$",`))
+    assert.ok(source.includes(String.raw`outlinedLabel("$\theta$ $= `))
+    assert.ok(source.includes(String.raw`label("$\mathbb{R}$",`))
+    assert.doesNotMatch(source, /\\backslash/)
+  }
+})
+
 test('contour labels default on and can be disabled in both export and preview', () => {
   const drawing = scene('A=(0,0)')
   const outlined = asymptoteSource(measureContext(), drawing, settings)
@@ -399,6 +428,22 @@ test('rendered PDF bounds tightly enclose an offset diagram independently of can
 })
 
 const hasGhostscript = spawnSync('gs', ['--version'], { encoding: 'utf8' }).status === 0
+test('native Asymptote renders the omega glyph in both source modes', { skip: !hasAsymptote || !hasGhostscript }, () => {
+  const directory = mkdtempSync(join(tmpdir(), 'geometry-asy-latex-label-'))
+  try {
+    for (const symbolic of [false, true]) {
+      const name = symbolic ? 'symbolic' : 'evaluated'
+      writeFileSync(join(directory, `${name}.asy`), latexLabelSource(symbolic))
+      const compiled = spawnSync('asy', ['-f', 'pdf', '-noV', `${name}.asy`], { cwd: directory, encoding: 'utf8', timeout: 30000 })
+      assert.equal(compiled.status, 0, compiled.stderr)
+      const extracted = spawnSync('gs', ['-q', '-dBATCH', '-dNOPAUSE', '-sDEVICE=txtwrite', '-o', '-', `${name}.pdf`],
+        { cwd: directory, encoding: 'utf8', timeout: 30000 })
+      assert.equal(extracted.status, 0, extracted.stderr)
+      assert.match(extracted.stdout, /ω/)
+    }
+  } finally { rmSync(directory, { recursive: true, force: true }) }
+})
+
 test('native outlined labels retain their color instead of turning black inside contour groups', { skip: !hasAsymptote || !hasGhostscript }, () => {
   const directory = mkdtempSync(join(tmpdir(), 'geometry-asy-label-color-'))
   try {

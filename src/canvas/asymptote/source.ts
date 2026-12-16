@@ -12,7 +12,7 @@ import { sizeInPixels } from '../../presentation/asymptote-units'
 import { axisLayout } from './axes'
 import { createNames, createPointReferences, number, pair } from './names'
 import { analyticConicPaths, nativePath } from './paths'
-import { asyString, texLabel } from './text'
+import { asyString, texAnglePrefix, texLabel } from './text'
 import { incidentThickness, pointMarker } from '../../presentation/point-style'
 import { createColors } from './colors'
 import { createPens } from './styles'
@@ -118,10 +118,12 @@ export function asymptoteSource(ctx: CanvasRenderingContext2D, scene: AsymptoteS
     const object = objects.find(object => object.row === layout.row && (object.labelKey ?? '') === layout.key)
     const size = settings.labelSizes[labelId(layout.row, layout.key)] ?? settings.fontSizePt
     const color = colors.at(layout.color)
-    const caption = object && symbolic?.angleCaption(object) || asyString(texLabel(layout.text))
-    const text = outline ? `${outline}(${caption}, ${color})` : caption
-    if (object?.equation.kind === 'point') pointLabels.set(object, { text: asyString(texLabel(layout.text)), size, layout })
+    const angleName = object?.equation.kind === 'angle' ? object.attributes?.label : undefined
+    const caption = (object && symbolic?.angleCaption(object)) ?? asyString(angleName ?
+      texAnglePrefix(angleName) + texLabel(layout.text.slice(`${angleName} = `.length)).slice(1) : texLabel(layout.text))
+    if (object?.equation.kind === 'point') pointLabels.set(object, { text: caption, size, layout })
     else {
+      const text = outline ? `${outline}(${caption}, ${color})` : caption
       const align = labelAlignment(layout, (0.28 * size + 0.25) / pixelsToPoints)
       const anchor = object && symbolic?.labelAnchor(object, layout) || point(toWorld(layout.anchor, view))
       labels.push(`label(${text}, ${anchor}, ${align}, ${pens.at(`${color}${fontPen(size)}`, 'labelPen')}); // Label ${drawingComment(object, layout.row)}`)
@@ -239,6 +241,7 @@ export function asymptoteSource(ctx: CanvasRenderingContext2D, scene: AsymptoteS
     '// Coordinates are in world units.',
     ...(compiler ? ['import geometry;'] : []),
     ...(usesGraph || constructionHelpers.some(line => line.includes('graph(')) ? ['import graph;'] : []),
+    'usepackage("amsmath");', 'usepackage("amssymb");', 'usepackage("xcolor");',
     ...(outline ? ['usepackage("contour");',
       `texpreamble(${asyString(`\\contourlength{${number(1.5 / 14)}em}`)});`] : []),
     `unitsize(${number(settings.unitSizeCm)}cm);`,
@@ -292,8 +295,7 @@ function axesSource(bounds: Bounds, settings: AsymptoteSettings, color: (hex: st
     result.push(`draw(${pair(line.a)}--${pair(line.b)}, ${style(pen + dash, line.grid ? 'gridPen' : 'axisPen')}${line.arrow ? arrow : ''}); // ${line.grid ? 'Gridline' : line.tick ? 'Axis tick' : line.a.y === line.b.y ? 'Horizontal axis' : 'Vertical axis'}`)
   }
   for (const label of labels) {
-    const text = /[$\\]/.test(label.text) ? (label.text.includes('$') ? label.text : `$${label.text}$`) : texLabel(label.text)
-    result.push(`label(${asyString(text)}, ${pair(label.point)}, ${label.align}, ${style(`${color('#555555')}+fontsize(${number(axes.fontSizePt)})`, 'axisLabelPen')}); // Axis label`)
+    result.push(`label(${asyString(texLabel(label.text))}, ${pair(label.point)}, ${label.align}, ${style(`${color('#555555')}+fontsize(${number(axes.fontSizePt)})`, 'axisLabelPen')}); // Axis label`)
   }
   return result
 }

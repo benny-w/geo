@@ -1,4 +1,7 @@
 /* Translate the app's label syntax into ordinary, safely escaped TeX math. */
+import katex from 'katex'
+import { latexLabelOptions, latexLabelParts } from '../rendering/latex-label'
+
 const greek: Record<string, string> = {
   α: 'alpha', β: 'beta', γ: 'gamma', δ: 'delta', ε: 'epsilon', ζ: 'zeta', η: 'eta', θ: 'theta',
   ι: 'iota', κ: 'kappa', λ: 'lambda', μ: 'mu', ν: 'nu', ξ: 'xi', π: 'pi', ρ: 'rho', σ: 'sigma',
@@ -22,7 +25,7 @@ function plain(text: string): string {
   }).join('')
 }
 
-export function texLabel(text: string): string {
+function compactLabel(text: string): string {
   let result = '', end = 0
   const scripts = new Set<string>()
   for (const match of text.matchAll(/('+)|([_^])(?:\{([^{}]+)\}|([^{}_^\s])(?![\p{L}\p{N}]))/gu)) {
@@ -37,6 +40,31 @@ export function texLabel(text: string): string {
   return `$${result + plain(text.slice(end))}$`
 }
 
+const textEscapes: Record<string, string> = { '\\': '\\textbackslash{}', '^': '\\textasciicircum{}', '~': '\\textasciitilde{}' }
+const exportMathOptions = { ...latexLabelOptions, trust: () => { throw new Error('Unsupported label command') } }
+
+export function texLabel(text: string): string {
+  const parts = latexLabelParts(text)
+  if (!parts.some(part => part.math)) return compactLabel(text)
+  try {
+    return parts.map(part => {
+      if (!part.math) return part.text.replace(/[\\^~{}_$%#&]/g, char => textEscapes[char] ?? `\\${char}`).replace(/\s/g, ' ')
+      katex.renderToString(part.text, exportMathOptions)
+      // Remove comments before appending the closing math delimiter on the same line.
+      const math = part.text.replace(/(\\[\s\S])|%[^\r\n]*(?:\r\n?|\n|$)/g, '$1').replace(/[\r\n]/g, ' ')
+      return `$${math}$`
+    }).join('')
+  } catch {
+    return compactLabel(text)
+  }
+}
+
+export const texAnglePrefix = (name?: string) => name ? `${texLabel(name)} $= ` : '$'
+
 // Asymptote preserves TeX backslashes in quoted strings; JSON escaping would
 // double them and turn commands such as \prime into printed words.
-export const asyString = (text: string) => `"${text.replace(/"/g, '\\"')}"`
+export function asyString(text: string): string {
+  // Single-quoted Asymptote strings allow a TeX backslash immediately before a quote.
+  if (text.includes('\\"')) return `'${text.replace(/[\\']/g, char => `\\${char}`)}'`
+  return `"${text.replace(/"/g, '\\"')}"`
+}

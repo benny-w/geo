@@ -17,10 +17,8 @@ export function symbolicAxesSource(bounds: { min: string; max: string }, setting
   const tickPen = axes.ticks ? style(stroke, 'axisPen') : ''
   const labelPen = axes.numbers || axes.labelX || axes.labelY ?
     style(`${color('#555555')}+fontsize(${number(axes.fontSizePt)})`, 'axisLabelPen') : ''
-  const label = (text: string, position: string, align: 'S' | 'W') => {
-    const markup = /[$\\]/.test(text) ? (text.includes('$') ? text : `$${text}$`) : texLabel(text)
-    return `label(${asyString(markup)}, ${position}, ${align}, ${labelPen});`
-  }
+  const label = (text: string, position: string, align: 'S' | 'W') =>
+    `label(${asyString(texLabel(text))}, ${position}, ${align}, ${labelPen});`
   // Axes retain the preview's responsive tick density as the crop is resized.
   const definitions = [
     `void ${name}(pair lower, pair upper) {`,

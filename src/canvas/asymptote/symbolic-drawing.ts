@@ -15,7 +15,7 @@ import type { DiagramObject } from '../rendering/renderer'
 import { nativePath } from './paths'
 import type { compileSymbolic } from './symbolic'
 import { array, call, coordinate, real } from './symbolic-values'
-import { asyString, texLabel } from './text'
+import { asyString, texAnglePrefix, texLabel } from './text'
 
 export type SymbolicObject = DiagramObject & { sourceEquation?: Geometry }
 export interface ClipNames { min: string; max: string }
@@ -120,8 +120,7 @@ export function symbolicDrawing(compiler: ReturnType<typeof compileSymbolic>, re
     if (value?.kind !== 'angle') return
     const attributes = object.attributes
     const sweep = displaySweep(value.expression, !!object.equation.directed, attributes?.angleDisplay === 'directional')
-    const prefix = attributes?.label ? `${attributes.label} = ` : ''
-    return `${asyString(texLabel(prefix).slice(0, -1))}+format("%.${attributes?.decimalPlaces ?? 0}f", abs(${sweep})*180/pi, locale="C")+${asyString(texLabel('°').slice(1))}`
+    return `${asyString(texAnglePrefix(attributes?.label))}+format("%.${attributes?.decimalPlaces ?? 0}f", abs(${sweep})*180/pi, locale="C")+${asyString(texLabel('°').slice(1))}`
   }
 
   function anglePaths(object: SymbolicObject, ref: string, attributes: ObjectAttributes) {

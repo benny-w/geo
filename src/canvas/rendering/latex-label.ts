@@ -8,6 +8,23 @@ import type { ScreenRect } from '../view'
 interface Measured { runs: LabelRun[]; width: number; bounds: ScreenRect }
 const caches = new WeakMap<Document, Map<string, Measured>>()
 
+export const latexLabelOptions = { output: 'html', throwOnError: true, trust: false,
+  strict: 'ignore', maxExpand: 1000, maxSize: 20 } as const
+
+export function latexLabelParts(text: string): { text: string; math: boolean }[] {
+  if (!/[\\$]/.test(text)) return []
+  if (!/\$|\\\(|\\\[/.test(text)) return [{ text, math: true }]
+  const parts = []
+  let end = 0
+  for (const match of text.matchAll(/\$\$([\s\S]*?)\$\$|\$([^$]*?)\$|\\\(([\s\S]*?)\\\)|\\\[([\s\S]*?)\\\]/g)) {
+    if (end < match.index) parts.push({ text: text.slice(end, match.index), math: false })
+    parts.push({ text: match[1] ?? match[2] ?? match[3] ?? match[4], math: true })
+    end = match.index + match[0].length
+  }
+  if (end < text.length) parts.push({ text: text.slice(end), math: false })
+  return parts
+}
+
 export function measureLatexLabel(ctx: CanvasRenderingContext2D, text: string, size: number, exactSize = false): Measured | undefined {
   if (!/[\\$]/.test(text)) return
   const doc = ctx.canvas?.ownerDocument
@@ -21,22 +38,13 @@ export function measureLatexLabel(ctx: CanvasRenderingContext2D, text: string, s
   Object.assign(host.style, { position: 'fixed', left: '0', top: '0', visibility: 'hidden',
     whiteSpace: 'nowrap', font: `${size}px \"Geometry Labels\", serif`, lineHeight: 'normal', pointerEvents: 'none' })
   host.setAttribute('aria-hidden', 'true')
-  const math = (source: string) => {
-    const element = doc.createElement('span')
-    katex.render(source, element, { output: 'html', throwOnError: true, trust: false,
-      strict: 'ignore', maxExpand: 1000, maxSize: 20 })
-    host.append(element)
-  }
   try {
-    if (!/\$|\\\(|\\\[/.test(text)) math(text)
-    else {
-      let end = 0
-      for (const match of text.matchAll(/\$\$([\s\S]*?)\$\$|\$([^$]*?)\$|\\\(([\s\S]*?)\\\)|\\\[([\s\S]*?)\\\]/g)) {
-        host.append(doc.createTextNode(text.slice(end, match.index)))
-        math(match[1] ?? match[2] ?? match[3] ?? match[4])
-        end = match.index + match[0].length
-      }
-      host.append(doc.createTextNode(text.slice(end)))
+    for (const part of latexLabelParts(text)) {
+      if (part.math) {
+        const element = doc.createElement('span')
+        katex.render(part.text, element, latexLabelOptions)
+        host.append(element)
+      } else host.append(doc.createTextNode(part.text))
     }
     const marker = doc.createElement('span')
     Object.assign(marker.style, { display: 'inline-block', width: '0', height: '0' })

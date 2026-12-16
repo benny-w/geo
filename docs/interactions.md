@@ -518,8 +518,10 @@ generated source.
 
 Output preserves drawing order, named point coordinates, bounded paths, colors,
 solid fills, point styles, line styles, axes, and trace samples, using native
-Asymptote paths/text. White label outlines follow font size in both the preview
-and LaTeX `contour` output, independently of unitsize; they can be disabled.
+Asymptote paths/text. Both export modes preserve LaTeX in labels, including bare
+commands such as `\omega` and math delimited within text. White label outlines
+follow font size in both the preview and LaTeX `contour` output, independently of
+unitsize. They can be disabled.
 Patterned fills, images, and notes are omitted; typography can differ from Canvas.
 Real infinity points export the same paired edge chevrons, labeled as infinity
 markers in the generated source. Nonreal geometry is omitted from graphical
