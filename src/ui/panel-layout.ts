@@ -15,10 +15,13 @@ function loadPlacement(key: string, initial: Edge): Placement {
   return { dock: initial, x: 32, y: 32 }
 }
 
-function snapEdge(bounds: DOMRect, x: number, y: number): Edge | undefined {
-  const distances = { left: x - bounds.left, right: bounds.right - x, top: y - bounds.top, bottom: bounds.bottom - y }
-  const nearest = edges.reduce((best, edge) => distances[edge] < distances[best] ? edge : best)
-  if (distances[nearest] <= 26) return nearest
+function snapEdge(x: number, y: number, panel: HTMLElement, bounds: DOMRect, pointer: PointerEvent): Edge | undefined {
+  const gaps = { left: x, top: y, right: bounds.width - panel.offsetWidth - x, bottom: bounds.height - panel.offsetHeight - y }
+  const contacts = edges.filter(edge => gaps[edge] <= 0)
+  // At a corner, either touching edge is valid. Favor the one nearest the grip.
+  const distances = { left: pointer.clientX - bounds.left, top: pointer.clientY - bounds.top,
+    right: bounds.right - pointer.clientX, bottom: bounds.bottom - pointer.clientY }
+  return contacts.sort((a, b) => distances[a] - distances[b])[0]
 }
 
 export function bindMovablePanel(panel: HTMLElement, name: 'editor' | 'toolbar', initial: Edge) {
@@ -141,9 +144,7 @@ export function bindMovablePanel(panel: HTMLElement, name: 'editor' | 'toolbar',
     const x = event.clientX - bounds.left - grip.offsetLeft - drag.gripX * grip.offsetWidth
     const y = event.clientY - bounds.top - grip.offsetTop - drag.gripY * grip.offsetHeight
     const point = position(x, y)
-    const approachingRight = event.clientX - drag.startX > 16 && bounds.width - panel.offsetWidth > 80
-    const atRight = approachingRight && x + panel.offsetWidth >= bounds.width - 4
-    const edge = snapEdge(bounds, event.clientX, event.clientY) ?? (atRight ? 'right' : undefined)
+    const edge = snapEdge(x, y, panel, bounds, event)
     showPreview(edge)
     return { ...point, dock: edge ?? 'float' } satisfies Placement
   }
@@ -158,6 +159,13 @@ export function bindMovablePanel(panel: HTMLElement, name: 'editor' | 'toolbar',
     else render()
     if (grip.hasPointerCapture(id)) grip.releasePointerCapture(id)
   }
+
+  panel.addEventListener('panelresizeorigin', event => {
+    if (placement.dock !== 'float') return
+    const { x, y, save } = (event as CustomEvent<{ x: number; y: number; save: boolean }>).detail
+    placement = { dock: 'float', ...position(x, y) }
+    if (save) commit(placement)
+  }, options)
 
   grip.addEventListener('pointerdown', event => {
     if (event.button !== 0 || drag) return

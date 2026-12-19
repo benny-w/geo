@@ -108,3 +108,19 @@ test('the leading edge can dock on the right while the grip is still inside the 
   pointer('pointerup', 592, 250)
   assert.equal(panel.dataset.dock, 'right')
 })
+
+test('each edge previews on panel contact and clears again one pixel away', t => {
+  const { pointer, space } = fixture(t)
+  pointer('pointerdown', 12, 50)
+  for (const [edge, x, y, dx, dy] of [
+    ['left', 12, 200, 1, 0], ['right', 592, 200, -1, 0],
+    ['top', 300, 50, 0, 1], ['bottom', 300, 370, 0, -1],
+  ]) {
+    pointer('pointermove', x + dx, y + dy)
+    assert.equal(space.children.length, 1)
+    pointer('pointermove', x, y)
+    assert.equal(space.children[1].dataset.dock, edge)
+    pointer('pointermove', x + dx, y + dy)
+    assert.equal(space.children.length, 1)
+  }
+})

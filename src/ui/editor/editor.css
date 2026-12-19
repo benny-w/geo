@@ -32,7 +32,6 @@
   touch-action: none;
 }
 
-.editor-resize:hover,
 .editor-resize:focus-visible {
   background: #167d9a40;
   outline: none;
@@ -425,6 +424,7 @@
   display: none;
 }
 
+.editor-resize-extra,
 .editor-resize-height {
   display: none;
 }
@@ -439,7 +439,6 @@
   touch-action: none;
 }
 
-.editor-resize-height:hover,
 .editor-resize-height:focus-visible {
   background: #167d9a40;
 }
@@ -456,4 +455,30 @@
 .equation-panel.is-collapsed[data-dock="float"] {
   width: 28px;
   height: 26px;
+}
+
+#app:not(.inversion-active) .equation-panel[data-dock="float"] .editor-resize-extra {
+  display: block;
+  position: absolute;
+  z-index: 4;
+  touch-action: none;
+}
+
+.editor-resize-left {
+  inset: 4px auto 4px -3px;
+  width: 8px;
+  cursor: ew-resize;
+}
+
+.editor-resize-top {
+  inset: -3px 4px auto;
+  height: 8px;
+  cursor: ns-resize;
+}
+
+.editor-resize-corner {
+  inset: auto -2px -2px auto;
+  width: 14px;
+  height: 14px;
+  cursor: nwse-resize;
 }

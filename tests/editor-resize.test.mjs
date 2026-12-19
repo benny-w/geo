@@ -13,6 +13,7 @@ function fixture(t) {
   const handle = elements['.editor-resize']
   const heightHandle = panel.ownerDocument.createElement('div')
   elements['.editor-resize-height'] = heightHandle
+  for (const side of ['left', 'top', 'corner']) elements['.editor-resize-' + side] = panel.ownerDocument.createElement('div')
   let available = 1000
   const workspace = panel.ownerDocument.createElement('div')
   workspace.getBoundingClientRect = () => ({ width: available })
@@ -59,7 +60,7 @@ test('cancelled editor resize gestures restore width, and disposal releases capt
     app.pointer('pointerdown', 320)
     app.pointer('pointermove', 480)
     assert.equal(app.width(), 480)
-    if (finish === 'escape') emit(app.handle, 'keydown', { key: 'Escape' })
+    if (finish === 'escape') emit(app.browser.window, 'keydown', { key: 'Escape' })
     else if (finish === 'cancel') app.resize.cancel()
     else app.pointer(finish, 480)
     assert.equal(app.width(), 320)
@@ -154,10 +155,37 @@ test('the floating bottom edge resizes height independently and respects remaini
   emit(handle, 'pointerdown', { button: 0, pointerId: 1, clientY: 380 })
   emit(handle, 'pointermove', { pointerId: 1, clientY: 430 })
   assert.equal(app.panel.style['--floating-editor-height'], '310px')
-  emit(handle, 'keydown', { key: 'Escape' })
+  emit(app.browser.window, 'keydown', { key: 'Escape' })
   assert.equal(app.panel.style['--floating-editor-height'], '260px')
   emit(handle, 'keydown', { key: 'End' })
   assert.equal(app.panel.style['--floating-editor-height'], '480px')
   assert.equal(app.panel.style['--editor-width'], undefined)
   assert.equal(app.panel.style['--editor-height'], undefined)
+})
+
+test('floating left and top resizes anchor the opposite edge, and corner resize changes both dimensions', t => {
+  const app = fixture(t), panel = app.panel
+  Object.assign(panel, { offsetLeft: 100, offsetTop: 80 })
+  panel.dataset.dock = 'float'
+  app.workspace.getBoundingClientRect = () => ({ width: 900, height: 600 })
+  panel.getBoundingClientRect = () => ({
+    width: parseFloat(panel.style['--editor-width'] ?? '320'),
+    height: parseFloat(panel.style['--floating-editor-height'] ?? '240'),
+  })
+  panel.addEventListener('panelresizeorigin', ({ detail }) => {
+    panel.offsetLeft = detail.x
+    panel.offsetTop = detail.y
+  })
+  function resize(side, dx, dy) {
+    const handle = panel.querySelector('.editor-resize-' + side)
+    emit(handle, 'pointerdown', { button: 0, pointerId: 1, clientX: 160, clientY: 160 })
+    emit(handle, 'pointerup', { pointerId: 1, clientX: 160 + dx, clientY: 160 + dy })
+  }
+  resize('left', -30, 0)
+  resize('top', 0, -20)
+  assert.deepEqual([panel.offsetLeft, panel.offsetTop], [70, 60])
+  assert.deepEqual(panel.getBoundingClientRect(), { width: 350, height: 260 })
+  resize('corner', 20, 35)
+  assert.deepEqual([panel.offsetLeft, panel.offsetTop], [70, 60])
+  assert.deepEqual(panel.getBoundingClientRect(), { width: 370, height: 295 })
 })
