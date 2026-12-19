@@ -11,11 +11,11 @@ function key(doc, properties) {
 }
 
 for (const modifier of ['ctrlKey', 'metaKey']) {
-  test(`${modifier} undo and redo leave other fields alone and work in the editor and canvas`, t => {
+  test(`${modifier} undo and redo leave other fields alone and work in the editor, canvas, and toolbar`, t => {
     const app = pointApp(t, 'A=(0,0)'), doc = app.input.ownerDocument
     app.edit('A=(2,0)')
     for (const focused of [doc.createElement('input'), doc.createElement('textarea'), doc.createElement('select'),
-      Object.assign(doc.createElement('div'), { isContentEditable: true }), app.tools.point, null]) {
+      Object.assign(doc.createElement('div'), { isContentEditable: true }), app.toolSearch.input, null]) {
       doc.activeElement = focused
       for (const letter of ['z', 'y']) {
         assert.equal(key(doc, { key: letter, [modifier]: true }).defaultPrevented, false)
@@ -28,6 +28,11 @@ for (const modifier of ['ctrlKey', 'metaKey']) {
     assertEditorSource(app.input, 'A=(0,0)')
     app.canvas.focus()
     assert.equal(key(doc, { key: 'z', [modifier]: true, shiftKey: true }).defaultPrevented, true)
+    assertEditorSource(app.input, 'A=(2,0)')
+    app.tools.point.focus()
+    assert.equal(key(doc, { key: 'z', [modifier]: true }).defaultPrevented, true)
+    assertEditorSource(app.input, 'A=(0,0)')
+    assert.equal(key(doc, { key: 'y', [modifier]: true }).defaultPrevented, true)
     assertEditorSource(app.input, 'A=(2,0)')
   })
 }
