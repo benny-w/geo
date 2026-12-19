@@ -49,12 +49,22 @@ for (const tool of ['line', 'ray', 'circle', 'angleBisector', 'polygon']) {
     click(app, 500, 320, true)
     const three = ['angleBisector', 'polygon'].includes(tool)
     if (three) click(app, 560, 200, true)
+    app.tools[tool].focus()
     emit(app.tools[tool], 'click')
     const command = { line: 'Line', ray: 'Ray', circle: 'Circle', angleBisector: 'AngleBisector', polygon: 'Polygon' }[tool]
     assert.ok(app.input.value.includes(`${command}(B, A${three ? ', C' : ''})`), app.input.value)
     assert.equal(app.commandDialog.hidden, true)
     assert.equal(app.tools.pointer.attributes['aria-pressed'], 'true')
-    app.undo()
+    const doc = app.input.ownerDocument
+    assert.equal(doc.activeElement === app.canvas, true)
+    emit(doc, 'keydown', { key: 'z', ctrlKey: true })
+    assertEditorSource(app.input, source)
+    assert.equal(app.commandFields.step.textContent, 'Step 1')
+    assert.equal(app.commandDialog.hidden, false)
+    assert.equal(app.toolbar.querySelector(`[data-choice="${tool}"]`).attributes['aria-checked'], 'true')
+    emit(doc, 'keydown', { key: 'z', ctrlKey: true })
+    assert.equal(app.commandDialog.hidden, true)
+    assert.equal(app.tools.pointer.attributes['aria-pressed'], 'true')
     assertEditorSource(app.input, source)
     app.undo(true)
     assert.ok(app.input.value.includes(`${command}(B, A`))
@@ -107,6 +117,32 @@ test('unnamed selected points are named with the construction in one undo step',
   app.undo(); assertEditorSource(app.input, source)
 })
 
+test('undo reopens a searched tool and the replacement construction still runs once', t => {
+  const source = 'A=(0,0)\nB=(2,0)'
+  const app = pointApp(t, source)
+  app.edit(`${source}\nn=7`)
+  click(app, 500); click(app, 620, 320, true)
+  const { input, results } = app.toolSearch
+  input.focus(); emit(input, 'focus')
+  emit(results.children.map(row => row.firstElementChild).find(item => item.dataset.tool === 'line'), 'click', { detail: 1 })
+  const doc = input.ownerDocument
+  assert.match(app.input.value, /Line\(A, B\)/)
+  assert.equal(doc.activeElement === app.canvas, true)
+  emit(doc, 'keydown', { key: 'z', ctrlKey: true })
+  assertEditorSource(app.input, `${source}\nn=7`)
+  assert.equal(app.commandFields.step.textContent, 'Step 1')
+  click(app, 620); click(app, 500)
+  assert.match(app.input.value, /Line\(B, A\)/)
+  assert.equal(app.commandDialog.hidden, true)
+  emit(doc, 'keydown', { key: 'z', ctrlKey: true })
+  emit(doc, 'keydown', { key: 'z', ctrlKey: true })
+  assertEditorSource(app.input, `${source}\nn=7`)
+  assert.equal(app.commandDialog.hidden, true)
+  app.tools.pointer.focus()
+  emit(doc, 'keydown', { key: 'z', ctrlKey: true })
+  assertEditorSource(app.input, source)
+})
+
 for (const command of ['Orthocenter', 'ClosestPoint']) {
   test(`catalog ${command} accepts complete selections without opening its bar`, t => {
     const before = structuredClone(getSettings())
@@ -119,10 +155,20 @@ for (const command of ['Orthocenter', 'ClosestPoint']) {
     if (command === 'Orthocenter') {
       click(app, 620); click(app, 500, 320, true); click(app, 560, 200, true)
     } else { click(app, 500, 200); click(app, 500, 320, true) }
-    emit(app.toolbar.querySelector('.tool-primary'), 'click')
+    const button = app.toolbar.querySelector('.tool-primary')
+    button.focus()
+    emit(button, 'click')
     assert.ok(app.input.value.includes(command === 'Orthocenter' ? 'Orthocenter(B, A, C)' : 'ClosestPoint(A, c)'), app.input.value)
     assert.equal(app.commandDialog.hidden, true)
-    app.undo(); assertEditorSource(app.input, source)
+    const doc = app.input.ownerDocument
+    emit(doc, 'keydown', { key: 'z', metaKey: true })
+    assertEditorSource(app.input, source)
+    assert.equal(app.commandDialog.hidden, false)
+    assert.equal(app.commandFields.heading.textContent, button.attributes['aria-label'])
+    assert.equal(app.commandFields.step.textContent, 'Step 1')
+    assert.equal(button.attributes['aria-pressed'], 'true')
+    emit(doc, 'keydown', { key: 'z', metaKey: true })
+    assert.equal(app.commandDialog.hidden, true)
   })
 }
 

@@ -489,10 +489,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
   const numberInput = createNumberInput(root.querySelector<HTMLElement>('.number-input')!, value => {
     construction.setNumber(value)
     viewport.invalidate()
-  }, value => {
-    construction.completeNumber(value)
-    canvas.focus({ preventScroll: true })
-  }, restartConstruction, undoConstruction)
+  }, construction.completeNumber, restartConstruction, undoConstruction)
 
   commandDialog = createCommandDialog(root, {
     back() { cancelDrags(); construction.back(); viewport.invalidate() },
@@ -505,28 +502,29 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     cancel: exitConstruction,
   })
   const toolbarElement = root.querySelector<HTMLElement>('.toolbar')!
-  const toolbar = createToolbar(toolbarElement, (next, keyboard, persistent) => {
+  const toolbar = createToolbar(toolbarElement, (next, _keyboard, persistent) => {
     renaming?.close()
     commandDialog?.clearFeedback()
     cancelDrags()
     construction.cancel()
-    const created = next !== 'pointer' && construction.constructSelected(selectedConstructionObjects(), next)
+    commandDialog?.open(canvas)
+    const created = next !== 'pointer' && construction.constructSelected(selectedConstructionObjects(), next, persistent)
     if (!created) {
       if (next !== 'pointer') { selectedRows = new Set(); editor.selectRows([]) }
       construction.setMode(next, persistent)
+      canvas.focus({ preventScroll: true })
     }
     canvas.classList.toggle('construction-mode', construction.mode !== 'pointer')
     popup.close()
     viewport.invalidate()
-    if (keyboard) canvas.focus({ preventScroll: true })
   }, (command, anchor, persistent) => {
     if (inversionState) return
     renaming?.close()
     commandDialog?.clearFeedback()
     cancelDrags(); construction.cancel(); popup.close()
-    if (construction.constructSelected(selectedConstructionObjects(), { command })) return
-    selectedRows = new Set(); editor.selectRows([])
     commandDialog?.open(anchor)
+    if (construction.constructSelected(selectedConstructionObjects(), { command }, persistent)) return
+    selectedRows = new Set(); editor.selectRows([])
     canvas.focus({ preventScroll: true })
     construction.startCommand(command, undefined, persistent)
   }, runShortcutAction)
@@ -570,7 +568,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     selectedRows = new Set()
     selectedImage = undefined
     present()
-    if (keepConstruction) construction.restart()
+    if (keepConstruction) construction.restartCompleted()
     if (commentFocused && !keepCommentFocus) canvas.focus({ preventScroll: true })
   }
 
@@ -1296,6 +1294,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     }
     const inverseFocused = !!inversionUI && focused === inversionUI.canvas
     const sliderFocused = sliders.contains(focused)
+    const toolbarFocused = toolbarElement.contains(focused) && !isTextInput(focused)
     const canvasFocused = focused === canvas || inverseFocused || sliderFocused ||
       !!comments?.contains(focused) && !isTextInput(focused)
     if (!event.defaultPrevented && !event.isComposing && !event.ctrlKey && !event.metaKey && !event.altKey &&
@@ -1306,16 +1305,16 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
     }
     if (!event.defaultPrevented && !event.isComposing && !event.ctrlKey && !event.metaKey && !event.altKey &&
       event.key === 'Escape' && construction.active &&
-      (focused === canvas || focused === panel.querySelector('textarea') ||
-        root.querySelector<HTMLElement>('.toolbar')!.contains(focused) && !isTextInput(focused))) {
+      (focused === canvas || focused === panel.querySelector('textarea') || toolbarFocused)) {
       event.preventDefault()
       if (!construction.atFirstStep) { restartConstruction(); return }
       exitConstruction()
       return
     }
     if (!event.defaultPrevented && !event.isComposing && !event.altKey && !event.shiftKey &&
-      (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z' && construction.active &&
-      (focused === canvas || root.querySelector<HTMLElement>('.toolbar')!.contains(focused) && !isTextInput(focused))) {
+      (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z' &&
+      (focused === canvas || toolbarFocused) &&
+      (construction.active || construction.canUndoCompleted)) {
       event.preventDefault()
       undoConstruction()
       return
@@ -1327,7 +1326,7 @@ export function startApp(root: HTMLElement, persistence?: AppPersistence): AppSe
       return
     }
     if (!event.defaultPrevented && !event.isComposing && (event.ctrlKey || event.metaKey) && !event.altKey &&
-      canvasFocused &&
+      (canvasFocused || toolbarFocused) &&
       ['z', 'y'].includes(event.key.toLowerCase())) {
       event.preventDefault()
       stepHistory(event.key.toLowerCase() === 'y' || event.shiftKey ? 1 : -1)

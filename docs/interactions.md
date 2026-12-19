@@ -26,9 +26,11 @@ eligible visible objects and create points when the input allows a new position.
 **Back** removes only the latest input/provisional name or point. Escape at a
 later step resets the tool; Escape at step 1 returns to Select. Undo during an
 unfinished construction resets its inputs without navigating document history.
-Immediately after completion, undo removes that construction while keeping the
-tool active; at a fresh step 1, undo exits the tool. Unrelated text fields retain
-native undo. Switching tools, editing source, and cancellation discard provisional
+Immediately after completion, Ctrl+Z or Cmd+Z removes the construction and
+opens the same tool at step 1, including when the tool used the selected objects
+and returned to Select. Pressing undo again closes the construction bar and
+returns to Select. Unrelated text fields retain native undo.
+Switching tools, editing source, and cancellation discard provisional
 inputs, preserving reused objects. Completion and all newly created inputs form
 one undo step; cancelled inputs must never reappear through redo.
 
