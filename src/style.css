@@ -17,7 +17,6 @@
 @import './ui/configuration/configuration.css';
 @import './ui/asymptote/asymptote.css';
 @import './ui/inversion/inversion.css';
-@import './ui/panel-layout.css';
 @import './ui/moving-points/moving-points.css';
 @import './canvas/rendering/label-fonts.css';
 
@@ -47,6 +46,118 @@ body {
   flex: 1;
   min-height: 0;
   min-width: 0;
+}
+
+/* The toolbar docks around the workspace. The editor docks around the original canvas. */
+.panel-space,
+.original-pane {
+  position: relative;
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.panel-space {
+  grid-template-areas:
+    "top top top"
+    "command command command"
+    "left center right"
+    "bottom bottom bottom";
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+
+.original-pane {
+  grid-template-areas:
+    "top top top"
+    "left center right"
+    "bottom bottom bottom";
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+.construction-bar {
+  grid-area: command;
+}
+
+.workspace,
+.original-pane > .canvas-panel {
+  grid-area: center;
+}
+
+[data-dock="top"] { grid-area: top; }
+[data-dock="right"] { grid-area: right; }
+[data-dock="bottom"] { grid-area: bottom; }
+[data-dock="left"] { grid-area: left; }
+
+[data-dock="float"] {
+  position: absolute;
+  z-index: 8;
+  left: var(--float-x);
+  top: var(--float-y);
+  max-width: 100%;
+  max-height: 100%;
+  border: 1px solid var(--ui-border);
+  border-radius: 5px;
+  box-shadow: var(--ui-popup-shadow);
+}
+
+[data-dock="float"]:focus-within {
+  z-index: 9;
+}
+
+:where(.panel-grip) {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0;
+  border: 0;
+  background: #f4f5f6;
+  color: var(--ui-muted);
+  font: 600 12px system-ui, sans-serif;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.panel-grip::before {
+  content: '';
+  width: 8px;
+  height: 12px;
+  background: radial-gradient(circle, currentColor 1px, transparent 1.2px) 0 0 / 4px 4px;
+}
+
+.panel-grip:hover,
+.panel-grip:focus-visible,
+.panel-grip[aria-expanded="true"] {
+  color: var(--ui-text);
+  background-color: var(--ui-hover);
+}
+
+.panel-grip:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: -2px;
+}
+
+.panel-grip:active {
+  cursor: grabbing;
+}
+
+.panel-position-menu {
+  z-index: 25;
+  min-width: 135px;
+}
+
+.dock-preview {
+  position: absolute;
+  z-index: 12;
+  grid-area: auto;
+  pointer-events: none;
+  background: rgb(82 126 196 / 16%);
+  border: 2px solid var(--ui-accent);
+  border-radius: 3px;
 }
 
 .feedback-note {
