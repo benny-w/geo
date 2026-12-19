@@ -99,3 +99,12 @@ test('clicking a grip offers the same placements and returns focus to the grip',
   assert.equal(grip.getAttribute('aria-expanded'), 'false')
   assert.equal(doc.activeElement, grip)
 })
+
+test('the leading edge can dock on the right while the grip is still inside the canvas', t => {
+  const { panel, pointer, space } = fixture(t)
+  pointer('pointerdown', 12, 50)
+  pointer('pointermove', 592, 250)
+  assert.equal(space.children[1].dataset.dock, 'right')
+  pointer('pointerup', 592, 250)
+  assert.equal(panel.dataset.dock, 'right')
+})

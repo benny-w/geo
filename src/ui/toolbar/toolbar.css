@@ -67,7 +67,7 @@
 .toolbar .tool-toggle {
   display: grid;
   justify-items: center;
-  width: 12px;
+  width: 11px;
   padding: 0;
   border-left: 1px solid var(--ui-border);
   align-self: stretch;
@@ -402,7 +402,7 @@ canvas.construction-mode.hovering {
 .compact-toolbar .tool-toggle {
   position: absolute;
   inset: 0 0 0 auto;
-  width: 18px;
+  width: var(--split-width, 14px);
   border: 0;
   border-radius: 0 5px 5px 0;
   place-items: center;
@@ -465,7 +465,8 @@ canvas.construction-mode.hovering {
 
 .toolbar-frame[data-dock="float"] {
   width: min(484px, calc(100% - 12px));
-  border-radius: 9px;
+  background: #f0f0f0;
+  border-radius: 4px;
   box-shadow: 0 2px 5px #1e304018, 0 8px 24px #1e304019;
 }
 
@@ -517,10 +518,6 @@ canvas.construction-mode.hovering {
   border-radius: 5px 0 0 5px;
 }
 
-.toolbar-frame[data-dock="right"] .toolbar .tool-primary {
-  padding-inline: 6px 0;
-}
-
 .toolbar-frame[data-dock="right"] .tool-toggle .toolbar-menu-arrow {
   margin: 0;
   transform: rotate(135deg);
@@ -539,4 +536,78 @@ canvas.construction-mode.hovering {
   .toolbar-frame[data-dock="float"] {
     width: min(330px, calc(100% - 12px));
   }
+}
+
+/* The project bar provides the shared seam above a top dock. */
+.toolbar-frame[data-dock="top"],
+.toolbar-frame[data-dock="top"] > :is(.toolbar, .toolbar-grip) {
+  border-top: 0;
+}
+
+/* The floating grid and side rails use the strip's continuous surface and split buttons. */
+.toolbar-frame:is([data-dock="float"], [data-dock="left"], [data-dock="right"]) > .toolbar {
+  padding: 0;
+  gap: 0;
+  background: transparent;
+}
+
+.toolbar-frame:is([data-dock="float"], [data-dock="left"], [data-dock="right"]) .toolbar > :is(.tool-panel, .select-mode, .tool-search, .image-insert, .comment-insert, .wizard-menu) {
+  border-radius: 0;
+  border-right: 1px solid var(--ui-border);
+  border-bottom: 1px solid var(--ui-border);
+  background: transparent;
+  box-shadow: none;
+}
+
+.toolbar-frame:is([data-dock="float"], [data-dock="left"], [data-dock="right"]) .tool-panel:has(.tool-primary[aria-pressed="true"]),
+.toolbar-frame:is([data-dock="float"], [data-dock="left"], [data-dock="right"]) .select-mode[aria-pressed="true"] {
+  background: var(--ui-selected);
+}
+
+.toolbar-frame:is([data-dock="float"], [data-dock="left"], [data-dock="right"]) .tool-panel {
+  padding-right: var(--split-width, 14px);
+}
+
+.toolbar-frame:is([data-dock="float"], [data-dock="left"], [data-dock="right"]) .tool-panel:has(.tool-toggle[hidden]) {
+  padding-right: 0;
+}
+
+.toolbar-frame:is([data-dock="float"], [data-dock="left"], [data-dock="right"]) .tool-primary {
+  padding: 0;
+}
+
+.toolbar-frame:is([data-dock="float"], [data-dock="left"], [data-dock="right"]) .tool-toggle {
+  border-left: 1px solid var(--ui-border);
+  border-radius: 0;
+}
+
+.toolbar-frame:is([data-dock="float"], [data-dock="left"], [data-dock="right"]) .toolbar button:hover:not(:disabled) {
+  background-color: var(--ui-hover);
+}
+
+@media (pointer: coarse) {
+  .toolbar-frame {
+    --split-width: 20px;
+  }
+
+  .toolbar-frame:not(.compact-toolbar) .tool-toggle {
+    width: var(--split-width);
+  }
+}
+
+.toolbar-frame:is([data-dock="left"], [data-dock="right"]) {
+  background: #f0f0f0;
+}
+
+.toolbar-frame:is([data-dock="left"], [data-dock="right"]) .toolbar > :is(.select-mode, .tool-panel) {
+  border-right: 0;
+}
+
+.toolbar-frame[data-dock="right"] .tool-panel:has(.tool-toggle:not([hidden])) {
+  padding-inline: var(--split-width, 14px) 0;
+}
+
+.toolbar-frame[data-dock="right"] .tool-toggle {
+  border-inline: 0 solid var(--ui-border);
+  border-right-width: 1px;
 }

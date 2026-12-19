@@ -141,7 +141,9 @@ export function bindMovablePanel(panel: HTMLElement, name: 'editor' | 'toolbar',
     const x = event.clientX - bounds.left - grip.offsetLeft - drag.gripX * grip.offsetWidth
     const y = event.clientY - bounds.top - grip.offsetTop - drag.gripY * grip.offsetHeight
     const point = position(x, y)
-    const edge = snapEdge(bounds, event.clientX, event.clientY)
+    const approachingRight = event.clientX - drag.startX > 16 && bounds.width - panel.offsetWidth > 80
+    const atRight = approachingRight && x + panel.offsetWidth >= bounds.width - 4
+    const edge = snapEdge(bounds, event.clientX, event.clientY) ?? (atRight ? 'right' : undefined)
     showPreview(edge)
     return { ...point, dock: edge ?? 'float' } satisfies Placement
   }

@@ -78,7 +78,7 @@ The browser remembers each panel's placement.
 A side-docked toolbar becomes a vertical strip. On narrow screens the tools
 fit into rows. Click the magnifier to search in either layout. A top- or bottom-docked
 editor spans the drawing area. Drag the editor edge facing the canvas to
-resize it, or use its arrow tab to collapse it. Construction prompts appear
+resize it, or use its arrow tab to collapse it. A floating editor resizes from its right and bottom edges. Drag either panel against the right edge to dock it there. Construction prompts appear
 under the project bar, below the toolbar whenever it is docked at the top.
 
 For complex/projective constructions, use `CP(x,y)` or `CP(X,Y,Z)` and

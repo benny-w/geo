@@ -418,15 +418,30 @@
 
 .equation-panel[data-dock="float"] {
   width: min(var(--editor-width, 380px), 100%);
-  height: min(360px, 65%);
+  height: min(var(--floating-editor-height, min(360px, 65%)), 100%);
 }
 
 .equation-panel[data-dock="float"] .editor-toggle {
-  inset: 1px 1px auto auto;
-  width: 26px;
-  height: 24px;
-  border: 0;
-  border-radius: 3px;
+  display: none;
+}
+
+.editor-resize-height {
+  display: none;
+}
+
+#app:not(.inversion-active) .equation-panel[data-dock="float"] .editor-resize-height {
+  position: absolute;
+  z-index: 3;
+  display: block;
+  inset: auto 8px 0 0;
+  height: 8px;
+  cursor: row-resize;
+  touch-action: none;
+}
+
+.editor-resize-height:hover,
+.editor-resize-height:focus-visible {
+  background: #167d9a40;
 }
 
 .equation-panel[data-dock="float"] .editor-resize {

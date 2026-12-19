@@ -11,6 +11,8 @@ function fixture(t) {
   const browser = browserFixture(t)
   const { panel, elements } = editorFixture()
   const handle = elements['.editor-resize']
+  const heightHandle = panel.ownerDocument.createElement('div')
+  elements['.editor-resize-height'] = heightHandle
   let available = 1000
   const workspace = panel.ownerDocument.createElement('div')
   workspace.getBoundingClientRect = () => ({ width: available })
@@ -20,7 +22,7 @@ function fixture(t) {
   const resize = bindEditorResize(panel)
   t.after(() => resize.dispose())
   const pointer = (type, x, extra = {}) => emit(handle, type, { button: 0, pointerId: 1, clientX: x, ...extra })
-  return { panel, handle, browser, workspace, resize, pointer, width: () => panel.getBoundingClientRect().width,
+  return { panel, handle, heightHandle, browser, workspace, resize, pointer, width: () => panel.getBoundingClientRect().width,
     screen(width) { available = width; emit(browser.window, 'resize') } }
 }
 
@@ -140,4 +142,22 @@ test('right and bottom dock separators follow the pointer and the arrow directio
   assert.equal(app.panel.style['--editor-height'], '220px')
   emit(app.handle, 'keydown', { key: 'End' })
   assert.equal(app.panel.style['--editor-height'], '500px')
+})
+
+test('the floating bottom edge resizes height independently and respects remaining canvas space', t => {
+  const app = fixture(t)
+  app.panel.dataset.dock = 'float'
+  app.panel.offsetTop = 120
+  app.workspace.getBoundingClientRect = () => ({ width: 900, height: 600 })
+  app.panel.getBoundingClientRect = () => ({ width: 320, height: parseFloat(app.panel.style['--floating-editor-height'] ?? '260') })
+  const handle = app.heightHandle
+  emit(handle, 'pointerdown', { button: 0, pointerId: 1, clientY: 380 })
+  emit(handle, 'pointermove', { pointerId: 1, clientY: 430 })
+  assert.equal(app.panel.style['--floating-editor-height'], '310px')
+  emit(handle, 'keydown', { key: 'Escape' })
+  assert.equal(app.panel.style['--floating-editor-height'], '260px')
+  emit(handle, 'keydown', { key: 'End' })
+  assert.equal(app.panel.style['--floating-editor-height'], '480px')
+  assert.equal(app.panel.style['--editor-width'], undefined)
+  assert.equal(app.panel.style['--editor-height'], undefined)
 })
