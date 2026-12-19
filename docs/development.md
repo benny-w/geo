@@ -116,8 +116,8 @@ Toolbar panels can be regenerated from saved layouts: structural changes must
 cover both `index.html` and the generator, including its insertion parent/anchor.
 Editing default HTML alone does not replace saved toolbar layouts.
 
-The toolbar is a continuous strip. Select is a fixed mode button at the left,
-three times the width of a tool button, and stays visible during horizontal scrolling.
+On wide screens the top and bottom toolbar is a continuous strip. Select sits
+after the move grip, three times the width of a tool button, and stays visible during horizontal scrolling.
 It has no dropdown and is excluded from toolbar layouts, tool search, and available
 tools in settings. Its editable shortcut is listed under Modes. Saved/imported
 layouts discard old selection entries and selection-only sections, preserving
@@ -128,8 +128,11 @@ the same style and sit near the bottom of their buttons. Search has a fixed
 width and fades only text edges with hidden overflow, leaving its placeholder
 and native clear button visible. It stays
 unoutlined when focused. Space after search keeps Insert image, Insert note,
-and Wizards at the right; narrower windows scroll the strip horizontally.
-Toolbar controls and menus have square corners.
+and Wizards at the right. Overflow in the wide strip scrolls horizontally.
+The toolbar frame owns the grip outside the scroll area, so rebuilding the
+tool sections preserves it. Side docks stack tool families above a group of
+utility buttons. Floating and narrow toolbars use a grid. In these compact
+layouts the magnifier opens the same search field above its results.
 
 Construction tool icon filenames live in `src/construction-tools.ts`; the shared
 `src/settings/toolbar.ts` catalog supplies them to toolbar menus, search, and

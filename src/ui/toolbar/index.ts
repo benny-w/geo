@@ -4,7 +4,7 @@ import { isOtherTextInput, isShortcutDialog, isTextInput, shortcutForEvent } fro
 import { ariaShortcut, formatShortcut } from '../shortcut-labels'
 import { defaultToolbar, menuToolbarButtons, selectMode, toolbarButton, type ToolbarButton } from '../../settings/toolbar'
 import type { ToolMode } from '../../construction-tools'
-import { placePopup } from '../popup'
+import { placeAnchoredPopup } from '../popup'
 import { navigateMenu } from '../menu-navigation'
 import { createWizardMenu } from './wizards'
 import { createToolSearch } from './search'
@@ -97,11 +97,7 @@ export function createToolbar(element: HTMLElement, onChange: (mode: ToolMode, k
     openPanel = index
     entry.menu.hidden = false
     entry.toggle.setAttribute('aria-expanded', 'true')
-    const rect = entry.panel.getBoundingClientRect()
-    const screen = doc.documentElement
-    const top = rect.bottom + entry.menu.offsetHeight + 8 > screen.clientHeight ?
-      rect.top - entry.menu.offsetHeight - 4 : rect.bottom + 4
-    placePopup(entry.menu, rect.left, top, 4)
+    placeAnchoredPopup(entry.menu, entry.panel)
     if (keyboard) entry.items[focus].focus()
   }
 
@@ -183,6 +179,10 @@ export function createToolbar(element: HTMLElement, onChange: (mode: ToolMode, k
   const wizards = createWizardMenu(element, close)
   const search = createToolSearch(element, (tool, keyboard, origin) => activate(tool, keyboard, origin, false), close)
   selectButton.addEventListener('click', () => activate(selectMode, false, selectButton), options)
+  element.addEventListener('keydown', event => {
+    // Keep native button activation ahead of the global Enter shortcut for Rename.
+    if (event.key === 'Enter' && (event.target as HTMLElement).closest?.('button')) event.stopPropagation()
+  }, options)
   doc.addEventListener('pointerdown', event => { if (!element.contains(event.target as Node)) close() }, options)
   doc.addEventListener('focusin', event => {
     if (openPanel < 0 || panels[openPanel].panel.contains(event.target as Node)) return

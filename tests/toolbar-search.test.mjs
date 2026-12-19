@@ -56,6 +56,24 @@ test('focus and typing open inline search results, and Escape preserves the edit
  assert.deepEqual(f.commands, [])
 })
 
+test('compact search opens the existing field in the popup and returns to the visible search button', t => {
+ const f = setup(t)
+ const compact = f.root.querySelector('.tool-search-compact')
+ compact.offsetWidth = 36
+ emit(compact, 'click')
+ assert.equal(f.popup.contains(f.input), true)
+ assert.equal(f.doc.activeElement, f.input)
+ f.query('orthocenter')
+ emit(f.doc, 'keydown', { key: 'Escape' })
+ assert.equal(f.popup.contains(f.input), false)
+ assert.equal(f.doc.activeElement, compact)
+ assert.equal(f.input.value, 'orthocenter')
+ pressSearch(f.doc)
+ emit(f.input, 'keydown', { key: 'Enter' })
+ assert.equal(f.commands.at(-1).anchor, compact)
+ assert.equal(f.popup.hidden, true)
+})
+
 test('pointer dropdown opening keeps tooltips off tools until hovered, while keyboard opening focuses a tool', t => {
  const f = setup(t)
  const toggle = f.toggles[1], menu = f.menus[1], item = menu.children[0]

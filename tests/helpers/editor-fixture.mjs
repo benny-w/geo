@@ -20,8 +20,9 @@ export function toolSearchFixture(toolbar) {
   const make = (tag, suffix) => { const node = doc.createElement(tag); node.className = `tool-search${suffix}`; return node }
   const root = make('div', ''), popup = make('div', '-popup')
   const input = make('input', '-input'), results = make('div', '-results'), empty = make('div', '-empty')
-  input.value = ''; popup.append(results, empty); root.append(input, popup); toolbar.append(root)
-  return { root, toggle: input, popup, input, results, empty }
+  const field = make('label', '-field'), compact = make('button', '-compact')
+  input.value = ''; field.append(input); popup.append(results, empty); root.append(compact, field, popup); toolbar.append(root)
+  return { root, toggle: input, compact, field, popup, input, results, empty }
 }
 
 // Minimal DOM fixture for editor lifecycle tests; browser checks cover actual layout.

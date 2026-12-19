@@ -17,6 +17,7 @@
 @import './ui/configuration/configuration.css';
 @import './ui/asymptote/asymptote.css';
 @import './ui/inversion/inversion.css';
+@import './ui/panel-layout.css';
 @import './ui/moving-points/moving-points.css';
 @import './canvas/rendering/label-fonts.css';
 

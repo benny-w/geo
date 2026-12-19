@@ -356,3 +356,89 @@
   overflow-wrap: anywhere;
   pointer-events: none;
 }
+
+.editor-grip {
+  justify-content: flex-start;
+  height: 26px;
+  padding: 0 9px;
+  border-bottom: 1px solid var(--ui-divider);
+}
+
+.equation-panel[data-dock="right"] {
+  border-right: 0;
+  border-left: 1px solid var(--ui-border);
+}
+
+.equation-panel[data-dock="right"] .editor-resize {
+  right: auto;
+  left: -4px;
+}
+
+.equation-panel[data-dock="right"] .editor-toggle {
+  left: auto;
+  right: 100%;
+  transform: rotate(180deg);
+}
+
+.equation-panel:is([data-dock="top"], [data-dock="bottom"]) {
+  width: 100%;
+  height: min(var(--editor-height, clamp(120px, 32vh, 320px)), var(--editor-max-height, 40vh));
+  min-width: 0;
+  border: 0;
+  border-block: 1px solid var(--ui-border);
+}
+
+.equation-panel:is([data-dock="top"], [data-dock="bottom"]) .editor-resize {
+  inset: auto 0 -4px;
+  width: auto;
+  height: 8px;
+  cursor: row-resize;
+}
+
+.equation-panel[data-dock="bottom"] .editor-resize {
+  top: -4px;
+  bottom: auto;
+}
+
+.equation-panel:is([data-dock="top"], [data-dock="bottom"]) .editor-toggle {
+  left: 8px;
+  top: 100%;
+  width: 32px;
+  height: 22px;
+  border: 1px solid var(--ui-border);
+  border-radius: 0 0 4px 4px;
+  writing-mode: vertical-rl;
+}
+
+.equation-panel[data-dock="bottom"] .editor-toggle {
+  top: auto;
+  bottom: 100%;
+  transform: rotate(180deg);
+}
+
+.equation-panel[data-dock="float"] {
+  width: min(var(--editor-width, 380px), 100%);
+  height: min(360px, 65%);
+}
+
+.equation-panel[data-dock="float"] .editor-toggle {
+  inset: 1px 1px auto auto;
+  width: 26px;
+  height: 24px;
+  border: 0;
+  border-radius: 3px;
+}
+
+.equation-panel[data-dock="float"] .editor-resize {
+  right: 0;
+}
+
+.equation-panel.is-collapsed:is([data-dock="top"], [data-dock="bottom"]) {
+  height: 0;
+  border: 0;
+}
+
+.equation-panel.is-collapsed[data-dock="float"] {
+  width: 28px;
+  height: 26px;
+}

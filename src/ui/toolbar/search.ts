@@ -2,7 +2,7 @@
 import { menuToolbarButtons, type ToolbarButton } from '../../settings/toolbar'
 import { getSettings, subscribeSettings } from '../../settings/model'
 import { isOtherTextInput, isShortcutDialog } from '../../settings/shortcuts'
-import { placePopup } from '../popup'
+import { placeAnchoredPopup } from '../popup'
 import { ariaShortcut, formatShortcut } from '../shortcut-labels'
 import { createHelpButton } from '../tooltip'
 
@@ -12,6 +12,8 @@ export function createToolSearch(element: HTMLElement,
   if (!root) return undefined
   const popup = root.querySelector<HTMLElement>('.tool-search-popup')!
   const input = root.querySelector<HTMLInputElement>('.tool-search-input')!
+  const field = root.querySelector<HTMLElement>('.tool-search-field')
+  const compact = root.querySelector<HTMLButtonElement>('.tool-search-compact')
   const results = root.querySelector<HTMLElement>('.tool-search-results')!
   const empty = root.querySelector<HTMLElement>('.tool-search-empty')!
   const doc = element.ownerDocument
@@ -25,6 +27,11 @@ export function createToolSearch(element: HTMLElement,
   input.placeholder = `Search tools (${formatShortcut('Mod+K')})`
   input.dataset.tooltip = `Search tools (${formatShortcut('Mod+K')})`
   input.setAttribute('aria-keyshortcuts', ariaShortcut('Mod+K'))
+  if (compact) compact.dataset.tooltip = input.dataset.tooltip
+
+  function anchor() {
+    return compact?.offsetWidth ? compact : input
+  }
 
   function updateFade() {
     const overflow = input.value.length > 0 && input.scrollWidth > input.clientWidth
@@ -46,14 +53,21 @@ export function createToolSearch(element: HTMLElement,
   function close() {
     popup.hidden = true
     input.setAttribute('aria-expanded', 'false')
+    compact?.setAttribute('aria-expanded', 'false')
+    if (field?.parentElement === popup) root!.insertBefore(field, popup)
+  }
+
+  function returnFocus() {
+    if (anchor() === input) focusInput()
+    else compact!.focus({ preventScroll: true })
   }
 
   function choose(index: number, keyboard: boolean) {
     if (element.closest?.('.inversion-active')) return
     const tool = matches[index]
     if (!tool) return
-    close(); input.value = ''; updateFade(); focusInput()
-    onChoose(tool, keyboard, input)
+    close(); input.value = ''; updateFade(); returnFocus()
+    onChoose(tool, keyboard, anchor())
   }
 
   function render() {
@@ -94,6 +108,7 @@ export function createToolSearch(element: HTMLElement,
     results.replaceChildren(...rows)
     results.scrollTop = 0
     empty.hidden = matches.length > 0
+    if (!popup.hidden) placeAnchoredPopup(popup, anchor())
   }
 
   function open() {
@@ -101,13 +116,15 @@ export function createToolSearch(element: HTMLElement,
     if (!popup.hidden) { focusInput(); return }
     beforeOpen()
     render()
+    if (compact?.offsetWidth && field) popup.insertBefore(field, results)
     popup.hidden = false
     input.setAttribute('aria-expanded', 'true')
-    const rect = input.getBoundingClientRect()
-    placePopup(popup, rect.left, rect.bottom + 4, 4)
+    compact?.setAttribute('aria-expanded', 'true')
+    placeAnchoredPopup(popup, anchor())
     focusInput()
   }
 
+  compact?.addEventListener('click', () => popup.hidden ? open() : close(), options)
   input.addEventListener('click', open, options)
   input.addEventListener('focus', () => { if (!restoringFocus) open() }, options)
   input.addEventListener('input', () => popup.hidden ? open() : render(), options)
@@ -136,7 +153,7 @@ export function createToolSearch(element: HTMLElement,
   }, options)
   doc.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || popup.hidden) return
-    event.preventDefault(); close(); focusInput()
+    event.preventDefault(); close(); returnFocus()
   }, options)
 
   const unsubscribe = subscribeSettings((next, previous) => {

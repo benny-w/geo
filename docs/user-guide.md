@@ -68,7 +68,18 @@ under **Settings → Editor**.
 Colored line numbers expose errors: red for syntax, yellow for value errors.
 Independent rows keep working. Function suggestions and argument hints appear
 while typing at the end of a row, including inside function calls.
-Drag the editor edge to resize, or use its tab to collapse it.
+Drag the **Code** header to move the editor, or drag the dotted grip beside
+**Select** to move the toolbar. Release over a highlighted edge to dock, or
+release in the middle to float. Click or tap either grip to choose a position.
+You can also focus the grip with Tab and press Enter to open these choices.
+On a floating panel, use the arrow keys on its grip to move it, or hold Shift for finer steps.
+The browser remembers each panel's placement.
+
+A side-docked toolbar becomes a vertical strip. On narrow screens the tools
+fit into rows. Click the magnifier to search in either layout. A top- or bottom-docked
+editor spans the drawing area. Drag the editor edge facing the canvas to
+resize it, or use its arrow tab to collapse it. Construction prompts appear
+under the project bar, below the toolbar whenever it is docked at the top.
 
 For complex/projective constructions, use `CP(x,y)` or `CP(X,Y,Z)` and
 `Complex(re,im)`; unassigned `i` is the imaginary unit. For example,

@@ -1,5 +1,5 @@
 /* Dropdown navigation and a visible return-focus anchor for wizard controls. */
-import { placePopup } from '../popup'
+import { placeAnchoredPopup } from '../popup'
 import { navigateMenu } from '../menu-navigation'
 
 export function wizardAnchor(toggle: HTMLElement): HTMLElement {
@@ -19,8 +19,7 @@ export function createWizardMenu(toolbar: HTMLElement, beforeOpen: () => void) {
   function open(index = 0) {
     beforeOpen()
     menu.hidden = false; toggle.setAttribute('aria-expanded', 'true')
-    const rect = toggle.getBoundingClientRect()
-    placePopup(menu, rect.left, rect.bottom + 4, 4)
+    placeAnchoredPopup(menu, toggle)
     items[index]?.focus()
   }
   toggle.addEventListener('click', () => menu.hidden ? open() : close(), options)

@@ -1,8 +1,4 @@
 /* Two equal workspaces with definitions above each live canvas. */
-.original-pane {
-  display: contents;
-}
-
 .inversion-active .original-pane,
 .inversion-pane {
   display: flex;
@@ -16,19 +12,24 @@
   border-left: 1px solid var(--ui-border);
 }
 
-.inversion-active .equation-panel {
+#app.inversion-active .equation-panel {
+  position: relative;
+  inset: auto;
   width: 100%;
   height: 30%;
   min-height: 100px;
   flex-shrink: 0;
   border-right: 0;
   border-bottom: 1px solid var(--ui-border);
+  border-radius: 0;
+  box-shadow: none;
 }
 
 .inversion-active .editor-content {
   display: flex !important;
 }
 
+.inversion-active .panel-grip,
 .inversion-active .editor-resize,
 .inversion-active .editor-toggle {
   display: none;

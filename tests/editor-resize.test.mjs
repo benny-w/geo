@@ -116,3 +116,28 @@ test('editor resizing skips boxless wrappers and reserves the visible wizard wid
   app.resize.dispose()
   assert.equal(app.browser.observers[0].disconnected, true)
 })
+
+test('right and bottom dock separators follow the pointer and the arrow direction', t => {
+  const app = fixture(t)
+  app.panel.dataset.dock = 'right'
+  app.pointer('pointerdown', 600)
+  app.pointer('pointermove', 560)
+  app.pointer('pointerup', 560)
+  assert.equal(app.width(), 360)
+  emit(app.handle, 'keydown', { key: 'ArrowRight', shiftKey: true })
+  assert.equal(app.width(), 359)
+
+  app.panel.dataset.dock = 'bottom'
+  app.workspace.getBoundingClientRect = () => ({ width: 900, height: 600 })
+  app.panel.getBoundingClientRect = () => ({ width: 900, height: parseFloat(app.panel.style['--editor-height'] ?? '180') })
+  emit(app.browser.window, 'resize')
+  assert.equal(app.handle.attributes['aria-orientation'], 'horizontal')
+  app.pointer('pointerdown', 100, { clientY: 420 })
+  app.pointer('pointermove', 100, { clientY: 390 })
+  app.pointer('pointerup', 100, { clientY: 390 })
+  assert.equal(app.panel.style['--editor-height'], '210px')
+  emit(app.handle, 'keydown', { key: 'ArrowUp' })
+  assert.equal(app.panel.style['--editor-height'], '220px')
+  emit(app.handle, 'keydown', { key: 'End' })
+  assert.equal(app.panel.style['--editor-height'], '500px')
+})

@@ -58,6 +58,9 @@
         </dialog>
       </dialog>
       <!-- GeoGebra icons by Markus Hohenwarter and Michael Borcherds, CC BY-SA 3.0; see /icons/CREDITS.txt. -->
+      <div class="panel-space">
+      <div class="toolbar-frame" data-dock="top">
+        <button type="button" class="panel-grip toolbar-grip" aria-label="Move toolbar" data-tooltip="Move toolbar" aria-haspopup="menu" aria-expanded="false"></button>
       <div class="toolbar" role="group" aria-label="Toolbar">
         <button type="button" class="select-mode" data-mode="pointer" aria-label="Select" data-tooltip="Select" aria-pressed="true">
           <img src="/icons/pointer.svg" alt="" width="32" height="32" draggable="false" />
@@ -177,6 +180,7 @@
           </div>
         </div>
         <div class="tool-search">
+          <button class="tool-search-compact" type="button" aria-label="Search tools" aria-haspopup="dialog" aria-controls="tool-search-popup" aria-expanded="false"><img src="/icons/search.svg" alt="" /></button>
           <label class="tool-search-field"><img src="/icons/search.svg" alt="" width="18" height="18" />
             <input class="tool-search-input" type="search" role="combobox" aria-label="Search tools" aria-haspopup="dialog" aria-controls="tool-search-popup" aria-expanded="false" aria-autocomplete="list" placeholder="Search tools" autocomplete="off" spellcheck="false" />
           </label>
@@ -198,6 +202,7 @@
             <button type="button" role="menuitem" class="renaming-open" data-shortcut-action="action:renaming" aria-controls="renaming-wizard" aria-expanded="false">Renaming wizard</button>
           </div>
         </div>
+      </div>
       </div>
       <div class="command-dialog construction-bar ui-controls" role="group" aria-label="Construction bar" hidden>
         <strong class="command-heading"></strong>
@@ -225,8 +230,9 @@
       </div>
       <div class="workspace">
         <section class="original-pane" aria-label="Original diagram">
-        <aside class="equation-panel">
+        <aside class="equation-panel" data-dock="left">
           <div id="editor-content" class="editor-content">
+            <button type="button" class="panel-grip editor-grip" aria-label="Move code editor" data-tooltip="Move code editor" aria-haspopup="menu" aria-expanded="false">Code</button>
             <div id="editor-function-suggestions" class="function-suggestions ui-popup" role="listbox" aria-label="Functions" hidden></div>
             <div class="editor">
               <div class="editor-visibility"><div class="editor-visibility-lines"></div></div>
@@ -399,6 +405,7 @@
             <output class="asymptote-status" role="status" aria-live="polite"></output>
           </div>
         </aside>
+      </div>
       </div>
       <div class="canvas-menu ui-controls ui-popup" role="dialog" aria-label="Canvas menu" hidden>
         <div class="canvas-menu-main">
